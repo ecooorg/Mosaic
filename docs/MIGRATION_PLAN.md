@@ -1062,3 +1062,40 @@ The Render and Neon connectors are now available and the connected accounts were
 - Stage 10: **IN PROGRESS** — CI is green; four-module migrated-runtime parity is not demonstrated.
 - Stage 11: **PENDING** — provider credentials and live acceptance are not configured.
 - Stage 12: **PENDING** — comparison is structural/partial; semantic runtime parity and recovery acceptance remain open.
+
+
+## 2026-12-15 continuation — fresh cross-repository Stage 12 comparison
+
+A new recursive Git-tree comparison was run against the current observed branch heads (not the earlier checkpoint):
+
+- Preserved source `ecooorg/bf`: `b7adbc943ccc4889a2a46cbe92e1c15b8334e73f` — 2,296 tree entries / 2,079 blobs; GitHub reports the tree is not truncated.
+- Target `ecooorg/Mosaic`: `96536c9962595a386951dc7da832a5784c2a2f91` — 1,200 tree entries / 982 blobs; GitHub reports the tree is not truncated.
+- Same path and same blob SHA: 705.
+- Same path but different blob SHA: 82.
+- Source-only: 1,292; all 1,292 are under `data/`. No source-only non-data application path was found.
+- Target-only: 195, comprising 159 data paths (all empty `.gitkeep` placeholders) and 36 non-data migration additions (broker/auth/persistence primitives, tests, migration documentation, workflows and placeholders).
+- The 82 same-path differences include 28 non-data paths (migration-specific code/governance/docs/config/workflow changes) and 54 data paths (target-owned operational state, generated output, archive placeholders and selected locality content). This is a structural comparison only; it does not imply all differences are semantically equivalent.
+
+### Current canonical ImmoGR registry semantic check
+
+The current source and target `data/immogr/registry/properties.jsonl` files were fetched and parsed independently:
+
+- Source: 563 records / 563 unique `propertyId` values.
+- Mosaic: 563 records / 563 unique `propertyId` values.
+- Source-only IDs: 0; target-only IDs: 0.
+- 561 records are structurally identical after JSON object-key normalization.
+- Two records differ only in their `contacts` arrays; no other top-level property fields differ.
+- In both records, Mosaic currently has one more occurrence of an already-present phone value than the source: `supplied-20261203-b2-010` has 21 vs 20 occurrences of `081 250 70 30`; `supplied-20261203-b2-056` has 32 vs 31 occurrences of `+41 81 911 11 05`.
+- These are duplicate contact occurrences, not missing property IDs. They are recorded for review and are not automatically removed in this migration pass. The source repository remains unchanged.
+
+The earlier note that the two contact-array differences were only ordering differences is superseded by this current semantic comparison. The present target contains one additional repeated phone entry in each of the two records.
+
+### Stage 12 conclusion
+
+Stage 12 remains **PARTIAL / NOT ACCEPTED**. The current structural and canonical-ID comparison is stronger than the previous checkpoint, but full feature/behaviour parity, the two duplicate-contact discrepancies, omitted historical/raw data classification, and Stages 3–11 acceptance gates remain open. No source deletion, production cutover or service retirement is authorized by this comparison.
+
+### Verification state for this checkpoint
+
+- Commit `96536c9962595a386951dc7da832a5784c2a2f91` records the live Render/Neon inventory.
+- Core CI run `49546104419` (run 157) for that commit was observed **IN PROGRESS** at the time of this comparison; no result is claimed here.
+- Render's current live deployment remains on source commit `00ccd5d5950db6dae152b46c2fe0f3b0168e4c6e`; the service is still configured to build `ecooorg/bf`, not Mosaic.
