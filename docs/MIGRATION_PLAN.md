@@ -694,3 +694,16 @@ This is a module-level security classification, not yet the complete 121-row rou
 - Stage 6: PENDING — no source PostgreSQL snapshot or real data parity/restore acceptance.
 - Stages 7–12: PENDING.
 
+
+
+## 2026-12-15 continuation — GitHub Pages CORS preflight verified
+
+The private Mosaic-data lifecycle probe was extended and completed successfully in run `49523041777`. It sent browser-style OPTIONS preflights with Origin `https://ecooorg.github.io` and the Authorization, Content-Type and X-GitHub-Api-Version headers, then verified allow-origin, allow-methods and allow-headers for:
+- GET of private repository contents;
+- POST to Git Data blobs;
+- PATCH to Git refs;
+- GET of private Release asset downloads.
+
+This confirms the tested REST endpoints advertise the CORS preflight contract required by the default GitHub Pages origin. It is not a browser automation test, does not validate a custom domain, and does not validate the GitHub App user-token lifecycle or repository_id authorization restriction. The App/Pages end-to-end login and actual browser fetch/write flow remain Stage 8 acceptance gates. Release asset uploads are designed to run in Actions and do not require browser CORS on uploads.github.com.
+
+Stage 4 now has positive evidence for private Release asset upload/download/checksum/replace/restore/delete, Git pointer non-fast-forward conflict handling, PGlite migration/snapshot restore, PGlite Pool adapter serialization, and GitHub Pages-origin CORS preflights. Production acceptance remains blocked on real browser/App authorization, representative data size, quota/rate-limit and crash/lease recovery tests.
