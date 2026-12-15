@@ -148,7 +148,7 @@ export default function GitHubRuntimePage() {
       {!clientId || !brokerUrl ? (
         <section className="panel" style={{ marginTop: 24 }}>
           <h2>Authorization is not configured</h2>
-          <p>Set the public GitHub App client ID and HTTPS OAuth broker URL as repository Actions variables, then rebuild Pages. No client secret belongs in these variables or the browser bundle.</p>
+          <p>Set the public GitHub App client ID and HTTPS broker URL in Actions variables, then rebuild Pages. Keep the client secret server-side.</p>
         </section>
       ) : !session ? (
         <section className="panel" style={{ marginTop: 24 }}>
