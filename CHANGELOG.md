@@ -1,3 +1,14 @@
+## 2026-12-15 — P133.77 — Add opaque GitHub Actions task dispatch client
+
+### Change record
+- Added a browser-side GitHub Actions client targeting the fixed private Mosaic-data task workflow, with opaque request asset ID, SHA-256 and revision inputs only.
+- Added task-run lookup, status and cancellation methods with response-body/token redaction.
+- Added tests that reject raw prompt/content inputs and validate dispatch/run/cancel contracts. The referenced worker workflow is not yet installed; dispatch remains disabled until Stage 7 worker implementation.
+
+### Technical record
+- CHANGE: package patch advanced to 133.77; package-lock root metadata synchronized; test:core includes the new Actions client suite.
+- VERIFY: Core CI will execute the dispatch client tests.
+
 ## 2026-12-15 — P133.76 — Add PKCE GitHub App auth contract tests
 
 ### Change record
