@@ -1,3 +1,13 @@
+## 2026-12-15 — P133.81 — Synchronize governance test docs allowlist
+
+### Change record
+- Updated the repository topology regression to recognize the explicitly allowlisted GitHub auth broker design document.
+- Preserved the strict no-new-folder and exact-prose allowlist checks.
+
+### Technical record
+- CHANGE: package patch advanced to 133.81; package-lock root metadata synchronized.
+- VERIFY: Core CI will rerun the full governance and feature test suites.
+
 ## 2026-12-15 — P133.80 — Allowlist the auth broker design document
 
 ### Change record
