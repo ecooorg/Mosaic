@@ -141,7 +141,7 @@ test('P133.91 a new page load restores the tab session, and the diagnostics rout
   const reloaded = make();
   assert.equal((await (await call(reloaded, '/api/session')).json()).authenticated, true, 'session survives a page load in the same tab');
   assert.equal((await call(make(), '/api/immogr/archive/status', { method: 'GET' })).status, 200, 'ImmoGR page requests are signed in after navigation');
-  const logs = await call(reloaded, '/api/diagnostics/all-logs', { method: 'GET' });
+  const logs = await call(make(), '/api/diagnostics/all-logs', { method: 'GET' });
   assert.equal(logs.status, 200);
   assert.match(logs.headers.get('content-disposition'), /mosaic-logs-.*\.json/);
   const body = await logs.json();
