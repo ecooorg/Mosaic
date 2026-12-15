@@ -214,7 +214,8 @@ export default function GitHubRuntimePage() {
       {!session && !appMode ? (
         <section className="panel" style={{ marginTop: 24 }}>
           <h2>Connect your GitHub account</h2>
-          <p>Paste a fine-grained personal access token limited to the private <strong>Mosaic-data</strong> repository with Contents and Actions read/write. It is kept in memory only, validated against that repository, and discarded when you sign out or close the tab.</p>
+          <p>Paste a fine-grained token for the private <strong>Mosaic-data</strong> repository (Contents and Actions read/write).</p>
+          <p>It stays in memory only and is discarded when you sign out.</p>
           <form onSubmit={signInWithToken} style={{ display: 'grid', gap: 12 }}>
             <input type="password" autoComplete="off" spellCheck={false} value={patInput} onChange={(event) => setPatInput(event.target.value)} placeholder="github_pat_…" aria-label="Fine-grained GitHub token" style={{ width: '100%' }} />
             {error ? <p role="alert">{error}</p> : null}
