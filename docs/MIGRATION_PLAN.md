@@ -21,6 +21,7 @@
 - **Persistence:** remove mandatory PostgreSQL only after defining and testing a GitHub-native persistence contract. Issues/PRs/commits/releases/artifacts have different semantics and quotas; they are not a relational database. Choose storage per data class with explicit retention, locking, recovery, and privacy rules.
 - **External services:** retain Gemini, OpenAI-compatible providers, Groq, Serper, search, weather, Google Drive, and other existing integrations where supported. Invoke them only when needed. Secrets belong in GitHub Actions secrets or an explicitly approved user-managed secret mechanism, never in the static frontend.
 - **Authentication:** design and test secure browser-to-GitHub authorization before exposing private data or privileged Actions dispatch. Never put a GitHub token in browser storage or static assets. A static Pages site has no confidential server-side OAuth secret; this is a design gate.
+- **ImmoGR scope rule:** preserve the module's current product contract. In particular, its user-facing locality search reads the selected locality's checked-in archive only; external search-provider calls are not allowed from that button. Separately approved source collection/enrichment workflows retain their own bounded provider policies. Shared search integrations remain available to other modules.
 
 ## Twelve execution stages
 
@@ -28,7 +29,7 @@
 |---:|---|---|---|
 | 1 | Confirm target and protect source | Target writable; source unchanged | DONE — repositories inspected |
 | 2 | Transfer source intact | Full Git history/tree, binaries, and data preserved; tree verified | BLOCKED — no clone/import/push/archive-upload operation in available connector |
-| 3 | Inventory dependencies and runtime contracts | Dependency, route, env, provider, storage, and data inventory | IN PROGRESS — initial audit confirms React/Vite, Express, PostgreSQL |
+| 3 | Inventory dependencies and runtime contracts | Dependency, route, env, provider, storage, and data inventory | IN PROGRESS — baseline audit: React/Vite, Express, PostgreSQL, 90 discovered env-variable names |
 | 4 | Finalize GitHub-native architecture | ADRs for execution, state, auth, secrets, limits, recovery | PENDING |
 | 5 | Replace mandatory PostgreSQL persistence | Durable tested adapter and migration/rollback plan | PENDING |
 | 6 | Replace persistent Express/Render execution | Event-driven orchestration, queue, leases, checkpoints, recovery | PENDING |
@@ -45,9 +46,11 @@
 - Recursive source tree: 2,293 entries (2,076 blobs; not truncated).
 - GitHub reports repository size of approximately 296,847 KiB.
 - Source package: React 19 + Vite 8 frontend; Express 4 server; PostgreSQL `pg`; TypeScript/tsx; extensive tests and governance scripts.
-- Model dependency includes `@google/genai`; OpenAI-compatible and other provider routing exists server-side.
+- Model dependency includes `@google/genai`; search routing includes connector, Serper, and Gemini paths; OpenAI-compatible/Groq model routes and optional integrations exist server-side.
+- Generated source environment inventory lists 90 variable names. This is a static discovery inventory, not a statement that all 90 are required.
 - Existing operations documentation identifies Render as primary host and PostgreSQL via `DATABASE_URL`.
 - Existing architecture says the client does not call model providers directly; the server owns authentication, budgets, search, and generation.
+- Google Drive is a retained client-side OAuth integration; browser workspace data also uses IndexedDB.
 - ImmoGR includes substantial archival datasets and binary assets; these must not be silently omitted.
 
 These observations describe source structure, not a successful runtime build or live production behavior.
@@ -63,5 +66,5 @@ The available GitHub connector supports reading repository metadata, trees, file
 1. Verify source HEAD and copy full Git history into this repository.
 2. Compare recursive trees, blob IDs/sizes, file counts, and repository metadata.
 3. Run source baseline checks in a reproducible environment and record actual results.
-4. Build a complete environment-variable/provider/route/storage inventory.
+4. Complete route, provider, secret, storage, schema, data, and workflow inventories.
 5. Create architecture decision records and implementation milestones before changing runtime behavior.
