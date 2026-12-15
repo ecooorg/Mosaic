@@ -1,3 +1,13 @@
+## 2026-12-15 — P133.87 — Shorter sign-in copy; end-to-end acceptance passed
+
+### Change record
+- The sign-in text is shorter so the repository copy policy passes and the Pages build can publish.
+
+### Technical record
+- CHANGE: copy only, no behavior change.
+- PASS: private end-to-end acceptance run 49611102274 (PAT sign-in, Git-carried request, dispatch, worker, result for ImmoGR, Simple, Expert and Architect; 18/18).
+- NOT_RUN: browser UI walkthrough on the published page.
+
 ## 2026-12-15 — P133.86 — GitHub-only sign-in with a fine-grained token
 
 ### Change record
