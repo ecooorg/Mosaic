@@ -1214,3 +1214,10 @@ This confirms the Render source snapshot contains more than the ImmoGR property 
 ### Latest Core CI after governance allowlist fixes
 
 Mosaic Core CI run `49560815064` for commit `4125be23ba43b359d849a87830b48f25a64ba038` completed all listed steps successfully: repository policy, documentation integrity, TypeScript typecheck, 250 core tests, PGlite migration/pool compatibility, source-first browser smoke, and production build. This includes the corrected allowlists for `docs/AI_ASSISTANT_AUTONOMY.md` in both the documentation integrity script and governance test. The workflow run was still transitioning to its terminal status when this note was written; every job step reported success.
+
+
+### Snapshot refresh and latest schema inventory — 2026-12-15
+
+To avoid the first one-day artifact expiring before the migration work advances, the source export workflow now supports a narrowly scoped owner-authorized push trigger and retains private snapshots for seven days. Refresh run `49561515114` completed **SUCCESS**: PostgreSQL 16 restore verification, schema inventory, artifact upload and final restore gate all passed. Private snapshot artifact `16891445978` expires 2026-12-22 14:20 UTC.
+
+The read-only relational inventory was rerun against that refreshed snapshot in run `49561682313`, also **SUCCESS**. It downloaded the exact snapshot artifact, verified the checksum and size, restored it into isolated PostgreSQL 16, and uploaded sanitized schema metadata as artifact `16891301264` (seven-day retention). No source row contents were read or emitted.
