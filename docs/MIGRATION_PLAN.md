@@ -361,3 +361,46 @@ Compared source `ecooorg/bf` at `66c507c6baf3f14f9231c7364627b35c3c843edb` with 
 - The compact HTML derivative and some archive state also differ because Mosaic's own workflows generated/updated them.
 
 No source repository file was modified. This is the verified selective migration boundary; no further source-only data is copied unless a live code path or failing acceptance test demonstrates the need.
+
+
+## 2026-12-15 continuation — owner confirmed Stages 1–12
+
+The owner confirmed the previously proposed authorization profile and directed continuation through all twelve stages. This confirmation is recorded as approval of the documented public-client tradeoff, not as proof that the GitHub App has been created or installed.
+
+### Repository and runtime recheck
+- `ecooorg/Mosaic`: public, default branch `main`, read/write access.
+- `ecooorg/Mosaic-data`: private, default branch `main`, read/write access; initialized with README and DATA_CONTRACT, no production state yet.
+- `ecooorg/bf`: remains the preserved source/control repository; no changes made.
+- Latest observed Core CI run: run 64, commit `c991054a2a1f52316b00318124125dd7043a77fb`, conclusion `success`.
+- Target package remains `version=133`, `patch=133.62`; this continuation has so far been documentation-only, so no product patch bump is applicable.
+
+### Newly confirmed migration facts
+- The app remains React 19 + Vite 8 + Express 4, with PostgreSQL `pg` in production dependencies.
+- `server/database.ts` imports `pg` and throws when `DATABASE_URL` is absent.
+- `scripts/start.mjs` requires `DATABASE_URL` when Project Mode is enabled and runs SQL migrations when configured.
+- The migrations directory contains 50 SQL files (001–019 and 031–061). The ImmoGR migration range 031–061 is a substantial dynamic-data surface.
+- `Mosaic-data` has the private data boundary and proposed contract but no worker workflows or production state.
+- The current Vite config has no GitHub Pages base path, and the UI entry point still renders BiForge branding.
+- The previous 90-variable environment inventory is not current enough to be treated as authoritative; a source-derived refreshed inventory is still required.
+
+### Authorization risk clarification
+GitHub's current documentation says a single-page application is a public OAuth client and cannot keep its client secret confidential; the value must ship in its code. PKCE S256 protects the authorization code but does not make the client secret confidential. The owner has explicitly accepted this documented tradeoff. The implementation must therefore treat the client secret as public material and protect the actual short-lived user token with memory-only handling, strict repository/path allowlists, least privilege, CSP, no third-party scripts, and revocation/expiry handling. This must not be described as equivalent to a confidential backend.
+
+### Work completed in this continuation
+- Reconnected and verified all three repositories and their visibility/permissions.
+- Re-read the current migration plan, decisions, package manifest, DB adapter, startup script, worker, persistence services, key SQL migrations and private data contract.
+- Confirmed the latest Core CI success and identified the current DB/Pages/branding gaps.
+- Added `docs/MIGRATION_ARCHITECTURE.md` as the implementation baseline. This is documentation, not implementation or runtime acceptance.
+
+### Updated status
+- Stages 1–2: DONE.
+- Stage 3: IN PROGRESS — DB/runtime facts reconfirmed; full route/env/table/callsite mapping remains.
+- Stage 4: IN PROGRESS — architecture baseline written; detailed schema/worker/auth acceptance contracts remain.
+- Stages 5–12: PENDING. No Render/Neon removal, Pages deployment, auth activation, data migration or production cutover is claimed.
+
+### Next execution actions
+1. Complete the SQL table/callsite and HTTP route/environment-variable inventories.
+2. Define a lossless PostgreSQL-to-document mapping and test Git tree compare-and-swap writes before replacing any repository service.
+3. Implement the private-repository workflow dispatch/status protocol and bounded worker.
+4. Add Pages base-path/build/deploy only after the static-client integration contract is testable.
+5. Continue documenting every implementation and verification result here; preserve `bf` and all production services until Stage 12 and explicit cutover approval.
