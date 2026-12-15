@@ -17,6 +17,6 @@ Follow [AGENTS.md](AGENTS.md) for repository rules, security boundaries, and con
 
 This repository is the target for the Render/Neon independence programme. The source repository `ecooorg/bf` is preserved unchanged during migration.
 
-See [the migration plan](docs/MIGRATION_PLAN.md) for scope, architecture decisions, execution stages, verification gates, and current blockers.
+See [the migration plan](docs/MIGRATION_PLAN.md) for scope, architecture decisions, execution stages, verification gates, and current blockers. Private user state is reserved for the separate private repository `ecooorg/Mosaic-data`; it is not included in this public repository.
 
-**Current state: migration in progress.** Selective source and required ImmoGR runtime-data transfer are complete and SHA-verified. The Render/Neon replacement, static deployment, authorization, and runtime acceptance are still pending; do not treat this repository as production-ready.
+**Current state: migration in progress.** Selective source and required ImmoGR runtime/processor data are SHA-verified, and the migrated ImmoGR collector has successfully run against Mosaic. The Render/Neon replacement, static deployment, private-data authorization, and full runtime acceptance are still pending; do not treat this repository as production-ready.

@@ -170,3 +170,70 @@ GitHub's current guidance recommends authorization-code flow with PKCE for brows
 3. Review all 17 workflows for trigger permissions, cross-repository writes, secrets, concurrency, artifact retention, and public-log leakage.
 4. Complete Stage 4 ADRs and threat model; decide whether GitHub App user authorization can meet the required browser security boundary without a persistent broker.
 5. Only then implement Stage 5/6 storage and event execution adapters. Keep the PostgreSQL path available for migration/rollback tests until parity is proven.
+
+
+## 2026-12-15 continuation — selective ImmoGR processor inputs and repository decoupling
+
+### Additional source files restored
+
+A second dependency audit found that the first 137-file runtime bundle covered locality search but did not include every input needed by the existing ImmoGR processing workflows. The following **40 additional files** were copied from the preserved source at exact original paths and verified by Git blob SHA:
+
+- 35 non-empty locality `archive/<locality>/properties.jsonl` files — read by `server/immogr/archive-collector.ts` and `server/immogr/canonical-registry.ts` for property-card processing and canonical-registry aggregation.
+- 3 root-level owner-supplied PDFs — `manual-upload-index.ts` scans root-level PDFs and includes locality-assigned uploads in locality archive search. Only the three files whose names map to supported localities were included.
+- `data/immogr/registry/excluded-properties.jsonl` — canonical registry processing reads and preserves prior exclusions; using the older target copy could reintroduce aggregate false positives.
+- `data/immogr/README.md` — source data dictionary and stewardship notes.
+
+The source `.github/dependabot.yml` was also restored as repository maintenance configuration.
+
+### Explicit exclusions from this selective copy
+
+- The 1,135 extracted `.txt` files remain omitted because each document's text is already embedded in `documents.jsonl` as `extractedText`; the runtime reader consumes this field before its optional `textPath` fallback.
+- 41 `official-registers/manual-exports.jsonl` files are not read by the current runtime locality reader or the inspected property-card processor; source registries, document indexes, manifests, and property staging files are retained.
+- Per-locality `.gitkeep` placeholders are not runtime data.
+- The two museum PDFs do not receive a locality from the current filename-only assignment function. PDFs in the nested `manual_uploads/other/` folder are not scanned by the current reader. CSV, SQLite, GeoJSON, raw backups, recovery snapshots, diagnostic runs, and historical reports are not required by the current locality-search or property-card processing paths examined. They remain in `ecooorg/bf` and are not deleted.
+- `contact-enrichment-report.json` and `second-pass-enrichment-report.json` are reporting outputs, not inputs to the inspected runtime paths.
+
+### Runtime repository defaults corrected
+
+Four ImmoGR modules in Mosaic previously fell back to `ecooorg/bf` when the repository environment variable was absent. That would have left an implicit runtime dependency on the old repository. Their defaults now point to `ecooorg/Mosaic`:
+- `server/immogr/locality-archive.ts`;
+- `server/immogr/archive-collector.ts`;
+- `server/immogr/batch-processing.ts`;
+- `server/immogr/manual-upload-index.ts` (generated evidence URLs now point to Mosaic).
+
+All 12 ImmoGR workflow definitions use `${{ github.repository }}` for repository context where applicable. The archive collector ran successfully in Mosaic after this change and committed its updated queue/budget state to Mosaic itself. The ImmoGR archive regression workflow passed. This is the first confirmed proof that the migrated collector writes to the new repository, not to `bf`.
+
+### Tree audit and acceptance boundaries
+
+A recursive source/target tree comparison confirms:
+- no non-data application source file is missing; the only source-only non-data file found was the Dependabot config, now restored;
+- exact path/hash parity is not the goal for intentionally customized Mosaic files (README, migration docs, governance scripts, and the four repository-default modules);
+- expected data differences remain: omitted text duplicates, transfer-only staging, raw/manual exports, backups/recovery/reports, and collector state files updated by Mosaic's own successful run;
+- all 35 non-empty locality property staging files, the excluded-property registry, the three locality-mapped PDFs, canonical registry, and the original 137-file locality runtime bundle are present in Mosaic.
+
+The target is therefore a **selective runtime migration**, not a full Git mirror. The legacy repository remains the untouched control copy; the target's archive state will naturally diverge as its own workflows execute.
+
+### CI evidence and outstanding failures
+
+- ImmoGR archive regression: **PASS** on commit `e00f9933a906c0d21af42379ba94bc6563fe1e55`.
+- ImmoGR scheduled archive collection: **PASS**; it committed updated operational state to Mosaic.
+- Core CI run on `fdae1b932adf3a9832e53635fb1dce71a9e523f4`: repository copy/language policy and documentation/script integrity passed, TypeScript typecheck passed; core tests failed because `tests/governance-repo.test.mjs` did not yet allow `docs/MIGRATION_PLAN.md`. That allowlist has now been corrected in `tests/governance-repo.test.mjs`.
+- A prior self-test failed because the empty `scripts/.gitkeep` placeholder was not on the scripts allowlist; the placeholder has been removed.
+- Core CI has been rerun on the latest test/documentation changes. Its result is pending at the time of this update; no production build or end-to-end acceptance is claimed yet.
+
+### Stage 3/4 status
+
+Stage 3 is materially advanced but not complete: the 117-route and 90-environment-variable generated indexes are stale and must be regenerated; every environment variable, API route, provider call path, database table/query/transaction, workflow permission, and secret still needs classification. The 50 SQL migrations include Project Mode and ImmoGR; the 608 KB data-bearing migration `061_restore_immogr_incomplete_research_leads.sql` requires a dedicated review before any DB export/import.
+
+Stage 4 has the owner-approved public/private repository split and a draft Git-backed persistence contract in `ecooorg/Mosaic-data/DATA_CONTRACT.md`. Authentication, cross-repository token exchange, concurrency, leases, recovery, quotas, and threat-model review remain open gates. No private user data is being written yet.
+
+## Updated next actions
+
+1. Confirm the latest Core CI result; fix only failures with reproducible evidence.
+2. Complete the current-source route, environment, provider, PostgreSQL, and workflow inventories.
+3. Finish Stage 4 ADRs and the GitHub App authorization threat model; no private data exposure before acceptance.
+4. Implement Stage 5 persistence adapter with mock and integration tests against the private `Mosaic-data` repository; retain PostgreSQL for parity/rollback tests.
+5. Implement Stage 6 bounded, idempotent, resumable Actions tasks with leases and recovery.
+6. Implement Stage 7 Pages deployment after static-build and asset-path checks.
+7. Implement Stage 8 auth only after the App credentials and token handling are approved.
+8. Run Stages 9–11 acceptance; Stage 12 remains owner-gated.
