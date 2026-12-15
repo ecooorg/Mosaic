@@ -1,0 +1,100 @@
+{
+  "sources": [
+    {
+      "sourceId": "src-21010a8dee3a7d8d",
+      "localityId": "maienfeld",
+      "name": "Official municipality portal: Maienfeld",
+      "canonicalUrl": "https://www.maienfeld.ch/",
+      "canonicalDomain": "www.maienfeld.ch",
+      "sourceFamily": "municipal_and_tourism_archives",
+      "firstSeenAt": "2026-12-02T16:45:56.700Z",
+      "lastCheckedAt": "2026-12-02T16:45:56.700Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-54d759ad8d454658",
+      "localityId": "maienfeld",
+      "name": "SwissCollections record for Maienfeld: Disentis/Mustér : Oberalp - Greina - Sumvitg Redaktion: Vital Eggenberger, Maienfeld (Skirouten); Martin Maier, Bern (Schneeschuhrouten) : mit Schneeschuh-, Ski- und Snowboardrouten Schweiz 2016 © 2015 1 Karte 1:50 000 ; E 8°36'45\"-E 9°04'32\"/N 46°46'59\"-N 46°33'42\" ; winkeltreue schiefachsige Zylinderprojektion Solothurn, Zentralbibliothek , ZBS FH G 32/01/256 Zürich, ZB, Kartensammlung , 4 Hb 88",
+      "canonicalUrl": "https://swisscollections.ch/Record/991019668699705501?sid=268727922",
+      "canonicalDomain": "swisscollections.ch",
+      "sourceFamily": "swisscollections_bibliographic_discovery",
+      "firstSeenAt": "2026-12-02T18:09:00.268Z",
+      "lastCheckedAt": "2026-12-02T18:09:00.268Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-7c00d4fcfa2a8524",
+      "localityId": "maienfeld",
+      "name": "SwissCollections record for Maienfeld: FremdeFrau : Beiträge zur Frauen- und Gechlechtergeschichte Graubündens im 19. und 20. Jahrhundert herausgegeben von Silke Redolfi, Silvia Hofmann, Ursula Jecklin ; wissenschaftliche Begleitung: Regina Wecker [2008] © 2008 Zürich : Verlag Neue Zürcher Zeitung Zürich, ZB, Verlagsbucharchiv , VAR 120: 2008:53 Zürich, ZB, Weitere Sammlungen , GC 22371: 4",
+      "canonicalUrl": "https://swisscollections.ch/Record/991120173699705501?sid=268727922",
+      "canonicalDomain": "swisscollections.ch",
+      "sourceFamily": "swisscollections_bibliographic_discovery",
+      "firstSeenAt": "2026-12-02T18:10:15.257Z",
+      "lastCheckedAt": "2026-12-02T18:10:15.257Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-28f15b7ea28c987c",
+      "localityId": "maienfeld",
+      "name": "SwissCollections record for Maienfeld: Disentis/Mustér : Oberalp - Greina - Sumvitg Redaktion: Vital Eggenberger, Maienfeld (Skirouten); Martin Maier, Bern (Schneeschuhrouten) : mit Schneeschuh-, Ski- und Snowboardrouten Schweiz 2016 © 2015 1 Karte 1:50 000 ; E 8°36'45\"-E 9°04'32\"/N 46°46'59\"-N 46°33'42\" ; winkeltreue schiefachsige Zylinderprojektion Solothurn, Zentralbibliothek , ZBS FH G 32/01/256 Zürich, ZB, Kartensammlung , 4 Hb 88",
+      "canonicalUrl": "https://swisscollections.ch/Record/991019668699705501?sid=268733302",
+      "canonicalDomain": "swisscollections.ch",
+      "sourceFamily": "swisscollections_bibliographic_discovery",
+      "firstSeenAt": "2026-12-02T20:09:29.322Z",
+      "lastCheckedAt": "2026-12-02T20:09:29.322Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-ad1bc430d29634b7",
+      "localityId": "maienfeld",
+      "name": "SwissCollections record for Maienfeld: Disentis/Mustér : Oberalp - Greina - Sumvitg Redaktion: Vital Eggenberger, Maienfeld (Skirouten); Martin Maier, Bern (Schneeschuhrouten) : mit Schneeschuh-, Ski- und Snowboardrouten Schweiz 2016 © 2015 1 Karte 1:50 000 ; E 8°36'45\"-E 9°04'32\"/N 46°46'59\"-N 46°33'42\" ; winkeltreue schiefachsige Zylinderprojektion Solothurn, Zentralbibliothek , ZBS FH G 32/01/256 Zürich, ZB, Kartensammlung , 4 Hb 88",
+      "canonicalUrl": "https://swisscollections.ch/Record/991019668699705501?sid=268733443",
+      "canonicalDomain": "swisscollections.ch",
+      "sourceFamily": "swisscollections_bibliographic_discovery",
+      "firstSeenAt": "2026-12-02T20:12:53.923Z",
+      "lastCheckedAt": "2026-12-02T20:12:53.923Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-26bcf80f38eceab3",
+      "localityId": "maienfeld",
+      "name": "SwissCollections record for Maienfeld: FremdeFrau : Beiträge zur Frauen- und Gechlechtergeschichte Graubündens im 19. und 20. Jahrhundert herausgegeben von Silke Redolfi, Silvia Hofmann, Ursula Jecklin ; wissenschaftliche Begleitung: Regina Wecker [2008] © 2008 Zürich : Verlag Neue Zürcher Zeitung Zürich, ZB, Verlagsbucharchiv , VAR 120: 2008:53 Zürich, ZB, Weitere Sammlungen , GC 22371: 4",
+      "canonicalUrl": "https://swisscollections.ch/Record/991120173699705501?sid=268733443",
+      "canonicalDomain": "swisscollections.ch",
+      "sourceFamily": "swisscollections_bibliographic_discovery",
+      "firstSeenAt": "2026-12-02T20:16:30.216Z",
+      "lastCheckedAt": "2026-12-02T20:16:30.216Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-bd2ef1aaadbc74d9",
+      "localityId": "maienfeld",
+      "name": "Internet Archive record for Maienfeld: Heidis Lehr- und Wanderjahre",
+      "canonicalUrl": "https://archive.org/details/heidis_lehrjahre_0710",
+      "canonicalDomain": "archive.org",
+      "sourceFamily": "internet_archive_discovery",
+      "firstSeenAt": "2026-12-02T20:22:37.812Z",
+      "lastCheckedAt": "2026-12-02T20:22:37.812Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-d717cbd0b65b1eec",
+      "localityId": "maienfeld",
+      "name": "Ferienwohnungen in Maienfeld | Schweiz Tourismus",
+      "canonicalUrl": "https://chalet.myswitzerland.com/ferienwohnung/maienfeld/",
+      "canonicalDomain": "chalet.myswitzerland.com",
+      "sourceFamily": "rental_portals",
+      "firstSeenAt": "2026-12-03T07:57:27.446Z",
+      "lastCheckedAt": "2026-12-03T07:57:27.446Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    }
+  ]
+}

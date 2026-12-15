@@ -1,0 +1,112 @@
+{
+  "sources": [
+    {
+      "sourceId": "src-ec8449a371216730",
+      "localityId": "trimmis",
+      "name": "Official municipality portal: Trimmis",
+      "canonicalUrl": "https://www.trimmis.ch/",
+      "canonicalDomain": "www.trimmis.ch",
+      "sourceFamily": "municipal_and_tourism_archives",
+      "firstSeenAt": "2026-12-02T16:41:44.503Z",
+      "lastCheckedAt": "2026-12-02T16:41:44.503Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-31ff2720d8c54905",
+      "localityId": "trimmis",
+      "name": "Ferienwohnungen in Trimmis | Schweiz Tourismus",
+      "canonicalUrl": "https://chalet.myswitzerland.com/ferienwohnung/trimmis/",
+      "canonicalDomain": "chalet.myswitzerland.com",
+      "sourceFamily": "rental_portals",
+      "firstSeenAt": "2026-12-04T13:12:12.185Z",
+      "lastCheckedAt": "2026-12-04T13:12:12.185Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-c7b4c40b9c927161",
+      "localityId": "trimmis",
+      "name": "Wohnung mieten in Trimmis - RealAdvisor",
+      "canonicalUrl": "https://realadvisor.ch/de/mieten/gemeinde-trimmis/wohnung",
+      "canonicalDomain": "realadvisor.ch",
+      "sourceFamily": "rental_portals",
+      "firstSeenAt": "2026-12-03T07:53:43.758Z",
+      "lastCheckedAt": "2026-12-03T07:53:43.758Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-d616038005ba32f3",
+      "localityId": "trimmis",
+      "name": "Wayback snapshot candidate for Trimmis: /de/bildung/ferienplan/",
+      "canonicalUrl": "https://web.archive.org/web/20120201071146id_/http://www.trimmis.ch:80/de/bildung/ferienplan/?print=print",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T17:59:54.637Z",
+      "lastCheckedAt": "2026-12-04T17:59:54.637Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-936f9d43c9b6a4e9",
+      "localityId": "trimmis",
+      "name": "Wayback snapshot candidate for Trimmis: /de/gesellschaftundfreizeitundwirtschaft/tourismus/hotels/welcome.php",
+      "canonicalUrl": "https://web.archive.org/web/20190918075232id_/http://www.trimmis.ch/de/gesellschaftundfreizeitundwirtschaft/tourismus/hotels/welcome.php?action=showaddunternehmen",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T21:06:38.003Z",
+      "lastCheckedAt": "2026-12-04T21:06:38.003Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-4883e969d119bef5",
+      "localityId": "trimmis",
+      "name": "Wayback snapshot candidate for Trimmis: /de/gesellschaftundfreizeitundwirtschaft/tourismus/hotels/",
+      "canonicalUrl": "https://web.archive.org/web/20190920184039id_/http://www.trimmis.ch/de/gesellschaftundfreizeitundwirtschaft/tourismus/hotels/?print=print",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T21:29:20.499Z",
+      "lastCheckedAt": "2026-12-04T21:29:20.499Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-217e05d257533e48",
+      "localityId": "trimmis",
+      "name": "Wayback snapshot candidate for Trimmis: /de/gesellschaftundfreizeitundwirtschaft/tourismus/restaurants/welcome.php",
+      "canonicalUrl": "https://web.archive.org/web/20190927033445id_/http://www.trimmis.ch:80/de/gesellschaftundfreizeitundwirtschaft/tourismus/restaurants/welcome.php?action=showunternehmen&unternehmen_id=31881",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-05T16:49:55.304Z",
+      "lastCheckedAt": "2026-12-05T16:49:55.304Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-c657de0234a9753b",
+      "localityId": "trimmis",
+      "name": "Wayback snapshot candidate for Trimmis: /de/gesellschaftundfreizeitundwirtschaft/tourismus/restaurants/welcome.php",
+      "canonicalUrl": "https://web.archive.org/web/20190928083632id_/http://www.trimmis.ch:80/de/gesellschaftundfreizeitundwirtschaft/tourismus/restaurants/welcome.php?action=showunternehmen&unternehmen_id=35185",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-05T16:50:01.060Z",
+      "lastCheckedAt": "2026-12-05T16:50:01.060Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-d23eb6744ad727f7",
+      "localityId": "trimmis",
+      "name": "Wayback snapshot candidate for Trimmis: /de/gesellschaftundfreizeitundwirtschaft/tourismus/restaurants/welcome.php",
+      "canonicalUrl": "https://web.archive.org/web/20190928072035id_/http://www.trimmis.ch:80/de/gesellschaftundfreizeitundwirtschaft/tourismus/restaurants/welcome.php?action=showunternehmen&unternehmen_id=60721",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-05T16:50:06.448Z",
+      "lastCheckedAt": "2026-12-05T16:50:06.448Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    }
+  ]
+}

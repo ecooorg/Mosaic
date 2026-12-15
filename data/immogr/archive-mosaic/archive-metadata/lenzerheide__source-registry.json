@@ -1,0 +1,76 @@
+{
+  "sources": [
+    {
+      "sourceId": "src-4cf16e76add82b3b",
+      "localityId": "lenzerheide",
+      "name": "SwissCollections record for Lenzerheide: Lenzerheide : mit Wandervorschlägen / Winterwege Kartographie und Druck: Orell Füssli Kartographie AG, Zürich [2013] 1 Karte 1:25 000 ; E 9°27'-E 9°41'/N 46°51'-N 46°39' Zürich, ZB, Kartensammlung , 16 Jh 49: 59",
+      "canonicalUrl": "https://swisscollections.ch/Record/991088004429705501?sid=268725123",
+      "canonicalDomain": "swisscollections.ch",
+      "sourceFamily": "swisscollections_bibliographic_discovery",
+      "firstSeenAt": "2026-12-02T17:08:05.961Z",
+      "lastCheckedAt": "2026-12-02T17:08:05.961Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-3db85f917904f451",
+      "localityId": "lenzerheide",
+      "name": "SwissCollections record for Lenzerheide: Arosa - Lenzerheide : Wanderkarte = carta escursionistica = carte pédestre = hiking map Wanderwege Graubünden Wanderwege Graubünden [2022] © 2022 1 Karte 1:25 000 ; E 9°26'-E 9°50'/N 46°52'-N 46°40' ; UTM Zürich, ZB, Kartensammlung , 16 Jh 49: 82",
+      "canonicalUrl": "https://swisscollections.ch/Record/991171278910105501?sid=268725123",
+      "canonicalDomain": "swisscollections.ch",
+      "sourceFamily": "swisscollections_bibliographic_discovery",
+      "firstSeenAt": "2026-12-02T17:18:48.959Z",
+      "lastCheckedAt": "2026-12-02T17:18:48.959Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-36534ca526da1881",
+      "localityId": "lenzerheide",
+      "name": "SwissCollections record for Lenzerheide: Lenzerheide : mit Wandervorschlägen / Winterwege Kartographie und Druck: Orell Füssli Kartographie AG, Zürich [2013] 1 Karte 1:25 000 ; E 9°27'-E 9°41'/N 46°51'-N 46°39' Zürich, ZB, Kartensammlung , 16 Jh 49: 59",
+      "canonicalUrl": "https://swisscollections.ch/Record/991088004429705501?sid=268733165",
+      "canonicalDomain": "swisscollections.ch",
+      "sourceFamily": "swisscollections_bibliographic_discovery",
+      "firstSeenAt": "2026-12-02T20:05:51.924Z",
+      "lastCheckedAt": "2026-12-02T20:05:51.924Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-183ffa7a59de7d73",
+      "localityId": "lenzerheide",
+      "name": "SwissCollections record for Lenzerheide: Arosa - Lenzerheide : Wanderkarte = carta escursionistica = carte pédestre = hiking map Wanderwege Graubünden Wanderwege Graubünden [2022] © 2022 1 Karte 1:25 000 ; E 9°26'-E 9°50'/N 46°52'-N 46°40' ; UTM Zürich, ZB, Kartensammlung , 16 Jh 49: 82",
+      "canonicalUrl": "https://swisscollections.ch/Record/991171278910105501?sid=268733165",
+      "canonicalDomain": "swisscollections.ch",
+      "sourceFamily": "swisscollections_bibliographic_discovery",
+      "firstSeenAt": "2026-12-02T20:12:48.017Z",
+      "lastCheckedAt": "2026-12-02T20:12:48.017Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-63188d78629e8918",
+      "localityId": "lenzerheide",
+      "name": "SwissCollections record for Lenzerheide: Filisur 2011 1 Karte 1:25 000 ; E 9°31'46\"-E 9°45'45\"/N 46°46'12\"-N 46°39'27\" ; winkeltreue schiefachsige Zylinderprojektion Zürich, ZB, Kartensammlung , 4 Hb 98: 1: 1216 Ed 2011 Bern, UB Speichermagazin , BeM ZB AL 549 f : 1216:2011 Basel, Universitätsbibliothek , UBH Kartenslg Schw A 45:1216:2011 ( Plano )",
+      "canonicalUrl": "https://swisscollections.ch/Record/991065717589705501?sid=268740285",
+      "canonicalDomain": "swisscollections.ch",
+      "sourceFamily": "swisscollections_bibliographic_discovery",
+      "firstSeenAt": "2026-12-02T22:45:11.348Z",
+      "lastCheckedAt": "2026-12-02T22:45:11.348Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-455335d107d1c217",
+      "localityId": "lenzerheide",
+      "name": "Ferienwohnungen in Lenzerheide - Schweiz Tourismus",
+      "canonicalUrl": "https://chalet.myswitzerland.com/ferienwohnung/lenzerheide/",
+      "canonicalDomain": "chalet.myswitzerland.com",
+      "sourceFamily": "rental_portals",
+      "firstSeenAt": "2026-12-03T07:21:50.406Z",
+      "lastCheckedAt": "2026-12-03T07:21:50.406Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    }
+  ]
+}

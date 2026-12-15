@@ -1,0 +1,16 @@
+{
+  "sources": [
+    {
+      "sourceId": "src-923f33d0ed6aedaf",
+      "localityId": "parpan",
+      "name": "Ferienwohnungen in Parpan | Schweiz Tourismus",
+      "canonicalUrl": "https://chalet.myswitzerland.com/ferienwohnung/parpan/",
+      "canonicalDomain": "chalet.myswitzerland.com",
+      "sourceFamily": "rental_portals",
+      "firstSeenAt": "2026-12-03T12:20:45.270Z",
+      "lastCheckedAt": "2026-12-03T12:20:45.270Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    }
+  ]
+}

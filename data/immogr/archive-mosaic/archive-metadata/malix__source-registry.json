@@ -1,0 +1,28 @@
+{
+  "sources": [
+    {
+      "sourceId": "src-3e41b37b7594458d",
+      "localityId": "malix",
+      "name": "Ferienwohnungen in Malix | Schweiz Tourismus",
+      "canonicalUrl": "https://chalet.myswitzerland.com/ferienwohnung/malix/",
+      "canonicalDomain": "chalet.myswitzerland.com",
+      "sourceFamily": "rental_portals",
+      "firstSeenAt": "2026-12-04T14:07:36.615Z",
+      "lastCheckedAt": "2026-12-04T14:07:36.615Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-db49c2cb71ca6322",
+      "localityId": "malix",
+      "name": "Wohnung mieten in Malix (7074) - 5 Angebote - RealAdvisor",
+      "canonicalUrl": "https://realadvisor.ch/de/mieten/7074-malix/wohnung",
+      "canonicalDomain": "realadvisor.ch",
+      "sourceFamily": "rental_portals",
+      "firstSeenAt": "2026-12-03T07:49:52.373Z",
+      "lastCheckedAt": "2026-12-03T07:49:52.373Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    }
+  ]
+}
