@@ -1,3 +1,13 @@
+## 2026-12-15 — P133.75 — Load TypeScript worker services in PGlite probe
+
+### Change record
+- Fixed the PGlite compatibility command to preload tsx before importing the TypeScript pool adapter, database module and Project Mode repository.
+- Kept the full service-level test; did not remove the real Project Mode create/read/state-update exercise.
+
+### Technical record
+- CHANGE: package patch advanced to 133.75; package-lock root metadata synchronized.
+- VERIFY: Core CI will rerun the expanded PGlite worker/service compatibility probe.
+
 ## 2026-12-15 — P133.74 — Integrate PGlite pool with worker service layer
 
 ### Change record
