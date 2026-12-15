@@ -24,7 +24,7 @@ test('reads private task metadata and verifies result asset checksum before pars
   assert.equal(state.status, 'succeeded');
   const result = await client.getResult('task_result_1');
   assert.equal(result.output, 'private result');
-  assert.equal(calls.length, 2);
+  assert.equal(calls.length, 3);
 });
 
 test('rejects a result asset whose digest differs from task metadata', async () => {
