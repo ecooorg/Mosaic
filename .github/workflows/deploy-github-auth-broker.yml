@@ -8,6 +8,8 @@ on:
       - 'src/platform/githubAuthBrokerWorker.ts'
       - 'src/platform/github-auth-broker.wrangler.toml'
       - 'tests/github-auth-broker.test.mjs'
+      - 'tests/github-task-upload-broker.test.mjs'
+      - 'package.json'
       - '.github/workflows/deploy-github-auth-broker.yml'
 
 permissions:
@@ -27,6 +29,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
+      - name: Install dependencies and run broker security tests
+        run: npm ci && npm run test:github-auth-broker
       - name: Validate deployment credentials
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
