@@ -1,3 +1,13 @@
+## 2026-12-15 — P133.65 — Correct ImmoGR diagnostics repository fallback
+
+### Change record
+- Corrected both ImmoGR diagnostics GitHub persistence/read fallbacks from the legacy `ecooorg/bf` repository to `ecooorg/Mosaic`.
+- Updated the stale branch description and strengthened the regression test to assert that the default repository is Mosaic even when a legacy branch override is supplied.
+
+### Technical record
+- CHANGE: package patch advanced to 133.65; package-lock root metadata synchronized.
+- VERIFY: Core CI and ImmoGR archive regression are pending.
+
 ## 2026-12-15 — P133.64 — Correct generated migration inventories
 
 ### Change record

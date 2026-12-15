@@ -167,7 +167,7 @@ export const IMMOGR_GITHUB_DATA_BRANCH = 'main' as const;
 export async function persistImmoGRRunToGitHub(snapshot:ImmoGRRunSnapshot,options:{token?:string;repository?:string;branch?:string;fetchImpl?:typeof fetch}={}):Promise<GitHubDiagnosticsResult>{
  const token=options.token??process.env.IMMOGR_GITHUB_TOKEN;
  if(!token)return {saved:false,reason:'IMMOGR_GITHUB_TOKEN is not configured'};
- const repository=options.repository||process.env.IMMOGR_GITHUB_REPOSITORY||'ecooorg/bf';
+ const repository=options.repository||process.env.IMMOGR_GITHUB_REPOSITORY||'ecooorg/Mosaic';
  // Deliberately ignore legacy IMMOGR_GITHUB_BRANCH / options.branch: ImmoGR data is part of
  // the application repository and MUST only ever be committed to the deployment branch.
  const branch=IMMOGR_GITHUB_DATA_BRANCH;
@@ -221,10 +221,10 @@ export async function persistImmoGRRunToGitHub(snapshot:ImmoGRRunSnapshot,option
 export async function readLatestImmoGRRun(root=dataDir()):Promise<ImmoGRRunSnapshot|null>{
  try{const runDir=path.join(root,'runs'),entries=await readdir(runDir,{withFileTypes:true}),dirs=entries.filter(e=>e.isDirectory()&&!e.name.includes('.tmp-')).map(e=>e.name).sort().reverse();for(const dir of dirs){try{return JSON.parse(await readFile(path.join(runDir,dir,'result.json'),'utf8')) as ImmoGRRunSnapshot;}catch{/* skip incomplete archive */}}return null;}catch(e){if((e as NodeJS.ErrnoException).code==='ENOENT')return null;throw e;}
 }
-/** Read the newest durable run from the non-deploying GitHub data branch. */
+/** Read the newest durable run from the ImmoGR data branch in the Mosaic repository. */
 export async function readLatestImmoGRRunFromGitHub(options:{token?:string;repository?:string;branch?:string;fetchImpl?:typeof fetch}={}):Promise<ImmoGRRunSnapshot|null>{
  const token=options.token??process.env.IMMOGR_GITHUB_TOKEN;if(!token)return null;
- const repository=options.repository||process.env.IMMOGR_GITHUB_REPOSITORY||'ecooorg/bf',branch=IMMOGR_GITHUB_DATA_BRANCH;
+ const repository=options.repository||process.env.IMMOGR_GITHUB_REPOSITORY||'ecooorg/Mosaic',branch=IMMOGR_GITHUB_DATA_BRANCH;
  const fetchImpl=options.fetchImpl||fetch,api='https://api.github.com/repos/'+repository,headers={Authorization:'Bearer '+token,Accept:'application/vnd.github+json','X-GitHub-Api-Version':'2022-11-28'};
  try{const ref=await fetchImpl(api+'/git/ref/heads/'+encodeURIComponent(branch).replace(/%2F/g,'/'),{headers});if(!ref.ok)return null;const refData=await ref.json() as any;const commit=await fetchImpl(api+'/git/commits/'+refData.object.sha,{headers});if(!commit.ok)return null;const commitData=await commit.json() as any;const tree=await fetchImpl(api+'/git/trees/'+commitData.tree.sha+'?recursive=1',{headers});if(!tree.ok)return null;const treeData=await tree.json() as any;const candidates=(treeData.tree||[]).filter((item:any)=>/^data\/immogr\/runs\/[^/]+\/result\.json$/.test(String(item.path||''))).sort((a:any,b:any)=>String(b.path).localeCompare(String(a.path)));for(const item of candidates){const blob=await fetchImpl(api+'/git/blobs/'+item.sha,{headers});if(!blob.ok)continue;const data=await blob.json() as any;const encoded=String(data.content||'');if(encoded)return JSON.parse(Buffer.from(encoded,'base64').toString('utf8')) as ImmoGRRunSnapshot;}return null;}catch{return null;}
 }
