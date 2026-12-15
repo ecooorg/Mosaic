@@ -204,6 +204,7 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
       assert.ok(source.includes("'src/platform/github-auth-broker.wrangler.toml'"));
       assert.match(source, /GITHUB_APP_CLIENT_SECRET/);
       assert.match(source, /CLOUDFLARE_API_TOKEN/);
+      assert.match(source, /MOSAIC_CLOUDFLARE_DEPLOY_ENABLED/);
     } else assert.deepEqual(events, ['workflow_dispatch'], name + ' must remain manual-only');
   }
 });
