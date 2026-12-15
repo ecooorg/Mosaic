@@ -15,7 +15,7 @@ permissions:
   contents: write
 
 concurrency:
-  group: refresh-generated-inventories-\${{ github.ref }}
+  group: refresh-generated-inventories-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
