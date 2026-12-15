@@ -1099,3 +1099,12 @@ Stage 12 remains **PARTIAL / NOT ACCEPTED**. The current structural and canonica
 - Commit `96536c9962595a386951dc7da832a5784c2a2f91` records the live Render/Neon inventory.
 - Core CI run `49546104419` (run 157) for that commit was observed **IN PROGRESS** at the time of this comparison; no result is claimed here.
 - Render's current live deployment remains on source commit `00ccd5d5950db6dae152b46c2fe0f3b0168e4c6e`; the service is still configured to build `ecooorg/bf`, not Mosaic.
+
+
+## 2026-12-15 continuation — latest CI and authorization installation recheck
+
+- Mosaic Core CI run `49546104419` (run 157) for commit `96536c9962595a386951dc7da832a5784c2a2f91` completed **SUCCESS** after the live infrastructure inventory was recorded.
+- The subsequent commit `cba037bce7db75279e0e864ea0cf1df98c340c56` changes only this migration documentation; no push-triggered Core CI run was returned for that docs-only commit.
+- Private Mosaic-data contract workflow run `49540028580` (run 21) for commit `3befbe60322f97bd7a458244f42c08f66daf3047` completed **SUCCESS**. Its job confirms workflow YAML parsing and the private task envelope/state/CAS test command completed successfully.
+- GitHub installation inventory currently returns the ChatGPT Codex Connector installation (`184321744`) on the `ecooorg` account with repository selection `all`. It does **not** establish that the separate owner-designed `Mosaic Data Gateway` GitHub App has been registered or installed on `Mosaic-data`. The custom App remains **NOT_VERIFIED / PENDING**; the connector installation must not be misrepresented as the product OAuth App.
+- No GitHub App credentials, Cloudflare secrets, provider credentials, database connection strings or secret values were read.
