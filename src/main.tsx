@@ -9,7 +9,7 @@ import { currentAppRoute } from './platform/appPaths.ts';
 installEmergencyDiagnostics();
 
 const path = currentAppRoute();
-const isRuntime = path === '/runtime' || path === '/auth/callback';
+const isRuntime = path === '/runtime' || path === '/auth/callback' || import.meta.env.VITE_GITHUB_ONLY_PREVIEW === 'true';
 const isProject = ['/project', '/project-legacy', '/architect'].some((route) => path === route || path.startsWith(route + '/'));
 const isImmoGR = path === '/immogr' || path.startsWith('/immogr/');
 
