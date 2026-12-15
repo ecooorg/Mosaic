@@ -55,8 +55,12 @@ export async function handleGitHubAuthRequest(request, env, fetchImpl = fetch) {
   }
   const code = typeof input?.code === 'string' ? input.code : '';
   const codeVerifier = typeof input?.codeVerifier === 'string' ? input.codeVerifier : '';
+  const redirectUri = typeof input?.redirectUri === 'string' ? input.redirectUri : '';
   if (!code || code.length > 2048 || !/^[A-Za-z0-9._~-]{43,128}$/.test(codeVerifier)) {
     return error(400, 'INVALID_AUTHORIZATION_CODE', 'Authorization code or PKCE verifier is invalid.', origin);
+  }
+  if (redirectUri !== String(env.CALLBACK_URL)) {
+    return error(400, 'CALLBACK_MISMATCH', 'GitHub authorization callback URL does not match the configured callback.', origin);
   }
 
   let tokenData;

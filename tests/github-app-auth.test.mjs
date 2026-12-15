@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { createGitHubAppAuth, GitHubAppAuthError, MOSAIC_DATA_REPOSITORY_ID } from '../src/platform/githubAppAuth.ts';
+import { createGitHubAppAuth, createGitHubAuthBrokerExchange, GitHubAppAuthError, MOSAIC_DATA_REPOSITORY_ID } from '../src/platform/githubAppAuth.ts';
 
 class MemoryStorage {
   values = new Map();
@@ -113,4 +113,28 @@ test('expired in-memory access tokens are discarded and never refreshed from sto
   now += 1001;
   assert.equal(auth.getAccessToken(), null);
   assert.equal(auth.getSession(), null);
+});
+
+test('broker exchange sends only code, callback and PKCE verifier over HTTPS', async () => {
+  let call;
+  const exchange = createGitHubAuthBrokerExchange({
+    brokerUrl: 'https://auth-broker.example/exchange',
+    fetchImpl: async (url, init) => {
+      call = { url: String(url), init };
+      return response({ access_token: 'ghu_brokered', token_type: 'bearer', expires_in: 3600 });
+    },
+  });
+  const result = await exchange({
+    code: 'one-time-code',
+    redirectUri: 'https://ecooorg.github.io/Mosaic/auth/callback',
+    codeVerifier: 'A'.repeat(43),
+    repositoryId: MOSAIC_DATA_REPOSITORY_ID,
+  });
+  assert.equal(result.access_token, 'ghu_brokered');
+  assert.equal(call.url, 'https://auth-broker.example/exchange');
+  const body = JSON.parse(call.init.body);
+  assert.deepEqual(Object.keys(body).sort(), ['code', 'codeVerifier', 'redirectUri'].sort());
+  assert.equal(JSON.stringify(body).includes('client_secret'), false);
+  assert.equal(JSON.stringify(body).includes('repository_id'), false);
+  assert.throws(() => createGitHubAuthBrokerExchange({ brokerUrl: 'http://insecure.example' }), /HTTPS/);
 });
