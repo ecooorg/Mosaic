@@ -1108,3 +1108,25 @@ Stage 12 remains **PARTIAL / NOT ACCEPTED**. The current structural and canonica
 - Private Mosaic-data contract workflow run `49540028580` (run 21) for commit `3befbe60322f97bd7a458244f42c08f66daf3047` completed **SUCCESS**. Its job confirms workflow YAML parsing and the private task envelope/state/CAS test command completed successfully.
 - GitHub installation inventory currently returns the ChatGPT Codex Connector installation (`184321744`) on the `ecooorg` account with repository selection `all`. It does **not** establish that the separate owner-designed `Mosaic Data Gateway` GitHub App has been registered or installed on `Mosaic-data`. The custom App remains **NOT_VERIFIED / PENDING**; the connector installation must not be misrepresented as the product OAuth App.
 - No GitHub App credentials, Cloudflare secrets, provider credentials, database connection strings or secret values were read.
+
+
+## Owner clarification — GitHub-only runtime; no Render or Neon fallback
+
+The owner explicitly confirms that the desired end state is **GitHub-only**, not a Render-to-Neon migration:
+
+- Render PostgreSQL is the current source of truth for the latest database state.
+- Neon is not an acceptable destination, fallback, replica, or required runtime dependency.
+- After the migration and acceptance gates, the agent must operate using GitHub Pages + private `Mosaic-data` + bounded, resumable GitHub Actions workers. No Render service, Render PostgreSQL, Neon project, or other hosted PostgreSQL service may be required at runtime.
+- GitHub Actions are finite workers, not an always-on HTTP server. The product must use an event/dispatch control plane, durable task metadata, leases/fencing, checkpoints, retries and recovery. Static Pages serves the UI; private GitHub storage holds approved data classes. GitHub storage limitations, version retention, deletion semantics, quotas and API rate limits must be explicit and tested.
+- Existing PGlite compatibility evidence is a possible bounded-worker technique, not a persistent database replacement. Do not introduce a Neon/Render fallback to hide missing GitHub-native persistence.
+- Keep Render and Neon unchanged only as temporary read-only migration sources until all required data has been exported, independently verified, restored into the GitHub-native data contract, and accepted. Only then may the owner separately authorize retirement. No cutover or deletion is implied here.
+
+### Owner-requested work and current hard blockers (2026-12-15)
+
+1. **Source PostgreSQL snapshot:** a manual, read-only export workflow already exists at `ecooorg/Mosaic-data/.github/workflows/source-postgres-snapshot.yml`. It requires private Actions secret `SOURCE_DATABASE_URL` and a manual workflow-dispatch boolean `confirm_source_export=true`. The connected GitHub tool can read/write repository contents but does not expose workflow_dispatch, repository-secret management, or a Render native snapshot/export operation. Therefore the workflow cannot be run/configured from this session. Do not substitute a Neon snapshot: the authoritative source is Render.
+2. **Cloudflare OAuth broker:** Worker code, Wrangler config, tests and deploy workflow already exist in Mosaic. Actual deployment requires owner-provided Cloudflare account credentials and a created GitHub App's client ID/secret. None can be created or inferred from the repository connector. The Worker is not deployed or production-ready until the required secrets are configured and deployment/browser acceptance passes.
+3. **Mosaic Data Gateway:** this is a separately registered GitHub App, not the ChatGPT GitHub connector installation. It must be created by the owner in GitHub Developer Settings and installed only on private `ecooorg/Mosaic-data` with the least-privilege permissions in `Mosaic-data/DATA_CONTRACT.md`. The current connector cannot create/register that App or retrieve its private credentials.
+4. **Durable Worker:** tested envelope, lease/fencing state machine and Git-CAS metadata-store primitives exist in Mosaic-data, but no end-to-end `mosaic-task-worker.yml` worker is present. A production worker must be implemented and tested before browser dispatch is enabled. The private live-provider acceptance workflow already maps `GEMINI_API_KEY` through `GEMINI_API_KEY_9` and also checks the optional `GEMINI_API_KEY_10`; keys must be configured as Actions secrets in **Mosaic-data**, because that is where this workflow executes. The user's stated ten-key set matches the base key plus suffixes `_1` through `_9`.
+5. **No secrets were read, copied, or changed.** A secret's presence in one repository does not make it available to another repository's workflow.
+
+The above are blockers, not completed implementation claims. Stage 6 remains blocked pending the actual Render source export; Stages 7 and 9 remain blocked pending the worker and account configuration; Stages 8 and 10–12 remain gated on deployment and end-to-end acceptance.
