@@ -593,3 +593,13 @@ A GitHub-native candidate for mutable payloads is **private GitHub Release asset
 GitHub documents that release assets can be uploaded, listed and deleted with repository Contents write permission; a release can have up to 1,000 assets and each asset must be under 2 GiB. The upload API accepts raw binary data. These facts make Release assets a plausible GitHub-native object layer, but do not prove the browser upload/download CORS flow, rate-limit suitability, transactional guarantees or retention behavior. Those must be tested before selection.
 
 **Current decision:** proposal only. Keep `src/platform/githubData.ts` as a tested Git-metadata primitive; do not write user conversations, prompts, sensitive project state or deletable artifacts through it. Stage 4/6 must compare Release assets with any other supported GitHub-native option and test the complete upload → pointer CAS → download → replace → delete → restore lifecycle.
+
+
+## 2026-12-15 continuation — generated inventory integrity findings
+
+The checked-in generated inventories are materially stale and must not be used as authoritative migration counts:
+- `docs/generated-env-inventory.json` says `count: 90` but contains only 77 variable entries; it was generated 2026-11-21 and does not list the currently used `DATABASE_URL`.
+- `docs/generated-route-inventory.json` was generated 2026-11-21 and says 117 routes; a fresh source scan of the entry point and registered route modules found 120 explicit route declarations excluding the catch-all.
+- `docs/generated-migration-inventory.json` was generated 2026-11-21 and lists only 26 migrations through 026; the current repository contains 50 SQL migration files through 061.
+
+Do not hand-edit these generated inventories as a substitute for their generator. The next Stage 3 task is to inspect `scripts/docsGenerateInventories.mjs`, update its discovery rules if necessary, run it against the current source tree in CI, and commit the regenerated inventories with the matching code-derived counts. The current 90-variable/117-route/26-migration figures remain historical only.
