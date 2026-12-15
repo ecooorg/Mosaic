@@ -603,3 +603,37 @@ The checked-in generated inventories are materially stale and must not be used a
 - `docs/generated-migration-inventory.json` was generated 2026-11-21 and lists only 26 migrations through 026; the current repository contains 50 SQL migration files through 061.
 
 Do not hand-edit these generated inventories as a substitute for their generator. The next Stage 3 task is to inspect `scripts/docsGenerateInventories.mjs`, update its discovery rules if necessary, run it against the current source tree in CI, and commit the regenerated inventories with the matching code-derived counts. The current 90-variable/117-route/26-migration figures remain historical only.
+
+
+## 2026-12-15 continuation — CI repair and regenerated inventory acceptance
+
+### Red CI diagnosis and repair
+- Core CI run 49514708220 failed in tests/diagnostics-ops.test.mjs subtest 22. The failure was specific: refresh-inventories.yml must remain manual-only; an unintended push trigger violated the repository's workflow governance contract.
+- Commit 5a90103ac3cdcef0ca701c370a8e81210499591b removed that push trigger. The maintenance workflow remains manually dispatched; Core CI retains its workflow_run hook to validate a manually refreshed inventory commit.
+- Core CI run 49520212178 for 5a90103 completed success: repository/language policy, documentation integrity, TypeScript typecheck, Core tests, source-first public-page smoke, and production build all passed.
+- ImmoGR archive self-test run 49520212161 and compact-card regeneration run 49520212265 also completed success.
+- No test was disabled or weakened to obtain the passing result.
+
+### Regenerated source inventories
+The checked-in generator output is now refreshed from the current source:
+- Environment inventory: 87 entries, with count matching variables.length.
+- Route inventory: 121 entries, including server/immogr/index.ts and /api/immogr/localities.
+- SQL migration inventory: 50 entries, including migration 061.
+- docsCheckInventories.mjs validates structural consistency and required source coverage as part of docs:integrity.
+
+The older figures (90/77, 117, 26) above are historical findings from before regeneration and must not be used as current totals. The route count is the generator's 121 explicit declarations; the earlier manual regex count of 120 used a different scan rule.
+
+### Current stage status after CI repair
+- Stage 1: DONE.
+- Stage 2: DONE under the documented selective-transfer scope; this is not a full Git-history mirror.
+- Stage 3: IN PROGRESS — current generated inventories are refreshed, but each environment variable, route, provider callsite, database access/transaction and workflow still needs its full operational/security classification.
+- Stage 4: IN PROGRESS — data repository boundary and public-client threat constraints are documented; mutable object lifecycle and end-to-end authorization remain unproven.
+- Stage 5: IN PROGRESS — GitHub JSON metadata adapter passes CI, but is not yet integrated into the product services and is not approved for user content requiring hard deletion.
+- Stages 6–12: PENDING. No production database export/import, durable worker queue, Pages deployment acceptance, production authentication, complete module parity, provider integration acceptance, or source comparison has been completed.
+
+### Next execution gates
+1. Complete Stage 3 route/environment/provider/SQL/workflow classification before selecting the full replacement service surface.
+2. Run a private Mosaic-data Release-asset lifecycle probe (create, upload, checksum, download, replace, delete, restore) before selecting mutable payload storage.
+3. Evaluate PGlite against the actual 50 SQL migrations, extensions, functions, triggers, constraints and transaction behavior; do not infer compatibility from its PostgreSQL wire/API similarity.
+4. Implement the selected backend and task protocol only after those tests; retain the old PostgreSQL path for migration and rollback tests until data parity is proven.
+5. Stages 8–12 remain gated by real Pages, auth, module, integration and source-parity evidence. Production cutover remains a separate owner decision.

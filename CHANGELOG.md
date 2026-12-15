@@ -1,3 +1,13 @@
+## 2026-12-15 — P133.68 — Record CI repair and current inventories
+
+### Change record
+- Recorded the exact failing governance assertion and the passing Core CI, ImmoGR archive self-test and compact-card regeneration runs.
+- Recorded regenerated environment, route and migration inventory counts and the remaining stage gates.
+
+### Technical record
+- CHANGE: package patch advanced to 133.68; package-lock root metadata synchronized.
+- VERIFY: documentation-only update; prior code verification remains Core CI run 49520212178.
+
 ## 2026-12-15 — P133.67 — Restore manual-only inventory refresh
 
 ### Change record
