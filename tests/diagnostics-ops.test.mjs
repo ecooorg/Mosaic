@@ -132,7 +132,7 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
       if (match) events.push(match[1]);
     }
     if (name === 'core-ci.yml') {
-      assert.deepEqual(events, ['push', 'workflow_dispatch']);
+      assert.deepEqual(events, ['push', 'workflow_dispatch', 'workflow_run']);
       assert.ok(source.includes('branches: [main]'));
       assert.match(source, /npm run test:core/);
       assert.match(source, /npm run build/);
