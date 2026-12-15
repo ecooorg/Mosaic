@@ -3,7 +3,7 @@ import { createGitHubAppAuth, createGitHubAuthBrokerExchange } from './platform/
 import { createGitHubTaskRuntimeClient } from './platform/githubTaskRuntime';
 import { appPath } from './platform/appPaths';
 
-type Agent = 'Chat' | 'Expert' | 'Architect';
+type Agent = 'Simple' | 'Expert' | 'Project';
 type TaskState = {
   status?: string;
   errorCode?: string;
@@ -12,9 +12,9 @@ type TaskState = {
 };
 
 const taskType = {
-  Chat: 'chat.respond',
+  Simple: 'chat.respond',
   Expert: 'expert.respond',
-  Architect: 'architect.execute',
+  Project: 'architect.execute',
 } as const;
 
 export default function GitHubRuntimePage() {
@@ -30,7 +30,7 @@ export default function GitHubRuntimePage() {
     });
   }, [clientId, brokerUrl, redirectUri]);
   const [session, setSession] = useState<{ userId: string; login: string } | null>(null);
-  const [agent, setAgent] = useState<Agent>('Chat');
+  const [agent, setAgent] = useState<Agent>('Simple');
   const [prompt, setPrompt] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [taskId, setTaskId] = useState('');
@@ -166,7 +166,7 @@ export default function GitHubRuntimePage() {
             <label>
               Workspace
               <select value={agent} onChange={(event) => setAgent(event.target.value as Agent)} disabled={busy} style={{ display: 'block', width: '100%', marginTop: 6 }}>
-                <option>Chat</option><option>Expert</option><option>Architect</option>
+                <option>Simple</option><option>Expert</option><option>Project</option>
               </select>
             </label>
             <label>
