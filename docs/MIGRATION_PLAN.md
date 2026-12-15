@@ -669,3 +669,28 @@ This remains a candidate until a worker can prove crash recovery, lease fencing,
 - Stage 6: PENDING — no production PostgreSQL snapshot has been exported/imported and verified.
 - Stages 7–12: PENDING — worker queue, Pages deployment, auth implementation, module parity, optional provider tests and source comparison remain.
 
+
+
+## 2026-12-15 continuation — PGlite Pool-shaped adapter and route security boundaries
+
+### PGlite compatibility adapter
+Commit `a5b7299` added `src/platform/pglitePool.ts`, a deliberately single-process, single-connection adapter exposing the subset of the node-postgres Pool shape used by service code: `query`, `connect`, `release` and `end`. An async mutex serializes all pool queries and holds the exclusive connection for the complete `BEGIN`/`COMMIT`/`ROLLBACK` client transaction. The adapter is not a multi-process lock and is not intended for a persistent web-server workload.
+
+Commit `2747e8ba` wired three adapter tests into the pinned PGlite CI gate. Core CI run `49522450545` completed **success**: TypeScript, full Core tests, all 50 migrations, 58-table schema, second-pass migration ledger, PGlite snapshot restore with matching ImmoGR fingerprint, all three pool-adapter tests, source-first smoke and production build passed. The PGlite package remains an ephemeral CI install; it has not been added to the app's production dependency graph.
+
+### Route authentication boundaries observed
+The current generated inventory contains 121 declarations across seven source modules (120 explicit API route declarations plus the static `GET *` catch-all). Static source inspection confirms these shared boundaries:
+- `server.ts` applies global authentication to `/api/*`, with explicit public exceptions for `/api/health`, `/api/session`, `/api/login` and `/api/logout`; a separate constant-time ImmoGR pilot token bypass is limited to the pilot POST path.
+- `server/projectRoutes.ts` adds a second Project Mode boundary: feature must be enabled, app auth must be enabled and authenticated, mutating requests must be same-origin, `DATABASE_URL` must exist, and a database-backed per-IP rate limit must pass.
+- `server/immogr/index.ts` has an owner-auth helper for private notebook routes. The active locality search uses `searchLocalityArchive` and reports `externalSearchProvidersInvoked: false`; the legacy external discovery and LLM URL-analysis routes return 410.
+- `server/authRoutes.ts` owns session/login/logout; `server/healthRoutes.ts` owns public liveness/readiness and sanitized runtime health; compatibility routes retain 410 legacy responses; ops and diagnostics routes remain behind the global API boundary.
+
+This is a module-level security classification, not yet the complete 121-row route matrix. Per-route read/write data classes, provider dependencies, rate limits, worker duration and replacement plane remain to be recorded before Stage 3 is accepted.
+
+### Updated stage status
+- Stage 3: IN PROGRESS — generated inventories current; module-level auth boundaries mapped; per-route/env/provider/SQL/workflow classification remains.
+- Stage 4: IN PROGRESS — Release asset lifecycle, PGlite migration/snapshot and pool-adapter probes pass; browser CORS/user auth, production-size performance and crash/lease recovery remain.
+- Stage 5: IN PROGRESS — Git metadata adapter and PGlite Pool-shaped adapter tested in CI; neither is wired into the product services or user-data workflows.
+- Stage 6: PENDING — no source PostgreSQL snapshot or real data parity/restore acceptance.
+- Stages 7–12: PENDING.
+
