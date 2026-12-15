@@ -14,6 +14,7 @@ import { UserGuideModal } from './UserGuide.tsx';
 import { ProjectNoviceWizard } from './ProjectNoviceWizard.tsx';
 import { ProjectChat } from './ProjectChat.tsx';
 import { downloadViaFetch } from './downloadFile.ts';
+import { appPath } from './platform/appPaths.ts';
 import { waitForProjectBuild, type BuildJobResult } from './projectBuildJob.ts';
 
 type Project = { id: string; name: string; status: string; state: Record<string, unknown>; state_version: number; updated_at?: string };
@@ -537,7 +538,7 @@ export default function ProjectMode() {
             const ok = window.confirm('Leave Project and open ' + mode + '?\n\nYour projects stay on the server.');
             if (!ok) return;
             try { sessionStorage.setItem('biforge-start-mode', mode); } catch {}
-            window.location.href = '/';
+            window.location.href = appPath('/');
           }}
           onOverview={() => {
             const ok = window.confirm('Return to mode selection?\n\nYour projects stay on the server.');
@@ -707,7 +708,7 @@ export default function ProjectMode() {
         <span style={{ flex: 1 }}>{error || notice}</span>
         <button type="button" aria-label="Close message" onClick={() => { setError(''); setNotice(''); }} style={{ background: 'none', border: 0, color: 'inherit', fontSize: 20, cursor: 'pointer', lineHeight: 1 }}>×</button>
       </div></div>}
-    {enabled === null || authenticated === null ? <StateNotice kind="loading">Checking session…</StateNotice> : !enabled ? <StateNotice kind="unavailable">Project Mode is disabled in the server configuration. <a href="/" style={styles.link}>Back to Simple Mode</a>.</StateNotice> : !authenticated ? <form onSubmit={login} style={{ maxWidth: 420, display: 'grid', gap: 12 }}><h2>Sign in</h2><label htmlFor="project-password">App password</label><input id="project-password" style={styles.input} type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /><button style={styles.button} disabled={busy}>Sign in</button></form> : <>
+    {enabled === null || authenticated === null ? <StateNotice kind="loading">Checking session…</StateNotice> : !enabled ? <StateNotice kind="unavailable">Project Mode is disabled in the server configuration. <a href={appPath("/")} style={styles.link}>Back to Simple Mode</a>.</StateNotice> : !authenticated ? <form onSubmit={login} style={{ maxWidth: 420, display: 'grid', gap: 12 }}><h2>Sign in</h2><label htmlFor="project-password">App password</label><input id="project-password" style={styles.input} type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /><button style={styles.button} disabled={busy}>Sign in</button></form> : <>
             {viewMode === 'advanced' && !selected && !showGuidedStart && (
       <div style={{ margin: '12px 0 24px' }} data-testid="project-create-form">
         <p style={{ fontSize: 13, color: '#8fa6c2', margin: '0 0 8px' }}>
