@@ -10,10 +10,11 @@ const env = {
   GITHUB_APP_CLIENT_SECRET: 'app-client-secret',
 };
 function request(body, options = {}) {
+  const method = options.method || 'POST';
   return new Request('https://broker.example/auth', {
-    method: options.method || 'POST',
+    method,
     headers: { Origin: options.origin || origin, 'Content-Type': options.contentType || 'application/json', ...(options.headers || {}) },
-    body: body === undefined ? undefined : JSON.stringify(body),
+    ...(body === undefined || method === 'GET' || method === 'HEAD' ? {} : { body: JSON.stringify(body) }),
   });
 }
 function jsonResponse(body, status = 200) {

@@ -1,5 +1,5 @@
 name = "mosaic-github-auth-broker"
-main = "src/index.ts"
+main = "githubAuthBrokerWorker.ts"
 compatibility_date = "2026-12-15"
 
 [vars]
