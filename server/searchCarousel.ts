@@ -7,7 +7,7 @@
  *  - serper / gemini (Gemini `googleSearch`, step one of the two-step flow; step two is the pipeline's generation call) / serp2.
  *  - serp2: slot for the second SERP provider. Provider name and variable are still to be supplied by the owner, so no
  *    adapter is registered yet and the slot reports `not_configured` (no invented API).
- * A provider that fails repeatedly is skipped by a circuit breaker. Search budgets are separate from the generation
+ * Google Search grounding is excluded from the default chain. A provider that fails repeatedly is skipped by a circuit breaker. Search budgets are separate from the generation
  * budget (`DAILY_CALL_CAP`). Pure module: no network, no imports from server.ts.
  */
 import { searchWithUsability, combineWeatherWithSearch, skippedWebSearch, type SearchPlan, type WebSearchResult } from './webSearch.ts';
