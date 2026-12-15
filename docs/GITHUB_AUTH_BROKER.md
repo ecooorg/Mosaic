@@ -32,7 +32,7 @@ The workflow deploys with Wrangler 4.68.0 and sets both `GITHUB_APP_CLIENT_ID` a
 
 The Cloudflare token should use the **Edit Cloudflare Workers** template and be scoped to the one account hosting the Worker. Do not grant zone or account-wide access beyond what deployment needs.
 
-The workflow can be started manually after all four secrets exist. It also runs on pushes that change the broker source/config/workflow. Missing secrets cause a preflight failure before deployment.
+The workflow can be started manually after all four secrets exist. Push-triggered runs deploy only when repository variable `MOSAIC_CLOUDFLARE_DEPLOY_ENABLED=true`; otherwise the deploy job is skipped. Missing secrets cause a preflight failure before deployment.
 
 ## Current status and remaining gates
 
