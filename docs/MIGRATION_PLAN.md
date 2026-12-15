@@ -290,3 +290,31 @@ This is not a simple key/value persistence replacement. Current semantics depend
 - [ ] Review migration 061's data payload and determine the safe import procedure.
 
 Stage 3 remains **IN PROGRESS** until the unchecked items are complete.
+
+
+## 2026-12-15 — test-fixture preservation and Stage 4 authorization gate
+
+The ImmoGR self-test exposed one more legitimate recovery dependency: `tests/immogr-canonical-registry.test.mjs` verifies that all 401 records in the historical recovery backup can be parsed and that 390 residential properties and 11 exclusions are recovered. The original source file was intentionally not copied into runtime `data/immogr/recovery/` because it is a historical backup, but the regression test requires its bytes. It has therefore been preserved as a dedicated test fixture at `tests/fixtures/immogr/PROPERTY_CARDS_ARCHIVE_401.original.md`, and the test now reads that fixture. This keeps the historical recovery asset out of the runtime data tree while preserving the recovery regression.
+
+CI evidence:
+- Core CI on `b7d23929aaf7d921cd61ed5a7371b389a5986e90`: **PASS** — repository/language policy, docs/scripts integrity, TypeScript, core tests, public-page smoke, and production build all passed.
+- ImmoGR archive regression on `e00f9933a906c0d21af42379ba94bc6563fe1e55`: **PASS**.
+- ImmoGR scheduled archive collection on `e00f9933a906c0d21af42379ba94bc6563fe1e55`: **PASS**, with operational state committed to Mosaic.
+- ImmoGR self-test on `b7d23929aaf7d921cd61ed5a7371b389a5986e90`: failed only because the historical 401-card recovery fixture was absent. The fixture and test path are now corrected; a fresh self-test is running on the latest commit. No self-test pass is claimed until that run completes.
+
+### Stage 4 — final authorization choice requires owner confirmation
+
+The recommended GitHub-only solution is a public SPA using GitHub App web authorization with PKCE S256 and a user token restricted to the single private repository `Mosaic-data`. The App would be installed only on `Mosaic-data`; production user-task workflows would also live there and check out the public Mosaic source read-only. This keeps the browser from receiving write access to the public source repository.
+
+The unavoidable tradeoff is that GitHub requires a GitHub App client secret in the web authorization-code exchange. In a static public SPA, it cannot be kept confidential; it becomes visible in the built JavaScript bundle. PKCE and the one-repository token restriction reduce the risk, but do not make the client secret confidential. No server-side broker is available under the chosen GitHub-only infrastructure rule. Device flow is not selected for a browser UI.
+
+**Owner decision required before implementation:** explicitly accept this public-client tradeoff, or authorize a trusted token broker (which would add another persistent service and depart from the GitHub-only rule). Until that decision is made, do not expose private data to the public Pages client and do not request or store App credentials.
+
+If accepted, create `Mosaic Data Gateway` with:
+- installation restricted to `ecooorg/Mosaic-data` only;
+- `Contents: Read and write`, `Actions: Read and write`, `Metadata: Read-only`;
+- no device flow, no webhooks, no organization permissions;
+- homepage and callback: `https://ecooorg.github.io/Mosaic/`;
+- expiring user authorization tokens enabled; do not request offline/refresh access.
+
+Then provide the public Client ID and add the Client Secret to Mosaic's Actions Secrets as `VITE_GITHUB_APP_CLIENT_SECRET`. It will be embedded in the public bundle and must be treated as public client material; never paste it into chat or commit it. The browser token itself stays in memory only and is scoped to the private repository.
