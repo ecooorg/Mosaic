@@ -247,7 +247,7 @@ test('residential cards are not excluded because descriptions mention parking, g
 });
 
 test('recovers all residential cards from the committed 401-card backup', async () => {
- const markdown = await readFile(new URL('../data/immogr/recovery/PROPERTY_CARDS_ARCHIVE_401.original.md', import.meta.url), 'utf8');
+ const markdown = await readFile(new URL('./fixtures/immogr/PROPERTY_CARDS_ARCHIVE_401.original.md', import.meta.url), 'utf8');
  const localityNames = new Map(IMMOGR_LOCALITIES.map(item => [item.id, item.name]));
  const result = propertyCardsArchiveMarkdownToResidentialProperties(markdown, localityNames);
  assert.equal(result.totalCards, 401);
