@@ -3,7 +3,7 @@ import { ARCHIVE_LOCALITY_IDS } from './archive-locality-config.ts';
 import { runArchivePropertyProcessingCycle } from './archive-collector.ts';
 
 const API = 'https://api.github.com';
-const REPOSITORY = process.env.IMMOGR_GITHUB_REPOSITORY || 'ecooorg/bf';
+const REPOSITORY = process.env.IMMOGR_GITHUB_REPOSITORY || 'ecooorg/Mosaic';
 const TOKEN = process.env.IMMOGR_GITHUB_TOKEN || '';
 const PROGRESS_PATH = 'data/immogr/archive/batch-processing-progress.json';
 const sleep = (ms: number) => new Promise(resolve => setTimeout(resolve, ms));

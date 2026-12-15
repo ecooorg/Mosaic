@@ -10,7 +10,7 @@ import { ARCHIVE_LOCALITIES, ARCHIVE_LOCALITY_IDS, archivePeriodForLocality, has
 export { hasLocalitySignal } from './archive-locality-config.ts';
 
 const API = 'https://api.github.com/repos';
-const REPOSITORY = process.env.IMMOGR_GITHUB_REPOSITORY || 'ecooorg/bf';
+const REPOSITORY = process.env.IMMOGR_GITHUB_REPOSITORY || 'ecooorg/Mosaic';
 const TOKEN = process.env.IMMOGR_GITHUB_TOKEN || '';
 const INVENTORY_PATH = 'data/immogr/archive/source-inventory-4localities.json';
 const BUDGET_PATH = 'data/immogr/archive/storage-budget.json';

@@ -74,7 +74,7 @@ const REMOTE_ARCHIVE_CACHE_TTL_MS = 5_000;
 export function invalidateLocalityArchiveCache(localityId:string):void {
  const id=String(localityId||'').trim().toLowerCase();
  if(!/^[a-z0-9-]+$/.test(id))return;
- const repository=process.env.IMMOGR_GITHUB_REPOSITORY||'ecooorg/bf';
+ const repository=process.env.IMMOGR_GITHUB_REPOSITORY||'ecooorg/Mosaic';
  const branch=process.env.IMMOGR_GITHUB_BRANCH||'main';
  const prefix=repository+'@'+branch+':data/immogr/archive/'+id+'/';
  for(const key of REMOTE_ARCHIVE_CACHE.keys())if(key.startsWith(prefix))REMOTE_ARCHIVE_CACHE.delete(key);
@@ -84,7 +84,7 @@ export function invalidateLocalityArchiveCache(localityId:string):void {
 export async function readArchiveRepositoryText(repositoryPath:string):Promise<string|null> {
  const normalized=String(repositoryPath||'').replace(/\\/g,'/').replace(/^\/+/,'');
  if((!normalized.startsWith('data/immogr/archive/')&&!normalized.startsWith('data/immogr/registry/'))||normalized.split('/').includes('..'))return null;
- const repository=process.env.IMMOGR_GITHUB_REPOSITORY||'ecooorg/bf';
+ const repository=process.env.IMMOGR_GITHUB_REPOSITORY||'ecooorg/Mosaic';
  const branch=process.env.IMMOGR_GITHUB_BRANCH||'main';
  const cacheKey=repository+'@'+branch+':'+normalized;
  const cached=REMOTE_ARCHIVE_CACHE.get(cacheKey);

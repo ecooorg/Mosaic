@@ -64,7 +64,7 @@ async function loadOne(localityId: string, filename: string): Promise<ManualUplo
     localityId,
     sourceId: `manual-upload-${sha256.slice(0, 16)}`,
     title: stem.replace(/[-_]+/g, ' ').replace(/\s+/g, ' ').trim(),
-    url: `https://github.com/ecooorg/bf/blob/main/data/immogr/archive/manual_uploads/${encodeURIComponent(filename)}`,
+    url: `https://github.com/ecooorg/Mosaic/blob/main/data/immogr/archive/manual_uploads/${encodeURIComponent(filename)}`,
     publisher: 'Owner-supplied manual archive upload',
     sourceFamily: 'owner_supplied_public_exports',
     retrievedAt: new Date(info.mtimeMs).toISOString(),
