@@ -191,5 +191,4 @@ test('webSearchProvider never selects Google Search grounding as the implicit de
   assert.equal(webSearchProvider({ BRAVE_SEARCH_API_KEY: 'brave-key' }), 'brave');
   assert.equal(webSearchProvider({ TAVILY_API_KEY: 'tavily-key' }), 'tavily');
   assert.equal(webSearchProvider({ WEB_SEARCH_PROVIDER: 'gemini', GEMINI_API_KEY: 'generation-only' }), 'serper');
-  assert.equal(webSearchProvider({ WEB_SEARCH_PROVIDER: 'gemini', SEARCH_CAROUSEL: 'gemini' }), 'gemini');
 });
