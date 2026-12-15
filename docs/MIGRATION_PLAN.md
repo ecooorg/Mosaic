@@ -946,3 +946,19 @@ No source repository files, Render/Neon resources, production database contents,
 - Stage 10: IN PROGRESS — Core CI is green; four-module migrated-backend parity is not demonstrated.
 - Stage 11: IN PROGRESS — guarded live provider acceptance workflow added; no provider secrets or live test evidence yet.
 - Stage 12: PENDING — structural source comparison exists; semantic data/behavior parity depends on Stages 3–11.
+
+
+## 2026-12-15 continuation — durable task lease state machine
+
+Added a private data-layer state transition engine:
+- `ecooorg/Mosaic-data/scripts/task-state.mjs`
+- `ecooorg/Mosaic-data/scripts/task-state.test.mjs`
+- Extended `.github/workflows/task-envelope-contract.yml` to run both envelope and task-state suites.
+
+It implements queued/running/terminal states, 90-second default leases, monotonically increasing fencing tokens, heartbeat renewal, expired-lease reclaim, stale-worker rejection, result-asset metadata and sanitized failure codes. Task state records are explicitly metadata-only and reject user content or unknown fields.
+
+Verification: private contract workflow `49537960895` completed **success**; all 16 tests passed (7 envelope + 9 lease-state tests).
+
+This is a tested state machine, not yet an end-to-end durable worker. The GitHub Contents/Git Data CAS persistence adapter, release-asset download/publication, heartbeat loop, execution handlers, cancellation/retries and recovery workflow remain open. No `mosaic-task-worker.yml` was added until these integration pieces are connected; the browser task dispatch path remains disabled.
+
+Stage 7 remains **IN PROGRESS**. Its contract and lease-transition foundation is now tested, but no task has been executed by GitHub Actions.
