@@ -9,6 +9,8 @@ Mosaic is the umbrella platform for four connected workspaces:
 
 The three core assistant agents remain Chat, Expert, and Architect. ImmoGR is a product module, not a fourth agent. ImmoGR is the direct-to-owner rental prospecting research system; see [its mission and method](docs/IMMOGR_MISSION_AND_METHOD.md).
 
+> **GitHub-only runtime preview:** the Pages build serves the initial Simple/Expert/Project runtime shell at `/Mosaic/`. See [GitHub Pages setup](docs/GITHUB_PAGES.md) and [migration status](docs/MIGRATION_PLAN.md). Full product parity and live authentication deployment are still in progress.
+
 ## Repository governance
 
 Follow [AGENTS.md](AGENTS.md) for repository rules, security boundaries, and contribution requirements.
