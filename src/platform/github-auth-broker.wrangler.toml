@@ -10,11 +10,19 @@ CALLBACK_URL = "https://ecooorg.github.io/Mosaic/auth/callback"
 # as Worker secrets after deploying this script. Never commit either credential.
 # Deployment requires CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets.
 
-# Approximate per-location edge protection for authorization-code exchange.
-# The Worker fails closed if this binding is absent or unavailable.
+# Per-code replay protection and per-authenticated-user request protection.
+# Cloudflare limits are approximate and local to each Cloudflare location.
 [[ratelimits]]
-name = "AUTH_RATE_LIMITER"
+name = "AUTH_CODE_RATE_LIMITER"
 namespace_id = "8732194501"
+
+[ratelimits.simple]
+limit = 3
+period = 60
+
+[[ratelimits]]
+name = "AUTH_USER_RATE_LIMITER"
+namespace_id = "8732194502"
 
 [ratelimits.simple]
 limit = 10
