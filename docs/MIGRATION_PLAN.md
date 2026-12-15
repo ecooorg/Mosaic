@@ -707,3 +707,50 @@ The private Mosaic-data lifecycle probe was extended and completed successfully 
 This confirms the tested REST endpoints advertise the CORS preflight contract required by the default GitHub Pages origin. It is not a browser automation test, does not validate a custom domain, and does not validate the GitHub App user-token lifecycle or repository_id authorization restriction. The App/Pages end-to-end login and actual browser fetch/write flow remain Stage 8 acceptance gates. Release asset uploads are designed to run in Actions and do not require browser CORS on uploads.github.com.
 
 Stage 4 now has positive evidence for private Release asset upload/download/checksum/replace/restore/delete, Git pointer non-fast-forward conflict handling, PGlite migration/snapshot restore, PGlite Pool adapter serialization, and GitHub Pages-origin CORS preflights. Production acceptance remains blocked on real browser/App authorization, representative data size, quota/rate-limit and crash/lease recovery tests.
+
+
+## 2026-12-15 continuation — backend/auth primitives, CORS evidence and remaining gates
+
+### Latest passing verification
+Core CI run `49528067333` for commit `8e36e4fd` completed **success**. The run passed documentation/topology integrity, TypeScript typecheck, Core tests, the PGlite migration/snapshot/service-layer gate, source-first smoke and production build. The Core test command now includes the GitHub data-store, GitHub App PKCE, GitHub Actions dispatch-client and Cloudflare broker contract suites.
+
+Private Mosaic-data lifecycle probe run `49525826822` completed **success** and left no draft Release or asset behind. It verified the private Release asset upload/download/checksum/replace/restore/delete cycle, Git pointer stale-writer rejection, and browser-style CORS preflights for contents GET, Git blob POST, Git ref PATCH, Release asset GET, Actions workflow dispatch POST, workflow run list GET and run cancellation POST from `https://ecooorg.github.io`.
+
+The same probe established a negative but decisive auth result: `github.com/login/oauth/access_token` does not return an `Access-Control-Allow-Origin` header for the Pages origin. Direct browser token exchange is therefore not viable.
+
+### Implemented, tested primitives (not yet product-integrated)
+- `src/platform/githubData.ts`: Git-backed JSON metadata store with compare-and-swap and strict safe-record validation.
+- `src/platform/pglitePool.ts` and `server/database.ts`: serialized single-process PGlite pool adapter and worker-only database pool injection. The probe runs the existing readiness check plus actual Project Mode create/read/state-update repository operations through this adapter.
+- `tests/pglite-migration-compatibility.run.mjs`: all 50 migrations, 58 public tables, ledger skip on second pass, PGlite dump/restore and ImmoGR data fingerprint validation.
+- `src/platform/githubActions.ts`: fixed-repository task dispatch/status/cancel client. Inputs are restricted to task ID, request asset ID, SHA-256 and expected revision; raw prompt/content fields are rejected. It references `mosaic-task-worker.yml`, which does not yet exist, so dispatch is not enabled.
+- `src/platform/githubAppAuth.ts`: PKCE/state validation and memory-only user token handling; the exchange is injected from a broker rather than attempted directly from the browser.
+- `src/platform/githubAuthBrokerWorker.ts`: un-deployed Cloudflare Worker candidate. It enforces exact origin, fixed callback, PKCE forwarding, repository ID 1497525425, private repository read/write permission checks, bounded request size and no-store responses. Tests cover the broker contract. It contains no production credentials and has not been deployed.
+
+### Stage 3 — classification findings and remaining work
+- Current generated inventories: 87 server-side environment variables, 121 route declarations (120 explicit API routes plus the `GET *` static catch-all), and 50 numbered SQL migrations.
+- Module-level route security boundaries are mapped: global API auth exceptions in server.ts; Project Mode feature/auth/CSRF/DATABASE_URL/rate-limit gates; ImmoGR owner auth and archive-only foreground search; public health/readiness; auth/session routes; compatibility 410 routes; and protected ops/diagnostics.
+- Workflow inventory contains 17 active workflow files. The contents-write workflows are the archive collector, archive processing, compact-card renderer, GWR enrichment, manual ZIP import and manual inventory refresh. Core CI is provider-free; the full Postgres-backed CI workflow is manual; answer-quality verification is manual and has optional provider credentials; CodeQL has security-events write; remaining archive/source-first workflows are read-only checks or artifact-only research.
+- The generated server environment inventory does not yet cover all Vite/import.meta.env values or workflow-level secrets/vars. `.env.example` contains frontend OAuth configuration examples outside the 87 server-side count. The complete per-variable/per-route/provider/SQL/workflow classification is still required before Stage 3 can close.
+
+### Stage-by-stage status
+- Stage 1: DONE.
+- Stage 2: DONE under selective-transfer scope only; no full Git-history mirror was created.
+- Stage 3: IN PROGRESS — inventories and module/workflow boundaries mapped; full row-level classification and frontend/workflow variable coverage remain.
+- Stage 4: IN PROGRESS — synthetic Release asset lifecycle, pointer CAS, PGlite migration/snapshot/service adapter and GitHub API CORS preflights pass. Representative production-size data, rate-limit/quota, real browser execution and crash/lease recovery remain.
+- Stage 5: IN PROGRESS — persistence, embedded SQL and task-dispatch primitives pass contract tests; no product services/UI are yet wired to the GitHub data store or task client.
+- Stage 6: PENDING — no real source PostgreSQL export/import, production data parity or rollback snapshot has been performed. No DATABASE_URL secret was read or used for a production transfer.
+- Stage 7: PENDING — durable task ledger, worker workflow, leases/fencing, retry/recovery and idempotent task execution are not implemented. The task client is only a tested primitive.
+- Stage 8: IN PROGRESS — PKCE/browser client and broker candidate are implemented and tested; broker hosting, rate limits, secrets and GitHub App callback are not configured or deployed. This requires explicit owner approval for Cloudflare Worker hosting.
+- Stage 9: PENDING — GitHub Pages deployment and callback registration are not performed.
+- Stage 10: IN PROGRESS — existing feature suites remain green, but complete user-visible feature parity on the new backend is not demonstrated.
+- Stage 11: PENDING — no live optional provider credential tests were run; provider-free regression only.
+- Stage 12: PENDING — no full source/target data and behavior parity report or cutover acceptance exists.
+
+### Explicit blockers — do not bypass
+1. Owner approval to deploy the Cloudflare auth broker and configure its origin, callback, rate limit, client ID and secret.
+2. Access to an approved, exportable PostgreSQL snapshot or explicit authorization for a non-destructive production export; until then Stage 6 remains pending.
+3. A complete request-asset ingestion protocol and durable worker workflow before enabling task dispatch.
+4. A real Pages preview and browser automation run against the deployed broker and private repository permissions before sign-in is accepted.
+5. Representative dataset performance, backup/restore, lease fencing, crash recovery and end-to-end feature parity before any production cutover.
+
+No production cutover, hosting deployment, source deletion/rename, or production database mutation has been performed.

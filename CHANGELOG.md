@@ -1,3 +1,14 @@
+## 2026-12-15 — P133.84 — Record auth broker and backend primitive gates
+
+### Change record
+- Recorded the passing private Release asset/CORS lifecycle probe, PGlite service-layer integration, GitHub Actions dispatch client and PKCE/broker contracts.
+- Documented the OAuth token endpoint CORS blocker and the un-deployed Cloudflare broker candidate.
+- Updated stage status and owner approval gates; explicitly preserved the no-production-cutover boundary.
+
+### Technical record
+- CHANGE: package patch advanced to 133.84; package-lock root metadata synchronized.
+- VERIFY: Core CI run 49528067333 passed all current checks.
+
 ## 2026-12-15 — P133.83 — Bind auth broker exchange to exact callback URL
 
 ### Change record
