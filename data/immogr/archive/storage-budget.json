@@ -1,0 +1,28 @@
+{
+  "budgetVersion": 1,
+  "maximumTotalBytes": 500000000,
+  "scope": "all 45 locality archives, source inventories, extracted text and selected permitted originals",
+  "allocationsMB": {
+    "metadata": 100,
+    "cleanText": 600,
+    "ocrText": 400,
+    "structuredEvidence": 100,
+    "selectedOriginals": 700,
+    "reserve": 100
+  },
+  "enforcementStatus": "CI_gate_and_collector_enforced",
+  "measurement": {
+    "measured": true,
+    "bytes": 213220274,
+    "measuredAt": "2026-12-14T23:31:22.465Z"
+  },
+  "rules": [
+    "Deduplicate using computed SHA-256 hashes.",
+    "Do not retain large originals without relevance/rights review.",
+    "Avoid rewriting large committed files; shard immutable records.",
+    "Store source/archive URL and checksum only when actually calculated.",
+    "Cap downloads and extracted text; gzip JSONL when large.",
+    "GitHub Actions audit checks archive working-tree bytes against cap and validates locality manifests/JSONL on archive changes and weekly."
+  ],
+  "enforcement": "automated aggregate byte cap enforced before each archive commit; Git history excluded from working-tree measurement"
+}
