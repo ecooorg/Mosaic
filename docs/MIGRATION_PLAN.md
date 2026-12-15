@@ -881,3 +881,10 @@ A fresh recursive Git tree comparison was run against the current default branch
 - Target-only paths: 191, including migration-specific adapters, tests, documentation, and selected runtime data.
 
 This reproduces the prior structural baseline. It is not Stage 12 acceptance: the 155 source-only non-text data paths still need semantic runtime/workflow reference classification, and the comparison does not prove data contents, feature behavior, authentication, provider execution, transaction parity, or crash recovery. Stages 3–11 are not accepted, so Stage 12 remains **PENDING**. The source repository remains unchanged.
+
+
+## 2026-12-15 continuation — final contract hardening and migration CI
+
+- Private Mosaic-data contract workflow run `49532533705` completed **success** for commit `3ac5944bad7b3d88308c0bcc50a5fe6caf46f0e6`. The final seven-test suite additionally covers generic token/secret fields and URL-bearing field names; credential, path and arbitrary-URL rejection remains enforced.
+- Mosaic Core CI run `49532446939` completed **success** for commit `92c8bfff0a7a06ebac472fe3c9d9b754e23b163e`. Documentation/scripts integrity, TypeScript, Core tests, PGlite migration/pool compatibility, source-first smoke and production build all passed.
+- The successful CI runs validate the current code and migration documentation gates only. They do not change the outstanding production data, worker, Pages/auth, live provider, module-parity or cutover gates.
