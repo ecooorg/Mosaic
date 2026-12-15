@@ -288,6 +288,8 @@ Navigator approved accelerated path after smoke A/B: one flag-gated intervention
 
 **Decision direction:** Keep the user-facing Mosaic site static and public, and make the browser's only private-data capability a GitHub App user access token restricted to the single private repository `ecooorg/Mosaic-data`.
 
+**Private repository identifier:** `ecooorg/Mosaic-data` has GitHub repository ID `1497525425`; the user access-token exchange will include this `repository_id` restriction.
+
 **Why the App is installed only on Mosaic-data:**
 - The browser needs to read/write private state and dispatch user-task workflows.
 - It does not need write access to the public application repository.
