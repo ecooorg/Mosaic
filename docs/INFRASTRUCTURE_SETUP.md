@@ -78,7 +78,7 @@ This workflow is read-only against the source database. It does not import, over
 
 ## 4. Provider credentials for the future private worker
 
-The public Mosaic repository must not contain provider keys. Add provider credentials as **Actions secrets in private `ecooorg/Mosaic-data`** only when the task worker and provider routing are ready:
+The public Mosaic repository must not contain provider keys. Add provider credentials as **Actions secrets in private `ecooorg/Mosaic-data`**. The guarded workflow `.github/workflows/provider-live-acceptance.yml` checks secret presence without printing values, then can run explicit billable Gemini/Groq and Serper/Gemini/Jina smoke calls:
 
 | Secret | Source implementation |
 |---|---|
@@ -89,7 +89,9 @@ The public Mosaic repository must not contain provider keys. Add provider creden
 | `JINA_API_KEY` | Optional Jina Reader |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Optional Cloudflare Workers AI provider credentials; use a separate least-privilege token if needed |
 
-The current BiForge runtime has Gemini, Groq, Serper, Jina, and optional Cloudflare Workers AI references. A direct `OPENAI_API_KEY` runtime adapter was not found in the current source snapshot, so do not add an OpenAI key merely to mirror an unused variable; implement and test that provider adapter first.
+The current BiForge runtime has Gemini, Groq (via an OpenAI-compatible adapter), Serper, Jina Reader and optional Cloudflare Workers AI references. The live acceptance workflow currently probes Gemini, optional Groq, Serper/Gemini Search and Jina Reader. Cloudflare Workers AI is not included in that smoke yet. A direct `OPENAI_API_KEY` runtime adapter was not found in the current source snapshot, so do not add an OpenAI key merely to mirror an unused variable; implement and test that provider adapter first.
+
+After adding the desired secrets, open **Actions → Live provider acceptance (manual, billable)** in Mosaic-data, set `run_live_provider_calls` to `true`, and run it. The workflow is deliberately manual because provider calls can consume quota or incur charges. It stores only sanitized diagnostic output as a short-lived Actions artifact.
 
 ## 5. What cannot be completed by repository automation alone
 
