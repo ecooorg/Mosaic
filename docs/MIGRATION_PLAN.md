@@ -1130,3 +1130,8 @@ The owner explicitly confirms that the desired end state is **GitHub-only**, not
 5. **No secrets were read, copied, or changed.** A secret's presence in one repository does not make it available to another repository's workflow.
 
 The above are blockers, not completed implementation claims. Stage 6 remains blocked pending the actual Render source export; Stages 7 and 9 remain blocked pending the worker and account configuration; Stages 8 and 10–12 remain gated on deployment and end-to-end acceptance.
+
+
+## AI assistant autonomy — mandatory project operating rule
+
+See [AI assistant autonomy and owner-interruption policy](AI_ASSISTANT_AUTONOMY.md). This is a project-level requirement: the assistant performs the maximum feasible work independently, including repository edits, commits, tests, CI diagnosis, and iterative fixes. Owner actions are reserved for critical operations that cannot safely or technically be completed by the assistant (for example inaccessible credentials, production cutover, destructive changes, legal approval, or material spending). When blocked, the assistant must continue all independent work and ask only for the smallest unavoidable action. This rule applies throughout Stages 1–12 and does not weaken the migration guardrails.
