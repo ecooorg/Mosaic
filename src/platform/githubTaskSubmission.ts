@@ -21,7 +21,8 @@ function randomId(): string {
   return globalThis.crypto.randomUUID().replace(/-/g, '');
 }
 async function sha256(bytes: Uint8Array): Promise<string> {
-  const digest = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+  const copy = Uint8Array.from(bytes);
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', copy.buffer as ArrayBuffer);
   return 'sha256:' + Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
