@@ -25,20 +25,22 @@
 
 ## Twelve execution stages
 
-| # | Stage | Acceptance gate | Status |
+| # | Stage (translated from the owner DOCX) | Acceptance gate | Status |
 |---:|---|---|---|
-| 1 | Confirm target and protect source | Target writable; source unchanged | DONE — repositories inspected |
-| 2 | Transfer required source files and runtime data | Application source, workflows, tests, configs, and required runtime data present; selected payload SHA-verified; exclusions documented | DONE — selective migration; full Git history and non-runtime historical/raw assets are intentionally not mirrored |
-| 3 | Inventory dependencies and runtime contracts | Dependency, route, env, provider, storage, schema, workflow, and data inventories | IN PROGRESS — 121 literal route registrations found in a preliminary scan; the 117-route generated index and 90-variable environment index are stale and need regeneration; 50 SQL migrations and 17 workflows identified; full classifications remain |
-| 4 | Finalize GitHub-native architecture | ADRs for execution, state, auth, secrets, limits, recovery | IN PROGRESS — public Mosaic + private Mosaic-data boundary approved; persistence and OAuth security details documented as gates |
-| 5 | Replace mandatory PostgreSQL persistence | Durable tested adapter and migration/rollback plan | PENDING |
-| 6 | Replace persistent Express/Render execution | Event-driven orchestration, queue, leases, checkpoints, recovery | PENDING |
-| 7 | Publish static frontend with Pages | Reproducible build/deploy; routes and assets work | PENDING |
-| 8 | Secure authentication and authorization | Reviewed browser-to-GitHub flow; least privilege; CSRF/replay protections | PENDING |
-| 9 | Preserve all four workspaces | Feature parity and acceptance evidence for Chat, Expert, Architect, ImmoGR | PENDING |
-| 10 | Preserve external integrations | Provider/search/weather/Drive contracts and graceful optional failures verified | PENDING |
-| 11 | Full verification and rehearsal | Tests, CI, security, recovery, browser/mobile smoke, limits/cost checks | PENDING |
-| 12 | Cutover and make Mosaic primary | Owner-approved cutover; source recoverable until post-cutover acceptance | NOT STARTED |
+| 1 | Create the new Mosaic repository | Target repository exists and is writable; source remains unchanged | DONE — target created and source protected |
+| 2 | Copy BiForge in full | Application source, workflows, tests, configuration, and all required runtime/operational data transferred; exclusions and checksums documented | DONE — selective migration by active code-path evidence; no full Git history or unused raw/history archive mirror |
+| 3 | Inventory all Render and Neon dependencies | Full inventory of hosting, database, env vars, API routes, providers, storage, workflows, and secrets | IN PROGRESS — server/DB/startup, route, migration, workflow, and ImmoGR data audits recorded; classifications remain |
+| 4 | Design the new architecture | ADRs for GitHub-native backend, data model, task execution, Pages, auth, security, limits, and recovery | IN PROGRESS — public Mosaic/private Mosaic-data split documented; OAuth public-client tradeoff awaits owner decision |
+| 5 | Build the GitHub-native backend | Core backend APIs and persistence/execution interfaces implemented and tested without Render/Neon | PENDING |
+| 6 | Transfer the database and storage mechanisms | All required database state/data migrated to the new storage contract with integrity, concurrency, and recovery tests | PENDING |
+| 7 | Transfer background tasks | Durable task queue, bounded Actions workers, leases, checkpoints, retries, and recovery | PENDING |
+| 8 | Publish the interface through GitHub Pages | Reproducible static build/deploy; routing, assets, and browser flows work | PENDING |
+| 9 | Transfer authentication | Reviewed GitHub App authorization, least privilege, token lifecycle, CSRF/replay and privacy tests | PENDING |
+| 10 | Fully test all four modules | Feature-parity and regression acceptance for Chat, Expert, Architect, and ImmoGR | PENDING |
+| 11 | Verify all external integrations | Gemini, OpenAI-compatible providers, Groq, Serper, search, weather, Drive, and other optional integrations verified | PENDING |
+| 12 | Compare against the working BiForge | Side-by-side feature, data, behavior, and recovery comparison with the preserved source | NOT STARTED |
+
+
 
 ## Initial source audit (observed)
 
@@ -236,7 +238,7 @@ Stage 4 has the owner-approved public/private repository split and a draft Git-b
 5. Implement Stage 6 bounded, idempotent, resumable Actions tasks with leases and recovery.
 6. Implement Stage 7 Pages deployment after static-build and asset-path checks.
 7. Implement Stage 8 auth only after the App credentials and token handling are approved.
-8. Run Stages 9–11 acceptance; Stage 12 remains owner-gated.
+8. Run Stages 9–11 acceptance; Stage 12 is the side-by-side comparison with the working BiForge; any production cutover after acceptance is a separate owner-approved action.
 
 
 ## Stage 3 — deeper route and database inventory (2026-12-15)
