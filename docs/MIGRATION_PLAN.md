@@ -637,3 +637,35 @@ The older figures (90/77, 117, 26) above are historical findings from before reg
 3. Evaluate PGlite against the actual 50 SQL migrations, extensions, functions, triggers, constraints and transaction behavior; do not infer compatibility from its PostgreSQL wire/API similarity.
 4. Implement the selected backend and task protocol only after those tests; retain the old PostgreSQL path for migration and rollback tests until data parity is proven.
 5. Stages 8–12 remain gated by real Pages, auth, module, integration and source-parity evidence. Production cutover remains a separate owner decision.
+
+
+## 2026-12-15 continuation — PGlite migration and snapshot compatibility verified
+
+### PGlite compatibility probe
+Core CI run 49521586883 completed success at commit f7b8a909f1626e82f8e3e97b974cbd4a57bf8d66. The new isolated probe pinned PGlite 0.6.3 without adding it to the production dependency graph and verified:
+- all 50 numbered SQL migrations apply in the same lexical order used by scripts/migrate.mjs;
+- the resulting schema contains 58 public base tables;
+- all 50 versions are recorded in schema_migrations and a second runner pass skips every migration;
+- dumpDataDir('none') followed by PGlite.create({ loadDataDir }) restores the same ImmoGR property count and SHA-derived fingerprint, and retains the complete migration ledger.
+
+This is meaningful evidence that the current migration SQL and PGlite's own snapshot/restore path are compatible on the pinned version. It is not yet proof of full runtime parity: the existing Express/pg services have not been run against a PGlite compatibility adapter; transaction interleavings, worker restarts, real database export/import, production dataset size, API rate limits and restore time remain untested.
+
+### Architecture interpretation
+PGlite is a promising **worker-local PostgreSQL engine**, not a drop-in always-on hosted database. It can execute the existing SQL schema inside a bounded GitHub Actions worker and produce a PGlite-specific data-directory snapshot. The snapshot format is intended to be reloaded by PGlite and must not be treated as a portable native-PostgreSQL backup. A static Pages client still needs a secure GitHub data API for user state; PGlite does not itself provide a persistent browser-to-server backend. The single-connection execution model also means worker concurrency must be controlled explicitly.
+
+Candidate data flow for Stage 6/7:
+1. Worker downloads the current private Release asset snapshot and verifies SHA-256/schema/version metadata.
+2. Worker restores the snapshot into the pinned PGlite version.
+3. Worker executes one bounded, leased task with checkpoints and explicit transaction boundaries.
+4. Worker exports a new PGlite data-dir snapshot, verifies row counts/fingerprints, uploads a new immutable Release asset, then advances the Git pointer using non-force compare-and-swap.
+5. After pointer commit, worker deletes the previous asset; a recovery workflow handles orphaned uploads and cleanup failures.
+
+This remains a candidate until a worker can prove crash recovery, lease fencing, stale-writer rejection, large-snapshot restore performance and backup/export behavior against representative data.
+
+### Updated stage status
+- Stage 3: IN PROGRESS — generated inventories are current; detailed classification of all 121 routes, 87 environment variables, provider callsites, workflow permissions and SQL read/write/transaction callsites remains.
+- Stage 4: IN PROGRESS — private Release asset API lifecycle probe and full PGlite migration/snapshot probe pass; browser CORS, real user-token auth, data volume, quota/rate-limit and recovery design remain open.
+- Stage 5: IN PROGRESS — GitHub JSON metadata adapter and PGlite compatibility gate exist and pass CI; no application service has been migrated to them yet.
+- Stage 6: PENDING — no production PostgreSQL snapshot has been exported/imported and verified.
+- Stages 7–12: PENDING — worker queue, Pages deployment, auth implementation, module parity, optional provider tests and source comparison remain.
+
