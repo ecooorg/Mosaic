@@ -42,7 +42,7 @@ test('Project opens on dedicated routes; main entry has no Architectural Test La
   assert.doesNotMatch(main, /path === '\/architect-lab'|isArchitectLab|ArchitectLab/);
   assert.ok(!existsSync(path.join(root, 'src/ArchitectLab.tsx')), 'ArchitectLab.tsx must be removed');
   assert.ok(!existsSync(path.join(root, 'src/ArchitectShellHeader.tsx')), 'ArchitectShellHeader.tsx must be removed');
-  assert.match(app, /window\.location\.href = '\/project'/);
+  assert.match(app, /window\.location\.href = appPath\('\/project'\)/);
 });
 
 test('AppHeader and ProjectMode More menus share All Logs and omit legacy diagnostic dump items', () => {
