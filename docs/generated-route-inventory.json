@@ -1,15 +1,16 @@
 {
-  "generatedAt": "2026-11-21T08:47:37Z",
+  "generatedAt": "2026-12-15T09:59:58Z",
   "generator": "scripts/docsGenerateInventories.mjs",
   "sourceFiles": [
     "server.ts",
     "server/authRoutes.ts",
     "server/compatibilityRoutes.ts",
     "server/healthRoutes.ts",
+    "server/immogr/index.ts",
     "server/opsRoutes.ts",
     "server/projectRoutes.ts"
   ],
-  "count": 117,
+  "count": 121,
   "routes": [
     {
       "method": "GET",
@@ -85,6 +86,136 @@
       "method": "GET",
       "path": "/api/health",
       "file": "server/healthRoutes.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/immogr/analyze-local-page",
+      "file": "server/immogr/index.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/immogr/analyze-url",
+      "file": "server/immogr/index.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/immogr/archive/status",
+      "file": "server/immogr/index.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/immogr/discovery",
+      "file": "server/immogr/index.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/immogr/listings",
+      "file": "server/immogr/index.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/immogr/localities",
+      "file": "server/immogr/index.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/immogr/manual-reviews",
+      "file": "server/immogr/index.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/immogr/manual-reviews",
+      "file": "server/immogr/index.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/immogr/pilot",
+      "file": "server/immogr/index.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/immogr/process",
+      "file": "server/immogr/index.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/immogr/process-all",
+      "file": "server/immogr/index.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/immogr/process-all/internal",
+      "file": "server/immogr/index.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/immogr/process-all/internal/status",
+      "file": "server/immogr/index.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/immogr/process-all/status",
+      "file": "server/immogr/index.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/immogr/runs",
+      "file": "server/immogr/index.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/immogr/runs/:runId/events/stream",
+      "file": "server/immogr/index.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/immogr/runs/:runId/ui-snapshot",
+      "file": "server/immogr/index.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/immogr/runs/:runId/ui-snapshot",
+      "file": "server/immogr/index.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/immogr/saved-cards",
+      "file": "server/immogr/index.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/immogr/search",
+      "file": "server/immogr/index.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/immogr/search-all",
+      "file": "server/immogr/index.ts"
+    },
+    {
+      "method": "POST",
+      "path": "/api/immogr/source-first-benchmark",
+      "file": "server/immogr/index.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/immogr/source-first-diagnostics/latest",
+      "file": "server/immogr/index.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/immogr/source-scorecard",
+      "file": "server/immogr/index.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/immogr/sources",
+      "file": "server/immogr/index.ts"
+    },
+    {
+      "method": "GET",
+      "path": "/api/immogr/status",
+      "file": "server/immogr/index.ts"
     },
     {
       "method": "POST",

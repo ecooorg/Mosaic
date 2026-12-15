@@ -1,8 +1,8 @@
 {
-  "generatedAt": "2026-11-21T08:47:37Z",
+  "generatedAt": "2026-12-15T09:59:58Z",
   "generator": "scripts/docsGenerateInventories.mjs",
   "note": "Names discovered via static scan of process.env in application sources (excludes tests/ and scripts/). Not a claim that every name is required at runtime.",
-  "count": 90,
+  "count": 87,
   "variables": [
     {
       "name": "APP_BUILDER_ENGINE",
@@ -115,6 +115,17 @@
         "server.ts"
       ],
       "fileCount": 1
+    },
+    {
+      "name": "DATABASE_URL",
+      "files": [
+        "server.ts",
+        "server/database.ts",
+        "server/opsRoutes.ts",
+        "server/projectDiagnostics.ts",
+        "server/projectRoutes.ts"
+      ],
+      "fileCount": 5
     },
     {
       "name": "DIAGNOSTIC_APPLICATION_LINES",
@@ -281,6 +292,61 @@
       "fileCount": 1
     },
     {
+      "name": "IMMOGR_BATCH_AUTOSTART",
+      "files": [
+        "server/immogr/index.ts"
+      ],
+      "fileCount": 1
+    },
+    {
+      "name": "IMMOGR_BATCH_RUN_TOKEN",
+      "files": [
+        "server/immogr/index.ts"
+      ],
+      "fileCount": 1
+    },
+    {
+      "name": "IMMOGR_DATA_DIR",
+      "files": [
+        "server/immogr/run-diagnostics.ts"
+      ],
+      "fileCount": 1
+    },
+    {
+      "name": "IMMOGR_GITHUB_BRANCH",
+      "files": [
+        "server/immogr/locality-archive.ts"
+      ],
+      "fileCount": 1
+    },
+    {
+      "name": "IMMOGR_GITHUB_REPOSITORY",
+      "files": [
+        "server/immogr/archive-collector.ts",
+        "server/immogr/batch-processing.ts",
+        "server/immogr/locality-archive.ts",
+        "server/immogr/run-diagnostics.ts"
+      ],
+      "fileCount": 4
+    },
+    {
+      "name": "IMMOGR_GITHUB_TOKEN",
+      "files": [
+        "server/immogr/archive-collector.ts",
+        "server/immogr/batch-processing.ts",
+        "server/immogr/locality-archive.ts",
+        "server/immogr/run-diagnostics.ts"
+      ],
+      "fileCount": 4
+    },
+    {
+      "name": "IMMOGR_PILOT_TOKEN",
+      "files": [
+        "server.ts"
+      ],
+      "fileCount": 1
+    },
+    {
       "name": "JINA_API_KEY",
       "files": [
         "server.ts"
@@ -290,9 +356,10 @@
     {
       "name": "JINA_READER_BASE_URL",
       "files": [
-        "server.ts"
+        "server.ts",
+        "server/immogr/page-fetcher.ts"
       ],
-      "fileCount": 1
+      "fileCount": 2
     },
     {
       "name": "KEEP_ALIVE",
@@ -365,6 +432,16 @@
       "fileCount": 1
     },
     {
+      "name": "NODE_ENV",
+      "files": [
+        "server.ts",
+        "server/immogr/index.ts",
+        "server/projectDiagnostics.ts",
+        "server/securityHeaders.ts"
+      ],
+      "fileCount": 4
+    },
+    {
       "name": "OPS_RSS_LIMIT_MB",
       "files": [
         "server/opsMetrics.ts",
@@ -431,6 +508,14 @@
         "server.ts"
       ],
       "fileCount": 1
+    },
+    {
+      "name": "SERPER_API_KEY",
+      "files": [
+        "server.ts",
+        "server/projectDiagnostics.ts"
+      ],
+      "fileCount": 2
     },
     {
       "name": "SERVICE_URL",
