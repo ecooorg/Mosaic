@@ -81,7 +81,8 @@ test('callback rejects state mismatch before sending a token exchange request', 
 test('callback rejects a token without write access to the exact private data repository', async () => {
   const storage = new MemoryStorage();
   const auth = createGitHubAppAuth({
-    clientId: 'id', clientSecret: 'secret', redirectUri: 'https://ecooorg.github.io/Mosaic/auth/callback',
+    clientId: 'id', redirectUri: 'https://ecooorg.github.io/Mosaic/auth/callback',
+    exchangeCode: async () => ({ access_token: 'ghu_read_only', token_type: 'bearer' }),
     storage, fetchImpl: async (url) => {
       if (String(url).endsWith('/user')) return response({ id: 42, login: 'read-only' });
       return response({ id: Number(MOSAIC_DATA_REPOSITORY_ID), private: true, permissions: { pull: true, push: false } });
