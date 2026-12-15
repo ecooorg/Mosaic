@@ -1,3 +1,14 @@
+## 2026-12-15 — P133.69 — Add PGlite migration compatibility gate
+
+### Change record
+- Added an isolated CI compatibility probe using pinned PGlite 0.6.3 without adding it to the production dependency graph.
+- The probe applies all 50 numbered SQL migrations in runner order, checks the migration ledger and public table inventory, and verifies a second pass is skipped by the ledger.
+- This is an evaluation gate only; it does not replace PostgreSQL or approve a production storage cutover.
+
+### Technical record
+- CHANGE: package patch advanced to 133.69; package-lock root metadata synchronized.
+- VERIFY: Core CI will run the PGlite migration probe after the existing Core tests.
+
 ## 2026-12-15 — P133.68 — Record CI repair and current inventories
 
 ### Change record
