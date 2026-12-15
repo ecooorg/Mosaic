@@ -9,6 +9,7 @@ const env = {
   AUTH_USER_RATE_LIMITER: { limit: async () => ({ success: true }) },
 };
 function envelope(overrides = {}) {
+  const now = Date.now();
   return {
     schemaVersion: 1,
     kind: 'mosaic.task.request',
@@ -17,8 +18,8 @@ function envelope(overrides = {}) {
     revision: 0,
     idempotencyKey: 'idempotency-key-123456',
     taskType: 'chat.respond',
-    createdAt: '2030-12-15T14:00:00.000Z',
-    expiresAt: '2030-12-15T14:30:00.000Z',
+    createdAt: new Date(now).toISOString(),
+    expiresAt: new Date(now + 30 * 60 * 1000).toISOString(),
     payload: { text: 'private user prompt' },
     ...overrides,
   };
