@@ -1,7 +1,6 @@
 export const MOSAIC_DATA_REPOSITORY = 'ecooorg/Mosaic-data';
 export const MOSAIC_DATA_REPOSITORY_ID = '1497525425';
 const AUTHORIZE_URL = 'https://github.com/login/oauth/authorize';
-const TOKEN_URL = 'https://github.com/login/oauth/access_token';
 const API_ROOT = 'https://api.github.com';
 const STATE_KEY = 'mosaic.github.pkce.state';
 const VERIFIER_KEY = 'mosaic.github.pkce.verifier';
@@ -10,7 +9,7 @@ const CREATED_KEY = 'mosaic.github.pkce.createdAt';
 type StorageLike = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 type AuthOptions = {
   clientId: string;
-  clientSecret: string;
+  exchangeCode: (input: { code: string; redirectUri: string; codeVerifier: string; repositoryId: string }) => Promise<Record<string, unknown>>;
   redirectUri: string;
   fetchImpl?: typeof fetch;
   storage?: StorageLike;
@@ -43,15 +42,15 @@ export class GitHubAppAuthError extends Error {
 
 /**
  * Browser-only GitHub App web authorization.
- * The client secret is necessarily public in this approved static-client design.
- * User access tokens are held only in this closure and are never persisted.
+ * GitHub's OAuth token endpoint is not CORS-readable from the GitHub Pages origin.
+ * Token exchange must therefore be supplied by a server-side broker; the client
+ * secret stays there. User access tokens are held only in this closure.
  */
 export function createGitHubAppAuth(options: AuthOptions) {
   const clientId = String(options.clientId || '').trim();
-  const clientSecret = String(options.clientSecret || '').trim();
   const redirectUri = String(options.redirectUri || '').trim();
-  if (!clientId || !clientSecret || !redirectUri) {
-    throw new TypeError('GitHub App client ID, client secret and exact callback URL are required.');
+  if (!clientId || !redirectUri || typeof options.exchangeCode !== 'function') {
+    throw new TypeError('GitHub App client ID, exact callback URL and a server-side token-exchange broker are required.');
   }
   const redirect = new URL(redirectUri);
   if (redirect.protocol !== 'https:' && redirect.hostname !== 'localhost') {
@@ -116,21 +115,17 @@ export function createGitHubAppAuth(options: AuthOptions) {
       throw new GitHubAppAuthError('OAUTH_STATE_EXPIRED', 'GitHub sign-in expired. Start sign-in again.');
     }
 
-    const body = new URLSearchParams({
-      client_id: clientId,
-      client_secret: clientSecret,
-      code,
-      redirect_uri: redirectUri,
-      code_verifier: verifier,
-      repository_id: MOSAIC_DATA_REPOSITORY_ID,
-    });
-    const tokenResponse = await fetchImpl(TOKEN_URL, {
-      method: 'POST',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
-      body: body.toString(),
-    });
-    if (!tokenResponse.ok) throw new GitHubAppAuthError('TOKEN_EXCHANGE_FAILED', 'GitHub could not complete sign-in.');
-    const tokenData = await tokenResponse.json() as Record<string, unknown>;
+    let tokenData: Record<string, unknown>;
+    try {
+      tokenData = await options.exchangeCode({
+        code,
+        redirectUri,
+        codeVerifier: verifier,
+        repositoryId: MOSAIC_DATA_REPOSITORY_ID,
+      });
+    } catch {
+      throw new GitHubAppAuthError('TOKEN_EXCHANGE_FAILED', 'The server-side GitHub token-exchange broker could not complete sign-in.');
+    }
     if (tokenData.error || typeof tokenData.access_token !== 'string' || tokenData.token_type !== 'bearer') {
       throw new GitHubAppAuthError('TOKEN_EXCHANGE_FAILED', 'GitHub did not return a valid user access token.');
     }

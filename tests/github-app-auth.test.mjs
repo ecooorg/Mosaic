@@ -17,8 +17,8 @@ test('GitHub App login builds a state-bound S256 PKCE authorization URL', async 
   const storage = new MemoryStorage();
   const auth = createGitHubAppAuth({
     clientId: 'client-id',
-    clientSecret: 'public-client-secret',
     redirectUri: 'https://ecooorg.github.io/Mosaic/auth/callback',
+    exchangeCode: async () => ({ access_token: 'ghu_unused', token_type: 'bearer' }),
     storage,
   });
   const url = new URL(await auth.beginLogin());
@@ -36,14 +36,17 @@ test('GitHub App login builds a state-bound S256 PKCE authorization URL', async 
 test('callback exchanges code with PKCE and repository_id, then keeps token in memory only', async () => {
   const storage = new MemoryStorage();
   const calls = [];
+  let exchangeInput;
   const auth = createGitHubAppAuth({
     clientId: 'client-id',
-    clientSecret: 'public-client-secret',
     redirectUri: 'https://ecooorg.github.io/Mosaic/auth/callback',
     storage,
+    exchangeCode: async (input) => {
+      exchangeInput = input;
+      return { access_token: 'ghu_ephemeral_test_token', token_type: 'bearer', expires_in: 28800 };
+    },
     fetchImpl: async (url, init = {}) => {
       calls.push({ url: String(url), init });
-      if (String(url) === 'https://github.com/login/oauth/access_token') return response({ access_token: 'ghu_ephemeral_test_token', token_type: 'bearer', expires_in: 28800 });
       if (String(url) === 'https://api.github.com/user') return response({ id: 42, login: 'mosaic-test-user' });
       if (String(url) === 'https://api.github.com/repos/ecooorg/Mosaic-data') return response({ id: Number(MOSAIC_DATA_REPOSITORY_ID), private: true, permissions: { pull: true, push: true } });
       throw new Error('Unexpected URL ' + url);
@@ -57,19 +60,17 @@ test('callback exchanges code with PKCE and repository_id, then keeps token in m
   assert.equal(auth.getAccessToken(), 'ghu_ephemeral_test_token');
   assert.equal(storage.getItem('mosaic.github.pkce.verifier'), null);
   assert.equal([...storage.values.values()].some(value => String(value).includes('ghu_ephemeral_test_token')), false);
-  const form = new URLSearchParams(calls[0].init.body);
-  assert.equal(form.get('client_id'), 'client-id');
-  assert.equal(form.get('client_secret'), 'public-client-secret');
-  assert.equal(form.get('code_verifier'), verifier);
-  assert.equal(form.get('repository_id'), MOSAIC_DATA_REPOSITORY_ID);
-  assert.equal(calls[1].init.headers.Authorization, 'Bearer ghu_ephemeral_test_token');
+  assert.deepEqual(exchangeInput, { code: 'temporary-code', redirectUri: 'https://ecooorg.github.io/Mosaic/auth/callback', codeVerifier: verifier, repositoryId: MOSAIC_DATA_REPOSITORY_ID });
+  assert.equal(calls[0].url, 'https://api.github.com/user');
+  assert.equal(calls[0].init.headers.Authorization, 'Bearer ghu_ephemeral_test_token');
 });
 
 test('callback rejects state mismatch before sending a token exchange request', async () => {
   const storage = new MemoryStorage();
   let calls = 0;
   const auth = createGitHubAppAuth({
-    clientId: 'id', clientSecret: 'secret', redirectUri: 'https://ecooorg.github.io/Mosaic/auth/callback',
+    clientId: 'id', redirectUri: 'https://ecooorg.github.io/Mosaic/auth/callback',
+    exchangeCode: async () => ({ access_token: 'ghu_read_only', token_type: 'bearer' }),
     storage, fetchImpl: async () => { calls++; return response({}); },
   });
   await auth.beginLogin();
@@ -82,7 +83,6 @@ test('callback rejects a token without write access to the exact private data re
   const auth = createGitHubAppAuth({
     clientId: 'id', clientSecret: 'secret', redirectUri: 'https://ecooorg.github.io/Mosaic/auth/callback',
     storage, fetchImpl: async (url) => {
-      if (String(url).includes('access_token')) return response({ access_token: 'ghu_read_only', token_type: 'bearer' });
       if (String(url).endsWith('/user')) return response({ id: 42, login: 'read-only' });
       return response({ id: Number(MOSAIC_DATA_REPOSITORY_ID), private: true, permissions: { pull: true, push: false } });
     },
@@ -97,10 +97,10 @@ test('expired in-memory access tokens are discarded and never refreshed from sto
   const storage = new MemoryStorage();
   let now = 1000;
   const auth = createGitHubAppAuth({
-    clientId: 'id', clientSecret: 'secret', redirectUri: 'https://ecooorg.github.io/Mosaic/auth/callback',
+    clientId: 'id', redirectUri: 'https://ecooorg.github.io/Mosaic/auth/callback',
+    exchangeCode: async () => ({ access_token: 'ghu_short_lived', token_type: 'bearer', expires_in: 1 }),
     storage, now: () => now,
     fetchImpl: async (url) => {
-      if (String(url).includes('access_token')) return response({ access_token: 'ghu_short_lived', token_type: 'bearer', expires_in: 1 });
       if (String(url).endsWith('/user')) return response({ id: 42, login: 'tester' });
       return response({ id: Number(MOSAIC_DATA_REPOSITORY_ID), private: true, permissions: { pull: true, push: true } });
     },
