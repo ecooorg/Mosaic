@@ -29,15 +29,15 @@
 |---:|---|---|---|
 | 1 | Create the new Mosaic repository | Target repository exists and is writable; source remains unchanged | DONE — target created and source protected |
 | 2 | Copy BiForge in full | Application source, workflows, tests, configuration, and all required runtime/operational data transferred; exclusions and checksums documented | DONE — selective migration by active code-path evidence; no full Git history or unused raw/history archive mirror |
-| 3 | Inventory all Render and Neon dependencies | Full inventory of hosting, database, env vars, API routes, providers, storage, workflows, and secrets | IN PROGRESS — server/DB/startup, route, migration, workflow, and ImmoGR data audits recorded; verified source inventory now covers 58 tables, 579 columns, 261 constraints and 138 indexes; per-table classifications remain |
+| 3 | Inventory all Render and Neon dependencies | Full inventory of hosting, database, env vars, API routes, providers, storage, workflows, and secrets | IN PROGRESS — server/DB/startup, route, migration, workflow, and ImmoGR data audits recorded; verified source inventory now covers 58 tables, 579 columns, 261 constraints and 138 indexes; per-table classifications are documented; classified data export and application import remain |
 | 4 | Design the new architecture | ADRs for GitHub-native backend, data model, task execution, Pages, auth, security, limits, and recovery | IN PROGRESS — public Mosaic/private Mosaic-data split documented; OAuth public-client tradeoff awaits owner decision |
 | 5 | Build the GitHub-native backend | Core backend APIs and persistence/execution interfaces implemented and tested without Render/Neon | IN PROGRESS — persistence/PGlite/dispatch/auth primitives are tested; product services and task worker are not integrated |
-| 6 | Transfer the database and storage mechanisms | All required database state/data migrated to the new storage contract with integrity, concurrency, and recovery tests | IN PROGRESS — refreshed authoritative snapshot run 49561515114 restored successfully into PostgreSQL 16 and stored as a private 7-day artifact; checksum/size verified; GitHub-native import/reconciliation and recovery tests remain |
-| 7 | Transfer background tasks | Durable task queue, bounded Actions workers, leases, checkpoints, retries, and recovery | IN PROGRESS — private request-envelope contract and validator added; no durable worker/lease execution yet |
-| 8 | Publish the interface through GitHub Pages | Reproducible static build/deploy; routing, assets, and browser flows work | IN PROGRESS — Pages-origin API CORS and auth client contracts tested; Pages build/deploy and browser acceptance not done |
-| 9 | Transfer authentication | Reviewed GitHub App authorization, least privilege, token lifecycle, CSRF/replay and privacy tests | PENDING |
+| 6 | Transfer the database and storage mechanisms | All required database state/data migrated to the new storage contract with integrity, concurrency, and recovery tests | IN PROGRESS — refreshed authoritative snapshot run 49561515114 restored successfully into PostgreSQL 16 and stored as a private 7-day artifact; checksum/size verified; three approved datasets are exported to a private draft Release bundle; independent round-trip verification and runtime import/reconciliation/recovery tests remain |
+| 7 | Transfer background tasks | Durable task queue, bounded Actions workers, leases, checkpoints, retries, and recovery | IN PROGRESS — private request-envelope contract and validator added; initial durable worker, Git-CAS lease/heartbeat/result publication and brokered submission/status/result adapters implemented; real browser-to-worker acceptance and ImmoGR handlers remain |
+| 8 | Publish the interface through GitHub Pages | Reproducible static build/deploy; routing, assets, and browser flows work | IN PROGRESS — Pages-origin API CORS and auth client contracts tested; Pages build workflow, /Mosaic/ base path, SPA fallback and route normalization implemented; Pages deployment is explicitly gated until GitHub auth and browser runtime acceptance pass |
+| 9 | Transfer authentication | Reviewed GitHub App authorization, least privilege, token lifecycle, CSRF/replay and privacy tests | IN PROGRESS — OAuth broker and private task-upload route tested; GitHub App registration/credentials and real browser sign-in remain |
 | 10 | Fully test all four modules | Feature-parity and regression acceptance for Chat, Expert, Architect, and ImmoGR | IN PROGRESS — existing provider-free CI suites pass; GitHub-native runtime parity not demonstrated |
-| 11 | Verify all external integrations | Gemini, OpenAI-compatible providers, Groq, Serper, search, weather, Drive, and other optional integrations verified | IN PROGRESS — live Gemini generation passed 4/4; Gemini Search returned quota-exceeded HTTP 429 on all ten configured key slots; optional OpenAI/Groq/Serper/Jina remain unconfigured or unverified |
+| 11 | Verify all external integrations | Gemini, OpenAI-compatible providers, Groq, Serper, search, weather, Drive, and other optional integrations verified | IN PROGRESS — live Gemini generation passed 4/4; Gemini generation passed; Google Search grounding is not required. Worker uses Serper → Brave → Tavily; provider credentials and live search acceptance in Mosaic-data remain unverified; Jina is page extraction, not search |
 | 12 | Compare against the working BiForge | Side-by-side feature, data, behavior, and recovery comparison with the preserved source | NOT STARTED |
 
 
@@ -1246,3 +1246,33 @@ Stage 7 now has the first end-to-end worker implementation in private `Mosaic-da
 - Current worker handlers intentionally support Chat, Expert and Architect only. ImmoGR locality-search/maintenance and product-specific orchestration are not yet implemented; unsupported types fail closed. This is an initial real execution path, not full four-module parity.
 
 The worker has not yet been invoked with a real user request: the browser-side task submission still requires request-asset creation and dispatch integration against the authenticated private repository. Authentication and Pages remain gated on the GitHub App/broker setup and security acceptance.
+
+### GitHub-only worker, provider routing, classified data and Pages/auth preparation — 2026-12-15
+
+#### Search provider decision
+
+Google Search grounding is removed from the required search acceptance path. Gemini remains a generation provider only. The private worker's independent web-search chain is **Serper → Brave Search API → Tavily**, trying the next configured provider on errors/quota exhaustion and using no Google Search grounding. Jina Reader is kept as a URL-to-text extraction tool, not a search engine. The live provider smoke's previous Gemini 429 result is now informational and not a migration blocker. Serper/Brave/Tavily keys must be present in the private `Mosaic-data` Actions secrets used by the worker; this session has not independently confirmed those secrets. No secrets were copied from Render or exposed.
+
+#### Classified data export
+
+Private `DATA_CLASSIFICATION.md` records 58 source tables, seven populated and 51 empty. Three tables (100 communes, 45 localities, 164 property rows) are the approved preservation export. Diagnostic logs (922), audit events (52), ephemeral rate-limit state (6), and the migration ledger (50) are excluded from runtime import for documented reasons. The first private draft Release bundle was created in run `49563336076` (zip asset SHA-256 `a7a31def40f47d3b721b6ad643bf34c8202eaab679d2ce384e87e79ec628c001`, 51,006 bytes). Its workflow succeeded through upload but predated the post-upload round-trip verification step, so this asset remains **preservation-only / not yet accepted**.
+
+The round-trip gate was added to the export workflow to download the private draft Release, verify the sidecar SHA-256, unzip the archive, parse each JSONL file, verify exact row counts and stable-key uniqueness, and validate the restricted-data classification manifest. Two subsequent attempts exposed shell interpolation/token wiring errors; those were corrected. Run `49564395187` failed because the `GH_TOKEN` expression was malformed, not because of data or checksum mismatch. A third run is queued against the corrected workflow and must pass before the dataset is accepted.
+
+#### Durable task execution
+
+Private `Mosaic-data` now has `scripts/mosaic-task-worker.mjs` and `.github/workflows/mosaic-task-worker.yml`. The worker verifies the immutable request asset checksum and envelope, atomically claims task metadata with Git-CAS/fencing token, heartbeats, executes Gemini-backed Chat/Expert/Architect requests, optionally obtains web context from Serper → Brave → Tavily, publishes an immutable private result asset, and records metadata-only completion/failure. It has bounded 30-minute Actions execution and 90-second leases with 30-second heartbeat.
+
+Public Mosaic now has:
+- `src/platform/githubAuthBrokerWorker.ts`: a server-side `/task-request` endpoint that checks exact Pages Origin, short-lived user token, immutable GitHub user ID, private repository identity and write permission; validates the request; stores bytes in a private draft Release; and returns only opaque asset ID + SHA-256.
+- `src/platform/githubTaskSubmission.ts`: broker upload followed by opaque-only Actions dispatch.
+- `src/platform/githubTaskRuntime.ts`: metadata status read and result asset download with SHA-256 verification.
+- Offline tests for broker upload, no-secret payloads, opaque dispatch, task status and result integrity.
+
+Private contract run `49563327023` passed 25 envelope/state/CAS/worker tests. The newest public Core CI is rerunning with brokered upload and runtime-reader tests. These modules are still adapters, not yet wired into App/ProjectMode/ImmoGR user interactions; no real user task has been dispatched. ImmoGR and maintenance task handlers remain unimplemented and fail closed.
+
+#### GitHub Pages
+
+Added a pinned Pages build workflow, Vite `/Mosaic/` base path, 404 fallback, and route normalization for Project/ImmoGR paths. The workflow builds, runs core tests, scans the static bundle for credential-like strings, and uploads the Pages artifact. The deploy job is gated by `MOSAIC_PAGES_DEPLOY_ENABLED=true`; it is intentionally not enabled while the existing UI still calls the legacy Express `/api/*` endpoints and GitHub App authorization is not wired into the app shell. Publishing this incomplete client as a working GitHub-only application would be misleading and could expose a broken auth boundary.
+
+The OAuth broker and deployment workflow are implemented, but the separate Mosaic GitHub App has not been verified as registered/installed and Cloudflare/App secrets are not confirmed. The Pages build is preparatory; no claim of live GitHub-only application deployment is made.
