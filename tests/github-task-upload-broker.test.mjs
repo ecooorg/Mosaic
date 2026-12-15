@@ -1,0 +1,107 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import { handleTaskRequestUpload } from '../src/platform/githubAuthBrokerWorker.ts';
+
+const origin = 'https://ecooorg.github.io';
+const env = {
+  ALLOWED_ORIGIN: origin,
+  AUTH_USER_RATE_LIMITER: { limit: async () => ({ success: true }) },
+};
+function envelope(overrides = {}) {
+  return {
+    schemaVersion: 1,
+    kind: 'mosaic.task.request',
+    taskId: 'task_upload_123',
+    ownerGitHubId: '42',
+    revision: 0,
+    idempotencyKey: 'idempotency-key-123456',
+    taskType: 'chat.respond',
+    createdAt: '2026-12-15T14:00:00.000Z',
+    expiresAt: '2026-12-15T14:30:00.000Z',
+    payload: { text: 'private user prompt' },
+    ...overrides,
+  };
+}
+function makeRequest(value, options = {}) {
+  return new Request('https://broker.example/task-request', {
+    method: options.method || 'POST',
+    headers: {
+      Origin: options.origin || origin,
+      'Content-Type': options.contentType || 'application/json',
+      ...(options.token === false ? {} : { Authorization: 'Bearer ghu_user_token' }),
+    },
+    ...(options.method === 'OPTIONS' ? {} : { body: JSON.stringify(value) }),
+  });
+}
+function jsonResponse(body, status = 200) {
+  return new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
+}
+
+test('task upload preflight allows Authorization only for the exact Pages origin', async () => {
+  const response = await handleTaskRequestUpload(makeRequest(undefined, { method: 'OPTIONS' }), env);
+  assert.equal(response.status, 204);
+  assert.match(response.headers.get('Access-Control-Allow-Headers'), /Authorization/);
+  const denied = await handleTaskRequestUpload(makeRequest(undefined, { method: 'OPTIONS', origin: 'https://attacker.example' }), env);
+  assert.equal(denied.status, 403);
+});
+
+test('uploads a validated private request asset and returns only opaque metadata', async () => {
+  const value = envelope();
+  const bytes = Buffer.from(JSON.stringify(value));
+  const calls = [];
+  const response = await handleTaskRequestUpload(makeRequest(value), env, async (url, init = {}) => {
+    calls.push({ url: String(url), init });
+    if (String(url).endsWith('/user')) return jsonResponse({ id: 42, login: 'mosaic-user' });
+    if (String(url).endsWith('/repos/ecooorg/Mosaic-data')) return jsonResponse({ id: 1497525425, private: true, permissions: { pull: true, push: true } });
+    if (String(url).endsWith('/releases')) return jsonResponse({ id: 987, upload_url: 'https://uploads.github.com/repos/ecooorg/Mosaic-data/releases/987/assets{?name,label}' });
+    if (String(url).startsWith('https://uploads.github.com/')) return jsonResponse({ id: 654, name: 'request.json' });
+    throw new Error('unexpected request');
+  });
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.deepEqual(Object.keys(result).sort(), ['requestAssetId', 'requestSha256', 'success', 'taskId']);
+  assert.equal(result.requestAssetId, 654);
+  assert.equal(result.taskId, value.taskId);
+  assert.equal(result.requestSha256, 'sha256:' + createHash('sha256').update(bytes).digest('hex'));
+  assert.equal(calls.length, 4);
+  assert.equal(calls[2].init.method, 'POST');
+  assert.equal(JSON.parse(calls[2].init.body).draft, true);
+  assert.equal(calls[3].init.headers.Authorization, 'Bearer ghu_user_token');
+});
+
+test('rejects owner mismatch, secret-bearing payloads and missing token before asset creation', async () => {
+  let upstreamCalls = 0;
+  const fetchImpl = async () => { upstreamCalls++; return jsonResponse({ id: 42, login: 'mosaic-user' }); };
+  const wrongOwner = await handleTaskRequestUpload(makeRequest(envelope({ ownerGitHubId: '43' })), env, fetchImpl);
+  assert.equal(wrongOwner.status, 403);
+  assert.equal((await wrongOwner.json()).code, 'TASK_OWNER_MISMATCH');
+  assert.equal(upstreamCalls, 1);
+
+  upstreamCalls = 0;
+  const secret = await handleTaskRequestUpload(makeRequest(envelope({ payload: { text: 'x', api_key: 'not allowed' } })), env, fetchImpl);
+  assert.equal(secret.status, 400);
+  assert.equal(upstreamCalls, 0);
+
+  const noToken = await handleTaskRequestUpload(makeRequest(envelope(), { token: false }), env, fetchImpl);
+  assert.equal(noToken.status, 401);
+});
+
+test('requires private repository write access and fails closed on upload failure', async () => {
+  const readOnly = await handleTaskRequestUpload(makeRequest(envelope()), env, async (url) => {
+    if (String(url).endsWith('/user')) return jsonResponse({ id: 42, login: 'mosaic-user' });
+    return jsonResponse({ id: 1497525425, private: true, permissions: { pull: true, push: false } });
+  });
+  assert.equal(readOnly.status, 403);
+  assert.equal((await readOnly.json()).code, 'DATA_REPOSITORY_PERMISSION');
+
+  const failed = await handleTaskRequestUpload(makeRequest(envelope()), env, async (url, init = {}) => {
+    if (String(url).endsWith('/user')) return jsonResponse({ id: 42, login: 'mosaic-user' });
+    if (String(url).endsWith('/repos/ecooorg/Mosaic-data')) return jsonResponse({ id: 1497525425, private: true, permissions: { pull: true, push: true } });
+    if (String(url).endsWith('/releases')) return jsonResponse({ id: 987, upload_url: 'https://uploads.github.com/repos/ecooorg/Mosaic-data/releases/987/assets{?name,label}' });
+    if (String(url).startsWith('https://uploads.github.com/')) return jsonResponse({ message: 'private upstream detail' }, 500);
+    return new Response(null, { status: 204 });
+  });
+  assert.equal(failed.status, 502);
+  assert.equal((await failed.text()).includes('private upstream detail'), false);
+});
