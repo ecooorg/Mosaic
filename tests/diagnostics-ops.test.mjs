@@ -197,6 +197,12 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
     } else if (name === 'immogr-manual-zip-import.yml') {
       assert.deepEqual(events, ['workflow_dispatch']);
       assert.match(source, /\[skip render\] \[skip ci\] ImmoGR: persist expanded manual_uploads archives/);
+    } else if (name === 'pages.yml') {
+      assert.deepEqual(events, ['push', 'workflow_dispatch']);
+      assert.match(source, /MOSAIC_PAGES_DEPLOY_ENABLED/);
+      assert.match(source, /VITE_BASE_PATH: \/Mosaic\//);
+      assert.match(source, /actions\/upload-pages-artifact@/);
+      assert.match(source, /actions\/deploy-pages@/);
     } else if (name === 'deploy-github-auth-broker.yml') {
       assert.deepEqual(events, ['workflow_dispatch', 'push']);
       assert.ok(source.includes('branches: [main]'));
