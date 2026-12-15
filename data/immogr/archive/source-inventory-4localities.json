@@ -23270,7 +23270,7 @@
     "lastProbeAdjustment": "Reset locality cursor after first Wayback-only batch returned errors; multi-provider Wayback/E-Periodica/SwissCollections discovery will retry the first targets."
   },
   "collectionCursorLocality": "st-peter",
-  "lastCollectionAt": "2026-12-15T09:17:19.617Z",
+  "lastCollectionAt": "2026-12-15T09:17:23.750Z",
   "updatedAt": "2026-12-02T16:07:00+01:00",
   "discoveryTasks": [
     {
