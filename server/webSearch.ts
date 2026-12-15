@@ -2077,6 +2077,72 @@ export async function fetchSerperDigestMulti(opts: {
   return merged;
 }
 
+export async function fetchBraveDigest(opts: {
+  apiKey: string; englishQuery: string; today: string; timeoutMs?: number; country?: string; freshness?: 'now' | 'recent' | 'none'; fetchImpl?: typeof fetch;
+}): Promise<WebSearchResult> {
+  const key = String(opts.apiKey || '').trim();
+  if (!key) return skippedWebSearch('skipped', 'no_brave_key');
+  const query = cutWords(buildSearchQuery(opts.englishQuery), QUERY_LIMITS.providerMaxWords);
+  if (query.length < 3) return skippedWebSearch('skipped', 'empty_query');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), Math.max(1000, opts.timeoutMs ?? 12_000));
+  try {
+    const url = new URL('https://api.search.brave.com/res/v1/web/search');
+    url.searchParams.set('q', query);
+    url.searchParams.set('count', '8');
+    if (opts.country) url.searchParams.set('country', opts.country.toUpperCase());
+    const response = await (opts.fetchImpl ?? fetch)(url, {
+      headers: { 'X-Subscription-Token': key, Accept: 'application/json' },
+      signal: controller.signal,
+    });
+    if (!response.ok) return { ...skippedWebSearch('failed', `brave_http_${response.status}`), model: 'brave' };
+    const data = await response.json() as any;
+    const organic = (data?.web?.results || []).slice(0, 8).map((item: any, index: number) => ({
+      title: item?.title, link: item?.url, snippet: item?.description, position: index + 1,
+    }));
+    const parsed = digestFromSerperResponse({ organic }, query, { today: opts.today, freshness: opts.freshness });
+    if (!parsed.sources.length || parsed.digest.length < MIN_DIGEST_CHARS) {
+      return { status: 'no_grounding', digest: '', sources: [], queries: [query], reason: 'brave_empty', model: 'brave' };
+    }
+    return { status: 'used', digest: parsed.digest, sources: parsed.sources, queries: parsed.queries, model: 'brave',
+      diagnostics: { digestCharsPerQuery: [parsed.digest.length], digestCharsBeforeBudget: parsed.digest.length, droppedByBudget: 0, sourcePolicyDropped: parsed.policyDropped } };
+  } catch (error: any) {
+    return { ...skippedWebSearch('failed', controller.signal.aborted ? 'timeout' : String(error?.message || error).slice(0, 160)), model: 'brave' };
+  } finally { clearTimeout(timer); }
+}
+
+export async function fetchTavilyDigest(opts: {
+  apiKey: string; englishQuery: string; today: string; timeoutMs?: number; freshness?: 'now' | 'recent' | 'none'; fetchImpl?: typeof fetch;
+}): Promise<WebSearchResult> {
+  const key = String(opts.apiKey || '').trim();
+  if (!key) return skippedWebSearch('skipped', 'no_tavily_key');
+  const query = cutWords(buildSearchQuery(opts.englishQuery), QUERY_LIMITS.providerMaxWords);
+  if (query.length < 3) return skippedWebSearch('skipped', 'empty_query');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), Math.max(1000, opts.timeoutMs ?? 12_000));
+  try {
+    const response = await (opts.fetchImpl ?? fetch)('https://api.tavily.com/search', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ api_key: key, query, max_results: 8, search_depth: 'basic', include_answer: false, include_raw_content: false }),
+      signal: controller.signal,
+    });
+    if (!response.ok) return { ...skippedWebSearch('failed', `tavily_http_${response.status}`), model: 'tavily' };
+    const data = await response.json() as any;
+    const organic = (data?.results || []).slice(0, 8).map((item: any, index: number) => ({
+      title: item?.title, link: item?.url, snippet: item?.content, date: item?.published_date, position: index + 1,
+    }));
+    const parsed = digestFromSerperResponse({ organic }, query, { today: opts.today, freshness: opts.freshness });
+    if (!parsed.sources.length || parsed.digest.length < MIN_DIGEST_CHARS) {
+      return { status: 'no_grounding', digest: '', sources: [], queries: [query], reason: 'tavily_empty', model: 'tavily' };
+    }
+    return { status: 'used', digest: parsed.digest, sources: parsed.sources, queries: parsed.queries, model: 'tavily',
+      diagnostics: { digestCharsPerQuery: [parsed.digest.length], digestCharsBeforeBudget: parsed.digest.length, droppedByBudget: 0, sourcePolicyDropped: parsed.policyDropped } };
+  } catch (error: any) {
+    return { ...skippedWebSearch('failed', controller.signal.aborted ? 'timeout' : String(error?.message || error).slice(0, 160)), model: 'tavily' };
+  } finally { clearTimeout(timer); }
+}
+
 /**
  * One Serper.dev Google SERP lookup, then open top result pages for real text (not only titles/snippets).
  * Uses SERPER_API_KEY. Page body via Jina Reader (JINA_API_KEY used when set). Never throws.
