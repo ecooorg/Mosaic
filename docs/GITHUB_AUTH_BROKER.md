@@ -13,6 +13,6 @@ This Worker is a server-side OAuth code-exchange broker for the static Mosaic Pa
 
 ## Configuration (not deployed)
 
-Set ALLOWED_ORIGIN and CALLBACK_URL in wrangler.toml to the exact production Pages origin/callback. Set GITHUB_APP_CLIENT_ID as a Worker variable and GITHUB_APP_CLIENT_SECRET with the Wrangler secret command. Add Cloudflare rate limiting for this route before any deployment.
+Use `wrangler deploy --config src/platform/github-auth-broker.wrangler.toml` only after owner approval. Set ALLOWED_ORIGIN and CALLBACK_URL in that config to the exact production Pages origin/callback. Set GITHUB_APP_CLIENT_ID as a Worker variable and GITHUB_APP_CLIENT_SECRET with `wrangler secret put GITHUB_APP_CLIENT_SECRET --config src/platform/github-auth-broker.wrangler.toml`. Add Cloudflare rate limiting for this route before any deployment.
 
 This is a candidate implementation only. Do not deploy or add production secrets until the owner approves Cloudflare Worker hosting, callback URL, rate limits and billing implications.

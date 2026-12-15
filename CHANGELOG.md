@@ -1,3 +1,13 @@
+## 2026-12-15 — P133.82 — Correct broker request test and Wrangler entrypoint
+
+### Change record
+- Fixed the broker contract test helper so GET requests are constructed without a body.
+- Corrected the candidate Wrangler main path relative to its config file and documented the explicit config path for any future owner-approved deployment.
+
+### Technical record
+- CHANGE: package patch advanced to 133.82; package-lock root metadata synchronized.
+- VERIFY: Core CI will rerun broker and full test suites.
+
 ## 2026-12-15 — P133.81 — Synchronize governance test docs allowlist
 
 ### Change record
