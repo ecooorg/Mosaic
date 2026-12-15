@@ -576,3 +576,20 @@ Git-backed JSON writes create new commits, so prior record contents remain in re
 - Stage 4: IN PROGRESS — retention/deletion semantics added as an explicit design gate.
 - Stage 5: IN PROGRESS — JSON adapter passes Core CI, typecheck, tests, smoke and production build; real API integration and task dispatch remain.
 - Stages 6–12: PENDING.
+
+
+## 2026-12-15 continuation — mutable data object strategy (proposal)
+
+The Git-history retention gate is now explicit. A Git commit is suitable for versioned metadata and code, but not automatically suitable for mutable/deletable conversations or user artifacts: overwriting a file does not remove its earlier contents from history.
+
+A GitHub-native candidate for mutable payloads is **private GitHub Release assets** in `Mosaic-data`, with only opaque pointers/manifests in Git:
+1. Upload a new immutable asset with a unique generation name.
+2. Verify its uploaded state, byte size and SHA-256 digest.
+3. Compare-and-swap the small pointer manifest in the repository.
+4. If the pointer commit conflicts, delete the newly uploaded unreferenced asset and retry only after reloading/revalidating.
+5. After the new pointer is committed, delete the old asset; record cleanup failures for a bounded recovery workflow.
+6. For deletion, first remove the active pointer, then delete the asset and verify that it no longer appears in the release asset list.
+
+GitHub documents that release assets can be uploaded, listed and deleted with repository Contents write permission; a release can have up to 1,000 assets and each asset must be under 2 GiB. The upload API accepts raw binary data. These facts make Release assets a plausible GitHub-native object layer, but do not prove the browser upload/download CORS flow, rate-limit suitability, transactional guarantees or retention behavior. Those must be tested before selection.
+
+**Current decision:** proposal only. Keep `src/platform/githubData.ts` as a tested Git-metadata primitive; do not write user conversations, prompts, sensitive project state or deletable artifacts through it. Stage 4/6 must compare Release assets with any other supported GitHub-native option and test the complete upload → pointer CAS → download → replace → delete → restore lifecycle.
