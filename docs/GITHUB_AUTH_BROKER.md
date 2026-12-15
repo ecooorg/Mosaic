@@ -49,3 +49,6 @@ The main Mosaic UI still uses its existing server/API and local-storage paths. T
 6. Run a real browser authorization + task submission test and verify read/write access only to the private Mosaic-data repository.
 
 Do not put client secrets, access tokens, private keys, database URLs or provider keys in the public bundle, repository files, workflow inputs, logs or chat.
+
+
+The initial Pages runtime UI is at `/Mosaic/runtime`. It uses PKCE and the broker exchange, then calls the broker's `/task-request` route for private request assets. It dispatches only opaque request metadata to `mosaic-task-worker.yml`, reads task state from the private `users/<github-id>/tasks/<task-id>.json` namespace, and verifies result SHA-256 before rendering output. The client adapter and preview route are implemented, but real end-to-end use remains gated on the GitHub App client ID, deployed Worker URL/secrets/rate-limit bindings, and browser acceptance. See `GITHUB_PAGES.md`.
