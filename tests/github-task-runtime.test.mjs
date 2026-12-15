@@ -150,3 +150,25 @@ test('P133.91 a new page load restores the tab session, and the diagnostics rout
   await call(reloaded, '/api/logout', { method: 'POST' });
   assert.equal((await (await call(make(), '/api/session')).json()).authenticated, false);
 });
+
+test('P133.92 reads the result committed next to the task state when Release assets cannot be downloaded', async () => {
+  const bytes = Buffer.from(JSON.stringify({ schemaVersion: 1, taskId: 'task_git_1', taskType: 'api.proxy', createdAt: '2026-12-15T20:00:00.000Z', output: '', data: { status: 200, body: { success: true } } }));
+  const digest = 'sha256:' + createHash('sha256').update(bytes).digest('hex');
+  const calls = [];
+  const fetchImpl = async (url, init = {}) => {
+    calls.push(String(url));
+    if (String(url).includes('/contents/users/42/tasks/task_git_1.json')) {
+      const state = { status: 'succeeded', resultAssetId: 77, resultSha256: digest };
+      return new Response(JSON.stringify({ type: 'file', encoding: 'base64', content: Buffer.from(JSON.stringify(state)).toString('base64') }), { status: 200 });
+    }
+    if (String(url).includes('/contents/users/42/results/task_git_1.json')) {
+      assert.match(init.headers.Accept, /raw/);
+      return new Response(bytes, { status: 200 });
+    }
+    throw new TypeError('Failed to fetch');
+  };
+  const client = createGitHubTaskRuntimeClient({ token: 'tok', ownerGitHubId: '42', fetchImpl });
+  const result = await client.getResult('task_git_1');
+  assert.equal(result.data.status, 200);
+  assert.ok(!calls.some((u) => u.includes('/releases/assets/')), 'no Release asset download is attempted when the committed result verifies');
+});
