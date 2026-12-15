@@ -1,3 +1,15 @@
+## D-2026-12-15-01 — Mosaic infrastructure boundary and migration direction
+
+**Owner-approved project direction (2026-12-15):** Mosaic replaces only the always-required Render and Neon infrastructure. GitHub is the only permanently required platform. Gemini, OpenAI-compatible providers, Groq, Serper, search, weather, Google Drive, and other existing integrations remain available on demand. The three user-facing agents remain Chat, Expert, and Architect; ImmoGR remains a product module, not a fourth agent.
+
+**Architecture direction:** retain React + Vite as a static browser application; publish through GitHub Pages using GitHub Actions; use Actions as bounded event-driven jobs rather than a continuously running web server; replace PostgreSQL with a GitHub-native persistence contract only after data classes, concurrency, locking, privacy, retention, and recovery have been tested. Do not expose model-provider secrets or privileged GitHub credentials to the browser.
+
+**Security gate:** Mosaic is currently a public repository. Public Issues, commits, artifacts, and repository files must not be used for private conversations, personal project state, or secrets. A static browser app cannot securely hold a GitHub App client secret. GitHub's current guidance prefers authorization-code flow with PKCE for browser applications and warns against enabling device flow without a constrained use case. No production authentication or private-state persistence design is approved until repository visibility and the authorization model are resolved.
+
+**Execution boundary:** no Render/Neon production changes, repository visibility changes, billing changes, or cutover are made during migration preparation. The old `ecooorg/bf` remains the control copy.
+
+---
+
 ## D-2026-12-05-01 — Branch/PR default when main auto-deploys (SUPERSEDED)
 
 This was the temporary default adopted during the documentation audit. It is superseded by D-2026-12-05-02 below. Retained as historical decision context only.
