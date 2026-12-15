@@ -540,7 +540,8 @@ export default function App() {
         onImportAsDialog={importAsDialog}
         onImportDrive={drive.onButton}
         onUserGuide={() => setShowUserGuide(true)}
-        onProjectWorkspace={projectModeEnabled ? () => { window.location.href = '/project'; } : undefined}
+        onProjectWorkspace={projectModeEnabled ? () => { window.location.href = appPath('/project'); } : undefined}
+        onGitHubRuntime={() => { window.location.href = appPath('/runtime'); }}
         />
         <div className="empty simple-empty">
           <h1>What would you like help with?</h1>
@@ -628,7 +629,7 @@ export default function App() {
         onSelectMode={chooseStartMode}
         onChangeMode={resetStartMode}
         onUserGuide={() => setShowUserGuide(true)}
-        onProjectWorkspace={projectModeEnabled ? () => { window.location.href = '/project'; } : undefined}
+        onProjectWorkspace={projectModeEnabled ? () => { window.location.href = appPath('/project'); } : undefined}
       />
       <div className={`layout ${expertMode ? '' : 'friendly-layout'}`}>
         {expertMode && (
