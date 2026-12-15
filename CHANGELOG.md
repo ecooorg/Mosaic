@@ -1,3 +1,13 @@
+## 2026-12-15 — P133.66 — Accept generated-inventory workflow CI trigger
+
+### Change record
+- Updated the workflow governance regression to accept the Core CI `workflow_run` trigger used to validate the bot-generated inventory commit.
+- Kept the assertion that Core CI remains provider-free and validates the production build.
+
+### Technical record
+- CHANGE: package patch advanced to 133.66; package-lock root metadata synchronized.
+- VERIFY: Core CI is pending.
+
 ## 2026-12-15 — P133.65 — Correct ImmoGR diagnostics repository fallback
 
 ### Change record
