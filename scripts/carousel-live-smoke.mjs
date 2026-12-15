@@ -116,7 +116,7 @@ async function main() {
     const groq = createOpenAICompatibleAdapter({ providerId: 'groq', baseUrl: process.env.GROQ_BASE_URL || 'https://api.groq.com/openai/v1', apiKey: groqKey });
     // Align request shape with production openaiCompatAdapter usage.
     const groqResult = await groq.call({ requestId: `carousel-groq-${Date.now()}`, modelId: process.env.GROQ_FALLBACK_MODEL || 'openai/gpt-oss-120b',
-      system: 'Reply with one JSON object only.', prompt: 'Return {"pong":true} and nothing else.', json: true, maxOutputTokens: 64, metadata: { role: 'carousel_live_fallback_smoke' } }, { timeoutMs });
+      system: '', prompt: 'Reply with one JSON object only. Return {"pong":true} and nothing else.', json: true, maxOutputTokens: 64, metadata: { role: 'carousel_live_fallback_smoke' } }, { timeoutMs });
     const redactedBody = groqResult.rawRef
       ? String(groqResult.rawRef).replace(/[A-Za-z0-9_\-]{20,}/g, '[REDACTED]').slice(0, 240)
       : (groqResult.errorClass ? `errorClass=${groqResult.errorClass}` : null);
