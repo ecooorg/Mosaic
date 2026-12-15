@@ -6,9 +6,9 @@ compatibility_date = "2026-12-15"
 ALLOWED_ORIGIN = "https://ecooorg.github.io"
 CALLBACK_URL = "https://ecooorg.github.io/Mosaic/auth/callback"
 
-# Configure GITHUB_APP_CLIENT_ID as a Worker variable and
-# GITHUB_APP_CLIENT_SECRET with: wrangler secret put GITHUB_APP_CLIENT_SECRET
-# Do not commit either credential. Do not deploy until the owner approves the broker host.
+# The deployment workflow installs both GITHUB_APP_CLIENT_ID and GITHUB_APP_CLIENT_SECRET
+# as Worker secrets after deploying this script. Never commit either credential.
+# Deployment requires CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository secrets.
 
 # Approximate per-location edge protection for authorization-code exchange.
 # The Worker fails closed if this binding is absent or unavailable.
