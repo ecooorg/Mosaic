@@ -73,6 +73,7 @@ import {
 } from './ExpertStepScreens.tsx';
 import { BriefScreen, ConversationScreen, SharedConversationContext } from './ConversationScreens.tsx';
 import { isChatRoute } from './conversationRoutes.ts';
+import { appPath } from './platform/appPaths.ts';
 
 
 function StageReadinessBanner({ d }: { d: Decision }) {
@@ -125,7 +126,7 @@ export default function App() {
     if (mode === 'Project') {
       // Open Project directly; the browser confirmation interrupted a normal mode transition.
       try { sessionStorage.setItem(START_MODE_KEY, mode); } catch {}
-      window.location.href = '/project';
+      window.location.href = appPath('/project');
       return;
     }
     // Simple and Expert are independent sessions. A direct mode switch
@@ -452,7 +453,7 @@ export default function App() {
                 ? <StateNotice kind="unavailable"><strong>Currently unavailable</strong> — Project workspace is turned off for this site. Your browser is working normally.</StateNotice>
                 : <p style={{ fontSize: 13, color: '#8fa6c2', marginBottom: 0 }}><em>Best for:</em> building software with a verifiable artifact.</p>}
             </button>
-            <button type="button" className="panel" data-testid="start-immogr" onClick={() => { window.location.href = '/immogr'; }} style={{ cursor: 'pointer', color: 'inherit', textAlign: 'left', padding: 24 }}>
+            <button type="button" className="panel" data-testid="start-immogr" onClick={() => { window.location.href = appPath('/immogr'); }} style={{ cursor: 'pointer', color: 'inherit', textAlign: 'left', padding: 24 }}>
               <h2>ImmoGR</h2>
               <p style={{ color: '#9fd8ff', marginBottom: 8 }}>Independent property and private-owner discovery for Graubünden</p>
               <p>Research verified rental listings and private-owner prospects with page-level evidence, source transparency, and quality review.</p>
