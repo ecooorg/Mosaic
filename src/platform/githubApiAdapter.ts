@@ -39,7 +39,7 @@ export function createGitHubApiAdapter(options: AdapterOptions = {}) {
     if (!runtime) return reply(401, { success: false, error: 'Sign in with your GitHub token first.', code: 'UNAUTHORIZED' });
     const started = Date.now();
     try {
-      const receipt = await runtime.submit({ taskType: 'api.proxy', payload: { method, path: target, ...(method === 'POST' ? { body: body ?? {} } : {}) } });
+      const receipt = await runtime.submit({ taskType: 'api.proxy', payload: { method, route: target, ...(method === 'POST' ? { bodyJson: JSON.stringify(body ?? {}) } : {}) } });
       for (;;) {
         await sleep(pollMs, signal);
         if (Date.now() - started > timeoutMs) return reply(504, { success: false, error: 'The request timed out in the GitHub worker.', code: 'TASK_TIMEOUT', retryable: true });
