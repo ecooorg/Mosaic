@@ -962,3 +962,30 @@ Verification: private contract workflow `49537960895` completed **success**; all
 This is a tested state machine, not yet an end-to-end durable worker. The GitHub Contents/Git Data CAS persistence adapter, release-asset download/publication, heartbeat loop, execution handlers, cancellation/retries and recovery workflow remain open. No `mosaic-task-worker.yml` was added until these integration pieces are connected; the browser task dispatch path remains disabled.
 
 Stage 7 remains **IN PROGRESS**. Its contract and lease-transition foundation is now tested, but no task has been executed by GitHub Actions.
+
+
+## 2026-12-15 continuation — ImmoGR data parity and task-store CAS
+
+### ImmoGR data comparison (source → Mosaic public tree)
+A fresh complete recursive tree comparison was run between BiForge `00ccd5d5950db6dae152b46c2fe0f3b0168e4c6e` and Mosaic `65b29b4c6d546a4df4395351523f8a9005515938`:
+- Source `data/`: 1,555 blobs (251,423,679 bytes).
+- Mosaic `data/`: 424 blobs.
+- Same path and same blob SHA: 215.
+- Same path, different blob SHA: 50.
+- Source-only: 1,290; target-only: 159. All 159 target-only files are empty `.gitkeep` directory placeholders.
+- Source-only breakdown: 1,201 archive/staging files, 62 enrichment/review files, 16 diagnostic run files, 5 reports, 3 recovery files, 2 backups, 1 discovery file.
+- Source-only extensions: 1,135 extracted `.txt`, 101 `.jsonl`, 13 `.json`, 13 `.md`, 8 `.log`, 7 `.pdf`, 6 `.jpg`, 4 `.csv`, 2 `.geojson`, 1 `.sqlite`.
+
+The runtime canonical registry is present in Mosaic. A semantic JSONL comparison of source and target `data/immogr/registry/properties.jsonl` found:
+- 563 records on each side; all 563 `propertyId` values match.
+- Identical 45-field schema and consistent top-level record shape.
+- Only two records differ at byte/JSON ordering level; both differences are solely the ordering of `contacts` arrays, with zero contact entries added or removed.
+- The manifest is semantically identical (including 563 canonical residential units); only `generatedAt` differs.
+- The compact HTML is a generated derivative and differs in generated output bytes.
+
+This confirms that the canonical ImmoGR runtime property registry has been transferred semantically. The 1,290 omitted source-only files are ingestion/provenance/review/recovery/run artifacts rather than the canonical property-card source. The source README also marks original binaries as subject to reuse rights and manual uploads as owner-supplied source material. They were deliberately not copied wholesale. The private `Mosaic-data` repository currently contains no `data/` payload; the public canonical ImmoGR registry remains in Mosaic. A future privacy redesign may move public listing data to private storage, but it is not required to preserve the current canonical registry.
+
+### Stage 7 — Git-backed CAS persistence primitive
+Private Mosaic-data now includes `scripts/task-state-store.mjs` and its tests. It reads a task metadata file at a specific branch head, applies the lease transition, and commits through `GitHubDataStore.commitJsonBatch` with the same expected head SHA. Non-force ref updates provide the compare-and-swap boundary; bounded conflicts are retried by re-reading the winning state.
+
+Private contract workflow run `49538308725` completed **success** with 21 tests passing: 7 request-envelope, 9 lease-state and 5 CAS-store tests. Task records remain metadata-only. This is still not a task worker: request asset download/verification, heartbeat loop, task handlers, result asset publication, workflow cancellation/retry/recovery and browser integration remain open.
