@@ -1,0 +1,735 @@
+{
+  "schemaVersion": 1,
+  "kind": "check-graph",
+  "description": "check -> files run by the check -> source modules those files import or read. Deterministic; regenerate with npm run status:graph.",
+  "checks": [
+    {
+      "id": "architecture:check",
+      "command": "node scripts/architectureCheckBoundaries.mjs",
+      "needs": [],
+      "profiles": [
+        "check",
+        "ci"
+      ],
+      "files": [
+        "scripts/architectureCheckBoundaries.mjs"
+      ],
+      "modules": [
+        "scripts/architectureCheckBoundaries.mjs",
+        "scripts/architectureLib.mjs"
+      ]
+    },
+    {
+      "id": "build",
+      "command": "node scripts/write-build-stamp.mjs && vite build && npm run build:server",
+      "needs": [],
+      "profiles": [
+        "ci"
+      ],
+      "files": [
+        "scripts/write-build-stamp.mjs"
+      ],
+      "modules": [
+        "scripts/write-build-stamp.mjs"
+      ]
+    },
+    {
+      "id": "critical-app-builder-recovery",
+      "command": "node --import tsx --test --test-timeout=15000 --test-name-pattern recovery: interrupted on unit three, resume reuses completed units without regenerating|cancellation stops before the next unit and reports cancelled tests/project-builder-recovery.test.mjs",
+      "needs": [],
+      "profiles": [
+        "check",
+        "ci"
+      ],
+      "files": [
+        "tests/project-builder-recovery.test.mjs"
+      ],
+      "modules": [
+        "appBuilder/core-plan.ts",
+        "appBuilder/core-prompts.ts",
+        "appBuilder/index.ts",
+        "appBuilder/intent-brief.ts",
+        "appBuilder/stack-static-site.ts",
+        "appBuilder/validator-static-site.ts",
+        "server/appBuilderAdapter.ts",
+        "server/appBuilderRuntimeCheck.ts",
+        "server/projectContinuation.ts"
+      ]
+    },
+    {
+      "id": "critical-gemini-timeout",
+      "command": "node --import tsx --test --test-timeout=15000 --test-name-pattern conformance gemini: timeout tests/providers-models.test.mjs",
+      "needs": [],
+      "profiles": [
+        "check",
+        "ci"
+      ],
+      "files": [
+        "tests/providers-models.test.mjs"
+      ],
+      "modules": [
+        "scripts/ci-summary.mjs",
+        "scripts/golden-eval.mjs",
+        "scripts/monitor-connections.mjs",
+        "scripts/patch-pack.mjs",
+        "scripts/patch-tools.mjs",
+        "server/adapter.ts",
+        "server/analysisService.ts",
+        "server/appBuilderAdapter.ts",
+        "server/artifactFormat.ts",
+        "server/artifactRepository.ts",
+        "server/budget.ts",
+        "server/fakeProvider.ts",
+        "server/files.ts",
+        "server/geminiAdapter.ts",
+        "server/goldenEval.ts",
+        "server/modelHealth.ts",
+        "server/modelRegistry.ts",
+        "server/openaiCompatAdapter.ts",
+        "server/planMachine.ts",
+        "server/planService.ts",
+        "server/providerMonitor.ts",
+        "server/queueMachine.ts",
+        "server/router.ts",
+        "server/taskMachine.ts",
+        "server/worker.ts",
+        "tests/_sources.mjs"
+      ]
+    },
+    {
+      "id": "critical-router-policy-call-limit",
+      "command": "node --import tsx --test --test-timeout=15000 tests/providers-router-policy.test.mjs",
+      "needs": [],
+      "profiles": [
+        "check",
+        "ci"
+      ],
+      "files": [
+        "tests/providers-router-policy.test.mjs"
+      ],
+      "modules": [
+        "server/fakeProvider.ts",
+        "server/router.ts"
+      ]
+    },
+    {
+      "id": "critical-router-selection",
+      "command": "node --import tsx --test --test-timeout=15000 --test-name-pattern router: deterministic selection with recorded rejections tests/providers-models.test.mjs",
+      "needs": [],
+      "profiles": [
+        "check",
+        "ci"
+      ],
+      "files": [
+        "tests/providers-models.test.mjs"
+      ],
+      "modules": [
+        "scripts/ci-summary.mjs",
+        "scripts/golden-eval.mjs",
+        "scripts/monitor-connections.mjs",
+        "scripts/patch-pack.mjs",
+        "scripts/patch-tools.mjs",
+        "server/adapter.ts",
+        "server/analysisService.ts",
+        "server/appBuilderAdapter.ts",
+        "server/artifactFormat.ts",
+        "server/artifactRepository.ts",
+        "server/budget.ts",
+        "server/fakeProvider.ts",
+        "server/files.ts",
+        "server/geminiAdapter.ts",
+        "server/goldenEval.ts",
+        "server/modelHealth.ts",
+        "server/modelRegistry.ts",
+        "server/openaiCompatAdapter.ts",
+        "server/planMachine.ts",
+        "server/planService.ts",
+        "server/providerMonitor.ts",
+        "server/queueMachine.ts",
+        "server/router.ts",
+        "server/taskMachine.ts",
+        "server/worker.ts",
+        "tests/_sources.mjs"
+      ]
+    },
+    {
+      "id": "db-migrate",
+      "command": "node scripts/migrate.mjs",
+      "needs": [],
+      "profiles": [
+        "ci"
+      ],
+      "files": [
+        "scripts/migrate.mjs"
+      ],
+      "modules": [
+        "scripts/migrate.mjs"
+      ]
+    },
+    {
+      "id": "docs-integrity",
+      "command": "node scripts/docs-integrity.mjs && node scripts/docs-reference-integrity.mjs && node scripts/docs-env-example-check.mjs && node scripts/scripts-integrity.mjs",
+      "needs": [],
+      "profiles": [
+        "check",
+        "ci"
+      ],
+      "files": [
+        "scripts/docs-env-example-check.mjs",
+        "scripts/docs-integrity.mjs",
+        "scripts/docs-reference-integrity.mjs",
+        "scripts/scripts-integrity.mjs"
+      ],
+      "modules": [
+        "scripts/docs-env-example-check.mjs",
+        "scripts/docs-integrity.mjs",
+        "scripts/docs-reference-integrity.mjs",
+        "scripts/scripts-integrity.mjs"
+      ]
+    },
+    {
+      "id": "lint:copy",
+      "command": "node scripts/lint-copy.mjs",
+      "needs": [],
+      "profiles": [
+        "check",
+        "ci"
+      ],
+      "files": [
+        "scripts/lint-copy.mjs"
+      ],
+      "modules": [
+        "scripts/baseline-eval.mjs",
+        "scripts/evidence-collect.mjs",
+        "scripts/lint-copy.mjs",
+        "server/appBuilderIr.ts",
+        "server/codeExecutor.ts",
+        "server/conversationMode.ts",
+        "server/documents.ts",
+        "server/epistemicVerifier.ts",
+        "server/intentFlags.ts",
+        "server/keepAlive.ts",
+        "server/queryFidelity.ts",
+        "server/reasoningState.ts",
+        "server/simpleDirectConversation.ts",
+        "server/turnFocus.ts",
+        "server/webSearch.ts",
+        "src/libraryExport.ts",
+        "src/numberValidator.ts",
+        "src/projectAppBuilder.ts",
+        "src/support.ts",
+        "src/ui.ts"
+      ]
+    },
+    {
+      "id": "test:app-builder",
+      "command": "MODEL_MIN_INTERVAL_MS=0 node --import tsx --test --test-timeout=60000 tests/project-builder-recovery.test.mjs tests/project-user-value-live.test.mjs",
+      "needs": [
+        "critical-router-selection",
+        "critical-router-policy-call-limit",
+        "critical-gemini-timeout",
+        "critical-app-builder-recovery"
+      ],
+      "profiles": [
+        "check",
+        "ci"
+      ],
+      "files": [
+        "tests/project-builder-recovery.test.mjs",
+        "tests/project-user-value-live.test.mjs"
+      ],
+      "modules": [
+        "appBuilder/core-plan.ts",
+        "appBuilder/core-prompts.ts",
+        "appBuilder/index.ts",
+        "appBuilder/intent-brief.ts",
+        "appBuilder/stack-static-site.ts",
+        "appBuilder/validator-static-site.ts",
+        "scripts/project-user-value-live.mjs",
+        "server/appBuilderAdapter.ts",
+        "server/appBuilderRuntimeCheck.ts",
+        "server/projectContinuation.ts"
+      ]
+    },
+    {
+      "id": "test:models",
+      "command": "MODEL_MIN_INTERVAL_MS=0 node --import tsx --test --test-timeout=60000 tests/providers-models.test.mjs",
+      "needs": [
+        "critical-router-selection",
+        "critical-router-policy-call-limit",
+        "critical-gemini-timeout"
+      ],
+      "profiles": [
+        "check",
+        "ci"
+      ],
+      "files": [
+        "tests/providers-models.test.mjs"
+      ],
+      "modules": [
+        "scripts/ci-summary.mjs",
+        "scripts/golden-eval.mjs",
+        "scripts/monitor-connections.mjs",
+        "scripts/patch-pack.mjs",
+        "scripts/patch-tools.mjs",
+        "server/adapter.ts",
+        "server/analysisService.ts",
+        "server/appBuilderAdapter.ts",
+        "server/artifactFormat.ts",
+        "server/artifactRepository.ts",
+        "server/budget.ts",
+        "server/fakeProvider.ts",
+        "server/files.ts",
+        "server/geminiAdapter.ts",
+        "server/goldenEval.ts",
+        "server/modelHealth.ts",
+        "server/modelRegistry.ts",
+        "server/openaiCompatAdapter.ts",
+        "server/planMachine.ts",
+        "server/planService.ts",
+        "server/providerMonitor.ts",
+        "server/queueMachine.ts",
+        "server/router.ts",
+        "server/taskMachine.ts",
+        "server/worker.ts",
+        "tests/_sources.mjs"
+      ]
+    },
+    {
+      "id": "test:project",
+      "command": "MODEL_MIN_INTERVAL_MS=0 node --import tsx --test --test-timeout=60000 tests/project-mode-contract.test.mjs tests/project-resume-lease.test.mjs tests/project-builder-recovery.test.mjs tests/project-user-value-live.test.mjs tests/project-standalone.test.mjs",
+      "needs": [
+        "critical-router-selection",
+        "critical-router-policy-call-limit",
+        "critical-gemini-timeout"
+      ],
+      "profiles": [
+        "check",
+        "ci"
+      ],
+      "files": [
+        "tests/project-builder-recovery.test.mjs",
+        "tests/project-mode-contract.test.mjs",
+        "tests/project-resume-lease.test.mjs",
+        "tests/project-standalone.test.mjs",
+        "tests/project-user-value-live.test.mjs"
+      ],
+      "modules": [
+        "appBuilder/core-engine.ts",
+        "appBuilder/core-plan.ts",
+        "appBuilder/core-prompts.ts",
+        "appBuilder/index.ts",
+        "appBuilder/intent-brief.ts",
+        "appBuilder/stack-static-site.ts",
+        "appBuilder/standalone.ts",
+        "appBuilder/validator-static-site.ts",
+        "scripts/project-user-value-live.mjs",
+        "server/appBuilderAdapter.ts",
+        "server/appBuilderRuntimeCheck.ts",
+        "server/artifactRepository.ts",
+        "server/projectContinuation.ts",
+        "server/projectRoutes.ts",
+        "src/projectAppBuilder.ts"
+      ]
+    },
+    {
+      "id": "test:security",
+      "command": "node --import tsx --test tests/security-redact.test.mjs tests/security-headers.test.mjs",
+      "needs": [],
+      "profiles": [
+        "check",
+        "ci"
+      ],
+      "files": [
+        "tests/security-headers.test.mjs",
+        "tests/security-redact.test.mjs"
+      ],
+      "modules": [
+        "server/redact.ts",
+        "server/securityHeaders.ts"
+      ]
+    },
+    {
+      "id": "typecheck",
+      "command": "node --stack-size=4000 node_modules/typescript/bin/tsc --noEmit",
+      "needs": [
+        "critical-router-selection",
+        "critical-router-policy-call-limit",
+        "critical-gemini-timeout"
+      ],
+      "profiles": [
+        "check",
+        "ci"
+      ],
+      "files": [],
+      "modules": []
+    },
+    {
+      "id": "version-consistency",
+      "command": "node scripts/check-version.mjs",
+      "needs": [],
+      "profiles": [
+        "check",
+        "ci"
+      ],
+      "files": [
+        "scripts/check-version.mjs"
+      ],
+      "modules": [
+        "scripts/check-version.mjs",
+        "src/config.ts"
+      ]
+    },
+    {
+      "id": "workflow-action-pins",
+      "command": "node --test tests/governance-workflow-pins.test.mjs",
+      "needs": [],
+      "profiles": [
+        "check",
+        "ci"
+      ],
+      "files": [
+        "tests/governance-workflow-pins.test.mjs"
+      ],
+      "modules": []
+    }
+  ],
+  "modules": {
+    "appBuilder/core-engine.ts": [
+      "test:core",
+      "test:project"
+    ],
+    "appBuilder/core-plan.ts": [
+      "critical-app-builder-recovery",
+      "test:app-builder",
+      "test:core",
+      "test:project"
+    ],
+    "appBuilder/core-prompts.ts": [
+      "critical-app-builder-recovery",
+      "test:app-builder",
+      "test:core",
+      "test:project"
+    ],
+    "appBuilder/index.ts": [
+      "critical-app-builder-recovery",
+      "test:app-builder",
+      "test:core",
+      "test:project"
+    ],
+    "appBuilder/intent-brief.ts": [
+      "critical-app-builder-recovery",
+      "test:app-builder",
+      "test:core",
+      "test:project"
+    ],
+    "appBuilder/stack-static-site.ts": [
+      "critical-app-builder-recovery",
+      "test:app-builder",
+      "test:core",
+      "test:project"
+    ],
+    "appBuilder/standalone.ts": [
+      "test:project"
+    ],
+    "appBuilder/validator-static-site.ts": [
+      "critical-app-builder-recovery",
+      "test:app-builder",
+      "test:core",
+      "test:project"
+    ],
+    "scripts/architectureCheckBoundaries.mjs": [
+      "architecture:check"
+    ],
+    "scripts/architectureLib.mjs": [
+      "architecture:check"
+    ],
+    "scripts/baseline-eval.mjs": [
+      "lint:copy",
+      "test:core"
+    ],
+    "scripts/check-version.mjs": [
+      "version-consistency"
+    ],
+    "scripts/ci-summary.mjs": [
+      "critical-gemini-timeout",
+      "critical-router-selection",
+      "test:models"
+    ],
+    "scripts/collect-platform-logs.mjs": [
+      "test:core",
+      "test:project-diagnostics"
+    ],
+    "scripts/docs-env-example-check.mjs": [
+      "docs-integrity"
+    ],
+    "scripts/docs-integrity.mjs": [
+      "docs-integrity"
+    ],
+    "scripts/docs-reference-integrity.mjs": [
+      "docs-integrity"
+    ],
+    "scripts/evidence-collect.mjs": [
+      "lint:copy"
+    ],
+    "scripts/golden-eval.mjs": [
+      "critical-gemini-timeout",
+      "critical-router-selection",
+      "test:models"
+    ],
+    "scripts/lint-copy.mjs": [
+      "lint:copy"
+    ],
+    "scripts/migrate.mjs": [
+      "db-migrate",
+      "test:core"
+    ],
+    "scripts/monitor-connections.mjs": [
+      "critical-gemini-timeout",
+      "critical-router-selection",
+      "test:models"
+    ],
+    "scripts/patch-pack.mjs": [
+      "critical-gemini-timeout",
+      "critical-router-selection",
+      "test:models"
+    ],
+    "scripts/patch-tools.mjs": [
+      "critical-gemini-timeout",
+      "critical-router-selection",
+      "test:core",
+      "test:models",
+      "test:project-diagnostics"
+    ],
+    "scripts/project-user-value-live.mjs": [
+      "test:app-builder",
+      "test:project"
+    ],
+    "scripts/scripts-integrity.mjs": [
+      "docs-integrity",
+      "test:core",
+      "test:project-diagnostics"
+    ],
+    "scripts/write-build-stamp.mjs": [
+      "build"
+    ],
+    "server/adapter.ts": [
+      "critical-gemini-timeout",
+      "critical-router-selection",
+      "test:models"
+    ],
+    "server/allLogs.ts": [
+      "test:core",
+      "test:project-diagnostics"
+    ],
+    "server/analysisService.ts": [
+      "critical-gemini-timeout",
+      "critical-router-selection",
+      "test:models"
+    ],
+    "server/appBuilderAdapter.ts": [
+      "critical-app-builder-recovery",
+      "critical-gemini-timeout",
+      "critical-router-selection",
+      "test:app-builder",
+      "test:core",
+      "test:models",
+      "test:project"
+    ],
+    "server/appBuilderIr.ts": [
+      "lint:copy"
+    ],
+    "server/appBuilderRuntimeCheck.ts": [
+      "critical-app-builder-recovery",
+      "test:app-builder",
+      "test:core",
+      "test:project"
+    ],
+    "server/artifactFormat.ts": [
+      "critical-gemini-timeout",
+      "critical-router-selection",
+      "test:models"
+    ],
+    "server/artifactRepository.ts": [
+      "critical-gemini-timeout",
+      "critical-router-selection",
+      "test:core",
+      "test:models",
+      "test:project"
+    ],
+    "server/budget.ts": [
+      "critical-gemini-timeout",
+      "critical-router-selection",
+      "test:models"
+    ],
+    "server/codeExecutor.ts": [
+      "lint:copy"
+    ],
+    "server/conversationMode.ts": [
+      "lint:copy"
+    ],
+    "server/documents.ts": [
+      "lint:copy"
+    ],
+    "server/epistemicVerifier.ts": [
+      "lint:copy"
+    ],
+    "server/fakeProvider.ts": [
+      "critical-gemini-timeout",
+      "critical-router-policy-call-limit",
+      "critical-router-selection",
+      "test:core",
+      "test:models"
+    ],
+    "server/files.ts": [
+      "critical-gemini-timeout",
+      "critical-router-selection",
+      "test:models"
+    ],
+    "server/geminiAdapter.ts": [
+      "critical-gemini-timeout",
+      "critical-router-selection",
+      "test:models"
+    ],
+    "server/geminiKeyPool.ts": [
+      "test:core"
+    ],
+    "server/githubIntegration.ts": [
+      "test:core"
+    ],
+    "server/goldenEval.ts": [
+      "critical-gemini-timeout",
+      "critical-router-selection",
+      "test:models"
+    ],
+    "server/intentFlags.ts": [
+      "lint:copy"
+    ],
+    "server/keepAlive.ts": [
+      "lint:copy"
+    ],
+    "server/modelHealth.ts": [
+      "critical-gemini-timeout",
+      "critical-router-selection",
+      "test:models"
+    ],
+    "server/modelRegistry.ts": [
+      "critical-gemini-timeout",
+      "critical-router-selection",
+      "test:models"
+    ],
+    "server/openaiCompatAdapter.ts": [
+      "critical-gemini-timeout",
+      "critical-router-selection",
+      "test:models"
+    ],
+    "server/planMachine.ts": [
+      "critical-gemini-timeout",
+      "critical-router-selection",
+      "test:models"
+    ],
+    "server/planService.ts": [
+      "critical-gemini-timeout",
+      "critical-router-selection",
+      "test:models"
+    ],
+    "server/projectContinuation.ts": [
+      "critical-app-builder-recovery",
+      "test:app-builder",
+      "test:core",
+      "test:project"
+    ],
+    "server/projectDiagnostics.ts": [
+      "test:core",
+      "test:project-diagnostics"
+    ],
+    "server/projectRoutes.ts": [
+      "test:core",
+      "test:project"
+    ],
+    "server/providerMonitor.ts": [
+      "critical-gemini-timeout",
+      "critical-router-selection",
+      "test:models"
+    ],
+    "server/queryFidelity.ts": [
+      "lint:copy"
+    ],
+    "server/queueMachine.ts": [
+      "critical-gemini-timeout",
+      "critical-router-selection",
+      "test:models"
+    ],
+    "server/reasoningState.ts": [
+      "lint:copy"
+    ],
+    "server/redact.ts": [
+      "test:core",
+      "test:security"
+    ],
+    "server/router.ts": [
+      "critical-gemini-timeout",
+      "critical-router-policy-call-limit",
+      "critical-router-selection",
+      "test:core",
+      "test:models"
+    ],
+    "server/searchCarousel.ts": [
+      "test:core"
+    ],
+    "server/securityHeaders.ts": [
+      "test:core",
+      "test:security"
+    ],
+    "server/simpleDirectConversation.ts": [
+      "lint:copy",
+      "test:core"
+    ],
+    "server/taskMachine.ts": [
+      "critical-gemini-timeout",
+      "critical-router-selection",
+      "test:models"
+    ],
+    "server/turnFocus.ts": [
+      "lint:copy"
+    ],
+    "server/webSearch.ts": [
+      "lint:copy",
+      "test:core"
+    ],
+    "server/worker.ts": [
+      "critical-gemini-timeout",
+      "critical-router-selection",
+      "test:models"
+    ],
+    "src/allLogs.ts": [
+      "test:core",
+      "test:project-diagnostics"
+    ],
+    "src/config.ts": [
+      "version-consistency"
+    ],
+    "src/libraryExport.ts": [
+      "lint:copy"
+    ],
+    "src/numberValidator.ts": [
+      "lint:copy"
+    ],
+    "src/projectAppBuilder.ts": [
+      "lint:copy",
+      "test:core",
+      "test:project"
+    ],
+    "src/support.ts": [
+      "lint:copy"
+    ],
+    "src/ui.ts": [
+      "lint:copy"
+    ],
+    "tests/_sources.mjs": [
+      "critical-gemini-timeout",
+      "critical-router-selection",
+      "test:models"
+    ]
+  }
+}

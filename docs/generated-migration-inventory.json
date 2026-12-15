@@ -1,0 +1,137 @@
+{
+  "generatedAt": "2026-11-21T08:47:37Z",
+  "generator": "scripts/docsGenerateInventories.mjs",
+  "count": 26,
+  "migrations": [
+    {
+      "file": "migrations/001_project_state.sql",
+      "bytes": 2476,
+      "lines": 57
+    },
+    {
+      "file": "migrations/002_artifacts_ledger.sql",
+      "bytes": 1666,
+      "lines": 48
+    },
+    {
+      "file": "migrations/003_route_decisions.sql",
+      "bytes": 614,
+      "lines": 18
+    },
+    {
+      "file": "migrations/004_model_health.sql",
+      "bytes": 450,
+      "lines": 15
+    },
+    {
+      "file": "migrations/005_tasks_runs.sql",
+      "bytes": 2403,
+      "lines": 57
+    },
+    {
+      "file": "migrations/006_jobs.sql",
+      "bytes": 822,
+      "lines": 20
+    },
+    {
+      "file": "migrations/007_budgets_plans_approvals.sql",
+      "bytes": 2518,
+      "lines": 57
+    },
+    {
+      "file": "migrations/008_artifact_manifests.sql",
+      "bytes": 1782,
+      "lines": 29
+    },
+    {
+      "file": "migrations/009_gate_evidence.sql",
+      "bytes": 2599,
+      "lines": 48
+    },
+    {
+      "file": "migrations/010_code_tasks.sql",
+      "bytes": 2201,
+      "lines": 36
+    },
+    {
+      "file": "migrations/011_code_task_package_approval.sql",
+      "bytes": 344,
+      "lines": 5
+    },
+    {
+      "file": "migrations/012_code_task_decision.sql",
+      "bytes": 483,
+      "lines": 9
+    },
+    {
+      "file": "migrations/013_repair_loop.sql",
+      "bytes": 836,
+      "lines": 13
+    },
+    {
+      "file": "migrations/014_provider_snapshots.sql",
+      "bytes": 1258,
+      "lines": 33
+    },
+    {
+      "file": "migrations/015_project_diagnostics.sql",
+      "bytes": 1008,
+      "lines": 22
+    },
+    {
+      "file": "migrations/016_project_diagnostic_artifacts.sql",
+      "bytes": 366,
+      "lines": 8
+    },
+    {
+      "file": "migrations/017_app_build_jobs.sql",
+      "bytes": 1371,
+      "lines": 33
+    },
+    {
+      "file": "migrations/018_model_request_slots.sql",
+      "bytes": 705,
+      "lines": 12
+    },
+    {
+      "file": "migrations/019_application_diagnostic_logs.sql",
+      "bytes": 1340,
+      "lines": 25
+    },
+    {
+      "file": "migrations/020_immofinder.sql",
+      "bytes": 2098,
+      "lines": 47
+    },
+    {
+      "file": "migrations/021_immofinder_seen.sql",
+      "bytes": 318,
+      "lines": 9
+    },
+    {
+      "file": "migrations/022_immofinder_progress.sql",
+      "bytes": 192,
+      "lines": 3
+    },
+    {
+      "file": "migrations/023_immofinder_settings.sql",
+      "bytes": 268,
+      "lines": 7
+    },
+    {
+      "file": "migrations/024_immofinder_types.sql",
+      "bytes": 406,
+      "lines": 5
+    },
+    {
+      "file": "migrations/025_immofinder_repair.sql",
+      "bytes": 818,
+      "lines": 21
+    },
+    {
+      "file": "migrations/026_immofinder_short_stay.sql",
+      "bytes": 463,
+      "lines": 8
+    }
+  ]
+}
