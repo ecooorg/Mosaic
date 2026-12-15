@@ -1,3 +1,15 @@
+## 2026-12-15 — P133.91 — Opening ImmoGR keeps you signed in; diagnostic logs download works
+
+### Change record
+- Moving between screens such as ImmoGR no longer asks for the token again in the same browser tab.
+- More → All logs now downloads a file with the recent requests and the server log lines of the newest ones.
+
+### Technical record
+- CHANGE: tab-scoped token in sessionStorage restored on page load, adapter request log in localStorage, local `diagnostics/all-logs` and `diagnostics/client-render` routes; the worker returns redacted server log lines.
+- PASS: adapter unit tests.
+- KNOWN: the tab-scoped token is cleared when the tab is closed; page scripts of this site can read it.
+- NOT_RUN: browser walkthrough.
+
 ## 2026-12-15 — P133.90 — Sign in with a password instead of pasting the token each time
 
 ### Change record

@@ -123,3 +123,30 @@ test('P133.90 token vault: encrypted at rest, unlocks with the password, forgets
   assert.equal((await expired.json()).code, 'VAULT_TOKEN_EXPIRED');
   assert.equal(hasSavedToken(storage), false, 'an expired token is removed');
 });
+
+test('P133.91 a new page load restores the tab session, and the diagnostics route returns the request log', async () => {
+  const { createGitHubApiAdapter } = await import('../src/platform/githubApiAdapter.ts');
+  const mk = () => { const m = new Map(); return { m, s: { getItem: (k) => m.get(k) ?? null, setItem: (k, v) => { m.set(k, v); }, removeItem: (k) => { m.delete(k); } } }; };
+  const tab = mk(); const local = mk();
+  const pat = 'github_pat_' + 'c'.repeat(30);
+  const fetchImpl = async (url) => String(url).endsWith('/user')
+    ? new Response(JSON.stringify({ id: 9, login: 'o' }), { status: 200 })
+    : new Response(JSON.stringify({ id: 1497525425, private: true, permissions: { push: true } }), { status: 200 });
+  const runtime = { submit: async () => ({ taskId: 't9', accepted: true }), getTask: async () => ({ status: 'succeeded' }),
+    getResult: async () => ({ data: { status: 200, body: { success: true }, logs: ['server line'] } }) };
+  const make = () => createGitHubApiAdapter({ fetchImpl, storage: local.s, tabStorage: tab.s, pollMs: 1, createRuntime: () => runtime });
+  const call = (a, path, init) => a.handle(new URL(path, 'https://x.test'), init);
+  const first = make();
+  assert.equal((await call(first, '/api/login', { method: 'POST', body: JSON.stringify({ password: pat }) })).status, 200);
+  const reloaded = make();
+  assert.equal((await (await call(reloaded, '/api/session')).json()).authenticated, true, 'session survives a page load in the same tab');
+  assert.equal((await call(make(), '/api/immogr/archive/status', { method: 'GET' })).status, 200, 'ImmoGR page requests are signed in after navigation');
+  const logs = await call(reloaded, '/api/diagnostics/all-logs', { method: 'GET' });
+  assert.equal(logs.status, 200);
+  assert.match(logs.headers.get('content-disposition'), /mosaic-logs-.*\.json/);
+  const body = await logs.json();
+  assert.equal(body.entries.at(-1).route, '/api/immogr/archive/status');
+  assert.deepEqual(body.entries.at(-1).workerLogs, ['server line']);
+  await call(reloaded, '/api/logout', { method: 'POST' });
+  assert.equal((await (await call(make(), '/api/session')).json()).authenticated, false);
+});
