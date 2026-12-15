@@ -1,10 +1,12 @@
 # GitHub App token-exchange broker
 
-This Worker is the server-side OAuth code-exchange broker for the static Mosaic Pages client. GitHub's token endpoint does not expose a readable CORS response to the Pages origin, and the GitHub App client secret must remain server-side.
+This Worker is the server-side OAuth code-exchange and private task-upload broker for the static Mosaic Pages client. GitHub's token endpoint does not expose a readable CORS response to the Pages origin, the GitHub App client secret must remain server-side, and browser clients must not upload request payloads directly to GitHub's release-upload host.
 
 ## Security contract
 
-- Exact Origin allowlist; POST/OPTIONS only; JSON body capped at 4 KiB.
+- Exact Origin allowlist; POST/OPTIONS only; JSON auth body capped at 4 KiB and task-request body capped at 1 MiB.
+- `/task-request` requires a short-lived GitHub user token, verifies that the envelope owner matches `/user`, verifies write access to the exact private Mosaic-data repository, rejects credential-like payload keys/arbitrary URLs, computes SHA-256 over exact request bytes, creates a private draft Release and uploads the immutable request asset server-side.
+- Task upload returns only task ID, asset ID and SHA-256; it never echoes the request payload. Failed uploads attempt to remove the temporary draft release/tag.
 - PKCE verifier is forwarded to GitHub; callback URL is fixed in Worker configuration.
 - The broker supplies the GitHub App client secret and immutable private repository ID `1497525425`.
 - It verifies the authenticated GitHub user and exact private repository access, including push permission.
@@ -36,13 +38,14 @@ The workflow can be started manually after all four secrets exist. Push-triggere
 
 ## Current status and remaining gates
 
-The Worker, rate-limit binding, offline security tests, Wrangler config and CI deployment workflow are implemented. The Worker is **not deployed** because the Cloudflare account credentials and GitHub App OAuth credentials have not yet been configured.
+The Worker, rate-limit binding, offline security tests, Wrangler config, CI deployment workflow, and broker-backed task request upload route are implemented. The Pages client now has a task-submission adapter that uploads the request through this broker and dispatches only opaque metadata to `mosaic-task-worker.yml`. The Worker is **not deployed** because the Cloudflare account credentials and GitHub App OAuth credentials have not yet been configured.
 
 The main Mosaic UI still uses its existing server/API and local-storage paths. The OAuth module and private data adapter are tested primitives, not yet wired into the user-facing UI. Before enabling sign-in, complete:
 1. GitHub App registration and installation on `ecooorg/Mosaic-data` only.
 2. Add the four deployment secrets listed above.
 3. Run the broker deployment workflow and record the resulting `workers.dev` URL.
 4. Configure the Pages build's broker URL and implement/verify the callback route and sign-in UI.
-5. Run a real browser authorization test and verify read/write access only to the private Mosaic-data repository.
+5. Wire the tested task-submission adapter and status/result reader into the user-facing Chat/Expert/Architect flows; verify that only opaque metadata is sent to Actions.
+6. Run a real browser authorization + task submission test and verify read/write access only to the private Mosaic-data repository.
 
 Do not put client secrets, access tokens, private keys, database URLs or provider keys in the public bundle, repository files, workflow inputs, logs or chat.
