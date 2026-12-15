@@ -11,10 +11,11 @@ const env = {
 };
 function request(body, options = {}) {
   const method = options.method || 'POST';
+  const payload = body && typeof body === 'object' ? { redirectUri: env.CALLBACK_URL, ...body } : body;
   return new Request('https://broker.example/auth', {
     method,
     headers: { Origin: options.origin || origin, 'Content-Type': options.contentType || 'application/json', ...(options.headers || {}) },
-    ...(body === undefined || method === 'GET' || method === 'HEAD' ? {} : { body: JSON.stringify(body) }),
+    ...(payload === undefined || method === 'GET' || method === 'HEAD' ? {} : { body: JSON.stringify(payload) }),
   });
 }
 function jsonResponse(body, status = 200) {
@@ -59,6 +60,17 @@ test('rejects wrong origin, method, media type, malformed code and oversized pay
   assert.equal((await handleGitHubAuthRequest(request({ code: 'x', codeVerifier: 'short' }), env)).status, 400);
   const oversized = new Request('https://broker.example/auth', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ code: 'x'.repeat(5000), codeVerifier: 'A'.repeat(43) }) });
   assert.equal((await handleGitHubAuthRequest(oversized, env)).status, 413);
+});
+
+test('rejects callback URL mismatch before exchanging the authorization code', async () => {
+  let calls = 0;
+  const response = await handleGitHubAuthRequest(request({ code: 'one-time-code', codeVerifier: 'A'.repeat(43), redirectUri: 'https://attacker.example/callback' }), env, async () => {
+    calls++;
+    return jsonResponse({});
+  });
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).code, 'CALLBACK_MISMATCH');
+  assert.equal(calls, 0);
 });
 
 test('rejects a user token without access to the exact private data repository', async () => {
