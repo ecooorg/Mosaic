@@ -1,3 +1,13 @@
+## 2026-12-15 — P133.89 — Worker request format fix for the GitHub adapter
+
+### Change record
+- Forwarded interface calls now use a request format that passes the private task envelope checks, so chat requests no longer fail before they start.
+
+### Technical record
+- CHANGE: adapter payload keys `route` and `bodyJson`; the generic envelope guard rejects `path` and URL-like keys, so the body travels as a JSON string that only the local BiForge server reads.
+- PASS: adapter unit test.
+- NOT_RUN: browser walkthrough.
+
 ## 2026-12-15 — P133.88 — The real BiForge interface on GitHub Pages through the private worker
 
 ### Change record

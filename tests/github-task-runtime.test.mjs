@@ -87,7 +87,7 @@ test('P133.88 API adapter serves session routes locally and proxies allowed call
   assert.equal(res.status, 200);
   assert.equal((await res.json()).reply, 'hi');
   assert.equal(res.headers.get('x-request-id'), 'r1');
-  assert.deepEqual(submitted[0], { taskType: 'api.proxy', payload: { method: 'POST', path: '/api/agent/expert', body: { brief: { decision: 'x' } } } });
+  assert.deepEqual(submitted[0], { taskType: 'api.proxy', payload: { method: 'POST', route: '/api/agent/expert', bodyJson: JSON.stringify({ brief: { decision: 'x' } }) } });
   const unavailable = await call('/api/projects', { method: 'POST', body: '{}' });
   assert.equal(unavailable.status, 503);
   assert.equal((await unavailable.json()).code, 'GITHUB_ONLY_UNAVAILABLE');
