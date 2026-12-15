@@ -108,7 +108,7 @@ export function webSearchMode(env: Record<string, string | undefined> = process.
 export function webSearchProvider(env: Record<string, string | undefined> = process.env): 'serper' | 'brave' | 'tavily' | 'gemini' {
   const raw = String(env.WEB_SEARCH_PROVIDER || '').trim().toLowerCase();
   if (raw === 'serper' || raw === 'brave' || raw === 'tavily') return raw;
-  if (raw === 'gemini' && String(env.SEARCH_CAROUSEL || '').split(/[\\s,;]+/).map((x) => x.trim().toLowerCase()).includes('gemini')) return 'gemini';
+  if (raw === 'gemini' && String(env.SEARCH_CAROUSEL || '').split(/[\s,;]+/).map((x) => x.trim().toLowerCase()).includes('gemini')) return 'gemini';
   if (String(env.SERPER_API_KEY || '').trim()) return 'serper';
   if (String(env.BRAVE_SEARCH_API_KEY || '').trim()) return 'brave';
   if (String(env.TAVILY_API_KEY || '').trim()) return 'tavily';
