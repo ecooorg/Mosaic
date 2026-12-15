@@ -318,3 +318,24 @@ If accepted, create `Mosaic Data Gateway` with:
 - expiring user authorization tokens enabled; do not request offline/refresh access.
 
 Then provide the public Client ID and add the Client Secret to Mosaic's Actions Secrets as `VITE_GITHUB_APP_CLIENT_SECRET`. It will be embedded in the public bundle and must be treated as public client material; never paste it into chat or commit it. The browser token itself stays in memory only and is scoped to the private repository.
+
+
+## 2026-12-15 — active ImmoGR enrichment workflow dependencies
+
+The compact-card workflow exposed a small set of additional **active control/state files** that were not part of locality search but are read by the existing registry-maintenance workflow. These were audited and selectively restored:
+
+- `data/immogr/enrichment/review/valuation-research-candidate-manifest.json` — status is `REVIEW_ONLY_NOT_CANONICAL`. The current 563-card registry already contains valuation review metadata at integration version 2 for all 563 records, so the integration script recognizes the candidate as already applied and exits before reading its 12 historical shards. The shards and large review datasets were therefore not copied.
+- `data/immogr/enrichment/manual-research/progress.json` — durable cursor/history for the manual research workflow.
+- `data/immogr/enrichment/manual-research/contact-discovery-2026-12-07-nocasa-advertising-correction.jsonl` — the single staged batch referenced by `progress.json:lastRun`; the workflow reads this file even when the batch is already marked APPLIED.
+- `data/immogr/discovery/pending.json` — state is `APPLIED`, so the workflow does not need the historical discovery batch file.
+
+This is a deliberate minimum set. The remaining historical manual-research batches, valuation candidate shards, GWR candidate review file, previous building overlay, and completed discovery batch are not required by the current workflow state because their results are already reflected in the canonical registry or the current durable cursor says they are applied. They remain in the source control copy.
+
+### Latest verification
+
+- ImmoGR self-test on `5572708d2589128aa17c3718c5ff6496ddb0e766`: **PASS** — archive regression tests, script allowlist, typecheck, and production client/server build all completed successfully.
+- Core CI on `55695907b3d77fe84dc075ea4829af2c1806e757`: **PASS**.
+- Compact-card render on `5572708d2589128aa17c3718c5ff6496ddb0e766`: failed at the first missing active workflow manifest; the four required workflow state files above were then restored. A fresh compact-render run is now in progress on `b16abfeb1f6c735c375dd7333229f856f468a450`; its result is pending.
+- Core CI is also rerunning on the same latest commit after the four workflow-state files were restored.
+
+The compact-render workflow is an important additional check: it proves that the canonical registry, manual research state, discovery state, and checked-in HTML derivative can be maintained together in Mosaic. Stage 2 remains a selective migration; no broad historical/review archive copy is authorized by this finding.
