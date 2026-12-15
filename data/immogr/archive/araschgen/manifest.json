@@ -8,8 +8,8 @@
     "from": 2007,
     "to": 2026
   },
-  "createdAt": "2026-12-15T07:47:19.392Z",
-  "updatedAt": "2026-12-15T07:47:19.392Z",
+  "createdAt": "2026-12-02T15:58:10.689Z",
+  "updatedAt": "2026-12-02T16:42:56.605Z",
   "status": "collecting",
   "sourceFamilies": [
     {
@@ -269,12 +269,12 @@
       "graubunden_open_data_discovery"
     ],
     "notes": [
-      "Locality workspace initialized. Source coverage and rental-property completeness are not asserted until evidence is independently discovered and captured.",
+      "Archive workspace initialized for the 45-locality programme. Source discovery and capture are pending; zero records do not imply that no rental properties exist.",
       "Dated residential accommodation entries are extracted into needs_review candidates; hotel/group accommodation and pre-period records are not residential property cards."
     ]
   },
   "processing": {
-    "lastProcessedAt": "2026-12-15T07:47:19.392Z",
+    "lastProcessedAt": "2026-12-02T16:42:56.605Z",
     "documentsScanned": 0,
     "extractedCandidates": 0,
     "newCards": 0,
@@ -282,8 +282,7 @@
     "deduplicatedCards": 0,
     "removedJunkDocuments": 0,
     "manualDocuments": 0,
-    "reviewRequired": 0,
-    "documentExtraction": {}
+    "reviewRequired": 0
   },
   "yearCoverage": {
     "2006": {

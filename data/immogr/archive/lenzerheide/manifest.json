@@ -8,8 +8,8 @@
     "from": 2007,
     "to": 2026
   },
-  "createdAt": "2026-12-15T07:47:19.392Z",
-  "updatedAt": "2026-12-15T07:47:19.392Z",
+  "createdAt": "2026-12-02T15:58:10.689Z",
+  "updatedAt": "2026-12-04T17:08:03.221Z",
   "status": "collecting",
   "sourceFamilies": [
     {
@@ -121,8 +121,8 @@
       "label": "SwissCollections bibliographic catalogue discovery",
       "priority": 2,
       "status": "not_started",
-      "sourceCount": 0,
-      "documentCount": 0
+      "sourceCount": 5,
+      "documentCount": 5
     },
     {
       "id": "openalex_discovery",
@@ -227,14 +227,22 @@
       "status": "not_started",
       "sourceCount": 0,
       "documentCount": 0
+    },
+    {
+      "id": "rental_portals",
+      "label": "rental_portals",
+      "priority": 1,
+      "status": "partially_collected",
+      "sourceCount": 1,
+      "documentCount": 1
     }
   ],
   "totals": {
-    "sources": 0,
-    "documents": 0,
+    "sources": 6,
+    "documents": 6,
     "pages": 0,
     "entries": 0,
-    "propertyRecords": 0
+    "propertyRecords": 15
   },
   "completeness": {
     "assessedAt": null,
@@ -269,21 +277,58 @@
       "graubunden_open_data_discovery"
     ],
     "notes": [
-      "Locality workspace initialized. Source coverage and rental-property completeness are not asserted until evidence is independently discovered and captured.",
+      "Archive workspace initialized for the 45-locality programme. Source discovery and capture are pending; zero records do not imply that no rental properties exist.",
       "Dated residential accommodation entries are extracted into needs_review candidates; hotel/group accommodation and pre-period records are not residential property cards."
     ]
   },
   "processing": {
-    "lastProcessedAt": "2026-12-15T07:47:19.392Z",
-    "documentsScanned": 0,
+    "lastProcessedAt": "2026-12-04T17:08:03.221Z",
+    "documentsScanned": 6,
     "extractedCandidates": 0,
     "newCards": 0,
     "updatedCards": 0,
     "deduplicatedCards": 0,
     "removedJunkDocuments": 0,
     "manualDocuments": 0,
-    "reviewRequired": 0,
-    "documentExtraction": {}
+    "reviewRequired": 15,
+    "documentExtraction": {
+      "doc-4cf16e76add82b3b": {
+        "parserVersion": 25,
+        "textSha256": "2db2a343e204642e724465ee9b2b2fa006962ce0edbbe277f88195e029f3b951",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T11:51:48.250Z"
+      },
+      "doc-3db85f917904f451": {
+        "parserVersion": 25,
+        "textSha256": "5828f72262f60d355c541c49e680a34d8b077ec0bdf04244f1d60d50e98128de",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T11:51:48.250Z"
+      },
+      "doc-36534ca526da1881": {
+        "parserVersion": 25,
+        "textSha256": "2db2a343e204642e724465ee9b2b2fa006962ce0edbbe277f88195e029f3b951",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T11:51:48.250Z"
+      },
+      "doc-183ffa7a59de7d73": {
+        "parserVersion": 25,
+        "textSha256": "5828f72262f60d355c541c49e680a34d8b077ec0bdf04244f1d60d50e98128de",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T11:51:48.250Z"
+      },
+      "doc-63188d78629e8918": {
+        "parserVersion": 25,
+        "textSha256": "d792f73d0237900dc3bee7662cf7552907370ef05a5d42dbe64a8ff49428c78b",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T11:51:48.250Z"
+      },
+      "doc-455335d107d1c217": {
+        "parserVersion": 25,
+        "textSha256": "f162fbadfcf4299bfc734bfcef9acd3a781ddc5d7374ffdc2362e4d6a283c93f",
+        "candidateCount": 34,
+        "processedAt": "2026-12-03T11:51:48.250Z"
+      }
+    }
   },
   "yearCoverage": {
     "2006": {

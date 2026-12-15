@@ -8,8 +8,8 @@
     "from": 2007,
     "to": 2026
   },
-  "createdAt": "2026-12-15T07:47:19.392Z",
-  "updatedAt": "2026-12-15T07:47:19.392Z",
+  "createdAt": "2026-12-02T15:58:10.689Z",
+  "updatedAt": "2026-12-04T16:33:51.369Z",
   "status": "collecting",
   "sourceFamilies": [
     {
@@ -227,11 +227,19 @@
       "status": "not_started",
       "sourceCount": 0,
       "documentCount": 0
+    },
+    {
+      "id": "rental_portals",
+      "label": "rental_portals",
+      "priority": 1,
+      "status": "partially_collected",
+      "sourceCount": 1,
+      "documentCount": 1
     }
   ],
   "totals": {
-    "sources": 0,
-    "documents": 0,
+    "sources": 1,
+    "documents": 1,
     "pages": 0,
     "entries": 0,
     "propertyRecords": 0
@@ -269,13 +277,13 @@
       "graubunden_open_data_discovery"
     ],
     "notes": [
-      "Locality workspace initialized. Source coverage and rental-property completeness are not asserted until evidence is independently discovered and captured.",
+      "Archive workspace initialized for the 45-locality programme. Source discovery and capture are pending; zero records do not imply that no rental properties exist.",
       "Dated residential accommodation entries are extracted into needs_review candidates; hotel/group accommodation and pre-period records are not residential property cards."
     ]
   },
   "processing": {
-    "lastProcessedAt": "2026-12-15T07:47:19.392Z",
-    "documentsScanned": 0,
+    "lastProcessedAt": "2026-12-04T16:33:51.369Z",
+    "documentsScanned": 1,
     "extractedCandidates": 0,
     "newCards": 0,
     "updatedCards": 0,
@@ -283,7 +291,14 @@
     "removedJunkDocuments": 0,
     "manualDocuments": 0,
     "reviewRequired": 0,
-    "documentExtraction": {}
+    "documentExtraction": {
+      "doc-923f33d0ed6aedaf": {
+        "parserVersion": 25,
+        "textSha256": "05e0e2b3dbe34c25a03f249d3896763c69363d84de59dca3775c9f249322b34f",
+        "candidateCount": 24,
+        "processedAt": "2026-12-03T13:04:02.808Z"
+      }
+    }
   },
   "yearCoverage": {
     "2006": {

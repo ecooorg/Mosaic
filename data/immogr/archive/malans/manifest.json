@@ -8,8 +8,8 @@
     "from": 2007,
     "to": 2026
   },
-  "createdAt": "2026-12-15T07:47:19.392Z",
-  "updatedAt": "2026-12-15T07:47:19.392Z",
+  "createdAt": "2026-12-02T15:58:10.689Z",
+  "updatedAt": "2026-12-04T17:08:12.034Z",
   "status": "collecting",
   "sourceFamilies": [
     {
@@ -25,8 +25,8 @@
       "label": "Municipal and tourist-office archives",
       "priority": 1,
       "status": "not_started",
-      "sourceCount": 0,
-      "documentCount": 0
+      "sourceCount": 1,
+      "documentCount": 1
     },
     {
       "id": "public_documents_and_maps",
@@ -65,8 +65,8 @@
       "label": "Wayback CDX discovery leads",
       "priority": 2,
       "status": "not_started",
-      "sourceCount": 0,
-      "documentCount": 0
+      "sourceCount": 1,
+      "documentCount": 1
     },
     {
       "id": "common_crawl",
@@ -121,8 +121,8 @@
       "label": "SwissCollections bibliographic catalogue discovery",
       "priority": 2,
       "status": "not_started",
-      "sourceCount": 0,
-      "documentCount": 0
+      "sourceCount": 4,
+      "documentCount": 4
     },
     {
       "id": "openalex_discovery",
@@ -227,14 +227,22 @@
       "status": "not_started",
       "sourceCount": 0,
       "documentCount": 0
+    },
+    {
+      "id": "rental_portals",
+      "label": "rental_portals",
+      "priority": 1,
+      "status": "partially_collected",
+      "sourceCount": 1,
+      "documentCount": 1
     }
   ],
   "totals": {
-    "sources": 0,
-    "documents": 0,
+    "sources": 7,
+    "documents": 7,
     "pages": 0,
     "entries": 0,
-    "propertyRecords": 0
+    "propertyRecords": 9
   },
   "completeness": {
     "assessedAt": null,
@@ -269,21 +277,64 @@
       "graubunden_open_data_discovery"
     ],
     "notes": [
-      "Locality workspace initialized. Source coverage and rental-property completeness are not asserted until evidence is independently discovered and captured.",
+      "Archive workspace initialized for the 45-locality programme. Source discovery and capture are pending; zero records do not imply that no rental properties exist.",
       "Dated residential accommodation entries are extracted into needs_review candidates; hotel/group accommodation and pre-period records are not residential property cards."
     ]
   },
   "processing": {
-    "lastProcessedAt": "2026-12-15T07:47:19.392Z",
-    "documentsScanned": 0,
+    "lastProcessedAt": "2026-12-04T17:08:12.034Z",
+    "documentsScanned": 7,
     "extractedCandidates": 0,
     "newCards": 0,
     "updatedCards": 0,
     "deduplicatedCards": 0,
     "removedJunkDocuments": 0,
     "manualDocuments": 0,
-    "reviewRequired": 0,
-    "documentExtraction": {}
+    "reviewRequired": 9,
+    "documentExtraction": {
+      "doc-82a64292e1d0589d": {
+        "parserVersion": 25,
+        "textSha256": "649ffc6fc0d91c538ea9c6d49f263352bd795e8559abc9cad6323ce857f350c3",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T11:51:48.250Z"
+      },
+      "doc-b5d40c8b2d4c7f45": {
+        "parserVersion": 25,
+        "textSha256": "0298fdc17b23d6f9da23892955184d5f2173bbb3ff616cacaf306c5cd637fbcd",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T11:51:48.250Z"
+      },
+      "doc-b7e49a7461a146b2": {
+        "parserVersion": 25,
+        "textSha256": "0298fdc17b23d6f9da23892955184d5f2173bbb3ff616cacaf306c5cd637fbcd",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T11:51:48.250Z"
+      },
+      "doc-4eb6a1403317f57a": {
+        "parserVersion": 25,
+        "textSha256": "0298fdc17b23d6f9da23892955184d5f2173bbb3ff616cacaf306c5cd637fbcd",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T11:51:48.250Z"
+      },
+      "doc-efdfb7ba8890aaeb": {
+        "parserVersion": 25,
+        "textSha256": "0298fdc17b23d6f9da23892955184d5f2173bbb3ff616cacaf306c5cd637fbcd",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T11:51:48.250Z"
+      },
+      "doc-73db62998f0975a0": {
+        "parserVersion": 25,
+        "textSha256": "acba3a3c5c37d22e4a58a30af57b19352963029bff1f5422bf1c15a611ead8ba",
+        "candidateCount": 10,
+        "processedAt": "2026-12-03T11:51:48.250Z"
+      },
+      "doc-2f3d05ee7214c031": {
+        "parserVersion": 25,
+        "textSha256": "8c06e83fed150523a732f56d631f8e1cba17eac59f7749560f788ce2ef405520",
+        "candidateCount": 0,
+        "processedAt": "2026-12-04T17:08:12.034Z"
+      }
+    }
   },
   "yearCoverage": {
     "2006": {
@@ -367,7 +418,7 @@
       "propertyCandidates": 0
     },
     "2022": {
-      "sourcePeriodClaims": 0,
+      "sourcePeriodClaims": 1,
       "publishedDocuments": 0,
       "propertyCandidates": 0
     },
@@ -389,7 +440,7 @@
     "2026": {
       "sourcePeriodClaims": 0,
       "publishedDocuments": 0,
-      "propertyCandidates": 0
+      "propertyCandidates": 1
     }
   }
 }

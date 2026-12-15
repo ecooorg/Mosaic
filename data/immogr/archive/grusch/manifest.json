@@ -8,8 +8,8 @@
     "from": 2007,
     "to": 2026
   },
-  "createdAt": "2026-12-15T07:47:19.392Z",
-  "updatedAt": "2026-12-15T07:47:19.392Z",
+  "createdAt": "2026-12-02T15:58:10.689Z",
+  "updatedAt": "2026-12-05T04:17:56.141Z",
   "status": "collecting",
   "sourceFamilies": [
     {
@@ -25,8 +25,8 @@
       "label": "Municipal and tourist-office archives",
       "priority": 1,
       "status": "not_started",
-      "sourceCount": 0,
-      "documentCount": 0
+      "sourceCount": 1,
+      "documentCount": 1
     },
     {
       "id": "public_documents_and_maps",
@@ -65,8 +65,8 @@
       "label": "Wayback CDX discovery leads",
       "priority": 2,
       "status": "not_started",
-      "sourceCount": 0,
-      "documentCount": 0
+      "sourceCount": 3,
+      "documentCount": 3
     },
     {
       "id": "common_crawl",
@@ -227,14 +227,22 @@
       "status": "not_started",
       "sourceCount": 0,
       "documentCount": 0
+    },
+    {
+      "id": "rental_portals",
+      "label": "rental_portals",
+      "priority": 1,
+      "status": "partially_collected",
+      "sourceCount": 1,
+      "documentCount": 1
     }
   ],
   "totals": {
-    "sources": 0,
-    "documents": 0,
+    "sources": 5,
+    "documents": 5,
     "pages": 0,
     "entries": 0,
-    "propertyRecords": 0
+    "propertyRecords": 5
   },
   "completeness": {
     "assessedAt": null,
@@ -269,21 +277,52 @@
       "graubunden_open_data_discovery"
     ],
     "notes": [
-      "Locality workspace initialized. Source coverage and rental-property completeness are not asserted until evidence is independently discovered and captured.",
+      "Archive workspace initialized for the 45-locality programme. Source discovery and capture are pending; zero records do not imply that no rental properties exist.",
       "Dated residential accommodation entries are extracted into needs_review candidates; hotel/group accommodation and pre-period records are not residential property cards."
     ]
   },
   "processing": {
-    "lastProcessedAt": "2026-12-15T07:47:19.392Z",
-    "documentsScanned": 0,
+    "lastProcessedAt": "2026-12-05T04:17:56.141Z",
+    "documentsScanned": 5,
     "extractedCandidates": 0,
     "newCards": 0,
     "updatedCards": 0,
     "deduplicatedCards": 0,
     "removedJunkDocuments": 0,
     "manualDocuments": 0,
-    "reviewRequired": 0,
-    "documentExtraction": {}
+    "reviewRequired": 5,
+    "documentExtraction": {
+      "doc-f1216c0e73817a51": {
+        "parserVersion": 25,
+        "textSha256": "02094c48b793ccb3ad00af7623ad3756ca1914264562af4f3097c5c57c7ed8b8",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T11:51:48.250Z"
+      },
+      "doc-366acf1972457ae4": {
+        "parserVersion": 25,
+        "textSha256": "98ca9064e319d035848442687d3f98418cd340bd2e9f050a6e8bc583bf2b95a3",
+        "candidateCount": 2,
+        "processedAt": "2026-12-03T11:51:48.250Z"
+      },
+      "doc-e9bd9a268bf0e3dc": {
+        "parserVersion": 25,
+        "textSha256": "9edb57e253c85bf1c1e4ff7bab92f6ea051aaa93b53e3a09c73171c61d2187bd",
+        "candidateCount": 0,
+        "processedAt": "2026-12-04T18:42:03.234Z"
+      },
+      "doc-8310d4b89e7524bd": {
+        "parserVersion": 25,
+        "textSha256": "71f7d47f9abe572a8c14cade00d3d7a263bd6aada614133c3fbeedc803e7b8c5",
+        "candidateCount": 0,
+        "processedAt": "2026-12-04T18:42:03.234Z"
+      },
+      "doc-71c39a5d8b546df4": {
+        "parserVersion": 25,
+        "textSha256": "43fbf42a6408d110c9328e70e771a98e69e2974f5e25f44525698d8898d0779f",
+        "candidateCount": 0,
+        "processedAt": "2026-12-04T18:42:03.234Z"
+      }
+    }
   },
   "yearCoverage": {
     "2006": {
@@ -362,7 +401,7 @@
       "propertyCandidates": 0
     },
     "2021": {
-      "sourcePeriodClaims": 0,
+      "sourcePeriodClaims": 2,
       "publishedDocuments": 0,
       "propertyCandidates": 0
     },
@@ -387,9 +426,9 @@
       "propertyCandidates": 0
     },
     "2026": {
-      "sourcePeriodClaims": 0,
+      "sourcePeriodClaims": 1,
       "publishedDocuments": 0,
-      "propertyCandidates": 0
+      "propertyCandidates": 3
     }
   }
 }
