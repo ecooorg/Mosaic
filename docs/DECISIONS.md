@@ -282,3 +282,34 @@ Navigator approved accelerated path after smoke A/B: one flag-gated intervention
 
 **References:** GitHub's PKCE announcement and current guidance: `https://github.blog/changelog/2025-07-14-pkce-support-for-oauth-and-github-app-authentication/`; `https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/best-practices-for-creating-an-oauth-app`; `https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app`.
 
+
+
+## D-2026-12-15-03 — Single-repository GitHub App authorization for the static client
+
+**Decision direction:** Keep the user-facing Mosaic site static and public, and make the browser's only private-data capability a GitHub App user access token restricted to the single private repository `ecooorg/Mosaic-data`.
+
+**Why the App is installed only on Mosaic-data:**
+- The browser needs to read/write private state and dispatch user-task workflows.
+- It does not need write access to the public application repository.
+- User-task workflows will live in `Mosaic-data`; they can check out the public Mosaic source anonymously and run bounded jobs with the private repository's own `GITHUB_TOKEN`.
+- Existing public-data maintenance workflows (such as ImmoGR archive collection) remain in `Mosaic` and continue to use their repository-scoped Actions token.
+- The OAuth exchange requests a user access token restricted with the GitHub App `repository_id` parameter for Mosaic-data. This avoids granting the browser a token for the public source repository or any other repository.
+
+**GitHub App configuration to create:**
+- Name: `Mosaic Data Gateway`.
+- Install only on the single selected repository `ecooorg/Mosaic-data`.
+- Repository permissions: `Contents: Read and write`, `Actions: Read and write`, `Metadata: Read-only`.
+- No organization permissions, no webhooks, no device flow, no access to `ecooorg/Mosaic`.
+- Homepage URL: `https://ecooorg.github.io/Mosaic/`.
+- Callback URL: `https://ecooorg.github.io/Mosaic/` (the static SPA handles the `code` and `state` query parameters at its root path).
+- Use the web authorization-code flow with PKCE (S256); device flow is not appropriate for the browser UI.
+
+**Public-client tradeoff:** GitHub requires a GitHub App client secret for the web authorization-code exchange. A static SPA cannot keep that value confidential; GitHub's guidance for public clients is to treat the client secret as shipped client material and use PKCE. The secret must not be mistaken for a server credential. The actual access boundary is the App's single-repository installation, repository-scoped user token, GitHub user authorization, and the private repository's own access control. The token is held in memory only, never localStorage/IndexedDB, and no refresh/offline token is requested. Re-authentication is required after token expiry or page reload.
+
+**Workflow boundary:** Browser requests only dispatch workflows in `Mosaic-data`. Those workflows use minimal `GITHUB_TOKEN` permissions, validate inputs, check out public `Mosaic` code read-only, and commit user state only to `Mosaic-data`. Public build/test jobs must not receive private user data.
+
+**Data tenancy:** This repository model is owner-private, not a multi-tenant database. Do not add collaborators to `Mosaic-data` unless they are intended to share all data in it. A future multi-user product requires separate per-user repositories or a trusted authorization broker and a different isolation design.
+
+**Status:** Design selected; implementation is gated on the owner creating the GitHub App and configuring the client ID/client secret for the Pages build. No App credentials have been requested in chat or committed.
+
+**References:** GitHub's current guidance documents the `repository_id` restriction for a user access token, PKCE for web authorization, and the public-client limitation on keeping a client secret confidential: `https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app`, `https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/best-practices-for-creating-an-oauth-app`.
