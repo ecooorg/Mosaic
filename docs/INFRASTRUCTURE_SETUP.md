@@ -9,16 +9,17 @@ The broker source and deployment pipeline are already in Mosaic:
 - Worker: `src/platform/githubAuthBrokerWorker.ts`
 - Wrangler config: `src/platform/github-auth-broker.wrangler.toml`
 - Deployment workflow: `.github/workflows/deploy-github-auth-broker.yml`
-- Automated deploy is triggered by changes to the broker files or manually.
+- The workflow is path-triggered, but push deployments are skipped until `MOSAIC_CLOUDFLARE_DEPLOY_ENABLED=true`; manual dispatch is available after secrets are configured.
 
 ### Create a least-privilege Cloudflare API token
 
 1. Open the Cloudflare dashboard for the account that should host Mosaic.
 2. Open **My Profile → API Tokens → Create Token**.
-3. Choose the **Edit Cloudflare Workers** template.
-4. Restrict Account Resources to the one Cloudflare account that will host the broker. Do not grant access to all accounts or zones.
-5. Create the token and copy it once.
-6. Find the account ID in the account overview.
+3. Choose **Custom** permissions.
+4. Add **Account → Workers Scripts → Edit**, **Account → Account Settings → Read**, **User → User Details → Read**, and **User → Memberships → Read**. The UI may label Workers Scripts as Write.
+5. Restrict Account Resources to the one Cloudflare account that will host the broker. Do not grant access to other accounts or any zones. Do not add KV, R2, Routes, billing or Workers AI permissions.
+6. Create the token and copy it once.
+7. Find the account ID in the account overview.
 
 Add these four repository Actions secrets in **ecooorg/Mosaic → Settings → Secrets and variables → Actions → New repository secret**:
 
