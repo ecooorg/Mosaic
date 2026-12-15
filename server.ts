@@ -57,7 +57,7 @@ import { createOpenAICompatibleAdapter } from './server/openaiCompatAdapter.ts';
 import { createGeminiAdapter } from './server/geminiAdapter.ts';
 import { eligibleGeminiCandidates, probeGeminiCandidates } from './server/modelAvailability.ts';
 import { REGISTRY_ALL, GROQ_BASE_URL, registryForGeminiCascade } from './server/modelRegistry.ts';
-import { extractGrounding, searchDecisionDetails, googleSearchToolForModel, fetchSerperDigestMulti, fetchWebSearchDigest, formatSearchBlock, formatSearchStatusBlock, weatherEvidenceAsResult, buildSearchPlan, hasRecentSearchIntent, buildSearchDecision, searchPlannerGate, isSearchPlannerEnabled, needsFreshWebInfo, applyUngroundedStatisticGate, applyGroundedNumberCheck, buildSearchEvidenceText, isWebSearchEnabled, shouldSearchWeb, skippedWebSearch, ensureEnglishPlan, isAssistantMetaQuestion, formatSourceQuestionBlock, contextualizeSearchText, toEnglishSearchQueries, webSearchMode, webSearchProvider, extractDictatedQuery, resolveLiveTaskState, planFromLiveTask, extractSourceCountryConstraint, searchContextForTurn } from './server/webSearch.ts';
+import { extractGrounding, searchDecisionDetails, googleSearchToolForModel, fetchSerperDigestMulti, fetchBraveDigest, fetchTavilyDigest, fetchWebSearchDigest, formatSearchBlock, formatSearchStatusBlock, weatherEvidenceAsResult, buildSearchPlan, hasRecentSearchIntent, buildSearchDecision, searchPlannerGate, isSearchPlannerEnabled, needsFreshWebInfo, applyUngroundedStatisticGate, applyGroundedNumberCheck, buildSearchEvidenceText, isWebSearchEnabled, shouldSearchWeb, skippedWebSearch, ensureEnglishPlan, isAssistantMetaQuestion, formatSourceQuestionBlock, contextualizeSearchText, toEnglishSearchQueries, webSearchMode, webSearchProvider, extractDictatedQuery, resolveLiveTaskState, planFromLiveTask, extractSourceCountryConstraint, searchContextForTurn } from './server/webSearch.ts';
 import { parseSearchCarousel, runSearchCarousel, SearchCircuitBreaker, SearchBudget, type ProviderId, type SearchProvider } from './server/searchCarousel.ts';
 import { isWeatherConnectorEnabled, isWeatherPlan } from './server/weatherConnector.ts';
 import type { WebSearchResult, WebSource, SearchPlan, SearchDecision } from './server/webSearch.ts';
@@ -1305,6 +1305,24 @@ async function runConversationWebSearch(userText: string, byokKey?: string, pref
             preferredAuthorityTopic: plan.topic,
           });
         },
+      },
+      brave: {
+        unavailable: () => deadlineAt !== undefined && deadlineAt - Date.now() < 1_000 ? 'request_deadline' : (String(process.env.BRAVE_SEARCH_API_KEY || '').trim() ? undefined : 'no_brave_key'),
+        units: () => 1,
+        search: (query, country) => fetchBraveDigest({
+          apiKey: String(process.env.BRAVE_SEARCH_API_KEY || ''), englishQuery: query, today,
+          timeoutMs: deadlineAt === undefined ? timeoutMs : Math.max(1000, Math.min(timeoutMs, deadlineAt - Date.now())),
+          country: country || plan.sourceCountry || plan.country, freshness: plan.freshness,
+        }),
+      },
+      tavily: {
+        unavailable: () => deadlineAt !== undefined && deadlineAt - Date.now() < 1_000 ? 'request_deadline' : (String(process.env.TAVILY_API_KEY || '').trim() ? undefined : 'no_tavily_key'),
+        units: () => 1,
+        search: (query) => fetchTavilyDigest({
+          apiKey: String(process.env.TAVILY_API_KEY || ''), englishQuery: query, today,
+          timeoutMs: deadlineAt === undefined ? timeoutMs : Math.max(1000, Math.min(timeoutMs, deadlineAt - Date.now())),
+          freshness: plan.freshness,
+        }),
       },
       // Gemini googleSearch, step one of the two-step flow (digest); step two is the pipeline's own generation call.
       // Counted against the search budget, separate from the generation cap (P124.30).
