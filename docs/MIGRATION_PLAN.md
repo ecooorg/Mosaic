@@ -514,3 +514,36 @@ This is an accepted public-client risk, not equivalent to a confidential server-
 - GitHub App configuration and installation have not been verified; approval of the design is not evidence of configuration.
 - Pages is not yet deployed or validated.
 - No production data has been migrated and no cutover has occurred.
+
+
+## 2026-12-15 continuation — database schema inventory and Stage 5 foundation
+
+### SQL schema inventory (all 50 migration files inspected)
+The migration directory contains 50 SQL files (001–019 and 031–061). A static parse of all migration files found 57 distinct `CREATE TABLE` targets:
+
+- Core/project/state: `projects`, `project_states`, `project_state_versions`, `project_events`, `audit_events`, `rate_limits`, `schema_migrations`.
+- Usage/provider/diagnostics: `usage_ledger`, `connection_checks`, `route_decisions`, `model_health`, `provider_snapshots`, `monitor_alerts`, `project_diagnostic_events`, `project_diagnostic_artifacts`, `model_request_slots`, `application_diagnostic_logs`.
+- Project execution and delivery: `artifacts`, `artifact_manifests`, `tasks`, `runs`, `task_events`, `jobs`, `budgets`, `project_settings`, `plans`, `plan_tasks`, `approvals`, `gate_evidence`, `gate_waivers`, `task_heads`, `code_tasks`, `app_build_jobs`, `app_build_unit_results`.
+- ImmoGR: `immogr_sources`, `immogr_runs`, `immogr_source_pages`, `immogr_listings`, `immogr_owners`, `immogr_contacts`, `immogr_evidence`, `immogr_events`, `immogr_reviews`, `immogr_communes`, `immogr_localities`, `immogr_manual_reviews`, `immogr_ui_snapshots`, `immogr_discovery_sessions`, `immogr_source_crawl_state`, `immogr_discovery_leads`, `immogr_discovery_evidence`, `immogr_scheduled_source_monitor_state`, `immogr_scheduled_source_monitor_runs`, `immogr_discovery_page_progress`, `immogr_properties`, `immogr_rental_episodes`, `immogr_property_evidence`, `immogr_public_contact_points`.
+
+Migrations 011–013 and many later ImmoGR migrations also alter existing tables, add constraints/indexes, and backfill data; table count alone is not a complete schema contract. Migration 061 is a large data restore into `immogr_properties` (its header describes 164 incomplete research leads). These records and their evidence/metadata must be included in a lossless data mapping.
+
+### Stage 5 implementation started
+Commit `f3feb8700a5c5415c136f7f932d0580a878b0888` added:
+- `src/platform/githubData.ts`: a browser-side, typed JSON adapter fixed to `ecooorg/Mosaic-data`, numeric-owner path scoping, credential-field rejection, UTF-8 reads, bounded multi-record Git object commits, expected-head checking and non-force ref updates.
+- `tests/github-data-store.test.mjs`: tests for Unicode reads, path isolation, credential rejection, stale-head rejection and concurrent ref conflicts.
+- `test:github-data` is wired into `test:core`.
+- Package patch advanced to `133.63`; package-lock and CHANGELOG updated in the same product commit.
+
+This is deliberately an isolated persistence primitive. It is not yet integrated into project/task/artifact/ImmoGR services, and PostgreSQL remains the active runtime store.
+
+### CI observations and correction
+- A documentation-only CI run failed because the new standalone `docs/MIGRATION_ARCHITECTURE.md` was not on the repository's strict documentation allowlist. No TypeScript or product tests ran in that failed job.
+- Corrected the governance violation by folding the architecture baseline into the approved `docs/MIGRATION_PLAN.md` and removing the unapproved standalone file.
+- The adapter commit's Core CI and ImmoGR workflows were queued/in progress at the time of this update. Their final conclusions must be checked before marking the adapter verified.
+
+### Current stage status
+- Stage 3: IN PROGRESS — all 50 SQL migration files inspected and 57 table targets inventoried; callsite/route/env-variable and all ALTER/constraint semantics still need full mapping.
+- Stage 4: IN PROGRESS — architecture and public-client risk documented in the approved migration plan and decisions.
+- Stage 5: IN PROGRESS — isolated GitHub JSON persistence adapter committed; CI and runtime/API behavior not yet accepted.
+- Stages 6–12: PENDING.
