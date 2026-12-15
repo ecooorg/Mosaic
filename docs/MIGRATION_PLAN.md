@@ -547,3 +547,32 @@ This is deliberately an isolated persistence primitive. It is not yet integrated
 - Stage 4: IN PROGRESS — architecture and public-client risk documented in the approved migration plan and decisions.
 - Stage 5: IN PROGRESS — isolated GitHub JSON persistence adapter committed; CI and runtime/API behavior not yet accepted.
 - Stages 6–12: PENDING.
+
+
+## 2026-12-15 continuation — route audit and adapter CI acceptance
+
+### HTTP route surface
+A fresh static inspection of the server entry point and all six registered route modules found 120 explicit route declarations (excluding the catch-all static `GET *`):
+- `server.ts`: 22 direct API routes plus the catch-all.
+- `server/healthRoutes.ts`: 4.
+- `server/authRoutes.ts`: 3.
+- `server/projectRoutes.ts`: 60.
+- `server/immogr/index.ts`: 26.
+- `server/opsRoutes.ts`: 2.
+- `server/compatibilityRoutes.ts`: 3.
+
+The earlier generated 117-route index is therefore stale. The route inventory is not complete until every route is classified by authentication, data reads/writes, provider calls, runtime duration, and target execution plane.
+
+### Adapter CI acceptance
+Core CI run 71 for commit `3ed9980712a4a8860d954460402fd882bdd978b4` completed with conclusion `success`. The run passed documentation/scripts integrity, TypeScript typecheck, the full Core test command (including `test:github-data`), source-first smoke and production build. The ImmoGR archive self-test and compact-card regeneration workflows for adapter commit `f3feb8700a5c5415c136f7f932d0580a878b0888` also completed successfully.
+
+This accepts the adapter's compile/test/build baseline only. It does not accept production token handling, real GitHub API writes, persistence migration, workflow dispatch or removal of PostgreSQL.
+
+### Data retention design risk
+Git-backed JSON writes create new commits, so prior record contents remain in repository history even after a later commit overwrites or tombstones a file. A private repository protects access but does not provide immediate hard deletion or per-record retention expiry. Therefore the current Git-blob adapter must not yet be used for user content that requires guaranteed deletion or short retention. Stage 4/6 must choose and test a deletion-capable storage lifecycle (including backups, release assets or another GitHub-native object strategy) before migrating conversations, prompts or sensitive project artifacts. Do not describe a tombstone as erasure.
+
+### Updated status
+- Stage 3: IN PROGRESS — 50 migration files / 57 table targets inventoried; 120 route declarations counted; full per-route auth/data/provider classification and refreshed environment/secret inventory remain.
+- Stage 4: IN PROGRESS — retention/deletion semantics added as an explicit design gate.
+- Stage 5: IN PROGRESS — JSON adapter passes Core CI, typecheck, tests, smoke and production build; real API integration and task dispatch remain.
+- Stages 6–12: PENDING.
