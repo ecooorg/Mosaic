@@ -30,7 +30,7 @@ The workflow deploys with Wrangler 4.68.0 and sets both `GITHUB_APP_CLIENT_ID` a
 - `GITHUB_APP_CLIENT_ID`
 - `GITHUB_APP_CLIENT_SECRET`
 
-The Cloudflare token should be custom-scoped to the one account hosting the Worker, with **Workers Scripts → Edit** and **Account Settings → Read** only. Do not grant KV, R2, DNS, routes, billing or Workers AI permissions for this broker deployment.
+The Cloudflare token should be a user-owned custom token from **My Profile → API Tokens**, scoped to the one account hosting the Worker, with **Workers Scripts → Edit**, **Account Settings → Read**, **User Details → Read**, and **Memberships → Read** (the UI may label Workers Scripts as Write). Do not grant KV, R2, DNS/routes, billing or Workers AI permissions for this broker deployment.
 
 The workflow can be started manually after all four secrets exist. Push-triggered runs deploy only when repository variable `MOSAIC_CLOUDFLARE_DEPLOY_ENABLED=true`; otherwise the deploy job is skipped. Missing secrets cause a preflight failure before deployment.
 
