@@ -754,3 +754,47 @@ The same probe established a negative but decisive auth result: `github.com/logi
 5. Representative dataset performance, backup/restore, lease fencing, crash recovery and end-to-end feature parity before any production cutover.
 
 No production cutover, hosting deployment, source deletion/rename, or production database mutation has been performed.
+
+
+## 2026-12-15 continuation — independent source/target tree comparison
+
+### Repository state checked
+- Source `ecooorg/bf` `main` HEAD: `00ccd5d5950db6dae152b46c2fe0f3b0168e4c6e`.
+- Target `ecooorg/Mosaic` `main` HEAD: `98d5c8c5a442256942d7423ae8aab5abb4d4bda0`.
+- Both recursive Git trees were complete (GitHub reported no truncation).
+- Latest target Core CI run `49528551017` for `98d5c8c5` completed successfully. This is code/test/build evidence for that commit, not migration acceptance.
+
+### Blob-path comparison
+The recursive tree comparison counts blobs only (directory/tree entries excluded):
+- Source: 2,077 blobs.
+- Target: 978 blobs.
+- Same path and same blob SHA: 711.
+- Same path but different blob SHA: 76.
+- Source-only paths: 1,290; all are under `data/`.
+- Target-only paths: 191.
+
+The 1,290 source-only data blobs break down by extension:
+- 1,135 `.txt` extracted-text files;
+- 101 `.jsonl`, 13 `.json`, 13 `.md`, 8 `.log`;
+- 7 `.pdf`, 6 `.jpg`, 4 `.csv`, 2 `.geojson`, 1 `.sqlite`.
+
+The 1,135 `.txt` exclusion has an existing code-path justification: locality archive records embed `extractedText`, and the runtime reader prefers that field before its optional `textPath` fallback. The remaining 155 non-`.txt` omissions include manual official-register exports, research/enrichment candidates, backups/recovery material, diagnostic runs, and raw/manual uploads. This tree-level comparison does **not** prove that every omitted non-text file is inactive; the corresponding source paths must be checked against runtime readers and operational workflows before Stage 2 can be treated as fully audited. Do not bulk-copy them: first establish whether each file is a canonical runtime input, a reproducible staging artifact, or an intentionally source-only backup.
+
+### Same-path differences and interpretation
+The 76 different-SHA paths require a semantic comparison rather than an automatic overwrite. They include changed source/configuration/docs/data paths; the target also contains migration-only adapters and tests absent from the source. A matching path with a different SHA is not inherently a regression, and a source-only path is not inherently required runtime data.
+
+The current comparison is a reproducible structural baseline only. It does not compare database contents, live provider behavior, UI outcomes, authorization, concurrency, or recovery. Stage 12 therefore remains **NOT ACCEPTED**.
+
+### Stage-numbering clarification
+The canonical 12-row stage table at the beginning of this document is authoritative: Stage 8 is GitHub Pages publishing and Stage 9 is authentication. Some later continuation notes accidentally reverse those two numbers. Future status updates should use the canonical table and distinguish implementation, deployment, and acceptance.
+
+### Work that remains gated
+- Stage 2: audit the 155 omitted non-text data blobs against runtime and workflow references; retain source unchanged.
+- Stage 3: complete the per-route, per-environment-variable, provider-callsite, SQL-access and workflow-permission classifications.
+- Stage 4: complete production-scale retention, quota, browser authorization, lease fencing and crash-recovery decisions.
+- Stages 5–7: integrate and validate product persistence, real data transfer and durable bounded task execution. The production database export remains blocked pending an approved snapshot or explicit non-destructive export authorization; the worker remains blocked on a complete request-asset protocol.
+- Stages 8–9: Pages deployment and authentication acceptance remain blocked on the approved broker hosting/configuration, real browser flow and GitHub Pages configuration. No deployment or secrets were changed.
+- Stages 10–11: complete module feature parity and live optional-provider checks. Provider-free CI is not evidence that external credentials or live integrations work.
+- Stage 12: rerun a semantic source/target comparison after Stages 2–11 have acceptance evidence; do not infer cutover readiness from tree counts.
+
+No source repository files, production database, production hosting, billing settings, repository visibility, or secrets were changed during this comparison.
