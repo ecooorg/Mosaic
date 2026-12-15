@@ -105,11 +105,14 @@ export function webSearchMode(env: Record<string, string | undefined> = process.
 }
 
 /** Backend for P50: serper (HTTP SERP) or gemini (Google Search tool). Auto picks serper when SERPER_API_KEY is set. */
-export function webSearchProvider(env: Record<string, string | undefined> = process.env): 'serper' | 'gemini' {
+export function webSearchProvider(env: Record<string, string | undefined> = process.env): 'serper' | 'brave' | 'tavily' | 'gemini' {
   const raw = String(env.WEB_SEARCH_PROVIDER || '').trim().toLowerCase();
-  if (raw === 'serper' || raw === 'gemini') return raw;
+  if (raw === 'serper' || raw === 'brave' || raw === 'tavily' || raw === 'gemini') return raw;
   if (String(env.SERPER_API_KEY || '').trim()) return 'serper';
-  return 'gemini';
+  if (String(env.BRAVE_SEARCH_API_KEY || '').trim()) return 'brave';
+  if (String(env.TAVILY_API_KEY || '').trim()) return 'tavily';
+  // No Google Search grounding by default; Serper is the first independent provider slot.
+  return 'serper';
 }
 
 // JS \b is ASCII-only, so Cyrillic stems use Unicode-aware look-behind instead.
