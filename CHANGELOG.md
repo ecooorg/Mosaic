@@ -1,3 +1,18 @@
+## 2026-12-15 — P133.63 — GitHub private data adapter foundation
+
+### Change record
+- Added a typed browser-side GitHub data adapter targeting only the private `ecooorg/Mosaic-data` repository.
+- Restricted record paths to the authenticated numeric GitHub user namespace and approved JSON record areas.
+- Added UTF-8 JSON reads and bounded multi-record commits using Git blobs/trees/commits and non-force branch updates.
+- Added expected-head checks, conflict reporting, duplicate-path rejection, record/batch size limits and credential-field rejection.
+- Added deterministic tests for Unicode reads, path isolation, credential rejection, stale-head handling and concurrent ref-update conflicts.
+- This adapter is a persistence foundation only; it is not yet wired into application flows and does not replace PostgreSQL.
+
+### Technical record
+- CHANGE: package patch advanced to 133.63; package-lock root metadata synchronized.
+- VERIFY: Core CI and the new GitHub data adapter tests are pending.
+- SECURITY: caller must provide a short-lived GitHub user token in memory; no token persistence or provider secret handling is implemented by this module.
+
 ## 2026-12-07 — P133.62 — English ImmoGR interface
 
 ### Change record
