@@ -201,6 +201,7 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
       assert.deepEqual(events, ['push', 'workflow_dispatch']);
       assert.match(source, /MOSAIC_PAGES_DEPLOY_ENABLED/);
       assert.match(source, /VITE_BASE_PATH: \/Mosaic\//);
+      assert.match(source, /VITE_GITHUB_ONLY_PREVIEW: 'true'/);
       assert.match(source, /actions\/upload-pages-artifact@/);
       assert.match(source, /actions\/deploy-pages@/);
     } else if (name === 'deploy-github-auth-broker.yml') {
