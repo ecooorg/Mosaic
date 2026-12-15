@@ -1,0 +1,750 @@
+{
+  "schemaVersion": 1,
+  "product": "ImmoGR",
+  "policy": {
+    "snippetsAreDiscoveryOnly": true,
+    "requireSpecificListingPage": true,
+    "noAuthenticationOrPaywallBypass": true,
+    "noAutomatedContactOrOutreach": true,
+    "manualResearchEnabled": true,
+    "manualResearchMode": "user_initiated_browser_and_explicit_structured_capture",
+    "personalNotebookCaptureEnabled": true,
+    "personalNotebookScope": "single_owner_private_use",
+    "localSavedPageProcessing": "user_selected_local_files_processed_in_browser_before_explicit_save"
+  },
+  "sources": [
+    {
+      "id": "happyholiday",
+      "name": "HappyHoliday",
+      "category": "holiday_rental",
+      "ownerSignal": "site claims direct private landlords",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://happyholiday.ch/"
+    },
+    {
+      "id": "ferienhausmiete",
+      "name": "Ferienhausmiete",
+      "category": "holiday_rental",
+      "ownerSignal": "unknown",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://www.ferienhausmiete.de/",
+      "searchUrlTemplatesByLocality": {
+        "tschiertschen": [
+          "https://www.ferienhausmiete.de/ferienwohnung-ferienhaus-urlaub/tschiertschen/r21673"
+        ]
+      }
+    },
+    {
+      "id": "flatfox",
+      "name": "Flatfox",
+      "category": "classified_marketplace",
+      "ownerSignal": "mixed private and professional; listing-level details need inspection",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://flatfox.ch/",
+      "searchUrlTemplates": [
+        "https://flatfox.ch/c/de/wohnung-mieten/"
+      ]
+    },
+    {
+      "id": "tutti",
+      "name": "Tutti",
+      "category": "classified_marketplace",
+      "ownerSignal": "mixed; advertiser details need inspection",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://www.tutti.ch/",
+      "searchUrlTemplates": [
+        "https://www.tutti.ch/de/immobilien"
+      ]
+    },
+    {
+      "id": "anibis",
+      "name": "Anibis",
+      "category": "classified_marketplace",
+      "ownerSignal": "mixed; advertiser details need inspection",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://www.anibis.ch/",
+      "searchUrlTemplates": [
+        "https://www.anibis.ch/de/immobilien"
+      ]
+    },
+    {
+      "id": "immoscout24",
+      "name": "ImmoScout24",
+      "category": "property_portal",
+      "ownerSignal": "Mixed private and professional listings; private-owner status must be evidenced per listing.",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://www.immoscout24.ch/",
+      "searchUrlTemplates": [
+        "https://www.immoscout24.ch/de/immobilien/mieten/ort-{slug}"
+      ],
+      "searchUrlTemplatesByLocality": {
+        "tschiertschen": [
+          "https://www.immoscout24.ch/de/immobilien/mieten/ort-tschiertschen"
+        ],
+        "chur": [
+          "https://www.immoscout24.ch/de/immobilien/mieten/ort-chur"
+        ]
+      }
+    },
+    {
+      "id": "facebook_public",
+      "name": "Facebook Marketplace and public groups",
+      "category": "public_social_marketplace",
+      "ownerSignal": "User-generated offers; only public, unauthenticated pages are eligible for automated retrieval. Private groups and login-gated pages require owner-initiated manual capture.",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://www.facebook.com/marketplace/"
+    },
+    {
+      "id": "ronorp",
+      "name": "Ron Orp",
+      "category": "local_classified_marketplace",
+      "ownerSignal": "Community classifieds; advertiser type and direct-owner status must be evidenced on each offer.",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://www.ronorp.ch/"
+    },
+    {
+      "id": "homegate",
+      "name": "Homegate",
+      "category": "property_portal",
+      "ownerSignal": "private landlord listing path exists; listing-level details need inspection",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://www.homegate.ch/",
+      "searchUrlTemplates": [
+        "https://www.homegate.ch/mieten/wohnung/ort-{slug}/trefferliste"
+      ],
+      "searchUrlTemplatesByLocality": {
+        "tschiertschen": [
+          "https://www.homegate.ch/mieten/wohnung/ort-tschiertschen/trefferliste"
+        ],
+        "chur": [
+          "https://www.homegate.ch/mieten/wohnung/ort-chur/trefferliste"
+        ]
+      }
+    },
+    {
+      "id": "newhome",
+      "name": "Newhome",
+      "category": "property_portal",
+      "ownerSignal": "mixed; publisher-managed platform",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://www.newhome.ch/",
+      "searchUrlTemplates": [
+        "https://www.newhome.ch/de/mieten/suchen/haus-wohnung/kanton-graubuenden/liste"
+      ]
+    },
+    {
+      "id": "womilo",
+      "name": "Womilo",
+      "category": "property_marketplace",
+      "ownerSignal": "private and professional; partner-import attribution required",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://www.womilo.ch/"
+    },
+    {
+      "id": "comparis",
+      "name": "Comparis",
+      "category": "aggregator",
+      "ownerSignal": "aggregated and direct listings",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://www.comparis.ch/immobilien/default",
+      "searchUrlTemplates": [
+        "https://www.comparis.ch/immobilien/marktplatz/kanton/graubuenden/wohnung/mieten"
+      ]
+    },
+    {
+      "id": "housenet",
+      "name": "Housenet",
+      "category": "agency_portal",
+      "ownerSignal": "agency-supplied",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://housenet.ch/en/"
+    },
+    {
+      "id": "immobilier",
+      "name": "immobilier.ch",
+      "category": "agency_portal",
+      "ownerSignal": "professional agencies",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://www.immobilier.ch/",
+      "searchUrlTemplates": [
+        "https://www.immobilier.ch/de/mieten/wohnung-haus/graubunden/seite-1"
+      ]
+    },
+    {
+      "id": "lookmove_api",
+      "name": "Lookmove API Listing Feed",
+      "category": "licensed_data_feed",
+      "ownerSignal": "Swiss feed aggregates at least 135 portal/agency sources; private-owner coverage and direct-contact attribution need confirmation",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://www.lookmove.ch/EN",
+      "searchUrlTemplates": [
+        "https://www.lookmove.ch/de/immobilien/mieten/wohnung%2C1/graubunden-gr%2C100010",
+        "https://www.lookmove.ch/de/immobilien/mieten/wohnung-haus%2C3/graubunden-gr%2C100010"
+      ],
+      "searchUrlTemplatesByLocality": {
+        "chur": [
+          "https://www.lookmove.ch/de/immobilien/mieten/wohnung-haus%2C3/chur%2C200719"
+        ]
+      }
+    },
+    {
+      "id": "discover_swiss",
+      "name": "discover.swiss",
+      "category": "tourism_data_api",
+      "ownerSignal": "Tourism service providers can provide contracted information feeds; property/owner coverage not established",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://developer.discover.swiss/"
+    },
+    {
+      "id": "stnet_openbooking",
+      "name": "STnet OpenBooking e-Marketplace",
+      "category": "holiday_rental_data_exchange",
+      "ownerSignal": "Swiss holiday-home offers from connected booking systems; classified providers preferred",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://www.stnet.ch/de/export-ferienwohnungen/"
+    },
+    {
+      "id": "edomizil",
+      "name": "e-domizil",
+      "category": "holiday_rental_partner_feed",
+      "ownerSignal": "Private providers can list accommodation; destination and agency reservation systems can integrate",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://www.e-domizil.ch/",
+      "searchUrlTemplates": [],
+      "searchUrlTemplatesByLocality": {
+        "tschiertschen": [
+          "https://www.e-domizil.ch/ferienhaeuser/ch/chur-und-umgebung/tschiertschen/1375/1043412/"
+        ]
+      }
+    },
+    {
+      "id": "flatradar_ch",
+      "name": "Flatradar Switzerland",
+      "category": "aggregator",
+      "ownerSignal": "Claims 15-minute scans, 10k+ listings; Flatfox and Weegee named; landing-page counters showed zero in current research session.",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://flatradar.ch/en",
+      "searchUrlTemplates": [
+        "https://flatradar.ch/en/search"
+      ]
+    },
+    {
+      "id": "aptari",
+      "name": "aptari",
+      "category": "aggregator",
+      "ownerSignal": "Open feed aggregates Homegate, ImmoScout24, Flatfox and about 800 cooperative websites; valuable for finding original sources.",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://aptari.ai/en"
+    },
+    {
+      "id": "lookmove_portal",
+      "name": "Lookmove portal",
+      "category": "aggregator",
+      "ownerSignal": "Claims 150+ source portals and agency sites; rental and sale listings; some underlying records not published on portal.",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://www.lookmove.ch/EN",
+      "searchUrlTemplates": [
+        "https://www.lookmove.ch/de/immobilien/mieten/wohnung%2C1/graubunden-gr%2C100010",
+        "https://www.lookmove.ch/de/immobilien/mieten/wohnung-haus%2C3/graubunden-gr%2C100010"
+      ],
+      "searchUrlTemplatesByLocality": {
+        "chur": [
+          "https://www.lookmove.ch/de/immobilien/mieten/wohnung-haus%2C3/chur%2C200719"
+        ]
+      }
+    },
+    {
+      "id": "flatli",
+      "name": "Flatli",
+      "category": "aggregator",
+      "ownerSignal": "Claims nationwide rental aggregation, six-hour sweeps and free private-landlord posting.",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://flatli.ch/en",
+      "searchUrlTemplates": [
+        "https://flatli.ch/en/rent/canton-graubuenden"
+      ],
+      "searchUrlTemplatesByLocality": {
+        "chur": [
+          "https://flatli.ch/de/mieten/chur"
+        ]
+      }
+    },
+    {
+      "id": "urbanhome",
+      "name": "UrbanHome",
+      "category": "first_hand_marketplace",
+      "ownerSignal": "Current help/portal survey describes private free listings and replacement-tenant offers; first-hand inventory claimed.",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://www.urbanhome.ch/",
+      "searchUrlTemplates": [
+        "https://www.urbanhome.ch/graubuenden"
+      ]
+    },
+    {
+      "id": "apartmentszurich",
+      "name": "Apartments Zurich",
+      "category": "first_hand_marketplace",
+      "ownerSignal": "About page says private landlords and replacement tenants can post free; public detailed listing search.",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://apartmentszurich.ch/en/"
+    },
+    {
+      "id": "realadvisor",
+      "name": "RealAdvisor",
+      "category": "aggregator",
+      "ownerSignal": "Rental search claims portal aggregation plus direct agency/landlord listings and publisher/contact display.",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://realadvisor.ch/en",
+      "searchUrlTemplates": [],
+      "searchUrlTemplatesByLocality": {
+        "tschiertschen": [
+          "https://realadvisor.ch/de/mieten/7064-tschiertschen"
+        ],
+        "chur": [
+          "https://realadvisor.ch/de/mieten/7000-chur"
+        ]
+      }
+    },
+    {
+      "id": "homematch",
+      "name": "Homematch",
+      "category": "discovery_feed",
+      "ownerSignal": "Current portal guide describes nationwide personal feed and direct messaging to private landlords/agencies.",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://homematch.ch/en",
+      "searchUrlTemplatesByLocality": {
+        "chur": [
+          "https://homematch.ch/de/mieten/immobilien/gemeinde-chur"
+        ]
+      }
+    },
+    {
+      "id": "wgzimmer",
+      "name": "WGzimmer.ch",
+      "category": "niche_marketplace",
+      "ownerSignal": "Niche room and flatshare inventory.",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://www.wgzimmer.ch/",
+      "searchUrlTemplates": [],
+      "searchUrlTemplatesByLocality": {
+        "chur": [
+          "https://wg27.wgzimmer.ch/wg-zimmer/chur.html"
+        ]
+      }
+    },
+    {
+      "id": "students",
+      "name": "students.ch",
+      "category": "niche_marketplace",
+      "ownerSignal": "Student-oriented rooms and apartment marketplace.",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://www.students.ch/"
+    },
+    {
+      "id": "nachmieter",
+      "name": "Nachmieter.ch",
+      "category": "replacement_tenant_marketplace",
+      "ownerSignal": "Replacement-tenant listings can surface early termination opportunities.",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://www.nachmieter.ch/"
+    },
+    {
+      "id": "graubuenden_tourism",
+      "name": "Graubünden Tourism / regional destination listings",
+      "category": "tourism_provider_directory",
+      "ownerSignal": "Some provider pages explicitly state family ownership and expose a property-level contact route; page ownership and contact attribution must be checked per listing",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://www.graubuenden.ch/en/booking/accommodation"
+    },
+    {
+      "id": "apartments_switzerland",
+      "name": "Apartments Switzerland",
+      "category": "mixed_classifieds_aggregator",
+      "ownerSignal": "Listings may be posted by owners, agencies or tenants and may be republished from public sources; original advertiser must be verified",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://apartmentsswitzerland.ch/en/"
+    },
+    {
+      "id": "alpine_market_api",
+      "name": "Alpine Market Public Data API v1",
+      "category": "property_reference_api",
+      "ownerSignal": "Public API excludes owner and transaction-party identities; useful only for physical property facts/comparables, not direct owner contact or primary rental discovery",
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Manual research observations are stored separately.",
+        "personalNotebookCaptureStatus": "enabled"
+      },
+      "homepageUrl": "https://alpinemarket.ch/developers"
+    },
+    {
+      "id": "chur_tourismus",
+      "name": "Chur Tourismus accommodation catalogue",
+      "category": "tourism_provider_directory",
+      "ownerSignal": "Public destination catalogue with individual holiday-apartment and house detail pages; discovery leads only.",
+      "homepageUrl": "https://shop.churtourismus.ch/Tschiertschen/ukv",
+      "searchUrlTemplatesByLocality": {
+        "tschiertschen": [
+          "https://shop.churtourismus.ch/Tschiertschen/ukv"
+        ]
+      },
+      "discoveryDefault": true,
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Automated discovery is public-only; findings remain unverified until the original page is fetched.",
+        "personalNotebookCaptureStatus": "enabled"
+      }
+    },
+    {
+      "id": "amantes_owner_sites",
+      "name": "Amantes public accommodation websites",
+      "category": "holiday_rental",
+      "ownerSignal": "Public accommodation site; property and owner pages are discovery leads only.",
+      "homepageUrl": "https://amantes.ch/",
+      "discoveryDefault": true,
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Automated discovery is public-only; findings remain unverified until the original page is fetched.",
+        "personalNotebookCaptureStatus": "enabled"
+      }
+    },
+    {
+      "id": "ferienwohnung_tschiertschen",
+      "name": "Ferienwohnung Tschiertschen",
+      "category": "holiday_rental",
+      "ownerSignal": "Public holiday-apartment website; discovery leads only until long-term terms are confirmed.",
+      "homepageUrl": "https://ferienwohnung-tschiertschen.ch/",
+      "discoveryDefault": true,
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Automated discovery is public-only; findings remain unverified until the original page is fetched.",
+        "personalNotebookCaptureStatus": "enabled"
+      }
+    },
+    {
+      "id": "aux_losanges",
+      "name": "Aux Losanges",
+      "category": "holiday_rental",
+      "ownerSignal": "Public accommodation website; property pages are discovery leads only.",
+      "homepageUrl": "https://www.aux-losanges.ch/",
+      "discoveryDefault": true,
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Automated discovery is public-only; findings remain unverified until the original page is fetched.",
+        "personalNotebookCaptureStatus": "enabled"
+      }
+    },
+    {
+      "id": "enderdorf55",
+      "name": "Enderdorf 55",
+      "category": "holiday_rental",
+      "ownerSignal": "Public holiday-apartment website; property pages are discovery leads only.",
+      "homepageUrl": "https://enderdorf55.ch/",
+      "discoveryDefault": true,
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Automated discovery is public-only; findings remain unverified until the original page is fetched.",
+        "personalNotebookCaptureStatus": "enabled"
+      }
+    },
+    {
+      "id": "guedahof",
+      "name": "Güdahof Maiensäss",
+      "category": "holiday_rental",
+      "ownerSignal": "Public farm and alpine-accommodation website; discovery leads only.",
+      "homepageUrl": "https://xn--gdahof-3ya.ch/",
+      "discoveryDefault": true,
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Automated discovery is public-only; findings remain unverified until the original page is fetched.",
+        "personalNotebookCaptureStatus": "enabled"
+      }
+    },
+    {
+      "id": "tschiertschen_municipality",
+      "name": "Tschiertschen-Praden municipality public records",
+      "category": "municipal_public_records",
+      "ownerSignal": "Public municipal records and address-reference documents; contextual evidence only.",
+      "homepageUrl": "https://tschiertschen-praden.ch/",
+      "discoveryDefault": true,
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Automated discovery is public-only; findings remain unverified until the original page is fetched.",
+        "personalNotebookCaptureStatus": "enabled"
+      }
+    },
+    {
+      "id": "expydoc_archive",
+      "name": "Public accommodation brochure archive",
+      "category": "public_document_archive",
+      "ownerSignal": "Publicly indexed historic accommodation brochures; historic discovery evidence only.",
+      "homepageUrl": "https://expydoc.com/",
+      "discoveryDefault": true,
+      "manualReview": {
+        "status": "not_started",
+        "inspectedPageCount": 0,
+        "lastReviewedAt": null,
+        "notes": "Automated discovery is public-only; findings remain unverified until the original page is fetched.",
+        "personalNotebookCaptureStatus": "enabled"
+      }
+    }
+  ],
+  "manualResearch": {
+    "scope": "all_registered_sources",
+    "sourceCount": 32,
+    "initialStatus": "not_started",
+    "requiredInitialOutcome": true,
+    "targetSamplePerSourceWithRelevantInventory": 5,
+    "captureMethod": "manual_user_review",
+    "persistTo": "immogr_manual_reviews",
+    "allowedOutcomes": [
+      "reviewed",
+      "in_progress",
+      "request_failed",
+      "no_relevant_inventory",
+      "not_started"
+    ],
+    "evidenceFields": [
+      "canonicalUrl",
+      "localityId",
+      "reviewerId",
+      "reviewedAt",
+      "accessOutcome",
+      "observedFacts",
+      "evidenceNotes"
+    ],
+    "personalNotebookCapture": "enabled",
+    "localFileProcessing": [
+      "html",
+      "htm",
+      "txt",
+      "md",
+      "pdf",
+      "docx",
+      "xlsx",
+      "pptx",
+      "csv",
+      "tsv",
+      "json"
+    ],
+    "localProcessingLimitBytes": 5242880,
+    "fileUploadToServer": false
+  },
+  "discoverySeedPolicy": {
+    "strategy": "locality_search_first",
+    "priorityOrder": [
+      "exact_locality_search_pages",
+      "locality_template_pages",
+      "regional_search_pages",
+      "homepage",
+      "sitemap"
+    ],
+    "homepageFallback": true,
+    "localityKeysUseCanonicalIds": true,
+    "notes": "Configured locality-specific and regional search pages are queued before homepage and sitemap fallbacks. Do not invent query parameters or claim an unverified route is locality-filtered."
+  },
+  "status": "LEGACY_SOURCE_REGISTRY_NOT_CURRENT_RESEARCH_AUTHORITY",
+  "description": "Historical registry from the former portal/aggregator-oriented search pipeline. Not a current source-priority plan or complete research inventory. Current research follows docs/IMMOGR_MISSION_AND_METHOD.md. Reuse requires explicit review; source entries are supporting candidates only.",
+  "currentResearchAuthority": "docs/IMMOGR_MISSION_AND_METHOD.md"
+}
