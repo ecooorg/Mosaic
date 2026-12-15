@@ -1,0 +1,252 @@
+import { useEffect, useRef, useState } from 'react';
+import { PROPERTY_CARD_DISPLAY_LIMITS, compactDisplayText, compactPropertyCharacteristics, filterPropertyCards, toPropertyDisplayModel, type PropertyCardFilters, type PropertyCardInput } from './immogr/property-display-model';
+type ArchiveCard = PropertyCardInput & {
+  supportingDocuments?: Array<{ id: string; title: string; url: string; excerpt?: string; sourceFamily?: string; pageCount?: number; sha256?: string }>;
+  id: string; localityId?: string; url: string; host: string; sourceId: string; excerpt: string;
+  evidence: NonNullable<PropertyCardInput['evidence']>;
+  rentalEpisodes: NonNullable<PropertyCardInput['rentalEpisodes']>;
+  roles: NonNullable<PropertyCardInput['roles']>;
+  contacts: NonNullable<PropertyCardInput['contacts']>;
+};
+type DocumentMatch = { id: string; title: string; url: string; archiveUrl?: string | null; publisher?: string | null; sourceFamily: string; publishedAt?: string | null; retrievedAt: string; excerpt: string; score: number };
+type ArchiveReport = { success: boolean; mode: string; localityId: string; localityName: string; summary: Record<string, number>; cards: ArchiveCard[]; documentMatches: DocumentMatch[]; coverage: unknown[]; completeness: unknown; disclaimer: string };
+const LOCALITIES = [
+ ['araschgen','Araschgen'],
+ ['bonaduz','Bonaduz'],
+ ['cazis','Cazis'],
+ ['chur','Chur'],
+ ['churwalden','Churwalden'],
+ ['domat-ems','Domat/Ems'],
+ ['domleschg','Domleschg'],
+ ['felsberg','Felsberg'],
+ ['flasch','Fläsch'],
+ ['flims','Flims'],
+ ['grusch','Grüsch'],
+ ['haldenstein','Haldenstein'],
+ ['igis','Igis'],
+ ['jenins','Jenins'],
+ ['laax','Laax'],
+ ['landquart','Landquart'],
+ ['lenzerheide','Lenzerheide'],
+ ['maienfeld','Maienfeld'],
+ ['maladers','Maladers'],
+ ['malans','Malans'],
+ ['malix','Malix'],
+ ['mastrils','Mastrils'],
+ ['parpan','Parpan'],
+ ['passugg','Passugg'],
+ ['praden','Praden'],
+ ['pratval','Pratval'],
+ ['reichenau','Reichenau'],
+ ['rhazuns','Rhäzüns'],
+ ['rodels','Rodels'],
+ ['rothenbrunnen','Rothenbrunnen'],
+ ['says','Says'],
+ ['scharans','Scharans'],
+ ['sils-im-domleschg','Sils im Domleschg'],
+ ['st-peter','St. Peter'],
+ ['summaprada','Summaprada'],
+ ['tamins','Tamins'],
+ ['thusis','Thusis'],
+ ['trimmis','Trimmis'],
+ ['trin','Trin'],
+ ['trin-digg','Trin Digg'],
+ ['trin-mulin','Trin Mulin'],
+ ['tschiertschen','Tschiertschen'],
+ ['untervaz','Untervaz'],
+ ['valbella','Valbella'],
+ ['zizers','Zizers']
+] as const;
+const rowStyle = { margin: '5px 0', lineHeight: 1.5, fontSize: 14, overflowWrap: 'anywhere' as const } as const;
+function Missing({children}:{children:string}) { return <span className="immogr-missing">{children}</span>; }
+function PropertyCard({card}:{card:ArchiveCard}) {
+ const model=toPropertyDisplayModel(card);
+ const contacts=model.contacts;
+ const renderContact=(item:typeof contacts[number])=>{
+  const value=compactDisplayText(item.value,PROPERTY_CARD_DISPLAY_LIMITS.contactValue);
+  if(item.type==='email')return <a href={'mailto:'+item.value} style={{color:'#0000ee'}}>{value}</a>;
+  if(item.type==='phone')return <a href={'tel:'+item.value.replace(/[^+\d]/g,'')} style={{color:'#0000ee'}}>{value}</a>;
+  if(item.type==='website'&&/^https?:\/\//i.test(item.value))return <a href={item.value} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}>{value}</a>;
+  return <span>{value}</span>;
+ };
+ const mapUrl=model.mapUrl||('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([model.address,model.locality].filter(Boolean).join(', ')||model.title));
+ const sources=model.sources;
+ const backupFields=['backupCharacteristics','backupOtherParties','backupRentalHistory','buildingContext','contactPostalAddress','originalUnitType','priceTextRaw','registryStatus','reviewStatusRaw','updatedAt','recoverySources','officialGwr','fieldEvidence','extraction'].filter(key=>{const value=(card as any)[key];return value!=null&&value!==''&&!(Array.isArray(value)&&value.length===0)&&!(typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===0)});
+ return <article className="immogr-card" data-testid="immogr-property-card" style={{border:'1px solid #d9e0e7',borderRadius:10,background:'#fff',color:'#000',padding:'12px 14px',minWidth:0,width:'100%',maxWidth:760,boxShadow:'0 1px 3px rgba(0,0,0,.04)',overflowWrap:'anywhere'}}>
+  <p style={rowStyle}><strong>Address:</strong> {model.address||<Missing>Not specified</Missing>}</p>
+  <p style={rowStyle}><strong>Type and characteristics:</strong> {compactPropertyCharacteristics(model)||<Missing>Not specified</Missing>}</p>
+  {model.provisionalCharacteristics.length>0&&<div data-testid="immogr-provisional-characteristics" style={{margin:'7px 0',padding:'8px 10px',borderLeft:'3px solid #c58b25',background:'#fff8e6',borderRadius:4}}><strong>Provisional characteristics — confirmation required:</strong><ul style={{margin:'4px 0',paddingLeft:20}}>{model.provisionalCharacteristics.map((item,index)=><li key={item.label+index} style={{margin:'4px 0'}}><strong>{item.label}:</strong> {item.value} · confidence: {item.confidence}{item.sourceUrl?<span> · <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}>Source</a></span>:null}{item.note?<div style={{fontSize:12,color:'#4d5660'}}>{compactDisplayText(item.note,180)}</div>:null}</li>)}</ul></div>}
+  <p style={rowStyle}><strong>Property page:</strong> {model.propertyUrl?<a href={model.propertyUrl} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}>{model.propertyUrlTitle||'Open property page'}</a>:<Missing>Direct link not found</Missing>}</p>
+  <p style={rowStyle}><strong>Number of rooms:</strong> {model.rooms==null?<Missing>Not specified</Missing>:<>{model.rooms}{model.roomsRequiresConfirmation?' (provisional)':''}</>}</p>
+  <p style={rowStyle}><strong>Price:</strong> {model.price||<Missing>Not specified</Missing>}</p>
+  <p style={rowStyle}><strong>Google Maps:</strong> <a href={mapUrl} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}>Open map</a></p>
+  <div style={rowStyle}><strong>Contact information:</strong> {contacts.length?<div style={{marginTop:4}}>{contacts.map(item=><div key={item.type+item.value+(item.name||'')} style={{margin:'5px 0',paddingLeft:8,borderLeft:'2px solid #e4e8ec'}}><div>{item.type==='party'?<strong>{item.name||item.value}</strong>:<>{item.name&&<strong>{item.name}: </strong>}{renderContact(item)}</>}{item.role!=='unspecified'?' — '+item.role:''}{item.confidence?' · Association confidence: '+item.confidence:''}{item.reviewStatus==='requires_confirmation'?' · confirmation required':''}</div>{item.note&&<div style={{fontSize:12,color:'#4d5660',marginTop:2}}>{compactDisplayText(item.note,420)}</div>}{item.sourceUrl&&<div style={{fontSize:12,marginTop:2}}><a href={item.sourceUrl} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}>{item.sourceTitle||'Source'}</a></div>}</div>)}</div>:<Missing>Not specified</Missing>}</div>
+  <p style={{...rowStyle,marginBottom:8}}><strong>Description:</strong> {model.description||<Missing>Description not provided</Missing>}</p>
+  <details data-testid="immogr-additional-details" style={{marginTop:8,borderTop:'1px solid #e4e8ec',paddingTop:7}}>
+   <summary>Additional details</summary>
+   <div style={{paddingTop:8}}>
+    {model.ownerOrLandlord.length>0&&<p style={rowStyle}><strong>Owner / landlord:</strong> {model.ownerOrLandlord.join('; ')}</p>}
+    {model.ownerPostalAddresses.length>0&&<p style={rowStyle}><strong>Owner postal address:</strong> {model.ownerPostalAddresses.map(item=>item.name+': '+item.address).join('; ')}</p>}
+    {model.otherParties.length>0&&<p style={rowStyle}><strong>Other people and organisations:</strong> {model.otherParties.map(item=>[item.name,item.role,item.postalAddress].filter(Boolean).join(' — ')).join('; ')}</p>}
+    {model.rentalHistory.length>0&&<p style={rowStyle}><strong>Rental history:</strong> {model.rentalHistory.join('; ')}</p>}
+    <p style={rowStyle}><strong>Status:</strong> {model.marketingStatus}</p>
+    <p style={rowStyle}><strong>Review:</strong> {model.reviewStatus}</p>
+    <p style={rowStyle}><strong>Last checked:</strong> {model.lastChecked||<Missing>Not specified</Missing>}</p>
+    {sources.length>0&&<div style={rowStyle}><strong>Sources:</strong><ul style={{margin:'4px 0',paddingLeft:20}}>{sources.map(source=><li key={source.url} style={{margin:'4px 0'}}><a href={source.url} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}} >{source.title}</a></li>)}</ul></div>}
+    {card.supportingDocuments?.length ? <details data-testid="immogr-manual-supporting-documents"><summary>Documents ({card.supportingDocuments.length})</summary>{card.supportingDocuments.map(doc=><p key={doc.id} style={rowStyle}><a href={doc.url} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}>{compactDisplayText(doc.title,PROPERTY_CARD_DISPLAY_LIMITS.sourceTitle)}</a></p>)}</details> : null}
+    {Boolean(card.aliases?.length)&&<p style={rowStyle}><strong>Other property names:</strong> {card.aliases.join('; ')}</p>}
+    {card.contacts.length>0&&<div style={rowStyle}><strong>Contact roles and provenance:</strong> {card.contacts.map((item,index)=><p key={item.type+item.value+index}>{[item.type,item.value,item.role,item.directness].filter(Boolean).join(' — ')} {[...(item.sources||[]),...(item.source?[item.source]:[])].map((source,sourceIndex)=>source.url?<a key={source.url+sourceIndex} href={source.url} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}> · {source.title||'Source'}</a>:null)}</p>)}</div>}
+    {Boolean(card.reviewFlags?.length)&&<p style={rowStyle}><strong>Review flags:</strong> {card.reviewFlags.join('; ')}</p>}
+    {card.evidence.length>0&&<div style={rowStyle}><strong>Evidence excerpts:</strong> {card.evidence.map((item,index)=><p key={item.url+String(item.page)+index}>{item.url?<a href={item.url} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}>{item.title||item.entry||'Source'}</a>:item.title||'Source'}{item.page!=null?' · p. '+item.page:''}{item.quote?<span> — {item.quote}</span>:null}</p>)}</div>}
+    {backupFields.map(key=><p key={key} style={rowStyle}><strong>{key}:</strong> {JSON.stringify((card as any)[key])}</p>)}
+   </div>
+  </details>
+ </article>;
+}
+const SORTED_LOCALITIES=[...LOCALITIES].sort((a,b)=>a[1].localeCompare(b[1],'de-CH'));
+const REGISTRY_SNAPSHOT_KEY='immogr.canonical-registry-snapshot.v1';
+export default function ImmoGR() {
+ const [selectedLocalities,setSelectedLocalities]=useState<string[]>(()=>LOCALITIES.map(([id])=>id)),[localityPickerOpen,setLocalityPickerOpen]=useState(false),[busy,setBusy]=useState(false),[loadingSaved,setLoadingSaved]=useState(false);
+ const [filtersOpen,setFiltersOpen]=useState(false);
+ const [filterDraft,setFilterDraft]=useState({minRooms:'',maxRooms:'',minPrice:'',maxPrice:'',minArea:'',maxArea:''});
+ const [activeFilters,setActiveFilters]=useState<PropertyCardFilters>({});
+ const [report,setReport]=useState<ArchiveReport|null>(null),[error,setError]=useState('');
+ const [processingReport,setProcessingReport]=useState<Record<string,any>|null>(null);
+ const requestSequence=useRef(0);
+ useEffect(()=>{
+  let active=true;const sequence=++requestSequence.current;
+  let cached:ArchiveReport|null=null;
+  try{
+   const raw=sessionStorage.getItem(REGISTRY_SNAPSHOT_KEY);
+   if(raw){const parsed=JSON.parse(raw) as ArchiveReport;if(parsed?.success&&parsed.localityId==='all'&&Array.isArray(parsed.cards))cached=parsed;}
+  }catch{/* An invalid or unavailable browser snapshot is ignored safely. */}
+  if(cached)setReport(cached);
+  setError('');setProcessingReport(null);setBusy(false);setLoadingSaved(!cached);
+  void fetch('/api/immogr/search-all',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({})})
+   .then(async response=>{const body=await response.json().catch(()=>({}));if(!response.ok||!body.success||body.localityId!=='all'||!Array.isArray(body.cards))throw new Error(body.error||('Registry load failed ('+response.status+')'));return body as ArchiveReport;})
+   .then(body=>{if(active&&sequence===requestSequence.current){setReport(body);try{sessionStorage.setItem(REGISTRY_SNAPSHOT_KEY,JSON.stringify(body));}catch{/* Snapshot caching is best-effort; in-memory view remains valid. */}}})
+   .catch(reason=>{if(active&&sequence===requestSequence.current&&!cached)setError(reason instanceof Error?reason.message:'Could not load saved cards');})
+   .finally(()=>{if(active&&sequence===requestSequence.current)setLoadingSaved(false);});
+  return ()=>{active=false;};
+ },[]);
+ function saveCurrentViewAsHtml() {
+  const source=document.querySelector<HTMLElement>('[data-testid="immogr-root"]');
+  if(!source)return;
+  const clone=source.cloneNode(true) as HTMLElement;
+  const sourceNodes=[source,...Array.from(source.querySelectorAll<HTMLElement>('*'))];
+  const cloneNodes=[clone,...Array.from(clone.querySelectorAll<HTMLElement>('*'))];
+  sourceNodes.forEach((node,index)=>{
+   const copy=cloneNodes[index];if(!copy)return;
+   const computed=window.getComputedStyle(node);
+   for(let property=0;property<computed.length;property++){const name=computed.item(property);copy.style.setProperty(name,computed.getPropertyValue(name),computed.getPropertyPriority(name));}
+   if(node instanceof HTMLInputElement&&copy instanceof HTMLInputElement)copy.value=node.value;
+   if(node instanceof HTMLTextAreaElement&&copy instanceof HTMLTextAreaElement)copy.value=node.value;
+   if(node instanceof HTMLSelectElement&&copy instanceof HTMLSelectElement)copy.value=node.value;
+   if(node instanceof HTMLDetailsElement&&copy instanceof HTMLDetailsElement)copy.open=node.open;
+  });
+  clone.querySelectorAll('[data-testid="immogr-save-html"]').forEach(button=>button.remove());
+  const styles:string[]=[];
+  for(const sheet of Array.from(document.styleSheets)){try{styles.push(Array.from(sheet.cssRules).map(rule=>rule.cssText).join('\n'));}catch{/* Computed styles are embedded inline below. */}}
+  const html='<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ImmoGR — Saved view</title><style>'+styles.join('\n')+'\n</style></head><body style="margin:0">'+clone.outerHTML+'</body></html>';
+  const blob=new Blob([html],{type:'text/html;charset=utf-8'});
+  const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;
+  link.download='immogr-view-'+new Date().toISOString().replace(/[:.]/g,'-')+'.html';
+  document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),30000);
+ }
+ async function runSearch() {
+  const localityId=selectedLocalities.length===1?selectedLocalities[0]:null;if(!localityId)return;const sequence=++requestSequence.current;
+  setBusy(true);setLoadingSaved(false);setError('');setProcessingReport(null);
+  try {
+   let processing:any=null;
+   for(let attempt=0;attempt<19;attempt++){
+    const processed=await fetch('/api/immogr/process',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({localityId})});
+    processing=await processed.json().catch(()=>({}));
+    if(processed.status===409&&processing.retryable&&attempt<18){
+     if(sequence===requestSequence.current)setProcessingReport({status:'waiting',byLocality:{},attempt:attempt+1});
+     await new Promise(resolve=>setTimeout(resolve,10_000));
+     continue;
+    }
+    if(!processed.ok||!processing.success)throw new Error(processing.error||('Archive processing failed ('+processed.status+')'));
+    break;
+   }
+   if(!processing?.success)throw new Error('Timed out waiting for the archive processor. Please retry.');
+   if(sequence===requestSequence.current)setProcessingReport(processing);
+   const r=await fetch('/api/immogr/search-all',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({})});
+   const b=await r.json().catch(()=>({}));if(!r.ok||!b.success||b.localityId!=='all'||!Array.isArray(b.cards))throw new Error(b.error||('Registry refresh failed ('+r.status+')'));
+   if(sequence===requestSequence.current){const next=b as ArchiveReport;setReport(next);try{sessionStorage.setItem(REGISTRY_SNAPSHOT_KEY,JSON.stringify(next));}catch{/* Snapshot caching is best-effort. */}}
+  } catch(e) { if(sequence===requestSequence.current)setError(e instanceof Error?e.message:'Could not process the archive'); }
+  finally { if(sequence===requestSequence.current)setBusy(false); }
+ }
+ const allCards=report?.localityId==='all'?report.cards||[]:[];
+ const selectedLocalityId=selectedLocalities.length===1?selectedLocalities[0]:null;
+ const cards=allCards.filter(card=>selectedLocalities.includes(card.localityId||String(card.id||'').split(':')[0]));
+ const filteredCards=filterPropertyCards(cards,activeFilters);
+ const allFilteredCards=filterPropertyCards(allCards,activeFilters);
+ const localityCounts=new Map<string,number>(SORTED_LOCALITIES.map(([id])=>[id,0]));
+ for(const card of allFilteredCards){const id=card.localityId||String(card.id||'').split(':')[0];if(localityCounts.has(id))localityCounts.set(id,(localityCounts.get(id)||0)+1);}
+ const sections=SORTED_LOCALITIES.filter(([id])=>selectedLocalities.includes(id)).map(([id,name])=>({
+  id,name,cards:filteredCards.filter(card=>(card.localityId||String(card.id||'').split(':')[0])===id).sort((a,b)=>a.title.localeCompare(b.title,'de-CH'))
+ }));
+ return <main data-testid="immogr-root" style={{maxWidth:1180,margin:'0 auto',padding:'16px',fontFamily:'system-ui,sans-serif',fontSize:14,lineHeight:1.5}}>
+  <style>{'.immogr-toc-list{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:2px}.immogr-toc-list a,.immogr-toc-list a:visited{color:#0000ee;text-decoration:underline;white-space:nowrap}.immogr-toc-list a:hover{text-decoration:none}.immogr-toc-list a:not(:last-child)::after{content:\',\';color:#202124}a,a:visited{color:#0000ee}.immogr-card{color:#000}.immogr-card strong{color:#188038}.immogr-card .immogr-missing{color:#d93025}.immogr-card summary{color:#0000ee;cursor:pointer;text-decoration:underline}.immogr-card-list{display:grid;grid-template-columns:minmax(0,760px);gap:12px;align-items:start}'}</style>
+  <section data-testid="immogr-search" style={{position:'sticky',top:0,zIndex:50,display:'flex',flexWrap:'wrap',gap:8,marginBottom:12,padding:'8px 0',background:'#fff',borderBottom:'1px solid #d8e0e8'}}>
+   <button type="button" data-testid="immogr-locality-select" aria-label="Show cards" aria-expanded={localityPickerOpen} onClick={()=>setLocalityPickerOpen(value=>!value)} style={{flex:'1 1 190px',minHeight:48,padding:'0 14px',borderRadius:9,border:'1px solid #52708e',background:'#14283e',color:'#eef4ff',fontWeight:700,cursor:'pointer',textAlign:'left'}}>Show cards · {selectedLocalities.length}/45 <span aria-hidden="true" style={{float:'right'}}>▾</span></button>
+   {selectedLocalityId ? <button type="button" data-testid="immogr-source-first-search" onClick={()=>void runSearch()} disabled={busy} style={{flex:'1 1 190px',minHeight:48,padding:'10px 14px',border:0,borderRadius:9,background:busy?'#526b83':'#267db8',color:'white',fontWeight:750,cursor:busy?'wait':'pointer'}}>{busy?'Processing archive…':'New search'}</button> : <button type="button" data-testid="immogr-filter-settings" aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(value=>!value)} style={{flex:'1 1 190px',minHeight:48,padding:'0 14px',border:'1px solid #52708e',borderRadius:9,background:'#14283e',color:'#eef4ff',fontWeight:700,cursor:'pointer'}}>⚙ Settings{Object.values(activeFilters).some(value=>value!=null)?' · active':''}</button>}
+   <button type="button" data-testid="immogr-save-html" onClick={saveCurrentViewAsHtml} style={{flex:'1 1 140px',minHeight:48,padding:'0 14px',border:'1px solid #52708e',borderRadius:9,background:'#14283e',color:'#eef4ff',fontWeight:700,cursor:'pointer'}}>↓ Save</button>
+  </section>
+  {localityPickerOpen&&<div role="dialog" aria-modal="true" aria-label="Show cards by locality" data-testid="immogr-locality-picker" style={{position:'fixed',inset:0,zIndex:1000,background:'rgba(8,20,34,.58)',display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
+   <section style={{width:'min(100%,520px)',maxHeight:'90vh',overflowY:'auto',background:'#fff',color:'#17212b',borderRadius:14,padding:20,boxShadow:'0 18px 60px rgba(0,0,0,.28)'}}>
+    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,marginBottom:12}}><h2 style={{fontSize:20,margin:0}}>Show cards</h2><button type="button" aria-label="Close locality selection" onClick={()=>setLocalityPickerOpen(false)} style={{border:0,background:'transparent',fontSize:24,cursor:'pointer',color:'#405264'}}>×</button></div>
+    <div style={{display:'flex',gap:10,flexWrap:'wrap',marginBottom:12}}><button type="button" data-testid="immogr-locality-select-all" onClick={()=>setSelectedLocalities(LOCALITIES.map(([id])=>id))} style={{border:'1px solid #aebbc7',borderRadius:8,padding:'7px 12px',background:'#fff',color:'#263747',cursor:'pointer'}}>Select all</button><button type="button" data-testid="immogr-locality-clear-all" onClick={()=>setSelectedLocalities([])} style={{border:'1px solid #aebbc7',borderRadius:8,padding:'7px 12px',background:'#fff',color:'#263747',cursor:'pointer'}}>Clear all</button><span role="status" style={{alignSelf:'center',color:'#526273'}}>{selectedLocalities.length} of 45 selected</span></div>
+    <fieldset style={{border:0,padding:0,margin:0,display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(190px,1fr))',gap:8}}>
+     <legend style={{fontWeight:700,marginBottom:8}}>Choose any number of localities</legend>
+     {SORTED_LOCALITIES.map(([id,name])=><label key={id} style={{display:'flex',alignItems:'center',gap:9,padding:'7px 9px',border:'1px solid #e0e6ec',borderRadius:8,cursor:'pointer'}}><input type="checkbox" data-testid="immogr-locality-checkbox" checked={selectedLocalities.includes(id)} onChange={event=>setSelectedLocalities(current=>event.target.checked?[...current,id]:current.filter(value=>value!==id))} style={{width:18,height:18,accentColor:'#14283e'}}/><span>{name}</span></label>)}
+    </fieldset>
+    <div style={{display:'flex',justifyContent:'flex-end',marginTop:16}}><button type="button" data-testid="immogr-locality-apply" onClick={()=>setLocalityPickerOpen(false)} style={{minHeight:42,minWidth:110,padding:'8px 18px',border:0,borderRadius:8,background:'#14283e',color:'#eef4ff',fontWeight:750,cursor:'pointer'}}>Done</button></div>
+   </section>
+  </div>}
+  {filtersOpen&&<div role="dialog" aria-modal="true" aria-label="Filter settings" data-testid="immogr-filter-dialog" style={{position:'fixed',inset:0,zIndex:1000,background:'rgba(8,20,34,.58)',display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
+   <section style={{width:'min(100%,460px)',maxHeight:'90vh',overflowY:'auto',background:'#fff',color:'#17212b',borderRadius:14,padding:20,boxShadow:'0 18px 60px rgba(0,0,0,.28)'}}>
+    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,marginBottom:14}}><h2 style={{fontSize:20,margin:0}}>Filter settings</h2><button type="button" aria-label="Close filters" onClick={()=>setFiltersOpen(false)} style={{border:0,background:'transparent',fontSize:24,cursor:'pointer',color:'#405264'}}>×</button></div>
+    <fieldset style={{border:0,padding:0,margin:'0 0 16px'}}><legend style={{fontWeight:700,marginBottom:8}}>Number of rooms</legend><div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10}}>
+     <label style={{display:'grid',gap:5}}>From<input aria-label="Minimum number of rooms" data-testid="immogr-filter-min-rooms" type="number" min="0" step="0.5" inputMode="decimal" placeholder="No minimum" value={filterDraft.minRooms} onChange={event=>setFilterDraft(value=>({...value,minRooms:event.target.value}))} style={{minWidth:0,minHeight:42,padding:'8px 10px',border:'1px solid #bdc8d2',borderRadius:8}}/></label>
+     <label style={{display:'grid',gap:5}}>To<input aria-label="Maximum number of rooms" data-testid="immogr-filter-max-rooms" type="number" min="0" step="0.5" inputMode="decimal" placeholder="No maximum" value={filterDraft.maxRooms} onChange={event=>setFilterDraft(value=>({...value,maxRooms:event.target.value}))} style={{minWidth:0,minHeight:42,padding:'8px 10px',border:'1px solid #bdc8d2',borderRadius:8}}/></label>
+    </div></fieldset>
+    <fieldset style={{border:0,padding:0,margin:'0 0 16px'}}><legend style={{fontWeight:700,marginBottom:8}}>Price (CHF)</legend><div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10}}>
+     <label style={{display:'grid',gap:5}}>From<input aria-label="Minimum price" data-testid="immogr-filter-min-price" type="number" min="0" step="100" inputMode="numeric" placeholder="No minimum" value={filterDraft.minPrice} onChange={event=>setFilterDraft(value=>({...value,minPrice:event.target.value}))} style={{minWidth:0,minHeight:42,padding:'8px 10px',border:'1px solid #bdc8d2',borderRadius:8}}/></label>
+     <label style={{display:'grid',gap:5}}>To<input aria-label="Maximum price" data-testid="immogr-filter-max-price" type="number" min="0" step="100" inputMode="numeric" placeholder="No maximum" value={filterDraft.maxPrice} onChange={event=>setFilterDraft(value=>({...value,maxPrice:event.target.value}))} style={{minWidth:0,minHeight:42,padding:'8px 10px',border:'1px solid #bdc8d2',borderRadius:8}}/></label>
+    </div></fieldset>
+    <fieldset style={{border:0,padding:0,margin:'0 0 18px'}}><legend style={{fontWeight:700,marginBottom:8}}>Area (m²)</legend><div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10}}>
+     <label style={{display:'grid',gap:5}}>From<input aria-label="Minimum area" data-testid="immogr-filter-min-area" type="number" min="0" step="5" inputMode="decimal" placeholder="No minimum" value={filterDraft.minArea} onChange={event=>setFilterDraft(value=>({...value,minArea:event.target.value}))} style={{minWidth:0,minHeight:42,padding:'8px 10px',border:'1px solid #bdc8d2',borderRadius:8}}/></label>
+     <label style={{display:'grid',gap:5}}>To<input aria-label="Maximum area" data-testid="immogr-filter-max-area" type="number" min="0" step="5" inputMode="decimal" placeholder="No maximum" value={filterDraft.maxArea} onChange={event=>setFilterDraft(value=>({...value,maxArea:event.target.value}))} style={{minWidth:0,minHeight:42,padding:'8px 10px',border:'1px solid #bdc8d2',borderRadius:8}}/></label>
+    </div></fieldset>
+    <div style={{display:'flex',justifyContent:'space-between',gap:10,flexWrap:'wrap'}}>
+     <button type="button" onClick={()=>{const empty={minRooms:'',maxRooms:'',minPrice:'',maxPrice:'',minArea:'',maxArea:''};setFilterDraft(empty);setActiveFilters({});setFiltersOpen(false);}} style={{minHeight:42,padding:'8px 14px',border:'1px solid #aebbc7',borderRadius:8,background:'#fff',color:'#263747',fontWeight:650,cursor:'pointer'}}>Reset filters</button>
+     <button type="button" data-testid="immogr-filter-apply" onClick={()=>{const numberOrNull=(value:string)=>value.trim()===''?null:Number(value);setActiveFilters({minRooms:numberOrNull(filterDraft.minRooms),maxRooms:numberOrNull(filterDraft.maxRooms),minPrice:numberOrNull(filterDraft.minPrice),maxPrice:numberOrNull(filterDraft.maxPrice),minArea:numberOrNull(filterDraft.minArea),maxArea:numberOrNull(filterDraft.maxArea)});setFiltersOpen(false);}} style={{minHeight:42,minWidth:110,padding:'8px 18px',border:0,borderRadius:8,background:'#267db8',color:'#fff',fontWeight:750,cursor:'pointer'}}>Apply filters</button>
+    </div>
+   </section>
+  </div>}
+  {processingReport&&<p role="status" data-testid="immogr-processing-result" style={{padding:10,marginBottom:12,borderRadius:8,background:'#17334a',color:'#d9edff'}}>
+   {processingReport.status==='waiting'?'The archive is busy; waiting for the background process and retrying…':'Sources checked: discovered '+Number(processingReport.sourceCollection?.discovery?.leadsAdded||0)+', captured documents '+Number(processingReport.sourceCollection?.captured||0)+', processed documents '+Number(processingReport.byLocality?.[selectedLocalityId||'']?.documents||0)+', candidates '+Number(processingReport.byLocality?.[selectedLocalityId||'']?.candidates||0)+', new cards '+Number(processingReport.byLocality?.[selectedLocalityId||'']?.newCards||0)+', enriched cards '+Number(processingReport.byLocality?.[selectedLocalityId||'']?.updatedCards||0)+'.'}
+   {processingReport.status==='idle'?' No new cards found.':''}
+  </p>}
+  {error&&<div role="alert" style={{padding:10,marginBottom:12,borderRadius:8,background:'#38271f',border:'1px solid #79523c',color:'#ffd0bd'}}>{error}</div>}
+  <nav data-testid="immogr-locality-toc" aria-label="Locality index" style={{background:'#fff',border:'1px solid #d6dce3',borderRadius:10,padding:12,marginBottom:20}}>
+   <h2 style={{fontSize:18,margin:'0 0 10px'}}>Locality index</h2>
+   <div className="immogr-toc-list">
+    <a href="#immogr-property-cards" onClick={event=>{if(selectedLocalities.length!==45){event.preventDefault();setSelectedLocalities(LOCALITIES.map(([id])=>id));}}}>All-{allFilteredCards.length}</a>
+    {SORTED_LOCALITIES.map(([id,name])=><a key={id} href={'#locality-'+id} onClick={event=>{if(!selectedLocalities.includes(id)){event.preventDefault();setSelectedLocalities([id]);}}}>{name}-{localityCounts.get(id)||0}</a>)}
+   </div>
+  </nav>
+  <section id="immogr-property-cards" aria-label="Property cards" aria-live="polite">
+   {loadingSaved&&filteredCards.length===0&&<p role="status" data-testid="immogr-saved-cards-loading">Loading previously saved cards…</p>}
+   {!loadingSaved&&!error&&filteredCards.length===0&&<p data-testid="immogr-empty-archive">{Object.values(activeFilters).some(value=>value!=null)?'No properties match the selected filters. Open “Settings” to adjust them.':selectedLocalities.length===0?'Select at least one locality using “Show cards”.':selectedLocalities.length===45?'No saved cards are available in the 45 locality archives yet.':'No saved cards are available for the selected localities yet.'}</p>}
+   {filteredCards.length>0&&sections.map(section=><section key={section.id} id={'locality-'+section.id} data-testid="immogr-locality-section" style={{scrollMarginTop:12,marginBottom:26}}>
+    <h2 style={{fontSize:21,borderBottom:'2px solid #d8e0e7',paddingBottom:6,margin:'0 0 10px'}}>{section.name} <span style={{fontSize:14,fontWeight:400,color:'#65717d'}}>({section.cards.length})</span></h2>
+    {section.cards.length>0?<div className="immogr-card-list" data-testid="immogr-candidate-cards">
+     {section.cards.map(card=><PropertyCard key={card.id} card={card}/>)}
+    </div>:<p style={{color:'#000'}}>No properties yet.</p>}
+   </section>)}
+  </section>
+ </main>;
+}
