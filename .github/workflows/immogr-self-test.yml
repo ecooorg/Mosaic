@@ -8,7 +8,7 @@ on:
       - 'tests/immogr-archive-collector.test.mjs'
       - 'tests/immogr-canonical-registry.test.mjs'
       - 'server/immogr/canonical-registry.ts'
-      - 'scripts/immogr-archive-collect.mjs'
+      - 'scripts/**'
       - 'scripts/immogr-archive-process.mjs'
       - '.github/workflows/immogr-archive-collector.yml'
       - '.github/workflows/immogr-archive-processing.yml'
