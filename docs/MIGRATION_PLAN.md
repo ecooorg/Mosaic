@@ -1135,3 +1135,12 @@ The above are blockers, not completed implementation claims. Stage 6 remains blo
 ## AI assistant autonomy — mandatory project operating rule
 
 See [AI assistant autonomy and owner-interruption policy](AI_ASSISTANT_AUTONOMY.md). This is a project-level requirement: the assistant performs the maximum feasible work independently, including repository edits, commits, tests, CI diagnosis, and iterative fixes. Owner actions are reserved for critical operations that cannot safely or technically be completed by the assistant (for example inaccessible credentials, production cutover, destructive changes, legal approval, or material spending). When blocked, the assistant must continue all independent work and ask only for the smallest unavoidable action. This rule applies throughout Stages 1–12 and does not weaken the migration guardrails.
+
+
+## 2026-12-15 owner update — source export and Google credentials
+
+- The owner reports that the corrected source PostgreSQL snapshot workflow now completes with a green status. Record this as owner-reported success; the assistant has not independently inspected the new run's job summary or artifact manifest in this session.
+- The owner reports that ten Google/Gemini API keys have been added to the private repository. Secret values are not accessed, copied, logged, or included in this documentation.
+- The corrected restore validation is designed to strip only the PostgreSQL 17+ `SET transaction_timeout = 0;` session line before replaying the SQL into PostgreSQL 16; all other restore errors remain fatal.
+- Stage 6 can advance from BLOCKED once the successful run's restore-verification outcome and private artifact integrity are independently confirmed. A green export workflow should include successful restore verification, not merely successful dump creation/upload.
+- Stage 11 live provider acceptance is prepared in `.github/workflows/provider-live-acceptance.yml`. It performs live Gemini calls and may consume paid quota. Do not dispatch it until the owner explicitly authorizes the billable live requests; configured credentials alone are not authorization to incur usage.
