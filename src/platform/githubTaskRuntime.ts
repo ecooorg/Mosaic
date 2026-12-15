@@ -11,6 +11,17 @@ async function sha256(bytes: ArrayBuffer): Promise<string> {
   return 'sha256:' + Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
+type ResultShape = {
+  schemaVersion: number; taskId: string; taskType: MosaicTaskType; createdAt: string; output: string;
+  /** Structured result (ImmoGR locality search, API proxy). Present only for task types that produce it. */
+  data?: unknown; externalSearchProvidersInvoked?: boolean;
+  promptSource?: string; model?: string | null;
+};
+const safeIdForResult = (taskId: string) => {
+  if (!/^[A-Za-z0-9_-]{1,80}$/.test(taskId)) throw new TypeError('Invalid task ID.');
+  return taskId;
+};
+
 export function createGitHubTaskRuntimeClient(options: RuntimeOptions) {
   const token = String(options.token || '').trim();
   const ownerGitHubId = String(options.ownerGitHubId || '');
@@ -33,6 +44,19 @@ export function createGitHubTaskRuntimeClient(options: RuntimeOptions) {
     if (state.status !== 'succeeded' || !Number.isSafeInteger(state.resultAssetId) || typeof state.resultSha256 !== 'string') {
       throw new Error('Task result is not available yet.');
     }
+    // Browsers cannot download Release assets (the storage host sends no CORS headers), so the worker also commits the
+    // result next to the task state; read those exact bytes through the Contents API and verify the same checksum.
+    try {
+      const committed = await fetchImpl(API + '/repos/ecooorg/Mosaic-data/contents/users/' + ownerGitHubId + '/results/' + safeIdForResult(taskId) + '.json?ref=main', {
+        headers: { Accept: 'application/vnd.github.raw+json', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2022-11-28' },
+      });
+      if (committed.ok) {
+        const committedBytes = await committed.arrayBuffer();
+        if (await sha256(committedBytes) === state.resultSha256) {
+          return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(committedBytes)) as ResultShape;
+        }
+      }
+    } catch { /* fall back to the Release asset below */ }
     const response = await fetchImpl(API + '/repos/ecooorg/Mosaic-data/releases/assets/' + Number(state.resultAssetId), {
       headers: {
         Accept: 'application/octet-stream',
@@ -43,11 +67,7 @@ export function createGitHubTaskRuntimeClient(options: RuntimeOptions) {
     if (!response.ok) throw new Error('Private task result download failed.');
     const bytes = await response.arrayBuffer();
     if (await sha256(bytes) !== state.resultSha256) throw new Error('Private task result integrity check failed.');
-    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as {
-      schemaVersion: number; taskId: string; taskType: MosaicTaskType; createdAt: string; output: string;
-      /** Structured result (ImmoGR locality search). Present only for task types that produce it. */
-      data?: unknown; externalSearchProvidersInvoked?: boolean;
-    };
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as ResultShape;
   }
 
   return Object.freeze({

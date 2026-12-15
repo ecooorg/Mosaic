@@ -1,3 +1,14 @@
+## 2026-12-15 — P133.92 — Answers reach the browser: results are read from the private repository
+
+### Change record
+- Chat, Expert and ImmoGR answers computed by the worker now show up in the interface; before, the browser failed at the last step with "The GitHub backend is temporarily unavailable".
+
+### Technical record
+- OBSERVED: the Release asset storage host sends no CORS headers, so a browser cannot download task results from it (Node checks passed because they are not subject to CORS).
+- CHANGE: the worker commits each result next to the task state, and the runtime client reads and checksum-verifies it through the Contents API, keeping the asset download as fallback.
+- PASS: runtime client unit tests including the committed-result path.
+- NOT_RUN: browser walkthrough.
+
 ## 2026-12-15 — P133.91 — Opening ImmoGR keeps you signed in; diagnostic logs download works
 
 ### Change record
