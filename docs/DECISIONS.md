@@ -310,6 +310,6 @@ Navigator approved accelerated path after smoke A/B: one flag-gated intervention
 
 **Data tenancy:** This repository model is owner-private, not a multi-tenant database. Do not add collaborators to `Mosaic-data` unless they are intended to share all data in it. A future multi-user product requires separate per-user repositories or a trusted authorization broker and a different isolation design.
 
-**Status:** Design selected; implementation is gated on the owner creating the GitHub App and configuring the client ID/client secret for the Pages build. No App credentials have been requested in chat or committed.
+**Status:** Recommended design documented; owner confirmation is still required for the public-client client-secret tradeoff. Implementation is gated on that confirmation and subsequent GitHub App creation. No App credentials have been requested in chat or committed.
 
 **References:** GitHub's current guidance documents the `repository_id` restriction for a user access token, PKCE for web authorization, and the public-client limitation on keeping a client secret confidential: `https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app`, `https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/best-practices-for-creating-an-oauth-app`.
