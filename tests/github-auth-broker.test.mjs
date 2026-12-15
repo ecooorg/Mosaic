@@ -8,7 +8,8 @@ const env = {
   CALLBACK_URL: origin + '/Mosaic/auth/callback',
   GITHUB_APP_CLIENT_ID: 'app-client-id',
   GITHUB_APP_CLIENT_SECRET: 'app-client-secret',
-  AUTH_RATE_LIMITER: { limit: async () => ({ success: true }) },
+  AUTH_CODE_RATE_LIMITER: { limit: async () => ({ success: true }) },
+  AUTH_USER_RATE_LIMITER: { limit: async () => ({ success: true }) },
 };
 function request(body, options = {}) {
   const method = options.method || 'POST';
@@ -54,27 +55,40 @@ test('token exchange keeps the App secret server-side, passes PKCE and repositor
   assert.equal(calls[1].init.headers.Authorization, 'Bearer ghu_short_lived');
 });
 
-test('fails closed when rate limiting is missing, unavailable, or exceeded', async () => {
+test('fails closed when either rate-limit binding is missing, unavailable, or exceeded', async () => {
   const noBinding = { ...env };
-  delete noBinding.AUTH_RATE_LIMITER;
+  delete noBinding.AUTH_CODE_RATE_LIMITER;
   const missing = await handleGitHubAuthRequest(request({ code: 'one-time-code', codeVerifier: 'A'.repeat(43) }), noBinding);
   assert.equal(missing.status, 503);
   assert.equal((await missing.json()).code, 'RATE_LIMITER_NOT_CONFIGURED');
 
   const unavailable = await handleGitHubAuthRequest(request({ code: 'one-time-code', codeVerifier: 'A'.repeat(43) }), {
-    ...env, AUTH_RATE_LIMITER: { limit: async () => { throw new Error('internal'); } },
+    ...env, AUTH_CODE_RATE_LIMITER: { limit: async () => { throw new Error('internal'); } },
   });
   assert.equal(unavailable.status, 503);
   assert.equal((await unavailable.json()).code, 'RATE_LIMITER_UNAVAILABLE');
 
-  let rateKey = '';
-  const limited = await handleGitHubAuthRequest(request({ code: 'one-time-code', codeVerifier: 'A'.repeat(43) }), {
-    ...env, AUTH_RATE_LIMITER: { limit: async ({ key }) => { rateKey = key; return { success: false }; } },
+  let codeKey = '';
+  const codeLimited = await handleGitHubAuthRequest(request({ code: 'one-time-code', codeVerifier: 'A'.repeat(43) }), {
+    ...env, AUTH_CODE_RATE_LIMITER: { limit: async ({ key }) => { codeKey = key; return { success: false }; } },
   });
-  assert.equal(limited.status, 429);
-  assert.equal(limited.headers.get('Retry-After'), '60');
-  assert.match(rateKey, /^github-oauth:/);
+  assert.equal(codeLimited.status, 429);
+  assert.equal(codeLimited.headers.get('Retry-After'), '60');
+  assert.match(codeKey, /^github-oauth-code:[a-f0-9]{64}$/);
+
+  let userKey = '';
+  const userLimited = await handleGitHubAuthRequest(request({ code: 'one-time-code', codeVerifier: 'A'.repeat(43) }), {
+    ...env, AUTH_USER_RATE_LIMITER: { limit: async ({ key }) => { userKey = key; return { success: false }; } },
+  }, async (url) => {
+    if (String(url).includes('access_token')) return jsonResponse({ access_token: 'ghu_limited', token_type: 'bearer' });
+    if (String(url).endsWith('/user')) return jsonResponse({ id: 42, login: 'mosaic-user' });
+    return jsonResponse({ id: 1497525425, private: true, permissions: { pull: true, push: true } });
+  });
+  assert.equal(userLimited.status, 429);
+  assert.equal(userLimited.headers.get('Retry-After'), '60');
+  assert.equal(userKey, 'github-user:42');
 });
+
 
 test('rejects wrong origin, method, media type, malformed code and oversized payload', async () => {
   assert.equal((await handleGitHubAuthRequest(request({ code: 'x', codeVerifier: 'A'.repeat(43) }, { origin: 'https://evil.example' }), env)).status, 403);
