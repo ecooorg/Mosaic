@@ -23229,19 +23229,6 @@
       "rightsReview": "pending",
       "discoveredFrom": "https://archive.org/advancedsearch.php?q=(title%3A%22St.%20Peter%22%20OR%20description%3A%22St.%20Peter%22)%20AND%20(title%3A%22Graub%C3%BCnden%22%20OR%20description%3A%22Graub%C3%BCnden%22%20OR%20title%3A%22Switzerland%22%20OR%20description%3A%22Switzerland%22)&fl[]=identifier&fl[]=title&fl[]=date&fl[]=mediatype&fl[]=description&rows=20&page=2&output=json",
       "sourceType": "public_archive_catalogue_record"
-    },
-    {
-      "recordId": "src-1c2291999335ec52",
-      "locality": "st-peter",
-      "family": "internet_archive_discovery",
-      "title": "Internet Archive record for St. Peter: DE LA RUE 1852 Standard Poker Size, THE QUEEN' S FINEST Lord Henfield 2022 USA, Demo Averse",
-      "url": "https://archive.org/details/de-la-rue-1852-standard-poker-size-the-queen-s-finest-lord-henfield-2022-usa-demo-averse",
-      "period": "Public digital archive record; locality and regional context require capture validation.",
-      "discoveryStatus": "metadata_lead",
-      "fullCaptureStatus": "pending",
-      "rightsReview": "pending",
-      "discoveredFrom": "https://archive.org/advancedsearch.php?q=(title%3A%22St.%20Peter%22%20OR%20description%3A%22St.%20Peter%22)%20AND%20(title%3A%22Graub%C3%BCnden%22%20OR%20description%3A%22Graub%C3%BCnden%22%20OR%20title%3A%22Switzerland%22%20OR%20description%3A%22Switzerland%22)&fl[]=identifier&fl[]=title&fl[]=date&fl[]=mediatype&fl[]=description&rows=20&page=2&output=json",
-      "sourceType": "public_archive_catalogue_record"
     }
   ],
   "capturePolicy": "Records below are leads and metadata summaries, not full source capture. Follow links to capture permitted compact text and selected originals. Respect rights, rate limits, access restrictions; never imply complete coverage.",
@@ -23270,7 +23257,7 @@
     "lastProbeAdjustment": "Reset locality cursor after first Wayback-only batch returned errors; multi-provider Wayback/E-Periodica/SwissCollections discovery will retry the first targets."
   },
   "collectionCursorLocality": "st-peter",
-  "lastCollectionAt": "2026-12-15T09:17:23.750Z",
+  "lastCollectionAt": "2026-12-15T09:17:31.376Z",
   "updatedAt": "2026-12-02T16:07:00+01:00",
   "discoveryTasks": [
     {
