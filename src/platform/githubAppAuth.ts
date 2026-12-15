@@ -33,6 +33,26 @@ async function challengeFor(verifier: string, cryptoImpl: Crypto): Promise<strin
   return base64Url(new Uint8Array(digest));
 }
 
+export function createGitHubAuthBrokerExchange(options: { brokerUrl: string; fetchImpl?: typeof fetch }) {
+  const brokerUrl = new URL(options.brokerUrl);
+  if (brokerUrl.protocol !== 'https:') throw new TypeError('GitHub auth broker URL must use HTTPS.');
+  const fetchImpl = options.fetchImpl ?? fetch;
+  return async (input: { code: string; redirectUri: string; codeVerifier: string; repositoryId: string }) => {
+    if (input.repositoryId !== MOSAIC_DATA_REPOSITORY_ID) throw new TypeError('Unexpected GitHub data repository ID.');
+    const response = await fetchImpl(brokerUrl.toString(), {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ code: input.code, redirectUri: input.redirectUri, codeVerifier: input.codeVerifier }),
+    });
+    if (!response.ok) throw new Error('GitHub auth broker request failed.');
+    const payload = await response.json() as Record<string, unknown>;
+    if (typeof payload.access_token !== 'string' || payload.token_type !== 'bearer') {
+      throw new Error('GitHub auth broker returned an invalid token response.');
+    }
+    return payload;
+  };
+}
+
 export class GitHubAppAuthError extends Error {
   constructor(readonly code: string, message: string) {
     super(message);
