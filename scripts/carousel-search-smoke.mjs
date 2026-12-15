@@ -33,14 +33,31 @@ async function main() {
     jinaTarget = result.sources[0]?.url || '';
   } else samples.push({ provider: 'serper', configured: false, status: 'NOT_CONFIGURED' });
 
-  const geminiKey = String(process.env.GEMINI_API_KEY || '').trim();
-  if (geminiKey) {
+  const geminiKeys = [
+    process.env.GEMINI_API_KEY,
+    ...Array.from({ length: 10 }, (_, index) => process.env[`GEMINI_API_KEY_${index + 1}`]),
+  ].map((value) => String(value || '').trim()).filter(Boolean);
+  if (geminiKeys.length) {
     const { GoogleGenAI } = await import('@google/genai');
     const model = registryForGeminiCascade('LIGHT', process.env)[0]?.modelId || 'gemini-3.5-flash-lite';
     const started = Date.now();
-    const result = await fetchWebSearchDigest({ client: new GoogleGenAI({ apiKey: geminiKey }), models: [model], userText: query, today, timeoutMs: 12_000, maxAttempts: 1 });
-    samples.push({ provider: 'gemini_google_search', configured: true, model, status: result.status, latencyMs: Date.now() - started,
-      queryCount: result.queries.length, sourceCount: result.sources.length, reason: result.reason || null });
+    let result = null;
+    let successfulKeySlot = null;
+    const attempts = [];
+    for (let index = 0; index < geminiKeys.length; index++) {
+      result = await fetchWebSearchDigest({
+        client: new GoogleGenAI({ apiKey: geminiKeys[index] }),
+        models: [model], userText: query, today, timeoutMs: 12_000, maxAttempts: 1,
+      });
+      attempts.push({ keySlot: index, status: result.status, reason: result.reason || null });
+      if (['used', 'used_weak'].includes(result.status)) {
+        successfulKeySlot = index;
+        break;
+      }
+    }
+    samples.push({ provider: 'gemini_google_search', configured: true, model, status: result.status,
+      latencyMs: Date.now() - started, keySlotsTried: attempts.length, successfulKeySlot,
+      attempts, queryCount: result.queries.length, sourceCount: result.sources.length, reason: result.reason || null });
     if (!jinaTarget) jinaTarget = result.sources[0]?.url || '';
   } else samples.push({ provider: 'gemini_google_search', configured: false, status: 'NOT_CONFIGURED' });
 
