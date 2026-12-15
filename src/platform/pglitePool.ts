@@ -51,10 +51,11 @@ export function createPGlitePool(db: PGliteLike) {
 
   async function connect() {
     const releaseLock = await mutex.acquire();
-    assertOpen();
+    try { assertOpen(); } catch (error) { releaseLock(); throw error; }
     let released = false;
     return {
       query: async (input: PgQueryInput, values?: unknown[]) => {
+        if (released) throw new Error('PGlite client is released.');
         assertOpen();
         const normalized = normalizeQuery(input, values);
         return db.query(normalized.text, normalized.values);
