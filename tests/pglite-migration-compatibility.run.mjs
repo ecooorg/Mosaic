@@ -1,6 +1,8 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { PGlite } from '@electric-sql/pglite';
+import { createPGlitePool } from '../src/platform/pglitePool.ts';
+import { installDatabasePoolForWorker, checkDatabase, closeDatabase } from '../server/database.ts';
 
 const migrationsDir = path.resolve('migrations');
 const files = (await fs.readdir(migrationsDir))
@@ -34,6 +36,26 @@ try {
     throw new Error('Expected at least 57 public base tables after migrations; found ' + tables.rows[0]?.count);
   }
 
+  // Exercise real Project Mode repository services through the worker pool adapter.
+  const pool = createPGlitePool(db);
+  installDatabasePoolForWorker(pool);
+  if (!(await checkDatabase())) throw new Error('Existing database readiness check rejected the PGlite worker pool.');
+  const { createProject, getProject, updateProjectState } = await import('../server/projectRepository.ts');
+  const createdProject = await createProject({ name: 'PGlite worker compatibility probe' });
+  const loadedProject = await getProject(createdProject.id);
+  if (!loadedProject || loadedProject.id !== createdProject.id || loadedProject.state_version !== 1) {
+    throw new Error('Project repository read-after-write failed through PGlite.');
+  }
+  await updateProjectState({
+    projectId: createdProject.id,
+    expectedVersion: 1,
+    state: loadedProject.state,
+    actor: 'human',
+    sourceRef: 'pglite-worker-compatibility-probe',
+  });
+  const updatedProject = await getProject(createdProject.id);
+  if (updatedProject?.state_version !== 2) throw new Error('Project repository transaction did not advance state version.');
+
   // The production runner skips versions already recorded in schema_migrations.
   // Verify a second pass is a no-op rather than replaying data-bearing migration 061.
   let skipped = 0;
@@ -64,5 +86,5 @@ try {
 
 } finally {
   if (restored) await restored.close();
-  await db.close();
+  await closeDatabase();
 }
