@@ -38,6 +38,19 @@ export async function handleGitHubAuthRequest(request, env, fetchImpl = fetch) {
     return new Response(null, { status: 204, headers: corsHeaders(origin) });
   }
   if (request.method !== 'POST') return error(405, 'METHOD_NOT_ALLOWED', 'Use POST.', origin);
+  if (!env.AUTH_RATE_LIMITER || typeof env.AUTH_RATE_LIMITER.limit !== 'function') {
+    return error(503, 'RATE_LIMITER_NOT_CONFIGURED', 'Authorization protection is not configured.', origin);
+  }
+  const clientIp = String(request.headers.get('CF-Connecting-IP') || 'unknown').slice(0, 128);
+  let rateLimit;
+  try { rateLimit = await env.AUTH_RATE_LIMITER.limit({ key: 'github-oauth:' + clientIp }); }
+  catch { return error(503, 'RATE_LIMITER_UNAVAILABLE', 'Authorization protection is temporarily unavailable.', origin); }
+  if (!rateLimit?.success) {
+    return new Response(JSON.stringify({ success: false, code: 'RATE_LIMITED', error: 'Too many authorization attempts. Try again shortly.' }), {
+      status: 429,
+      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store, max-age=0', 'Retry-After': '60', Pragma: 'no-cache', ...corsHeaders(origin) },
+    });
+  }
   if (!String(request.headers.get('Content-Type') || '').toLowerCase().startsWith('application/json')) {
     return error(415, 'UNSUPPORTED_MEDIA_TYPE', 'Use application/json.', origin);
   }
