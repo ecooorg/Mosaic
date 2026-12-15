@@ -183,3 +183,12 @@ test('Brave and Tavily adapters normalize independent search results through sou
   assert.equal(tavily.model, 'tavily');
   assert.equal(tavily.sources[0].url, 'https://example.org/node-release');
 });
+
+
+test('webSearchProvider never selects Google Search grounding as the implicit default', async () => {
+  const { webSearchProvider } = await import('../server/webSearch.ts');
+  assert.equal(webSearchProvider({ GEMINI_API_KEY: 'generation-only' }), 'serper');
+  assert.equal(webSearchProvider({ BRAVE_SEARCH_API_KEY: 'brave-key' }), 'brave');
+  assert.equal(webSearchProvider({ TAVILY_API_KEY: 'tavily-key' }), 'tavily');
+  assert.equal(webSearchProvider({ WEB_SEARCH_PROVIDER: 'gemini', GEMINI_API_KEY: 'legacy-opt-in' }), 'gemini');
+});
