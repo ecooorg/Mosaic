@@ -1,0 +1,29 @@
+name: ImmoGR Independent live research
+on:
+  workflow_dispatch:
+jobs:
+  live-research:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Crawl independent registered public sources and compare
+        run: node --import tsx scripts/immogr-independent-benchmark.mjs artifacts/immogr-source-first-report.json
+      - name: Publish benchmark summary
+        if: always()
+        run: |
+          if [ -f artifacts/immogr-source-first-report.json ]; then
+            node -e "const r=require('./artifacts/immogr-source-first-report.json'); console.log('Fetched pages:',r.summary.fetchedPages); console.log('Cards:',r.summary.sourceCards); console.log('Benchmark matches:',r.benchmarkComparison.matchedCount+'/'+r.benchmarkComparison.targetCount); console.log('Recall:',Math.round(r.benchmarkComparison.recall*100)+'%'); console.log('Missing:',r.benchmarkComparison.matches.filter(x=>x.status==='missing').map(x=>x.benchmarkTitle).join('; '));" >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with:
+          name: immogr-source-first-report
+          path: artifacts/immogr-source-first-report.json
+          if-no-files-found: warn
+          retention-days: 14
