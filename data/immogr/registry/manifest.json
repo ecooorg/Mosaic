@@ -1,9 +1,9 @@
 {
   "schemaVersion": 1,
   "registryType": "immogr-canonical-residential-property-registry",
-  "generatedAt": "2026-12-14T23:31:58.780Z",
+  "generatedAt": "2026-12-15T07:47:21.094Z",
   "localities": 45,
-  "stagedPropertyRecords": 270,
+  "stagedPropertyRecords": 0,
   "legacyCardsRead": 0,
   "legacyResidentialRecordsImported": 0,
   "backupArchiveCardsRead": 0,
@@ -20,7 +20,7 @@
   "excludedUnidentifiedRecords": 0,
   "restoredUnidentifiedRecords": 0,
   "excludedNonResidentialOrUnidentifiedLegacyCards": 0,
-  "deduplication": "true listing-detail URL, unique dwelling EWID, or same locality + normalized full address + exact rooms + exact dwelling area; missing room/area values never merge by address; shared agency/search pages, EGID and EGAID alone never merge dwellings",
+  "deduplication": "true property-specific listing-detail URL, unique dwelling EWID, or same locality + normalized full address + exact rooms + exact dwelling area; missing room/area values never merge by address; shared agency/search pages, EGID and EGAID alone never merge dwellings",
   "canonicalPropertyFieldCount": 45,
   "canonicalPropertyFields": [
     "address",
@@ -82,4 +82,4 @@
   ],
   "excludedRecordsAuditCount": 216,
   "contactPolicy": "unique type/value per property; preserve all source provenance; remove address-associated directory, footer, parking and unrelated-business contacts unless the property relationship is evidenced"
-}
+}\n
