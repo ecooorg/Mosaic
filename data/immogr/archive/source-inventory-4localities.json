@@ -23218,19 +23218,6 @@
       "failureClass": "transient"
     },
     {
-      "recordId": "src-6a0fbc14d10174ee",
-      "locality": "st-peter",
-      "family": "internet_archive_discovery",
-      "title": "Internet Archive record for St. Peter: DE LA RUE 1852 Classic Bridge Size, THE QUEEN' S FINEST Lord Henfield 2022, Demo Averse",
-      "url": "https://archive.org/details/de-la-rue-1852-classic-bridge-size-the-queen-s-finest-lord-henfield-2022-demo-averse",
-      "period": "Public digital archive record; locality and regional context require capture validation.",
-      "discoveryStatus": "metadata_lead",
-      "fullCaptureStatus": "pending",
-      "rightsReview": "pending",
-      "discoveredFrom": "https://archive.org/advancedsearch.php?q=(title%3A%22St.%20Peter%22%20OR%20description%3A%22St.%20Peter%22)%20AND%20(title%3A%22Graub%C3%BCnden%22%20OR%20description%3A%22Graub%C3%BCnden%22%20OR%20title%3A%22Switzerland%22%20OR%20description%3A%22Switzerland%22)&fl[]=identifier&fl[]=title&fl[]=date&fl[]=mediatype&fl[]=description&rows=20&page=2&output=json",
-      "sourceType": "public_archive_catalogue_record"
-    },
-    {
       "recordId": "src-f518bad1b248c695",
       "locality": "st-peter",
       "family": "internet_archive_discovery",
@@ -23282,8 +23269,8 @@
     "swissNewspaperQuerySeeds": 41,
     "lastProbeAdjustment": "Reset locality cursor after first Wayback-only batch returned errors; multi-provider Wayback/E-Periodica/SwissCollections discovery will retry the first targets."
   },
-  "collectionCursorLocality": "malans",
-  "lastCollectionAt": "2026-12-14T01:48:56.394Z",
+  "collectionCursorLocality": "st-peter",
+  "lastCollectionAt": "2026-12-15T09:17:19.617Z",
   "updatedAt": "2026-12-02T16:07:00+01:00",
   "discoveryTasks": [
     {
