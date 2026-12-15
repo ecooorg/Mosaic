@@ -1,3 +1,13 @@
+## 2026-12-15 — P133.73 — Record GitHub Pages CORS preflight evidence
+
+### Change record
+- Recorded successful GitHub Pages-origin preflight checks for private contents reads, Git Data blob POST, Git ref PATCH and Release asset downloads.
+- Kept actual browser/App authorization and custom-domain checks explicitly open.
+
+### Technical record
+- CHANGE: package patch advanced to 133.73; package-lock root metadata synchronized.
+- VERIFY: private storage lifecycle probe run 49523041777 passed; public Core CI remains green through run 49522450545.
+
 ## 2026-12-15 — P133.72 — Record PGlite adapter and route boundary verification
 
 ### Change record
