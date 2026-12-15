@@ -153,3 +153,33 @@ test('Gemini discovery does not report query metadata as usable URLs when ground
   assert.notEqual(result.status, 'used');
   assert.equal(result.sources.length, 0);
 });
+
+
+test('independent search provider defaults never require Gemini Google Search grounding', async () => {
+  const { parseSearchCarousel } = await import('../server/searchCarousel.ts');
+  const defaults = parseSearchCarousel({ SERPER_API_KEY: '', BRAVE_SEARCH_API_KEY: '', TAVILY_API_KEY: '', GEMINI_API_KEY: 'generation-only' });
+  assert.deepEqual(defaults.order, ['connector', 'serper', 'brave', 'tavily']);
+  assert.equal(defaults.order.includes('gemini'), false);
+  const legacyGeminiPreference = parseSearchCarousel({ WEB_SEARCH_PROVIDER: 'gemini', GEMINI_API_KEY: 'generation-only' });
+  assert.equal(legacyGeminiPreference.order.includes('gemini'), false);
+});
+
+test('Brave and Tavily adapters normalize independent search results through source policy', async () => {
+  const { fetchBraveDigest, fetchTavilyDigest } = await import('../server/webSearch.ts');
+  const snippet = 'A detailed, sufficiently long search result description with current release information and context.';
+  const brave = await fetchBraveDigest({
+    apiKey: 'test-brave', englishQuery: 'latest stable Node.js release', today: '2026-12-15', timeoutMs: 1000,
+    fetchImpl: async () => new Response(JSON.stringify({ web: { results: [{ title: 'Node.js release', url: 'https://example.org/node-release', description: snippet }] } }), { status: 200 }),
+  });
+  assert.equal(brave.status, 'used');
+  assert.equal(brave.model, 'brave');
+  assert.equal(brave.sources[0].url, 'https://example.org/node-release');
+
+  const tavily = await fetchTavilyDigest({
+    apiKey: 'test-tavily', englishQuery: 'latest stable Node.js release', today: '2026-12-15', timeoutMs: 1000,
+    fetchImpl: async () => new Response(JSON.stringify({ results: [{ title: 'Node.js release', url: 'https://example.org/node-release', content: snippet, published_date: '2026-12-14' }] }), { status: 200 }),
+  });
+  assert.equal(tavily.status, 'used');
+  assert.equal(tavily.model, 'tavily');
+  assert.equal(tavily.sources[0].url, 'https://example.org/node-release');
+});
