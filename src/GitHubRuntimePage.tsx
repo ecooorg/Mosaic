@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createGitHubAppAuth, createGitHubAuthBrokerExchange } from './platform/githubAppAuth';
 import { createGitHubTaskRuntimeClient } from './platform/githubTaskRuntime';
+import { createGitHubDatasetClient } from './platform/githubDatasetClient';
 import { appPath } from './platform/appPaths';
 
 type Agent = 'Simple' | 'Expert' | 'Project';
@@ -39,11 +40,17 @@ export default function GitHubRuntimePage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const runtimeRef = useRef<ReturnType<typeof createGitHubTaskRuntimeClient> | null>(null);
+  const datasetRef = useRef<ReturnType<typeof createGitHubDatasetClient> | null>(null);
+  const [datasetSummary, setDatasetSummary] = useState<{ communes: number; localities: number; properties: number; localityNames: string[] } | null>(null);
+  const [datasetBusy, setDatasetBusy] = useState(false);
+  const [datasetError, setDatasetError] = useState('');
+  const [localityFilter, setLocalityFilter] = useState('');
 
   const acceptSession = useCallback((value: { userId: string; login: string }) => {
     const token = auth?.getAccessToken();
     if (!token) throw new Error('GitHub session token is not available in memory.');
     runtimeRef.current = createGitHubTaskRuntimeClient({ token, ownerGitHubId: value.userId, brokerUrl });
+    datasetRef.current = createGitHubDatasetClient({ token, ownerGitHubId: value.userId });
     setSession(value);
     setError('');
   }, [auth, brokerUrl]);
@@ -120,9 +127,39 @@ export default function GitHubRuntimePage() {
     }
   }
 
+  async function loadImmoGRReferenceData() {
+    const dataset = datasetRef.current;
+    if (!dataset || datasetBusy) return;
+    setDatasetBusy(true);
+    setDatasetError('');
+    try {
+      const [manifest, communes, localities] = await Promise.all([
+        dataset.getManifest(),
+        dataset.getTable('immogr_communes'),
+        dataset.getTable('immogr_localities'),
+      ]);
+      const names = localities.rows
+        .map((row) => String(row.locality_name || ''))
+        .filter(Boolean)
+        .sort((a, b) => a.localeCompare(b));
+      setDatasetSummary({
+        communes: communes.rows.length,
+        localities: localities.rows.length,
+        properties: manifest.tables.immogr_properties.rows,
+        localityNames: names,
+      });
+    } catch (cause) {
+      setDatasetError(cause instanceof Error ? cause.message : 'Private ImmoGR dataset could not be loaded.');
+    } finally {
+      setDatasetBusy(false);
+    }
+  }
+
   function signOut() {
     auth?.clearSession();
     runtimeRef.current = null;
+    datasetRef.current = null;
+    setDatasetSummary(null);
     setSession(null);
     setTaskId('');
     setTaskState(null);
@@ -184,6 +221,23 @@ export default function GitHubRuntimePage() {
           {result ? <article style={{ marginTop: 20, whiteSpace: 'pre-wrap' }}><h2>Result</h2>{result}</article> : null}
         </section>
       )}
+      {session ? (
+        <section className="panel" style={{ marginTop: 18 }}>
+          <h2>ImmoGR reference data · read only</h2>
+          <p>Load public commune and internal locality reference rows from the private verified dataset. Restricted property rows are not downloaded in this view.</p>
+          <button className="ghost" onClick={loadImmoGRReferenceData} disabled={datasetBusy}>{datasetBusy ? 'Loading reference data…' : 'Load ImmoGR reference data'}</button>
+          {datasetError ? <p role="alert">{datasetError}</p> : null}
+          {datasetSummary ? (
+            <div style={{ marginTop: 14 }}>
+              <p><strong>{datasetSummary.communes}</strong> communes · <strong>{datasetSummary.localities}</strong> localities · <strong>{datasetSummary.properties}</strong> restricted property rows preserved privately</p>
+              <label>Filter localities
+                <input value={localityFilter} onChange={(event) => setLocalityFilter(event.target.value)} placeholder="Locality name" style={{ display: 'block', width: '100%', marginTop: 6 }} />
+              </label>
+              <ul>{datasetSummary.localityNames.filter((name) => name.toLowerCase().includes(localityFilter.trim().toLowerCase())).slice(0, 20).map((name) => <li key={name}>{name}</li>)}</ul>
+            </div>
+          ) : null}
+        </section>
+      ) : null}
       <footer style={{ marginTop: 24, opacity: 0.65, fontSize: 12 }}>
         This is an initial GitHub-only runtime preview. Project orchestration, ImmoGR and complete feature parity remain under migration.
       </footer>
