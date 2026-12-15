@@ -8,6 +8,7 @@ const env = {
   CALLBACK_URL: origin + '/Mosaic/auth/callback',
   GITHUB_APP_CLIENT_ID: 'app-client-id',
   GITHUB_APP_CLIENT_SECRET: 'app-client-secret',
+  AUTH_RATE_LIMITER: { limit: async () => ({ success: true }) },
 };
 function request(body, options = {}) {
   const method = options.method || 'POST';
@@ -51,6 +52,28 @@ test('token exchange keeps the App secret server-side, passes PKCE and repositor
   assert.equal(form.get('code_verifier'), 'A'.repeat(43));
   assert.equal(form.get('repository_id'), '1497525425');
   assert.equal(calls[1].init.headers.Authorization, 'Bearer ghu_short_lived');
+});
+
+test('fails closed when rate limiting is missing, unavailable, or exceeded', async () => {
+  const noBinding = { ...env };
+  delete noBinding.AUTH_RATE_LIMITER;
+  const missing = await handleGitHubAuthRequest(request({ code: 'one-time-code', codeVerifier: 'A'.repeat(43) }), noBinding);
+  assert.equal(missing.status, 503);
+  assert.equal((await missing.json()).code, 'RATE_LIMITER_NOT_CONFIGURED');
+
+  const unavailable = await handleGitHubAuthRequest(request({ code: 'one-time-code', codeVerifier: 'A'.repeat(43) }), {
+    ...env, AUTH_RATE_LIMITER: { limit: async () => { throw new Error('internal'); } },
+  });
+  assert.equal(unavailable.status, 503);
+  assert.equal((await unavailable.json()).code, 'RATE_LIMITER_UNAVAILABLE');
+
+  let rateKey = '';
+  const limited = await handleGitHubAuthRequest(request({ code: 'one-time-code', codeVerifier: 'A'.repeat(43) }), {
+    ...env, AUTH_RATE_LIMITER: { limit: async ({ key }) => { rateKey = key; return { success: false }; } },
+  });
+  assert.equal(limited.status, 429);
+  assert.equal(limited.headers.get('Retry-After'), '60');
+  assert.match(rateKey, /^github-oauth:/);
 });
 
 test('rejects wrong origin, method, media type, malformed code and oversized payload', async () => {
