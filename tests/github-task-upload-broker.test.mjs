@@ -17,8 +17,8 @@ function envelope(overrides = {}) {
     revision: 0,
     idempotencyKey: 'idempotency-key-123456',
     taskType: 'chat.respond',
-    createdAt: '2026-12-15T14:00:00.000Z',
-    expiresAt: '2026-12-15T14:30:00.000Z',
+    createdAt: '2030-12-15T14:00:00.000Z',
+    expiresAt: '2030-12-15T14:30:00.000Z',
     payload: { text: 'private user prompt' },
     ...overrides,
   };
