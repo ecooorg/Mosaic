@@ -1,0 +1,59 @@
+import { createGitHubDataStore } from './githubData';
+import { createGitHubActionsClient } from './githubActions';
+import { createGitHubTaskSubmissionClient, type MosaicTaskPayload, type MosaicTaskType } from './githubTaskSubmission';
+
+const API = 'https://api.github.com';
+type RuntimeOptions = { token: string; ownerGitHubId: string | number; brokerUrl: string; fetchImpl?: typeof fetch };
+
+async function sha256(bytes: ArrayBuffer): Promise<string> {
+  const copy = bytes.slice(0);
+  const digest = await globalThis.crypto.subtle.digest('SHA-256', copy);
+  return 'sha256:' + Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
+
+export function createGitHubTaskRuntimeClient(options: RuntimeOptions) {
+  const token = String(options.token || '').trim();
+  const ownerGitHubId = String(options.ownerGitHubId || '');
+  if (!token || !/^[1-9][0-9]{0,19}$/.test(ownerGitHubId)) throw new TypeError('A short-lived GitHub token and numeric owner ID are required.');
+  const fetchImpl = options.fetchImpl ?? fetch;
+  const data = createGitHubDataStore({ token, ownerGitHubId, fetchImpl });
+  const actions = createGitHubActionsClient({ token, fetchImpl });
+  const submission = createGitHubTaskSubmissionClient({ token, ownerGitHubId, brokerUrl: options.brokerUrl, fetchImpl });
+
+  function validateTaskId(taskId: string): string {
+    if (!/^[A-Za-z0-9_-]{1,80}$/.test(taskId)) throw new TypeError('Invalid task ID.');
+    return taskId;
+  }
+  async function getTask(taskId: string) {
+    const safeId = validateTaskId(taskId);
+    return data.readJson('users/' + ownerGitHubId + '/tasks/' + safeId + '.json');
+  }
+  async function getResult(taskId: string) {
+    const state = await getTask(taskId);
+    if (state.status !== 'succeeded' || !Number.isSafeInteger(state.resultAssetId) || typeof state.resultSha256 !== 'string') {
+      throw new Error('Task result is not available yet.');
+    }
+    const response = await fetchImpl(API + '/repos/ecooorg/Mosaic-data/releases/assets/' + Number(state.resultAssetId), {
+      headers: {
+        Accept: 'application/octet-stream',
+        Authorization: 'Bearer ' + token,
+        'X-GitHub-Api-Version': '2022-11-28',
+      },
+    });
+    if (!response.ok) throw new Error('Private task result download failed.');
+    const bytes = await response.arrayBuffer();
+    if (await sha256(bytes) !== state.resultSha256) throw new Error('Private task result integrity check failed.');
+    return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as {
+      schemaVersion: number; taskId: string; taskType: MosaicTaskType; createdAt: string; output: string;
+    };
+  }
+
+  return Object.freeze({
+    submit: (input: { taskType: MosaicTaskType; payload: MosaicTaskPayload; revision?: number; taskId?: string; idempotencyKey?: string }) => submission.submit(input),
+    getTask,
+    getResult,
+    listRuns: (taskId: string) => actions.listTaskRuns(validateTaskId(taskId)),
+    getRun: (runId: number) => actions.getTaskRun(runId),
+    cancelRun: (runId: number) => actions.cancelTaskRun(runId),
+  });
+}
