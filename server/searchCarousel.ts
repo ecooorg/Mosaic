@@ -12,8 +12,8 @@
  */
 import { searchWithUsability, combineWeatherWithSearch, skippedWebSearch, type SearchPlan, type WebSearchResult } from './webSearch.ts';
 
-export type ProviderId = 'connector' | 'serper' | 'gemini' | 'serp2';
-export const PROVIDER_IDS: ProviderId[] = ['connector', 'serper', 'gemini', 'serp2'];
+export type ProviderId = 'connector' | 'serper' | 'brave' | 'tavily' | 'gemini' | 'serp2';
+export const PROVIDER_IDS: ProviderId[] = ['connector', 'serper', 'brave', 'tavily', 'gemini', 'serp2'];
 type Env = Record<string, string | undefined>;
 
 /** Parse SEARCH_CAROUSEL. Unset/empty → default derived from the legacy WEB_SEARCH_PROVIDER / key presence. Unknown ids are reported, never executed. */
@@ -31,9 +31,11 @@ export function parseSearchCarousel(env: Env = process.env): { order: ProviderId
 }
 function defaultOrder(env: Env): ProviderId[] {
   const p = String(env.WEB_SEARCH_PROVIDER || '').trim().toLowerCase();
-  if (p === 'gemini') return ['connector', 'gemini'];
-  if (p === 'serper') return ['connector', 'serper'];
-  return String(env.SERPER_API_KEY || '').trim() ? ['connector', 'serper', 'gemini'] : ['connector', 'gemini'];
+  // Google Search grounding is not a default dependency. Prefer independent SERP APIs;
+  // a legacy explicit SEARCH_CAROUSEL=gemini remains opt-in only.
+  if (p === 'brave') return ['connector', 'brave', 'serper', 'tavily'];
+  if (p === 'tavily') return ['connector', 'tavily', 'serper', 'brave'];
+  return ['connector', 'serper', 'brave', 'tavily'];
 }
 
 /** Failure kinds. `hard` (auth/quota/billing) opens the breaker at once for a long time. */
@@ -82,7 +84,7 @@ export class SearchBudget {
   constructor(private caps: Partial<Record<ProviderId, number>> = {}, private today: () => string = () => new Date().toISOString().slice(0, 10)) {}
   static fromEnv(env: Env = process.env): SearchBudget {
     const caps: Partial<Record<ProviderId, number>> = {};
-    for (const id of ['serper', 'gemini', 'serp2'] as ProviderId[]) {
+    for (const id of ['serper', 'brave', 'tavily', 'gemini', 'serp2'] as ProviderId[]) {
       const n = Number(env[`SEARCH_DAILY_CAP_${id.toUpperCase()}`]);
       if (Number.isFinite(n) && n > 0) caps[id] = Math.floor(n);
     }
@@ -93,7 +95,7 @@ export class SearchBudget {
   record(id: ProviderId, units = 1): void { this.roll(); this.used.set(id, (this.used.get(id) ?? 0) + Math.max(0, units)); }
   snapshot(): Record<string, { used: number; cap: number | null }> {
     this.roll(); const out: Record<string, { used: number; cap: number | null }> = {};
-    for (const id of ['serper', 'gemini', 'serp2'] as ProviderId[]) out[id] = { used: this.used.get(id) ?? 0, cap: this.caps[id] ?? null };
+    for (const id of ['serper', 'brave', 'tavily', 'gemini', 'serp2'] as ProviderId[]) out[id] = { used: this.used.get(id) ?? 0, cap: this.caps[id] ?? null };
     return out;
   }
 }
