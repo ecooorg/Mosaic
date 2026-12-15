@@ -1,0 +1,43 @@
+name: Core CI — Tests and build
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+# Keep only the newest run for this workflow/ref: a new push cancels the
+# in-progress run and replaces any older pending run in the same concurrency group.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Install OCR test runtime
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng poppler-utils
+      - name: Repository copy and language policy
+        run: npm run lint:copy
+      - name: Documentation and scripts integrity
+        run: npm run docs:integrity
+      - name: TypeScript typecheck
+        run: npm run typecheck
+      - name: Core tests
+        run: npm run test:core
+      - name: Registered source-first public-page smoke (no legacy engine or provider calls)
+        run: npm run smoke:immogr:source-first
+        continue-on-error: true
+      - name: Production build
+        run: npm run build
