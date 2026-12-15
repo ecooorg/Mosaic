@@ -9,6 +9,7 @@ const files = (await fs.readdir(migrationsDir))
 if (files.length !== 50) throw new Error('Expected 50 numbered SQL migrations; found ' + files.length + '.');
 
 const db = new PGlite();
+let restored;
 try {
   await db.exec('CREATE TABLE IF NOT EXISTS schema_migrations (version text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now())');
   for (const file of files) {
@@ -42,7 +43,26 @@ try {
     if (existing.rows.length) skipped++;
   }
   if (skipped !== files.length) throw new Error('Migration rerun safety check failed.');
-  console.log('PGlite migration compatibility passed: ' + files.length + ' migrations, ' + tables.rows[0].count + ' public tables, second-pass ledger skip verified.');
+
+  // PGlite data-directory snapshots are version-specific; prove round-trip restore
+  // on the exact pinned version before treating them as a viable worker checkpoint.
+  const fingerprint = async (instance) => {
+    const result = await instance.query("SELECT count(*)::int AS count, md5(coalesce(string_agg(property_key, E'\\n' ORDER BY property_key), '')) AS digest FROM immogr_properties");
+    return { count: result.rows[0].count, digest: result.rows[0].digest };
+  };
+  const beforeRestore = await fingerprint(db);
+  const snapshot = await db.dumpDataDir('none');
+  restored = await PGlite.create({ loadDataDir: snapshot });
+  const afterRestore = await fingerprint(restored);
+  if (JSON.stringify(beforeRestore) !== JSON.stringify(afterRestore)) {
+    throw new Error('PGlite snapshot restore changed the ImmoGR property count or fingerprint.');
+  }
+  const restoredLedger = await restored.query('SELECT count(*)::int AS count FROM schema_migrations');
+  if (restoredLedger.rows[0]?.count !== files.length) throw new Error('Restored PGlite snapshot lost migration ledger rows.');
+
+  console.log('PGlite migration and snapshot compatibility passed: ' + files.length + ' migrations, ' + tables.rows[0].count + ' public tables, second-pass ledger skip, and ImmoGR data fingerprint verified after restore.');
+
 } finally {
+  if (restored) await restored.close();
   await db.close();
 }
