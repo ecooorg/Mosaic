@@ -46,8 +46,9 @@ function collectRoutes() {
   const files = [
     path.join(root, 'server.ts'),
     ...fs.readdirSync(path.join(root, 'server'))
-      .filter((n) => /Routes\.ts$/.test(n) || n === 'server.ts')
+      .filter((n) => /Routes\.ts$/.test(n))
       .map((n) => path.join(root, 'server', n)),
+    path.join(root, 'server/immogr/index.ts'),
   ].filter((f) => fs.existsSync(f));
 
   const routes = [];
