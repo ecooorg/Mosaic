@@ -237,3 +237,56 @@ Stage 4 has the owner-approved public/private repository split and a draft Git-b
 6. Implement Stage 7 Pages deployment after static-build and asset-path checks.
 7. Implement Stage 8 auth only after the App credentials and token handling are approved.
 8. Run Stages 9–11 acceptance; Stage 12 remains owner-gated.
+
+
+## Stage 3 — deeper route and database inventory (2026-12-15)
+
+### HTTP/API surface — preliminary static count
+
+A source scan of the main Express route modules found **121 literal route registrations** across:
+- `server.ts`: 23 (including the catch-all);
+- `server/projectRoutes.ts`: 60;
+- `server/immogr/index.ts`: 26;
+- `server/compatibilityRoutes.ts`: 3;
+- `server/healthRoutes.ts`: 4;
+- `server/authRoutes.ts`: 3;
+- `server/opsRoutes.ts`: 2.
+
+This is a preliminary registration count, not a finalized unique-route inventory: aliases, catch-all routes, parameter patterns, and middleware-mounted routers must be normalized. The generated route inventory previously reported 117 and is therefore not accepted as current evidence. Project Mode routes cover project CRUD/state, task/run queueing, approvals, plans/budgets, gates, code tasks/build jobs, artifacts, diagnostics, and ledger. ImmoGR exposes archive/locality search, manual reviews, saved cards, source-first operations, discovery, process jobs, and run event streams.
+
+### Environment contract — preliminary
+
+The generated inventory contains 90 environment-variable names but is stale and not yet classified. A direct scan of `server.ts` alone finds 58 distinct `process.env` names, including:
+- Render/HTTP startup: `PORT`, `RENDER_EXTERNAL_URL`, `SERVICE_URL`, `TRUST_PROXY_HOPS`, `NODE_ENV`;
+- mandatory Project Mode persistence/auth: `DATABASE_URL`, `APP_PASSWORD`, `SESSION_SECRET`, `ENABLE_PROJECT_MODE`, `ENABLE_APP_AUTH`;
+- PostgreSQL tuning: `PGSSLMODE`;
+- AI/search providers: Gemini, Groq, Serper, Jina, Serp2, Cloudflare Workers AI;
+- operational budgets, rate limits, worker lease/poll/heartbeat, model fallback, search limits, and webhook settings.
+
+These variables must be classified from all call sites as required, optional/on-demand, workflow-only, deprecated/Render-only, or secret. The presence of `DATABASE_URL` in server source is confirmed; the old generated index omitting it is a known defect.
+
+### PostgreSQL schema and transaction map
+
+The target contains 50 numbered SQL migrations:
+- `001–019`: core Project Mode, project state/version history, events/audit, artifacts, usage ledger, routes/model health, tasks/runs/events, jobs, budgets/plans/approvals, gates, code tasks, provider snapshots, diagnostics, build jobs, model request slots, and application logs.
+- `031–060`: ImmoGR source/listing/property/review domain, communes/localities, evidence, discovery sessions/leads/crawl state, monitoring, UI snapshots, property identity/rental episodes, and public contact points.
+- `061_restore_immogr_incomplete_research_leads.sql`: a roughly 608 KB data-bearing restoration migration that must be reviewed separately before database export/import.
+
+The main database consumers include `projectRepository.ts`, `projectRoutes.ts`, `taskService.ts`, `queueService.ts`, `planService.ts`, `gateService.ts`, `codeTaskService.ts`, `artifactRepository.ts`, `modelHealth.ts`, `ledger.ts`, `opsRoutes.ts`, and `projectDiagnostics.ts`.
+
+This is not a simple key/value persistence replacement. Current semantics depend on SQL transactions, `SELECT ... FOR UPDATE`, uniqueness constraints, partial unique indexes, advisory transaction locks, aggregate queries, ordered event sequences, leases, and idempotency keys. The replacement must model each invariant explicitly. A JSON-file-per-record design alone does not prove atomic multi-record operations or safe concurrent writers.
+
+### Stage 3 completion checklist
+
+- [x] Confirm `DATABASE_URL` is mandatory in Project Mode startup and PostgreSQL is dynamically loaded through `pg`.
+- [x] Identify 50 numbered migrations and major domain/table families.
+- [x] Identify core database-consuming service modules and transaction/locking patterns.
+- [x] Identify major API route groups and produce a preliminary static registration count.
+- [ ] Generate normalized route inventory from the current tree and include middleware/auth requirements.
+- [ ] Generate current full environment-variable inventory from all source, scripts, and workflows.
+- [ ] Complete provider call-site, fallback, timeout, budget, and secret-source matrix.
+- [ ] Complete workflow trigger/permission/concurrency/cross-repository/secret review.
+- [ ] Map every SQL table and query to an owner, data class, consistency level, and replacement operation.
+- [ ] Review migration 061's data payload and determine the safe import procedure.
+
+Stage 3 remains **IN PROGRESS** until the unchecked items are complete.
