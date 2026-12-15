@@ -164,7 +164,7 @@ function inspectTaskPayload(value, depth = 0) {
   }
 }
 
-async function handleTaskRequestUpload(request, env, fetchImpl = fetch) {
+export async function handleTaskRequestUpload(request, env, fetchImpl = fetch) {
   const origin = request.headers.get('Origin') || '';
   const allowedOrigin = String(env.ALLOWED_ORIGIN || '');
   if (!allowedOrigin || origin !== allowedOrigin) return new Response('Forbidden', { status: 403, headers: { 'Cache-Control': 'no-store' } });
