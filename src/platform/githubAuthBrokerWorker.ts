@@ -196,8 +196,8 @@ export async function handleTaskRequestUpload(request, env, fetchImpl = fetch) {
       !Number.isSafeInteger(envelope.revision) || envelope.revision < 0 ||
       typeof envelope.idempotencyKey !== 'string' || !/^[A-Za-z0-9_-]{16,128}$/.test(envelope.idempotencyKey) ||
       !TASK_TYPES.has(envelope.taskType) ||
-      typeof envelope.createdAt !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/.test(envelope.createdAt) || !Number.isFinite(Date.parse(envelope.createdAt)) ||
-      typeof envelope.expiresAt !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/.test(envelope.expiresAt) || !Number.isFinite(Date.parse(envelope.expiresAt)) ||
+      typeof envelope.createdAt !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(envelope.createdAt) || !Number.isFinite(Date.parse(envelope.createdAt)) ||
+      typeof envelope.expiresAt !== 'string' || !/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,3})?Z$/.test(envelope.expiresAt) || !Number.isFinite(Date.parse(envelope.expiresAt)) ||
       Date.parse(envelope.createdAt) > Date.now() + 5 * 60 * 1000 ||
       Date.parse(envelope.createdAt) < Date.now() - 60 * 60 * 1000 ||
       Date.parse(envelope.expiresAt) <= Date.now() ||
