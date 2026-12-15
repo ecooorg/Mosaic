@@ -63,7 +63,20 @@ export function createGitHubDatasetClient(options: Options) {
     if (!['immogr_communes', 'immogr_localities', 'immogr_properties'].includes(table)) throw new TypeError('Unsupported dataset table.');
     const manifest = await getManifest();
     const metadata = manifest.tables[table];
-    if (!metadata || !Number.isSafeInteger(metadata.assetId) || metadata.assetId <= 0 ||
+    const expectedClassification = {
+      immogr_communes: 'PUBLIC_REFERENCE',
+      immogr_localities: 'INTERNAL_CONFIGURATION',
+      immogr_properties: 'RESTRICTED_PERSONAL_DATA',
+    }[table];
+    const expectedKey = {
+      immogr_communes: ['bfs_id'],
+      immogr_localities: ['locality_id'],
+      immogr_properties: ['locality_name', 'property_key'],
+    }[table];
+    if (!metadata || metadata.classification !== expectedClassification ||
+        JSON.stringify(metadata.key) !== JSON.stringify(expectedKey) ||
+        !Number.isSafeInteger(metadata.assetId) || metadata.assetId <= 0 ||
+        !Number.isSafeInteger(metadata.sizeBytes) || metadata.sizeBytes < 0 ||
         !Number.isSafeInteger(metadata.rows) || metadata.rows < 0 || !/^sha256:[a-f0-9]{64}$/.test(metadata.sha256)) {
       throw new Error('Dataset table metadata is invalid.');
     }
@@ -75,7 +88,7 @@ export function createGitHubDatasetClient(options: Options) {
     });
     if (!response.ok) throw new Error('Private dataset asset download failed.');
     const bytes = await response.arrayBuffer();
-    if (await digest(bytes) !== metadata.sha256) throw new Error('Private dataset asset integrity check failed.');
+    if (bytes.byteLength !== metadata.sizeBytes || await digest(bytes) !== metadata.sha256) throw new Error('Private dataset asset integrity check failed.');
     const content = new TextDecoder('utf-8', { fatal: true }).decode(bytes);
     const rows = content.trimEnd().split('\n').filter(Boolean).map((line) => JSON.parse(line));
     if (rows.length !== metadata.rows) throw new Error('Private dataset row-count check failed.');
