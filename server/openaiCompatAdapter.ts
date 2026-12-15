@@ -6,6 +6,7 @@ export interface OpenAICompatConfig {
   apiKey: string;
   fetchImpl?: typeof fetch;        // injectable: tests need no network
   jsonMode?: boolean;              // send response_format=json_object when req.json (default true)
+  maxTokensParam?: 'max_tokens' | 'max_completion_tokens';
 }
 
 /** HTTP status + provider message -> TZ 7.2 class. Daily/quota exhaustion is PROVIDER_QUOTA; per-minute limits are transient. */
@@ -24,6 +25,7 @@ export function createOpenAICompatibleAdapter(cfg: OpenAICompatConfig): Provider
   const providerId = cfg.providerId;
   const doFetch = cfg.fetchImpl ?? fetch;
   const url = `${cfg.baseUrl.replace(/\/+$/, '')}/chat/completions`;
+  const maxTokensParam = cfg.maxTokensParam || (providerId === 'groq' ? 'max_completion_tokens' : 'max_tokens');
   return {
     id: providerId,
     capabilities: () => (cfg.jsonMode === false ? [] : ['json_output']),
@@ -46,7 +48,7 @@ export function createOpenAICompatibleAdapter(cfg: OpenAICompatConfig): Provider
           body: JSON.stringify({
             model: req.modelId, messages,
             ...(req.json && cfg.jsonMode !== false ? { response_format: { type: 'json_object' } } : {}),
-            ...(req.maxOutputTokens ? { max_tokens: req.maxOutputTokens } : {}),
+            ...(req.maxOutputTokens ? { [maxTokensParam]: req.maxOutputTokens } : {}),
           }),
           signal: ctrl.signal,
         });
