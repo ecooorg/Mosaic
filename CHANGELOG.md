@@ -1,3 +1,14 @@
+## 2026-12-15 — P133.74 — Integrate PGlite pool with worker service layer
+
+### Change record
+- Added an explicit worker-only pool injection point to server/database.ts so a bounded worker can install the serialized PGlite adapter before using existing database-backed services.
+- Extended the PGlite compatibility probe to run the existing database readiness check and actual Project Mode create/read/state-update repository operations through the adapter.
+- The normal hosted PostgreSQL path remains the default and unchanged; no production data or cutover was performed.
+
+### Technical record
+- CHANGE: package patch advanced to 133.74; package-lock root metadata synchronized.
+- VERIFY: Core CI will execute the expanded PGlite worker/service compatibility probe.
+
 ## 2026-12-15 — P133.73 — Record GitHub Pages CORS preflight evidence
 
 ### Change record
