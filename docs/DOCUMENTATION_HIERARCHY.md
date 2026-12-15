@@ -35,6 +35,7 @@ This document is the repository's navigation map. It resolves document overlap; 
 | User value | `docs/USER_VALUE_EVALUATION.md` | Outcome evidence and OBSERVED/INFERRED/NOT_RUN labels |
 | Security/privacy | `docs/SECURITY_AND_PRIVACY.md` | Security, privacy, data access and retention |
 | Operations/releases | `docs/OPERATIONS_AND_RELEASES.md` | Render, CI/CD, release, backup and deployment procedure |
+| External infrastructure bootstrap | `docs/INFRASTRUCTURE_SETUP.md` | Owner-only Cloudflare/GitHub App setup, source database snapshot and provider-secret checklist |
 | Data/artifacts | `docs/DATA_AND_ARTIFACTS.md` | Data ownership, schemas, artifact lifecycle |
 | Active BiForge decisions | `docs/DECISIONS.md` | Cross-product active decisions and decision history |
 | Model registry | `docs/MODEL_REGISTRY.md` | Model registry summary; code/config remain runtime authority |
