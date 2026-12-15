@@ -19,7 +19,7 @@ const ALLOW = new Set([
   'carousel-verify.mjs', 'check-version.mjs', 'ci-evidence-gate.mjs', 'ci-run-history.mjs', 'ci-summary.mjs',
   'collect-platform-logs.mjs', 'contextSelect.mjs', 'contextSelectLib.mjs', 'copy-server-config.mjs',
   'dagLib.mjs', 'diagnostics-report.mjs', 'diagnostics-summary.mjs', 'docs-env-example-check.mjs',
-  'docs-integrity.mjs', 'docs-reference-integrity.mjs', 'docsCheckInventories.mjs', 'docsGenerateInventories.mjs',
+  'docs-integrity.mjs', 'docs-reference-integrity.mjs', 'openai-live-smoke.mjs', 'docsCheckInventories.mjs', 'docsGenerateInventories.mjs',
   'evidence-collect.mjs', 'evidence-to-markdown.mjs', 'evidenceLib.mjs',
   'fix-agents-contract.mjs', 'fix-ci-scripts.mjs', 'gate-eval.mjs', 'golden-eval.mjs', 'golden-tasks.json',
   'immogr-archive-budget.mjs', 'immogr-archive-collect.mjs', 'immogr-archive-process.mjs', 'immogr-batch-trigger.mjs', 'immogr-contact-audit.mjs', 'immogr-contact-enrichment.py', 'immogr-extract-manual-zips.py', 'immogr-second-pass-enrichment.py', 'immogr-independent-benchmark.mjs', 'immogr-local-page-fetch.mjs', 'immogr-local-probe-batch.mjs', 'immogr-property-card-export.mjs', 'immogr-public-smoke.mjs', 'immogr-gwr-enrichment.py', 'immogr-integrate-manual-research.mjs', 'immogr-integrate-valuation-candidate.mjs', 'immogr-integrate-discovery-batch.mjs', 'immogr-manual-research-fields.mjs', 'immogr-manual-zip-import.py',
