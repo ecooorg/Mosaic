@@ -87,9 +87,10 @@ The public Mosaic repository must not contain provider keys. Add provider creden
 | `GROQ_API_KEY` | Optional Groq fallback; keep fallback disabled until explicitly configured |
 | `SERPER_API_KEY` | Optional Serper search provider |
 | `JINA_API_KEY` | Optional Jina Reader |
+| `OPENAI_API_KEY` | Optional direct OpenAI Responses API credential smoke; it does not enable an OpenAI runtime provider yet |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Optional Cloudflare Workers AI provider credentials; use a separate least-privilege token if needed |
 
-The current BiForge runtime has Gemini, Groq (via an OpenAI-compatible adapter), Serper, Jina Reader and optional Cloudflare Workers AI references. The live acceptance workflow currently probes Gemini, optional Groq, Serper/Gemini Search and Jina Reader. Cloudflare Workers AI is not included in that smoke yet. A direct `OPENAI_API_KEY` runtime adapter was not found in the current source snapshot, so do not add an OpenAI key merely to mirror an unused variable; implement and test that provider adapter first.
+The current BiForge runtime has Gemini, Groq (via an OpenAI-compatible adapter), Serper, Jina Reader and optional Cloudflare Workers AI references. The live acceptance workflow probes Gemini, optional Groq, Serper/Gemini Search, optional Jina Reader, and an optional direct OpenAI Responses API credential smoke. The OpenAI smoke uses `gpt-6-luna` by default (override with repository variable `OPENAI_MODEL`) and sends `store:false`; it prints only pass/fail metadata. It verifies API reachability, not product integration. A direct `OPENAI_API_KEY` runtime adapter was not found in the current source snapshot. Cloudflare Workers AI is not included in that smoke yet.
 
 After adding the desired secrets, open **Actions → Live provider acceptance (manual, billable)** in Mosaic-data, set `run_live_provider_calls` to `true`, and run it. The workflow requires an immutable 40-character `mosaic_commit` input; its default is the latest source commit that passed Core CI when this workflow was added. To test a newer build, use its full commit SHA after Core CI succeeds. The workflow is deliberately manual because provider calls can consume quota or incur charges. It stores only sanitized diagnostic output as a short-lived Actions artifact.
 
