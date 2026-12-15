@@ -1,3 +1,13 @@
+## 2026-12-15 — P133.72 — Record PGlite adapter and route boundary verification
+
+### Change record
+- Recorded the serialized PGlite Pool-shaped adapter and passing transaction/rollback tests.
+- Recorded the module-level route authentication boundaries and remaining per-route classification gate.
+
+### Technical record
+- CHANGE: package patch advanced to 133.72; package-lock root metadata synchronized.
+- VERIFY: Core CI run 49522450545 passed typecheck, Core tests, PGlite migration/snapshot/adapter tests, smoke and production build.
+
 ## 2026-12-15 — P133.71 — Add PGlite pool compatibility tests
 
 ### Change record
