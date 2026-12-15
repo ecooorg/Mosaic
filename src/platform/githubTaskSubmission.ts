@@ -1,10 +1,12 @@
 import { createGitHubActionsClient } from './githubActions';
+import { createGitHubDataStore, GitHubDataConflictError } from './githubData';
 
 export type MosaicTaskType = 'chat.respond' | 'expert.respond' | 'architect.execute' | 'immogr.locality-search' | 'immogr.maintenance';
 export type MosaicTaskPayload = Record<string, unknown>;
 type SubmissionOptions = {
   token: string;
-  brokerUrl: string;
+  /** Optional. Without a broker the request envelope is committed to the private repository instead. */
+  brokerUrl?: string;
   ownerGitHubId: string | number;
   fetchImpl?: typeof fetch;
 };
@@ -34,12 +36,13 @@ async function sha256(bytes: Uint8Array): Promise<string> {
 export function createGitHubTaskSubmissionClient(options: SubmissionOptions) {
   const token = String(options.token || '').trim();
   const ownerGitHubId = String(options.ownerGitHubId || '');
-  const broker = new URL(options.brokerUrl);
-  if (broker.protocol !== 'https:' || !token || !/^[1-9][0-9]{0,19}$/.test(ownerGitHubId)) {
-    throw new TypeError('A valid HTTPS broker, short-lived GitHub token and numeric user ID are required.');
+  const broker = options.brokerUrl ? new URL(options.brokerUrl) : null;
+  if ((broker && broker.protocol !== 'https:') || !token || !/^[1-9][0-9]{0,19}$/.test(ownerGitHubId)) {
+    throw new TypeError('A valid HTTPS broker (if configured), GitHub token and numeric user ID are required.');
   }
   const fetchImpl = options.fetchImpl ?? fetch;
   const actions = createGitHubActionsClient({ token, fetchImpl });
+  const data = createGitHubDataStore({ token, ownerGitHubId, fetchImpl });
 
   async function submit(input: SubmitInput) {
     const now = Date.now();
@@ -67,30 +70,45 @@ export function createGitHubTaskSubmissionClient(options: SubmissionOptions) {
     const bytes = new TextEncoder().encode(JSON.stringify(envelope));
     if (bytes.byteLength < 1 || bytes.byteLength > 1024 * 1024) throw new RangeError('Task request exceeds the 1 MiB limit.');
     const requestSha256 = await sha256(bytes);
-    const endpoint = new URL('/task-request', broker).toString();
-    const upload = await fetchImpl(endpoint, {
-      method: 'POST',
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-        Authorization: 'Bearer ' + token,
-      },
-      body: bytes,
-    });
-    if (!upload.ok) throw new Error('Private task request upload failed.');
-    const stored = await upload.json() as Record<string, unknown>;
-    if (stored.success !== true || stored.taskId !== taskId ||
-        !Number.isSafeInteger(stored.requestAssetId) || Number(stored.requestAssetId) <= 0 ||
-        stored.requestSha256 !== requestSha256) {
-      throw new Error('Private task storage returned an invalid asset receipt.');
+    let requestAssetId = 0;
+    if (broker) {
+      const upload = await fetchImpl(new URL('/task-request', broker).toString(), {
+        method: 'POST',
+        headers: { Accept: 'application/json', 'Content-Type': 'application/json', Authorization: 'Bearer ' + token },
+        body: bytes,
+      });
+      if (!upload.ok) throw new Error('Private task request upload failed.');
+      const stored = await upload.json() as Record<string, unknown>;
+      if (stored.success !== true || stored.taskId !== taskId ||
+          !Number.isSafeInteger(stored.requestAssetId) || Number(stored.requestAssetId) <= 0 ||
+          stored.requestSha256 !== requestSha256) {
+        throw new Error('Private task storage returned an invalid asset receipt.');
+      }
+      requestAssetId = Number(stored.requestAssetId);
+    } else {
+      // GitHub-only carrier: commit the exact envelope bytes (JSON.stringify is what the store writes, so the
+      // checksum matches) to the private repository, retrying only on a head conflict.
+      for (let attempt = 0; ; attempt++) {
+        try {
+          const head = await data.getHead();
+          await data.commitJsonBatch({
+            expectedHeadSha: head.sha,
+            writes: [{ path: 'users/' + ownerGitHubId + '/requests/' + taskId + '.json', value: envelope }],
+            message: 'Mosaic task request ' + taskId,
+          });
+          break;
+        } catch (error) {
+          if (!(error instanceof GitHubDataConflictError) || attempt >= 4) throw error;
+        }
+      }
     }
     await actions.dispatchTask({
       taskId,
-      requestAssetId: Number(stored.requestAssetId),
+      requestAssetId,
       requestSha256,
       expectedRevision: revision,
     });
-    return Object.freeze({ taskId, requestAssetId: Number(stored.requestAssetId), requestSha256, accepted: true as const });
+    return Object.freeze({ taskId, requestAssetId, requestSha256, accepted: true as const });
   }
 
   return Object.freeze({ submit });

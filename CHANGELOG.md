@@ -1,3 +1,14 @@
+## 2026-12-15 — P133.86 — GitHub-only sign-in with a fine-grained token
+
+### Change record
+- The runtime page signs in with a fine-grained GitHub token limited to the private Mosaic-data repository, so no OAuth broker or external hosting is required.
+- Tasks are submitted by committing the request to the private repository; the worker reads it from there.
+
+### Technical record
+- CHANGE: `githubPatAuth` (memory-only token, classic tokens refused, repository ID/private/push verified), optional broker in the submission client, `requests` record namespace, dispatch accepts request asset 0 for Git-carried requests.
+- KNOWN: request text stays in the private repository history (no hard-delete); acceptable only for the single-owner private repository.
+- NOT_RUN: real browser sign-in with an actual token and an end-to-end dispatched task.
+
 ## 2026-12-15 — P133.85 — ImmoGR archive search in the GitHub-only runtime
 
 ### Change record

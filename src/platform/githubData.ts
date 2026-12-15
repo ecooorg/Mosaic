@@ -80,7 +80,7 @@ function validateRecordPath(path: string, ownerGitHubId: string): string {
     throw new TypeError('Record path is outside the authenticated user namespace.');
   }
   const namespace = segments[2];
-  const allowed = namespace === 'profile.json' || ['workspaces', 'conversations', 'tasks', 'events', 'artifacts'].includes(namespace);
+  const allowed = namespace === 'profile.json' || ['workspaces', 'conversations', 'tasks', 'requests', 'events', 'artifacts'].includes(namespace);
   if (!allowed || !path.endsWith('.json')) throw new TypeError('Only approved JSON record paths are writable.');
   return segments.map(encodeURIComponent).join('/');
 }
@@ -182,5 +182,5 @@ export function createGitHubDataStore(options: StoreOptions) {
     });
     return { commitSha, parentSha: head.sha, paths: prepared.map((item) => item.path) };
   }
-  return Object.freeze({ readJson, commitJsonBatch });
+  return Object.freeze({ readJson, commitJsonBatch, getHead });
 }
