@@ -95,3 +95,31 @@ test('P133.88 API adapter serves session routes locally and proxies allowed call
   await call('/api/logout', { method: 'POST' });
   assert.equal((await (await call('/api/session')).json()).authenticated, false);
 });
+
+test('P133.90 token vault: encrypted at rest, unlocks with the password, forgets expired tokens', async () => {
+  const { createGitHubApiAdapter, hasSavedToken } = await import('../src/platform/githubApiAdapter.ts');
+  const memory = new Map();
+  const storage = { getItem: (k) => memory.get(k) ?? null, setItem: (k, v) => { memory.set(k, v); }, removeItem: (k) => { memory.delete(k); } };
+  const pat = 'github_pat_' + 'b'.repeat(30);
+  let rejected = false;
+  const fetchImpl = async (url) => {
+    if (rejected) return new Response('{}', { status: 401 });
+    if (String(url).endsWith('/user')) return new Response(JSON.stringify({ id: 7, login: 'o' }), { status: 200 });
+    return new Response(JSON.stringify({ id: 1497525425, private: true, permissions: { push: true } }), { status: 200 });
+  };
+  const make = () => createGitHubApiAdapter({ fetchImpl, storage, createRuntime: () => ({}) });
+  const login = (adapter, body) => adapter.handle(new URL('/api/login', 'https://x.test'), { method: 'POST', body: JSON.stringify(body) });
+  assert.equal((await login(make(), { password: pat, remember: 'short' })).status, 400);
+  assert.equal(hasSavedToken(storage), false);
+  assert.equal((await login(make(), { password: pat, remember: 'a long password 1' })).status, 200);
+  assert.equal(hasSavedToken(storage), true);
+  assert.ok(!memory.get('mosaic_token_vault_v1').includes(pat), 'the token is never stored in clear text');
+  assert.equal((await login(make(), { password: 'wrong password!' })).status, 401);
+  assert.equal(hasSavedToken(storage), true, 'a wrong password keeps the vault');
+  assert.equal((await login(make(), { password: 'a long password 1' })).status, 200, 'a new session unlocks with the password');
+  rejected = true;
+  const expired = await login(make(), { password: 'a long password 1' });
+  assert.equal(expired.status, 401);
+  assert.equal((await expired.json()).code, 'VAULT_TOKEN_EXPIRED');
+  assert.equal(hasSavedToken(storage), false, 'an expired token is removed');
+});

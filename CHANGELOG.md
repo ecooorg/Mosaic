@@ -1,3 +1,15 @@
+## 2026-12-15 — P133.90 — Sign in with a password instead of pasting the token each time
+
+### Change record
+- On the sign-in screen you can set a password of at least ten characters; the next visits ask only for that password.
+- The token is kept in the browser only in encrypted form, an expired token is removed automatically, and "Forget saved token" deletes it.
+
+### Technical record
+- CHANGE: token vault in `githubApiAdapter` (PBKDF2-SHA-256 with 310000 iterations, AES-GCM, random salt and nonce, localStorage), optional `remember` field on login, sign-in panel update.
+- PASS: vault unit test (clear text never stored, wrong password keeps the vault, expired token removed).
+- KNOWN: an attacker with access to the device storage can try passwords offline, so the password must be long.
+- NOT_RUN: browser walkthrough.
+
 ## 2026-12-15 — P133.89 — Worker request format fix for the GitHub adapter
 
 ### Change record
