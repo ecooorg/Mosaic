@@ -29,7 +29,8 @@ function validateDispatchInput(input: DispatchInput): void {
     throw new TypeError('Only opaque task and asset metadata may be dispatched; prompt/content fields are forbidden.');
   }
   if (!/^[A-Za-z0-9_-]{1,80}$/.test(input.taskId)) throw new TypeError('Invalid task ID.');
-  if (!Number.isSafeInteger(input.requestAssetId) || input.requestAssetId <= 0) throw new TypeError('Invalid request asset ID.');
+  // 0 means the request is carried in Git at users/<owner>/requests/<taskId>.json (no OAuth broker).
+  if (!Number.isSafeInteger(input.requestAssetId) || input.requestAssetId < 0) throw new TypeError('Invalid request asset ID.');
   if (!/^sha256:[a-f0-9]{64}$/i.test(input.requestSha256)) throw new TypeError('Invalid request asset SHA-256.');
   if (!Number.isSafeInteger(input.expectedRevision) || input.expectedRevision < 0) throw new TypeError('Invalid expected task revision.');
 }

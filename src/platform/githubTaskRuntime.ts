@@ -3,7 +3,7 @@ import { createGitHubActionsClient } from './githubActions';
 import { createGitHubTaskSubmissionClient, type MosaicTaskPayload, type MosaicTaskType } from './githubTaskSubmission';
 
 const API = 'https://api.github.com';
-type RuntimeOptions = { token: string; ownerGitHubId: string | number; brokerUrl: string; fetchImpl?: typeof fetch };
+type RuntimeOptions = { token: string; ownerGitHubId: string | number; brokerUrl?: string; fetchImpl?: typeof fetch };
 
 async function sha256(bytes: ArrayBuffer): Promise<string> {
   const copy = bytes.slice(0);

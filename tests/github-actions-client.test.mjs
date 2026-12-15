@@ -47,7 +47,7 @@ test('dispatch rejects prompt/content fields and malformed task metadata', async
     taskId: 'bad id', requestAssetId: 1, requestSha256: 'sha256:' + 'b'.repeat(64), expectedRevision: 0,
   }), /Invalid task ID/);
   await assert.rejects(() => client.dispatchTask({
-    taskId: 'task_01', requestAssetId: 0, requestSha256: 'sha256:' + 'b'.repeat(64), expectedRevision: 0,
+    taskId: 'task_01', requestAssetId: -1, requestSha256: 'sha256:' + 'b'.repeat(64), expectedRevision: 0,
   }), /Invalid request asset ID/);
 });
 
