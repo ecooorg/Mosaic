@@ -42,8 +42,8 @@ jobs:
         run: npm run typecheck
       - name: Core tests
         run: npm run test:core
-      - name: PGlite migration compatibility (all numbered SQL migrations)
-        run: npm install --no-save --package-lock=false @electric-sql/pglite@0.6.3 && node tests/pglite-migration-compatibility.run.mjs
+      - name: PGlite migration and pool-adapter compatibility
+        run: npm install --no-save --package-lock=false @electric-sql/pglite@0.6.3 && node tests/pglite-migration-compatibility.run.mjs && node --test tests/pglite-pool-adapter.test.mjs
       - name: Registered source-first public-page smoke (no legacy engine or provider calls)
         run: npm run smoke:immogr:source-first
         continue-on-error: true

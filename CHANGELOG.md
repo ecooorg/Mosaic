@@ -1,3 +1,14 @@
+## 2026-12-15 — P133.71 — Add PGlite pool compatibility tests
+
+### Change record
+- Added a serialized Pool-shaped adapter for bounded single-process PGlite workers, with exclusive client transactions and queued pool queries.
+- Added tests for parameterized queries, query-config input, transaction isolation against concurrent pool queries, rollback and closed-pool behavior.
+- Extended the PGlite CI gate to run the adapter tests alongside all 50 migration and snapshot checks.
+
+### Technical record
+- CHANGE: package patch advanced to 133.71; package-lock root metadata synchronized.
+- VERIFY: Core CI will verify the new adapter and existing full test/build gates.
+
 ## 2026-12-15 — P133.70 — Record PGlite migration and snapshot verification
 
 ### Change record
