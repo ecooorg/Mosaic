@@ -1009,3 +1009,56 @@ Verification:
 - Private task-contract/YAML validation run `49539780209` completed **success** before the latest provider workflow pin update; a new validation run was queued for the updated workflow commit.
 
 Current Mosaic code head at this checkpoint: `33b9ac4ac8dba662865b1aae6b387336d3fc5a73`.
+
+
+## 2026-12-15 continuation — live Render/Neon inventory (read-only)
+
+The Render and Neon connectors are now available and the connected accounts were inspected. This is a live infrastructure inventory; no service, database, branch, environment variable, secret, billing setting, or production data was modified.
+
+### Render
+
+- Workspace: `X's workspace` (`tea-dc8m8ni9lscs738mc1a0`).
+- Web service: `forge` (`srv-dc8m9lvlot8c73b79s40`), Node web service, free plan, Ohio, currently not suspended.
+- The service is configured to deploy from `https://github.com/ecooorg/bf`, branch `main`, with `npm install && npm run build` and `npm run start`. It is **not** configured to deploy Mosaic.
+- The service's directly configured environment-variable key inventory contains only `IMMOGR_RENDER_COLLECTOR_ENABLED`; environment-group variables are not included by this API and therefore remain unverified. No values were read.
+- Render Postgres: `forge` (`dpg-dc8mb7jrjlhs73fpd7sg-a`), PostgreSQL 18, Ohio, free plan, available, public IP allowlist `0.0.0.0/0`. The instance reports an expiry date of **2027-01-02**. Treat this as a temporary/expiring resource and do not rely on it as the long-term migration destination.
+- Read-only database inspection: database `forge_mgjj`, PostgreSQL 18.7, 58 public base tables, 50 rows in `schema_migrations`, latest migration `061_restore_immogr_incomplete_research_leads`.
+- Selected row counts: `projects=0`, `tasks=0`, `runs=0`, `immogr_listings=0`, `immogr_properties=164`, `immogr_runs=0`.
+- No database URL, password, or secret value was retrieved.
+
+### Neon
+
+- Project: `biforge` (`summer-water-00793093`), PostgreSQL 18, AWS us-east-2, free organization plan.
+- Default branch: `production` (`br-empty-moon-b53a9ntw`), currently ready. It was previously observed archived during the initial list call, then the read-only describe call showed it ready; the latest observed state is ready.
+- Read-only database inspection: `neondb`, PostgreSQL 18.7, 41 public base tables, 28 rows in `schema_migrations`, latest migration `028_immofinder_run_diagnostics`.
+- Selected row counts: `projects=0`, `tasks=0`, `runs=0`, `immofinder_listings=38`, `immofinder_runs=260`.
+- The Neon schema/data footprint is not identical to Render: it has the older `immofinder_*` domain tables and only migrations through 028, while Render has the `immogr_*` schema and migrations through 061. Do not assume Neon is a current replica or substitute for Render.
+- No database URL, password, or secret value was retrieved.
+
+### Migration implications
+
+1. The Render web service currently runs the preserved source repository `bf`; Mosaic is not yet the deployed application.
+2. The Render Postgres instance is the only inspected database with the complete 50-migration target schema. It contains 164 ImmoGR property rows but no Project Mode project/task/run records. This is a metadata observation, not proof that all product data has been inventoried.
+3. Neon contains a distinct/older schema and 38 listing plus 260 run records in its `immofinder_*` tables. Its records must be separately classified and reconciled before any migration.
+4. Both inspected databases have zero rows in the core `projects`, `tasks`, and `runs` tables. This does not prove that no user data exists elsewhere (artifacts, events, ImmoGR tables, browser IndexedDB, or external stores).
+5. Render's free Postgres expiry is a schedule risk. Preserve it and Neon unchanged while a verified snapshot and target restore procedure are prepared. No cutover, shutdown, or deletion is authorized by this inventory.
+6. The service's directly configured environment-variable list is incomplete by design because Render environment groups are omitted. A complete secret-name inventory still requires inspecting linked environment groups and source/workflow references.
+
+### Current verification checkpoint
+
+- Latest observed Mosaic commit: `38b8e5792c7dfba8d0998486a8e8cd2708941cba`.
+- Core CI run `49540603600` (run 156) for the latest observed commit: **SUCCESS**.
+- The private task-envelope workflow and its 21-test CAS/lease contract remain the last documented private acceptance evidence; no production worker execution is claimed.
+
+### Stage status after live inventory
+
+- Stage 3: **IN PROGRESS** — Render and Neon live resources and schema differences are now recorded; linked Render environment groups, complete variable/route/provider/workflow inventories and full table/data classification remain.
+- Stage 4: **IN PROGRESS** — architecture decisions remain subject to the documented GitHub-only constraints and acceptance tests.
+- Stage 5: **IN PROGRESS** — persistence primitives exist; product runtime still depends on PostgreSQL.
+- Stage 6: **BLOCKED** — no authorized snapshot has been exported or restored into an isolated target. Render expiry makes this time-sensitive, but no destructive action is appropriate.
+- Stage 7: **IN PROGRESS** — task envelope, lease state machine and Git-CAS primitives are tested; the end-to-end worker is still absent.
+- Stage 8: **IN PROGRESS** — Vite currently has no GitHub Pages `base` path; Pages build/deploy and browser acceptance remain.
+- Stage 9: **PENDING** — owner-approved public-client tradeoff is documented, but GitHub App registration, broker deployment and browser integration are not verified.
+- Stage 10: **IN PROGRESS** — CI is green; four-module migrated-runtime parity is not demonstrated.
+- Stage 11: **PENDING** — provider credentials and live acceptance are not configured.
+- Stage 12: **PENDING** — comparison is structural/partial; semantic runtime parity and recovery acceptance remain open.
