@@ -888,3 +888,61 @@ This reproduces the prior structural baseline. It is not Stage 12 acceptance: th
 - Private Mosaic-data contract workflow run `49532533705` completed **success** for commit `3ac5944bad7b3d88308c0bcc50a5fe6caf46f0e6`. The final seven-test suite additionally covers generic token/secret fields and URL-bearing field names; credential, path and arbitrary-URL rejection remains enforced.
 - Mosaic Core CI run `49532446939` completed **success** for commit `92c8bfff0a7a06ebac472fe3c9d9b754e23b163e`. Documentation/scripts integrity, TypeScript, Core tests, PGlite migration/pool compatibility, source-first smoke and production build all passed.
 - The successful CI runs validate the current code and migration documentation gates only. They do not change the outstanding production data, worker, Pages/auth, live provider, module-parity or cutover gates.
+
+
+## 2026-12-15 continuation — external infrastructure automation
+
+### Verified source configuration
+- Read the non-secret `ecooorg/bf/.env.example` and current runtime references. Safe baseline defaults identified: `MODEL_CASCADE_LIGHT=gemini-3.5-flash-lite,gemini-3.1-flash-lite`, `MODEL_CASCADE_STRONG=gemini-3.5-flash-lite,gemini-3.1-flash-lite`, `ENABLE_EXTERNAL_MODEL_FALLBACK=false`, `GROQ_BASE_URL=https://api.groq.com/openai/v1`, `GROQ_FALLBACK_MODEL=openai/gpt-oss-120b`, and `CLOUDFLARE_WORKERS_AI_MODEL=@cf/meta/llama-3.1-8b-instruct`.
+- Optional secret names identified from the source: `GEMINI_API_KEY`, `GEMINI_API_KEY_1` through `GEMINI_API_KEY_10`, `GROQ_API_KEY`, `SERPER_API_KEY`, `JINA_API_KEY`, and Cloudflare Workers AI credentials. No secret values were retrieved or copied.
+- A direct `OPENAI_API_KEY` provider adapter is not present in the current BiForge/Mosaic runtime. Groq uses an OpenAI-compatible endpoint; that is not a direct OpenAI integration. Do not treat an OpenAI key as usable until a first-party adapter is implemented and tested.
+
+### Stage 6 — source snapshot automation
+Added private workflow `ecooorg/Mosaic-data/.github/workflows/source-postgres-snapshot.yml`:
+- Explicit manual boolean confirmation is required.
+- Reads only `SOURCE_DATABASE_URL`; creates a custom-format `pg_dump`; verifies the archive and attempts restore into an isolated PostgreSQL 16 service.
+- Uploads the dump and non-sensitive schema inventory as a private Actions artifact with one-day retention, including the artifact when restore compatibility fails.
+- No source database URL has been configured, no workflow has been dispatched, and no production snapshot has been read. Import/mapping into the target remains a separate task.
+
+### Stage 9 — OAuth broker deployment automation
+Updated the Cloudflare Worker broker:
+- Rate limits repeated authorization-code use (3 attempts/60s) and verified GitHub users (10 requests/60s); deliberately avoids IP-based limits to prevent shared-NAT lockouts.
+- Both rate-limit bindings fail closed when missing or unavailable. Cloudflare's bindings are approximate and location-local; they are not a strict global quota.
+- Added `.github/workflows/deploy-github-auth-broker.yml`. It deploys with Wrangler 4.68.0 and writes the GitHub App Client ID/Secret as Cloudflare Worker secrets.
+- Automatic push deployment is gated by repository variable `MOSAIC_CLOUDFLARE_DEPLOY_ENABLED=true`; manual dispatch is available after the four required secrets are configured.
+- Cloudflare account, token, GitHub App registration, callback configuration and installation are not available through the repository connector and remain owner setup tasks. The Worker has not been deployed. The main UI/callback route is not yet wired to the broker.
+
+### Stage 11 — provider acceptance automation
+Added private workflow `ecooorg/Mosaic-data/.github/workflows/provider-live-acceptance.yml`:
+- Requires explicit `run_live_provider_calls=true` because tests make billable external requests.
+- Uses a full immutable Mosaic commit SHA (default `c448b09a14383454f3363a622b72d1f1cb219f73`, Core CI green) rather than a moving `main` branch while private provider secrets are present.
+- Tests Gemini, optional Groq, Serper/Gemini Search and optional Jina Reader. OpenAI direct and Cloudflare Workers AI are not part of this smoke test yet.
+- Provider credentials have not been added and no live provider calls have been made.
+
+### CI and repository heads
+- Mosaic Core CI run `49537430897` completed **success** for `c448b09a14383454f3363a622b72d1f1cb219f73`; TypeScript, Core tests (including broker rate-limit tests), PGlite compatibility, source-first smoke and production build passed.
+- Current Mosaic head at this update: `c448b09a14383454f3363a622b72d1f1cb219f73`.
+- Current private Mosaic-data head at this update: `79d2bb94e559f6bcd82e0758e8388caee42cb86f`. The task-envelope contract suite previously passed in run `49532533705`; the new snapshot/provider workflows have not been run.
+
+### Owner actions still required
+See `docs/INFRASTRUCTURE_SETUP.md` for exact secret names and UI paths:
+1. Create a least-privilege Cloudflare Workers API token and add the Cloudflare account/token and GitHub App client ID/secret as Mosaic repository Actions secrets.
+2. Register the GitHub App under `ecooorg`, set the exact Pages callback, grant Contents and Actions read/write, and install only on private `Mosaic-data`.
+3. Add `SOURCE_DATABASE_URL` to private Mosaic-data Actions secrets; dispatch the guarded export workflow with confirmation.
+4. Add desired provider keys to private Mosaic-data Actions secrets; dispatch the live provider workflow with confirmation.
+5. Connect the Neon and Render integrations if direct source-service inspection is preferred over manually configuring the database URL.
+
+No source repository files, Render/Neon resources, production database contents, GitHub secrets, Cloudflare settings, billing settings or production services were changed.
+
+### Updated stage status
+- Stages 1–2: DONE under the documented selective-transfer boundary.
+- Stage 3: IN PROGRESS — non-secret environment/config inventory extended; live Render/Neon service inventory remains unavailable until a service connector or source URL is provided.
+- Stage 4: IN PROGRESS — broker and rate-limit security contract implemented and tested; deployed account configuration pending.
+- Stage 5: IN PROGRESS — backend/persistence primitives exist; product runtime integration remains incomplete.
+- Stage 6: IN PROGRESS — guarded snapshot workflow added; no source snapshot/export/import performed.
+- Stage 7: IN PROGRESS — immutable task-envelope contract gate passes; durable worker, leases/fencing, checkpoints, execution and recovery remain open.
+- Stage 8: IN PROGRESS — Pages deployment, SPA callback routing and browser acceptance remain open.
+- Stage 9: IN PROGRESS — OAuth broker code/deploy pipeline ready; Cloudflare/GitHub App setup and UI integration remain open.
+- Stage 10: IN PROGRESS — Core CI is green; four-module migrated-backend parity is not demonstrated.
+- Stage 11: IN PROGRESS — guarded live provider acceptance workflow added; no provider secrets or live test evidence yet.
+- Stage 12: PENDING — structural source comparison exists; semantic data/behavior parity depends on Stages 3–11.
