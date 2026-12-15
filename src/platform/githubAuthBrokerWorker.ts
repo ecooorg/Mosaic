@@ -27,6 +27,16 @@ function json(body, status, origin) {
 function error(status, code, message, origin) {
   return json({ success: false, code, error: message }, status, origin);
 }
+function rateLimited(origin) {
+  return new Response(JSON.stringify({ success: false, code: 'RATE_LIMITED', error: 'Too many authorization attempts. Try again shortly.' }), {
+    status: 429,
+    headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store, max-age=0', 'Retry-After': '60', Pragma: 'no-cache', ...corsHeaders(origin) },
+  });
+}
+async function hashAuthorizationCode(code) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code));
+  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+}
 
 export async function handleGitHubAuthRequest(request, env, fetchImpl = fetch) {
   const origin = request.headers.get('Origin') || '';
@@ -38,18 +48,9 @@ export async function handleGitHubAuthRequest(request, env, fetchImpl = fetch) {
     return new Response(null, { status: 204, headers: corsHeaders(origin) });
   }
   if (request.method !== 'POST') return error(405, 'METHOD_NOT_ALLOWED', 'Use POST.', origin);
-  if (!env.AUTH_RATE_LIMITER || typeof env.AUTH_RATE_LIMITER.limit !== 'function') {
+  if (!env.AUTH_CODE_RATE_LIMITER || typeof env.AUTH_CODE_RATE_LIMITER.limit !== 'function' ||
+      !env.AUTH_USER_RATE_LIMITER || typeof env.AUTH_USER_RATE_LIMITER.limit !== 'function') {
     return error(503, 'RATE_LIMITER_NOT_CONFIGURED', 'Authorization protection is not configured.', origin);
-  }
-  const clientIp = String(request.headers.get('CF-Connecting-IP') || 'unknown').slice(0, 128);
-  let rateLimit;
-  try { rateLimit = await env.AUTH_RATE_LIMITER.limit({ key: 'github-oauth:' + clientIp }); }
-  catch { return error(503, 'RATE_LIMITER_UNAVAILABLE', 'Authorization protection is temporarily unavailable.', origin); }
-  if (!rateLimit?.success) {
-    return new Response(JSON.stringify({ success: false, code: 'RATE_LIMITED', error: 'Too many authorization attempts. Try again shortly.' }), {
-      status: 429,
-      headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store, max-age=0', 'Retry-After': '60', Pragma: 'no-cache', ...corsHeaders(origin) },
-    });
   }
   if (!String(request.headers.get('Content-Type') || '').toLowerCase().startsWith('application/json')) {
     return error(415, 'UNSUPPORTED_MEDIA_TYPE', 'Use application/json.', origin);
@@ -75,6 +76,14 @@ export async function handleGitHubAuthRequest(request, env, fetchImpl = fetch) {
   if (redirectUri !== String(env.CALLBACK_URL)) {
     return error(400, 'CALLBACK_MISMATCH', 'GitHub authorization callback URL does not match the configured callback.', origin);
   }
+
+  let codeLimit;
+  try {
+    codeLimit = await env.AUTH_CODE_RATE_LIMITER.limit({ key: 'github-oauth-code:' + await hashAuthorizationCode(code) });
+  } catch {
+    return error(503, 'RATE_LIMITER_UNAVAILABLE', 'Authorization protection is temporarily unavailable.', origin);
+  }
+  if (!codeLimit?.success) return rateLimited(origin);
 
   let tokenData;
   try {
@@ -120,6 +129,11 @@ export async function handleGitHubAuthRequest(request, env, fetchImpl = fetch) {
         repository?.permissions?.pull !== true || repository?.permissions?.push !== true) {
       return error(403, 'DATA_REPOSITORY_PERMISSION', 'The GitHub App must have read and write access to the private Mosaic-data repository.', origin);
     }
+
+    let userLimit;
+    try { userLimit = await env.AUTH_USER_RATE_LIMITER.limit({ key: 'github-user:' + String(user.id) }); }
+    catch { return error(503, 'RATE_LIMITER_UNAVAILABLE', 'Authorization protection is temporarily unavailable.', origin); }
+    if (!userLimit?.success) return rateLimited(origin);
 
     return json({
       access_token: token,
