@@ -4,7 +4,7 @@ The Vite project is built for the project site path `/Mosaic/`. `src/platform/ap
 
 ## Runtime preview
 
-Open `/Mosaic/runtime` for the initial GitHub-only runtime preview. It supports Chat, Expert and Architect task submission:
+Open `/Mosaic/runtime` for the initial GitHub-only runtime preview. It supports Simple, Expert and Project task submission:
 1. The browser starts GitHub App OAuth with PKCE.
 2. The Cloudflare broker exchanges the code server-side and verifies the user and private Mosaic-data repository.
 3. The browser uploads the request envelope through the broker to a private draft Release asset.
