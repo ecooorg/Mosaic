@@ -1187,3 +1187,30 @@ The live provider workflow and trigger changes are confined to private `Mosaic-d
 - Optional OpenAI and Groq credentials were not configured; those checks were skipped/not configured. Serper and Jina were also not configured. Do not claim these integrations passed.
 - The multi-key fallback implementation is in Mosaic commit `80f34515e6337c1a23af6492ac6bf112d1070b16`; the matching private workflow wiring and rerun are in Mosaic-data commit `cfcd360028055a8e4611e0ba48f1a80b4601f88f`.
 - Core CI on Mosaic commit `80f34515e6337c1a23af6492ac6bf112d1070b16` initially failed in the documentation integrity step because the newly required `docs/AI_ASSISTANT_AUTONOMY.md` was missing from the repository's docs prose allowlist. This was a migration hygiene issue, not a runtime/test failure. Added the file to the allowlist in commit `e1f9d57094f4b669c8fbcc21866d1da0c9eebe72`; Core CI run `49560328100` is pending at this update. All downstream typecheck/tests/build steps were skipped on the earlier failed run and must be re-observed after the fix.
+
+
+### Stage 6 / Stage 3 — verified relational schema and row-count inventory
+
+Private workflow `Inventory verified source PostgreSQL snapshot`, run `49560905695`, completed **SUCCESS**. It downloaded the exact private snapshot artifact, verified its embedded SHA-256 and size, restored it again into isolated PostgreSQL 16, and generated a sanitized relational inventory artifact `16889946688` (`mosaic-source-postgres-relational-inventory-49560905695`). No table row contents or secret values were queried or exported.
+
+Inventory totals:
+- 59 public application tables;
+- 579 column definitions;
+- 261 constraints;
+- 138 indexes;
+- 7 tables contain rows and 52 tables are empty.
+
+Non-empty table counts:
+- `application_diagnostic_logs`: 922
+- `audit_events`: 52
+- `immogr_communes`: 100
+- `immogr_localities`: 45
+- `immogr_properties`: 164
+- `rate_limits`: 6
+- `schema_migrations`: 50
+
+This confirms the Render source snapshot contains more than the ImmoGR property registry: operational diagnostic and audit records also exist and require explicit retention/classification decisions. It is not safe to migrate only the 164 property rows or to treat all empty tables as disposable. The inventory is structural metadata, not a semantic mapping or data migration. Stage 3 is advanced with the relational schema/count inventory; data ownership/sensitivity mapping and full service/secret inventory remain. Stage 6 remains **IN PROGRESS**: snapshot and restore are verified, but table-by-table transformation into the GitHub-native data contract, asset lifecycle, reconciliation, and recovery acceptance are not complete.
+
+### Latest Core CI after governance allowlist fixes
+
+Mosaic Core CI run `49560815064` for commit `4125be23ba43b359d849a87830b48f25a64ba038` completed all listed steps successfully: repository policy, documentation integrity, TypeScript typecheck, 250 core tests, PGlite migration/pool compatibility, source-first browser smoke, and production build. This includes the corrected allowlists for `docs/AI_ASSISTANT_AUTONOMY.md` in both the documentation integrity script and governance test. The workflow run was still transitioning to its terminal status when this note was written; every job step reported success.
