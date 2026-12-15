@@ -55,7 +55,7 @@ import { StateNotice, driveLabel as sharedDriveLabel, driveTitle, historyLabel, 
 import { briefSections, BRIEF_EMPTY_TEXT } from './briefView.ts';
 
 import { api, stageIndex, sessionStatus, loginWithPassword } from './appApi.ts';
-import { isGitHubOnlyMode } from './platform/githubApiAdapter.ts';
+import { isGitHubOnlyMode, hasSavedToken, forgetSavedToken } from './platform/githubApiAdapter.ts';
 import { makeIdempotencyKey, formatExpertFailure, createOperationTracker } from './expertWorkflow.ts';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
 import { Header } from './AppHeader.tsx';
@@ -167,6 +167,11 @@ export default function App() {
   const [authChecked, setAuthChecked] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
   const [password, setPassword] = useState('');
+  const [rememberPassword, setRememberPassword] = useState('');
+  const [, setAuthTick] = useState(0);
+  const githubOnly = isGitHubOnlyMode();
+  const savedToken = githubOnly && hasSavedToken();
+  const signInNow = async () => { try { setAuthError(''); await loginWithPassword(password, githubOnly && !savedToken ? rememberPassword : undefined); setPassword(''); setRememberPassword(''); setAuthenticated(true); } catch (err: any) { setAuthError(err.message || 'Invalid password'); } };
   const [authError, setAuthError] = useState('');
   const [authRequired, setAuthRequired] = useState(false);
   const [projectModeEnabled, setProjectModeEnabled] = useState(false);
@@ -418,10 +423,13 @@ export default function App() {
       <div className="shell"><div className="empty">
         <h1>{en.app}</h1><p>{en.subtitle}</p>
         <div className="panel" style={{maxWidth:560,textAlign:'left'}}>
-          <h2>Sign in</h2><p>{isGitHubOnlyMode() ? 'Paste your GitHub token.' : 'Enter the password to open this app.'}</p>
-          <input aria-label="Sign in" className="input credential-input" type="password" value={password} placeholder={isGitHubOnlyMode() ? 'github_pat_…' : 'Password'} onChange={e=>setPassword(e.target.value)} onKeyDown={e=>{if(e.key==='Enter') void (async()=>{try{setAuthError('');await loginWithPassword(password);setAuthenticated(true);}catch(err:any){setAuthError(err.message||'Invalid password')}})()}} />
+          <h2>Sign in</h2>
+          <p>{!githubOnly ? 'Enter the password to open this app.' : savedToken ? 'Enter your password.' : 'Paste your GitHub token.'}</p>
+          <input aria-label="Sign in" className="input credential-input" type="password" autoComplete="current-password" value={password} placeholder={!githubOnly ? 'Password' : savedToken ? 'Password' : 'github_pat_…'} onChange={e=>setPassword(e.target.value)} onKeyDown={e=>{if(e.key==='Enter') void signInNow()}} />
+          {githubOnly && !savedToken ? <input aria-label="Password to remember the token" className="input credential-input" type="password" autoComplete="new-password" value={rememberPassword} placeholder="Optional: new password (10+ characters) to skip the token next time" onChange={e=>setRememberPassword(e.target.value)} style={{marginTop:8}} /> : null}
           {authError && <p className="alert error">{authError}</p>}
-          <button className="primary" style={{marginTop:16}} onClick={()=>void (async()=>{try{setAuthError('');await loginWithPassword(password);setAuthenticated(true);}catch(err:any){setAuthError(err.message||'Invalid password')}})()}>Sign in</button>
+          <button className="primary" style={{marginTop:16}} onClick={()=>void signInNow()}>Sign in</button>
+          {githubOnly && savedToken ? <button style={{marginTop:16,marginLeft:8}} onClick={()=>{forgetSavedToken();setAuthError('');setPassword('');setAuthTick(t=>t+1)}}>Forget saved token</button> : null}
         </div>
       </div></div>
     );

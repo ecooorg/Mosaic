@@ -40,8 +40,8 @@ export async function sessionStatus(): Promise<{ authenticated: boolean; require
   return { authenticated: Boolean(j.authenticated), required: Boolean(j.required), projectModeEnabled: Boolean(j.projectModeEnabled) };
 }
 
-export async function loginWithPassword(password: string) {
-  const r = await fetch('/api/login', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password }) });
+export async function loginWithPassword(password: string, remember?: string) {
+  const r = await fetch('/api/login', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password, ...(remember ? { remember } : {}) }) });
   const j = await r.json().catch(() => ({}));
   if (!r.ok || !j.success) throw new Error(j.error || 'Invalid password');
 }

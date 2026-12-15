@@ -7,7 +7,7 @@ import { createGitHubTaskRuntimeClient } from './githubTaskRuntime';
  * one private `api.proxy` task that the Actions worker runs against the real BiForge server code.
  */
 type RuntimeClient = ReturnType<typeof createGitHubTaskRuntimeClient>;
-type AdapterOptions = { fetchImpl?: typeof fetch; pollMs?: number; timeoutMs?: number; createRuntime?: (token: string, userId: string) => RuntimeClient };
+type AdapterOptions = { storage?: Storage | null; fetchImpl?: typeof fetch; pollMs?: number; timeoutMs?: number; createRuntime?: (token: string, userId: string) => RuntimeClient };
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 const FORWARDED = new Set(['conversation', 'agent', 'neutralize', 'radar', 'understand', 'knowledge-map', 'expand', 'redteam-pair', 'redteam', 'premortem', 'experiment-draft', 'forecast-wording', 'synthesis', 'review', 'revise-document', 'immogr']);
@@ -21,6 +21,43 @@ const sleep = (ms: number, signal?: AbortSignal) => new Promise<void>((resolve, 
   signal?.addEventListener('abort', () => { clearTimeout(timer); reject(new DOMException('Aborted', 'AbortError')); }, { once: true });
 });
 
+
+/** Password-protected token vault: PBKDF2 (SHA-256) derives an AES-GCM key; only the encrypted token is stored. */
+const VAULT_KEY = 'mosaic_token_vault_v1';
+const VAULT_ITERATIONS = 310_000;
+const MIN_VAULT_PASSWORD = 10;
+type Storage = Pick<globalThis.Storage, 'getItem' | 'setItem' | 'removeItem'>;
+const b64 = (bytes: Uint8Array) => btoa(String.fromCharCode(...bytes));
+const unb64 = (text: string) => Uint8Array.from(atob(text), (c) => c.charCodeAt(0));
+async function deriveKey(password: string, salt: Uint8Array, iterations: number): Promise<CryptoKey> {
+  const material = await globalThis.crypto.subtle.importKey('raw', new TextEncoder().encode(password), 'PBKDF2', false, ['deriveKey']);
+  return globalThis.crypto.subtle.deriveKey({ name: 'PBKDF2', salt: Uint8Array.from(salt), iterations, hash: 'SHA-256' }, material, { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+}
+async function sealToken(token: string, password: string): Promise<string> {
+  const salt = globalThis.crypto.getRandomValues(new Uint8Array(16));
+  const iv = globalThis.crypto.getRandomValues(new Uint8Array(12));
+  const key = await deriveKey(password, salt, VAULT_ITERATIONS);
+  const ct = new Uint8Array(await globalThis.crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(token)));
+  return JSON.stringify({ v: 1, i: VAULT_ITERATIONS, s: b64(salt), n: b64(iv), c: b64(ct) });
+}
+async function openToken(vault: string, password: string): Promise<string | null> {
+  try {
+    const v = JSON.parse(vault);
+    const key = await deriveKey(password, unb64(v.s), Number(v.i));
+    const plain = await globalThis.crypto.subtle.decrypt({ name: 'AES-GCM', iv: Uint8Array.from(unb64(v.n)) }, key, Uint8Array.from(unb64(v.c)));
+    return new TextDecoder().decode(plain);
+  } catch { return null; }
+}
+function defaultStorage(): Storage | null {
+  try { return globalThis.localStorage ?? null; } catch { return null; }
+}
+export function hasSavedToken(storage: Storage | null = defaultStorage()): boolean {
+  try { return Boolean(storage?.getItem(VAULT_KEY)); } catch { return false; }
+}
+export function forgetSavedToken(storage: Storage | null = defaultStorage()): void {
+  try { storage?.removeItem(VAULT_KEY); } catch { /* ignore */ }
+}
+
 export function isGitHubOnlyMode(): boolean {
   return String((import.meta as any).env?.VITE_GITHUB_ONLY_MODE || '') === 'true';
 }
@@ -30,6 +67,7 @@ export function createGitHubApiAdapter(options: AdapterOptions = {}) {
   const pollMs = options.pollMs ?? 4000;
   const timeoutMs = options.timeoutMs ?? 25 * 60_000;
   const auth = createGitHubPatAuth({ fetchImpl: realFetch });
+  const storage = options.storage === undefined ? defaultStorage() : options.storage;
   let token = '';
   let session: GitHubPatSession | null = null;
   let runtime: RuntimeClient | null = null;
@@ -74,14 +112,29 @@ export function createGitHubApiAdapter(options: AdapterOptions = {}) {
     if (route === 'logout') { token = ''; session = null; runtime = null; return reply(200, { success: true }); }
     if (route === 'login') {
       let secret = '';
-      try { secret = String(JSON.parse(String(init?.body || '{}')).password || ''); } catch { /* invalid body */ }
+      let remember = '';
+      try { const parsed = JSON.parse(String(init?.body || '{}')); secret = String(parsed.password || ''); remember = String(parsed.remember || ''); } catch { /* invalid body */ }
+      const saved = secret.startsWith('github_pat_') ? null : (() => { try { return storage?.getItem(VAULT_KEY) ?? null; } catch { return null; } })();
+      if (saved) {
+        const opened = await openToken(saved, secret);
+        if (!opened) return reply(401, { success: false, error: 'Wrong password.', code: 'VAULT_PASSWORD' });
+        secret = opened;
+      }
+      if (remember && remember.length < MIN_VAULT_PASSWORD) {
+        return reply(400, { success: false, error: 'Use at least ' + MIN_VAULT_PASSWORD + ' characters for the password.', code: 'VAULT_PASSWORD_SHORT' });
+      }
       try {
         session = await auth.signIn(secret);
         token = secret.trim();
         runtime = makeRuntime(token, session.userId);
+        if (remember && storage) { try { storage.setItem(VAULT_KEY, await sealToken(token, remember)); } catch { /* storage unavailable */ } }
         return reply(200, { success: true, authenticated: true, required: true });
       } catch (error) {
         session = null; token = ''; runtime = null;
+        if (saved && error instanceof GitHubPatAuthError && error.code === 'TOKEN_REJECTED') {
+          forgetSavedToken(storage);
+          return reply(401, { success: false, error: 'The saved token expired. Paste a new token.', code: 'VAULT_TOKEN_EXPIRED' });
+        }
         const message = error instanceof GitHubPatAuthError ? error.message : 'Sign-in failed.';
         return reply(401, { success: false, error: message, code: error instanceof GitHubPatAuthError ? error.code : 'UNAUTHORIZED' });
       }
