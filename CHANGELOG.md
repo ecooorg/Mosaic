@@ -1,3 +1,13 @@
+## 2026-12-15 — P133.67 — Restore manual-only inventory refresh
+
+### Change record
+- Removed the unintended push trigger from `refresh-inventories.yml`; the repository governance contract requires this maintenance workflow to remain manual-only.
+- Kept Core CI's `workflow_run` validation hook so an explicitly dispatched inventory refresh is followed by full CI against the updated `main` tree.
+
+### Technical record
+- CHANGE: package patch advanced to 133.67; package-lock root metadata synchronized.
+- VERIFY: Core CI and ImmoGR regression workflows are pending.
+
 ## 2026-12-15 — P133.66 — Accept generated-inventory workflow CI trigger
 
 ### Change record

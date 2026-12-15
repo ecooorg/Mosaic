@@ -1,14 +1,5 @@
 name: Refresh generated inventories
 on:
-  push:
-    branches: [main]
-    paths:
-      - '**.ts'
-      - '**.tsx'
-      - '**.mjs'
-      - '**.js'
-      - 'migrations/*.sql'
-      - '.github/workflows/refresh-inventories.yml'
   workflow_dispatch:
 
 permissions:
