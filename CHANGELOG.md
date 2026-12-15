@@ -1,3 +1,14 @@
+## 2026-12-15 — P133.76 — Add PKCE GitHub App auth contract tests
+
+### Change record
+- Added a browser-side GitHub App web authorization module with state validation, S256 PKCE, exact private repository ID restriction, repository write-permission verification, and memory-only user access tokens.
+- Added tests for authorization URL construction, PKCE exchange inputs, state mismatch rejection, repository write permission and token expiry.
+- The client secret is public in this approved static-client design; no actual App credentials or production callback settings were added.
+
+### Technical record
+- CHANGE: package patch advanced to 133.76; package-lock root metadata synchronized; test:core includes the new auth contract suite.
+- VERIFY: Core CI will run the new GitHub App auth tests.
+
 ## 2026-12-15 — P133.75 — Load TypeScript worker services in PGlite probe
 
 ### Change record
