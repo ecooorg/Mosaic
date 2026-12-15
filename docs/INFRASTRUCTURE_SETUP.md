@@ -91,7 +91,7 @@ The public Mosaic repository must not contain provider keys. Add provider creden
 
 The current BiForge runtime has Gemini, Groq (via an OpenAI-compatible adapter), Serper, Jina Reader and optional Cloudflare Workers AI references. The live acceptance workflow currently probes Gemini, optional Groq, Serper/Gemini Search and Jina Reader. Cloudflare Workers AI is not included in that smoke yet. A direct `OPENAI_API_KEY` runtime adapter was not found in the current source snapshot, so do not add an OpenAI key merely to mirror an unused variable; implement and test that provider adapter first.
 
-After adding the desired secrets, open **Actions → Live provider acceptance (manual, billable)** in Mosaic-data, set `run_live_provider_calls` to `true`, and run it. The workflow is deliberately manual because provider calls can consume quota or incur charges. It stores only sanitized diagnostic output as a short-lived Actions artifact.
+After adding the desired secrets, open **Actions → Live provider acceptance (manual, billable)** in Mosaic-data, set `run_live_provider_calls` to `true`, and run it. The workflow requires an immutable 40-character `mosaic_commit` input; its default is the latest source commit that passed Core CI when this workflow was added. To test a newer build, use its full commit SHA after Core CI succeeds. The workflow is deliberately manual because provider calls can consume quota or incur charges. It stores only sanitized diagnostic output as a short-lived Actions artifact.
 
 ## 5. What cannot be completed by repository automation alone
 
