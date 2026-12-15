@@ -1,3 +1,13 @@
+## 2026-12-15 — P133.79 — Place auth broker candidate within approved source tree
+
+### Change record
+- Moved the un-deployed Cloudflare auth broker candidate under src/platform and its deployment notes under docs to comply with the repository's strict top-level folder policy.
+- Updated the broker tests to use the new source path. No policy checks were relaxed.
+
+### Technical record
+- CHANGE: package patch advanced to 133.79; package-lock root metadata synchronized.
+- VERIFY: Core CI will rerun repository preflight and broker contract tests.
+
 ## 2026-12-15 — P133.78 — Add un-deployed server-side OAuth broker candidate
 
 ### Change record

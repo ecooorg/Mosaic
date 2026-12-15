@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { handleGitHubAuthRequest } from '../cloudflare/github-auth-broker/src/index.ts';
+import { handleGitHubAuthRequest } from '../src/platform/githubAuthBrokerWorker.ts';
 
 const origin = 'https://ecooorg.github.io';
 const env = {
