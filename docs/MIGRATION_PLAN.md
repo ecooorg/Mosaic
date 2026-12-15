@@ -29,7 +29,7 @@
 |---:|---|---|---|
 | 1 | Create the new Mosaic repository | Target repository exists and is writable; source remains unchanged | DONE — target created and source protected |
 | 2 | Copy BiForge in full | Application source, workflows, tests, configuration, and all required runtime/operational data transferred; exclusions and checksums documented | DONE — selective migration by active code-path evidence; no full Git history or unused raw/history archive mirror |
-| 3 | Inventory all Render and Neon dependencies | Full inventory of hosting, database, env vars, API routes, providers, storage, workflows, and secrets | IN PROGRESS — server/DB/startup, route, migration, workflow, and ImmoGR data audits recorded; verified source inventory now covers 59 tables, 579 columns, 261 constraints and 138 indexes; per-table classifications remain |
+| 3 | Inventory all Render and Neon dependencies | Full inventory of hosting, database, env vars, API routes, providers, storage, workflows, and secrets | IN PROGRESS — server/DB/startup, route, migration, workflow, and ImmoGR data audits recorded; verified source inventory now covers 58 tables, 579 columns, 261 constraints and 138 indexes; per-table classifications remain |
 | 4 | Design the new architecture | ADRs for GitHub-native backend, data model, task execution, Pages, auth, security, limits, and recovery | IN PROGRESS — public Mosaic/private Mosaic-data split documented; OAuth public-client tradeoff awaits owner decision |
 | 5 | Build the GitHub-native backend | Core backend APIs and persistence/execution interfaces implemented and tested without Render/Neon | IN PROGRESS — persistence/PGlite/dispatch/auth primitives are tested; product services and task worker are not integrated |
 | 6 | Transfer the database and storage mechanisms | All required database state/data migrated to the new storage contract with integrity, concurrency, and recovery tests | IN PROGRESS — refreshed authoritative snapshot run 49561515114 restored successfully into PostgreSQL 16 and stored as a private 7-day artifact; checksum/size verified; GitHub-native import/reconciliation and recovery tests remain |
@@ -1194,11 +1194,11 @@ The live provider workflow and trigger changes are confined to private `Mosaic-d
 Private workflow `Inventory verified source PostgreSQL snapshot`, run `49560905695`, completed **SUCCESS**. It downloaded the exact private snapshot artifact, verified its embedded SHA-256 and size, restored it again into isolated PostgreSQL 16, and generated a sanitized relational inventory artifact `16889946688` (`mosaic-source-postgres-relational-inventory-49560905695`). No table row contents or secret values were queried or exported.
 
 Inventory totals:
-- 59 public application tables;
+- 58 public application tables;
 - 579 column definitions;
 - 261 constraints;
 - 138 indexes;
-- 7 tables contain rows and 52 tables are empty.
+- 7 tables contain rows and 51 tables are empty.
 
 Non-empty table counts:
 - `application_diagnostic_logs`: 922
@@ -1221,3 +1221,28 @@ Mosaic Core CI run `49560815064` for commit `4125be23ba43b359d849a87830b48f25a64
 To avoid the first one-day artifact expiring before the migration work advances, the source export workflow now supports a narrowly scoped owner-authorized push trigger and retains private snapshots for seven days. Refresh run `49561515114` completed **SUCCESS**: PostgreSQL 16 restore verification, schema inventory, artifact upload and final restore gate all passed. Private snapshot artifact `16891445978` expires 2026-12-22 14:20 UTC.
 
 The read-only relational inventory was rerun against that refreshed snapshot in run `49561682313`, also **SUCCESS**. It downloaded the exact snapshot artifact, verified the checksum and size, restored it into isolated PostgreSQL 16, and uploaded sanitized schema metadata as artifact `16891301264` (seven-day retention). No source row contents were read or emitted.
+
+
+### Data classification and bounded task worker implementation — 2026-12-15
+
+The downloaded sanitized inventory was parsed locally and corrected the earlier table-count summary: the source snapshot contains **58 tables**, not 59; seven contain rows and 51 are empty. Totals remain 579 columns, 261 constraints and 138 indexes. The 58-table count is authoritative for this checkpoint.
+
+Private `Mosaic-data/DATA_CLASSIFICATION.md` now records a per-table decision:
+- migrate 100 `immogr_communes` rows as public reference data;
+- migrate 45 `immogr_localities` rows as internal configuration;
+- preserve all 164 `immogr_properties` rows, including JSONB metadata, only in a private restricted dataset because that metadata may contain personal/contact information;
+- exclude 922 diagnostic log rows and 52 audit events from runtime import pending redaction/retention policy;
+- reset 6 rate-limit rows rather than replay ephemeral counters;
+- recreate the 50-row migration ledger by replaying reviewed SQL migrations;
+- preserve all 51 empty table schemas from the application migrations.
+
+Private export workflow `source-postgres-classified-export.yml` run `49563336076` is executing against the verified 7-day snapshot. It verifies the dump, restores into isolated PostgreSQL 16, exports only the three approved data tables as JSONL, computes checksums, and creates a private **draft** Release asset. No source table contents are emitted to logs. This is a preservation export, not yet an accepted runtime import; checksum/row-key reconciliation and consumer integration remain.
+
+Stage 7 now has the first end-to-end worker implementation in private `Mosaic-data`:
+- `scripts/mosaic-task-worker.mjs` downloads the request asset from the fixed private repository, verifies SHA-256 and envelope, claims the durable task with a Git-CAS lease/fencing token, heartbeats, executes Gemini-backed Chat/Expert/Architect requests, publishes a result as a private draft Release asset, and completes/fails the task with metadata-only state.
+- Search fallback is independent of Google Search grounding: Serper → Brave → Tavily, using only configured secrets. No Google Search API is called. Jina remains a page-reader/extractor, not a search-engine fallback.
+- Workflow `mosaic-task-worker.yml` is dispatchable with only opaque metadata inputs and uses bounded Actions execution; prompts and results never enter workflow inputs or logs.
+- Private contract CI run `49563327023` completed **SUCCESS** and ran 25 tests (all passed), including worker search fallback and Gemini request contract tests.
+- Current worker handlers intentionally support Chat, Expert and Architect only. ImmoGR locality-search/maintenance and product-specific orchestration are not yet implemented; unsupported types fail closed. This is an initial real execution path, not full four-module parity.
+
+The worker has not yet been invoked with a real user request: the browser-side task submission still requires request-asset creation and dispatch integration against the authenticated private repository. Authentication and Pages remain gated on the GitHub App/broker setup and security acceptance.
