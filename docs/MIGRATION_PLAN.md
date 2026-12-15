@@ -345,4 +345,4 @@ The compact-render workflow is an important additional check: it proves that the
 
 ### Private data repository documentation update
 
-The private repository `ecooorg/Mosaic-data` now has the initial data contract plus the selected single-repository GitHub App authorization profile. Latest data-contract commit: `a8d20771e3061b6d687e26c6ae45d66f17162c75`. The repository remains private and currently contains documentation only; no private user records or credentials have been stored.
+The private repository `ecooorg/Mosaic-data` now has the initial data contract plus the selected single-repository GitHub App authorization profile. The private repository's `DATA_CONTRACT.md` now also documents the single-repository PKCE authorization profile. The repository remains private and currently contains documentation only; no private user records or credentials have been stored.
