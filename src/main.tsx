@@ -4,10 +4,11 @@ import App from './App.tsx';
 import './index.css';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
 import { installEmergencyDiagnostics } from './emergencyDiagnostics.ts';
+import { currentAppRoute } from './platform/appPaths.ts';
 
 installEmergencyDiagnostics();
 
-const path = window.location.pathname;
+const path = currentAppRoute();
 const isProject = ['/project', '/project-legacy', '/architect'].some((route) => path === route || path.startsWith(route + '/'));
 const isImmoGR = path === '/immogr' || path.startsWith('/immogr/');
 
