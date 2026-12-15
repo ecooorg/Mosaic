@@ -1,6 +1,6 @@
 # Mosaic migration programme
 
-**Status:** BLOCKED at source transfer; preparation and source audit underway.  
+**Status:** IN PROGRESS — selective source transfer verified; runtime architecture migration underway.  
 **Target:** `ecooorg/Mosaic`  
 **Source (preserve unchanged):** `ecooorg/bf`  
 **Objective:** retain all four workspaces and all on-demand external integrations while removing Render and Neon as required infrastructure. GitHub is the only always-required external platform.
@@ -28,9 +28,9 @@
 | # | Stage | Acceptance gate | Status |
 |---:|---|---|---|
 | 1 | Confirm target and protect source | Target writable; source unchanged | DONE — repositories inspected |
-| 2 | Transfer source intact | Full Git history/tree, binaries, and data preserved; tree verified | BLOCKED — no clone/import/push/archive-upload operation in available connector |
-| 3 | Inventory dependencies and runtime contracts | Dependency, route, env, provider, storage, and data inventory | IN PROGRESS — baseline audit: React/Vite, Express, PostgreSQL, 90 discovered env-variable names |
-| 4 | Finalize GitHub-native architecture | ADRs for execution, state, auth, secrets, limits, recovery | PENDING |
+| 2 | Transfer required source files and runtime data | Application source, workflows, tests, configs, and required runtime data present; selected payload SHA-verified; exclusions documented | DONE — selective migration; full Git history and non-runtime historical/raw assets are intentionally not mirrored |
+| 3 | Inventory dependencies and runtime contracts | Dependency, route, env, provider, storage, schema, workflow, and data inventories | IN PROGRESS — initial baseline and ImmoGR data audit recorded; full route/env/provider inventory remains |
+| 4 | Finalize GitHub-native architecture | ADRs for execution, state, auth, secrets, limits, recovery | IN PROGRESS — direction approved; implementation-level ADRs and security review being written |
 | 5 | Replace mandatory PostgreSQL persistence | Durable tested adapter and migration/rollback plan | PENDING |
 | 6 | Replace persistent Express/Render execution | Event-driven orchestration, queue, leases, checkpoints, recovery | PENDING |
 | 7 | Publish static frontend with Pages | Reproducible build/deploy; routes and assets work | PENDING |
@@ -55,16 +55,31 @@
 
 These observations describe source structure, not a successful runtime build or live production behavior.
 
-## Critical blocker: repository transfer
+## Transfer decision and verification
 
-The available GitHub connector supports reading repository metadata, trees, files, and creating individual blobs/trees/commits. It does not expose repository fork/import, Git clone/push transport, or binary archive upload. A file-by-file transfer of 2,076 blobs and a roughly 297 MB repository (including large binary assets) is not a safe substitute for a faithful Git transfer.
+The owner manually copied the application source into Mosaic. The migration is intentionally selective rather than a byte-for-byte repository mirror: the old repository remains the control copy, while historical runs, backups, raw uploads, redundant extracted-text copies, and transfer-only staging files are not placed in the runtime tree unless a code path requires them.
 
-**Required unblock:** provide a Git-capable execution path with access to both repositories (for example, a connected local/desktop Git environment where `git clone` and `git push` are available), or enable a GitHub repository import/fork workflow. Copy full history where possible, then verify tree/blob checksums and file counts. Do not proceed with an incomplete approximation.
+A recursive Git tree comparison at the start of this work found that the non-data application source was substantially present. The main remaining runtime gap was ImmoGR: the compact transfer bundle had been copied under a staging-only path (`data/immogr/archive-mosaic/`) instead of the original paths consumed by the application. The 137 payload blobs were all present in that bundle and matched their transfer manifest SHA values. They have now been restored to the original `data/immogr/...` paths; the staging copy was removed from the working tree after preserving its manifest under `docs/migration/`.
 
-## Next actions after transfer is unblocked
+The transfer deliberately excludes the 1,135 standalone extracted `.txt` files because the corresponding `documents.jsonl` records contain `extractedText`; `server/immogr/locality-archive.ts` returns that field first and only reads `textPath` as a fallback. No runtime text data is discarded. Raw PDFs, images, CSV/SQLite/GeoJSON uploads, historical backups, recovery snapshots, and diagnostic runs remain in `ecooorg/bf`; they are not copied without a demonstrated active runtime dependency.
 
-1. Verify source HEAD and copy full Git history into this repository.
-2. Compare recursive trees, blob IDs/sizes, file counts, and repository metadata.
-3. Run source baseline checks in a reproducible environment and record actual results.
-4. Complete route, provider, secret, storage, schema, data, and workflow inventories.
-5. Create architecture decision records and implementation milestones before changing runtime behavior.
+The source repository has not been modified during this restoration. The source tree is not mirrored byte-for-byte and full Git history has not been imported; this is an explicit scope decision, not a claim of full-tree equivalence.
+
+## Latest audit and work log — 2026-12-15
+
+- Both repositories are reachable with read/write access; default branch is `main`.
+- Source HEAD at audit: `66c507c6baf3f14f9231c7364627b35c3c843edb`; target HEAD before this restoration: `fab8203c85f3be99bb57128ed6fd530c0cd0b4c1`.
+- Source recursive tree: 2,438 entries / 2,215 blobs. Target before restoration: 1,316 entries / 1,093 blobs. This difference is primarily the deliberately untransferred ImmoGR raw/history material and staging layout; it is not a full-tree parity result.
+- 137 ImmoGR runtime payload files (15,075,261 bytes) restored using the manifest's `originalPath` and verified blob SHA: 43 locality `documents.jsonl`, locality manifests/source registries, three collector state files, two official GWR files, and the central registry manifest.
+- `data/immogr/registry/properties.jsonl`, `data/immogr/archive/locality-index.json`, `data/immogr/archive/source-inventory-4localities.json`, and `data/immogr/archive/batch-processing-progress.json` already matched the source and were not recopied.
+- The standalone text files were omitted only because `extractedText` is embedded in `documents.jsonl`; this behavior was verified in the runtime reader.
+- The source `data/immogr` README identifies `registry/properties.jsonl` as the canonical property-card source; locality `properties.jsonl` is ingestion staging, not a runtime card fallback.
+- `server/database.ts` still requires `DATABASE_URL` and dynamically imports `pg`; `scripts/start.mjs` still requires `DATABASE_URL` when Project Mode is enabled and runs migrations when it is configured. Render/Neon independence is therefore NOT implemented yet.
+
+## Immediate next actions
+
+1. Finish the complete dependency/runtime inventory (routes, env variables, provider contracts, data access, workflows, secrets, storage).
+2. Record architecture decision records for GitHub Actions execution, persistence, authentication, secret handling, quotas, locking, and recovery.
+3. Implement and test the persistence adapter before removing PostgreSQL code.
+4. Design the event-driven backend and static Pages client; do not expose provider secrets or privileged GitHub tokens in browser assets.
+5. Keep Stages 9–12 gated on feature parity, security, integration, and cutover acceptance.
