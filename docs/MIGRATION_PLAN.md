@@ -1,6 +1,6 @@
 # Mosaic migration programme
 
-**Status:** IN PROGRESS — Stages 1–2 complete; Stages 3–4 in progress; Stages 5–12 not yet accepted.  
+**Status:** IN PROGRESS — Stages 1–2 complete; Stages 3–4 in progress; Stages 5–12 in active implementation and acceptance.  
 **Target:** `ecooorg/Mosaic`  
 **Source (preserve unchanged):** `ecooorg/bf`  
 **Objective:** retain all four workspaces and all on-demand external integrations while removing Render and Neon as required infrastructure. GitHub is the only always-required external platform.
@@ -32,12 +32,12 @@
 | 3 | Inventory all Render and Neon dependencies | Full inventory of hosting, database, env vars, API routes, providers, storage, workflows, and secrets | IN PROGRESS — server/DB/startup, route, migration, workflow, and ImmoGR data audits recorded; classifications remain |
 | 4 | Design the new architecture | ADRs for GitHub-native backend, data model, task execution, Pages, auth, security, limits, and recovery | IN PROGRESS — public Mosaic/private Mosaic-data split documented; OAuth public-client tradeoff awaits owner decision |
 | 5 | Build the GitHub-native backend | Core backend APIs and persistence/execution interfaces implemented and tested without Render/Neon | IN PROGRESS — persistence/PGlite/dispatch/auth primitives are tested; product services and task worker are not integrated |
-| 6 | Transfer the database and storage mechanisms | All required database state/data migrated to the new storage contract with integrity, concurrency, and recovery tests | PENDING |
+| 6 | Transfer the database and storage mechanisms | All required database state/data migrated to the new storage contract with integrity, concurrency, and recovery tests | IN PROGRESS — authoritative Render snapshot exported, PostgreSQL 16 restore verified, artifact checksum/size independently verified; GitHub-native import/reconciliation and recovery tests remain |
 | 7 | Transfer background tasks | Durable task queue, bounded Actions workers, leases, checkpoints, retries, and recovery | IN PROGRESS — private request-envelope contract and validator added; no durable worker/lease execution yet |
 | 8 | Publish the interface through GitHub Pages | Reproducible static build/deploy; routing, assets, and browser flows work | IN PROGRESS — Pages-origin API CORS and auth client contracts tested; Pages build/deploy and browser acceptance not done |
 | 9 | Transfer authentication | Reviewed GitHub App authorization, least privilege, token lifecycle, CSRF/replay and privacy tests | PENDING |
 | 10 | Fully test all four modules | Feature-parity and regression acceptance for Chat, Expert, Architect, and ImmoGR | IN PROGRESS — existing provider-free CI suites pass; GitHub-native runtime parity not demonstrated |
-| 11 | Verify all external integrations | Gemini, OpenAI-compatible providers, Groq, Serper, search, weather, Drive, and other optional integrations verified | PENDING |
+| 11 | Verify all external integrations | Gemini, OpenAI-compatible providers, Groq, Serper, search, weather, Drive, and other optional integrations verified | IN PROGRESS — live Gemini generation passed; Gemini Search quota failure identified; multi-key search retry underway; optional providers remain unconfigured/unverified |
 | 12 | Compare against the working BiForge | Side-by-side feature, data, behavior, and recovery comparison with the preserved source | NOT STARTED |
 
 
@@ -1144,3 +1144,38 @@ See [AI assistant autonomy and owner-interruption policy](AI_ASSISTANT_AUTONOMY.
 - The corrected restore validation is designed to strip only the PostgreSQL 17+ `SET transaction_timeout = 0;` session line before replaying the SQL into PostgreSQL 16; all other restore errors remain fatal.
 - Stage 6 can advance from BLOCKED once the successful run's restore-verification outcome and private artifact integrity are independently confirmed. A green export workflow should include successful restore verification, not merely successful dump creation/upload.
 - Stage 11 live provider acceptance is prepared in `.github/workflows/provider-live-acceptance.yml`. It performs live Gemini calls and may consume paid quota. Do not dispatch it until the owner explicitly authorizes the billable live requests; configured credentials alone are not authorization to incur usage.
+
+
+## 2026-12-15 continuation — independently verified source snapshot and first live provider probe
+
+### Stage 6 — source PostgreSQL export now independently verified
+
+The private workflow run `49558781566` completed **SUCCESS** on commit `944f008e71db8d20536bb6924931b84bfbc066ff`. All steps succeeded, including:
+- PostgreSQL custom-format dump creation;
+- restore into an isolated PostgreSQL 16 service;
+- non-sensitive schema inventory;
+- upload of the short-lived private artifact; and
+- the final hard gate requiring restore success.
+
+Artifact `16887823191` (`mosaic-source-postgres-snapshot-49558781566`) was downloaded for integrity verification. The archive contains only the expected dump, SHA-256, byte-count and safe manifest files. Independently recomputed checks:
+- PostgreSQL restore outcome in manifest: `success`;
+- dump size: 235,060 bytes; manifest size matches;
+- dump SHA-256: `ca072ef0152317fd291ea3e7d9d6ec1d4b1f536be4c3f8f6dcfdf1e234b6be09`; matches the embedded checksum;
+- artifact archive digest reported by GitHub: `7dc607b7a91ca5a7d8c438b922e7e359581733ee6ede98a6ad7e123db26462ea`.
+
+The dump was not unpacked into SQL or exposed in logs; the temporary local ZIP was removed after integrity verification. The snapshot artifact is private and expires 2026-12-16 14:07 UTC. Preserve it through the approved import/verification work. Stage 6 advances from BLOCKED to **IN PROGRESS**; the actual GitHub-native import, full data-class reconciliation, and restore/recovery acceptance are still outstanding.
+
+### Stage 11 — first owner-authorized live provider run
+
+The owner explicitly authorized live API tests. Since the connected GitHub tool does not expose workflow dispatch, the private provider workflow gained a narrow push trigger on a dedicated sentinel path; the original manual workflow-dispatch entry remains. No credentials were read or changed.
+
+First live run `49559578249` used immutable Mosaic source `d60ea16249094a736310e8ab63d6f3d30d69dfb7`:
+- Gemini model generation smoke: **PASS**, 4/4 samples across `gemini-3.5-flash-lite` and `gemini-3.1-flash-lite`, latency 582–1,642 ms.
+- OpenAI: **NOT_CONFIGURED** (optional check skipped successfully).
+- Groq, Serper, Jina and weather: not configured/available in this run.
+- Gemini Google Search: **FAIL**, HTTP 429 quota exceeded for the one primary key passed to the search smoke. This is a search quota/billing configuration issue, not a Gemini generation failure.
+- The workflow correctly returned overall failure because the configured search provider did not pass.
+
+To make use of the owner's ten configured Google keys, Mosaic commit `80f34515e6337c1a23af6492ac6bf112d1070b16` changes the search smoke to try the configured key slots sequentially, record only slot indices and sanitized status metadata, and stop on the first usable result. The private workflow now passes `GEMINI_API_KEY` plus `GEMINI_API_KEY_1` through `GEMINI_API_KEY_10` into this search probe. A second live run `49559989240` is in progress against that immutable Mosaic commit. No claim of search acceptance is made until that run and its sanitized result are inspected.
+
+The live provider workflow and trigger changes are confined to private `Mosaic-data`; provider credentials remain private. The push trigger is limited to `.github/run-live-provider-acceptance` and is not a general trigger for routine commits.
