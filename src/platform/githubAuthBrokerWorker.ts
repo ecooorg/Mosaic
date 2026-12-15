@@ -198,7 +198,10 @@ export async function handleTaskRequestUpload(request, env, fetchImpl = fetch) {
       !TASK_TYPES.has(envelope.taskType) ||
       typeof envelope.createdAt !== 'string' || !Number.isFinite(Date.parse(envelope.createdAt)) ||
       typeof envelope.expiresAt !== 'string' || !Number.isFinite(Date.parse(envelope.expiresAt)) ||
-      Date.parse(envelope.createdAt) > Date.parse(envelope.expiresAt) || Date.parse(envelope.expiresAt) <= Date.now() ||
+      Date.parse(envelope.createdAt) > Date.now() + 5 * 60 * 1000 ||
+      Date.parse(envelope.createdAt) < Date.now() - 60 * 60 * 1000 ||
+      Date.parse(envelope.expiresAt) <= Date.now() ||
+      Date.parse(envelope.expiresAt) > Date.parse(envelope.createdAt) + 60 * 60 * 1000 ||
       !envelope.payload || typeof envelope.payload !== 'object' || Array.isArray(envelope.payload)) {
     return error(400, 'INVALID_TASK_REQUEST', 'Task request is invalid.', origin);
   }
