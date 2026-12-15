@@ -1,3 +1,13 @@
+## 2026-12-15 — P133.80 — Allowlist the auth broker design document
+
+### Change record
+- Added the single new GitHub auth broker design document to the canonical docs prose allowlist after CI correctly rejected an unregistered document.
+- Kept the documentation topology policy strict; no broad folder or wildcard exception was added.
+
+### Technical record
+- CHANGE: package patch advanced to 133.80; package-lock root metadata synchronized.
+- VERIFY: Core CI will rerun documentation integrity and the full test/build gates.
+
 ## 2026-12-15 — P133.79 — Place auth broker candidate within approved source tree
 
 ### Change record
