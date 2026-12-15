@@ -29,7 +29,7 @@ jobs:
       - name: Build static Pages site
         env:
           VITE_BASE_PATH: /Mosaic/
-          VITE_GITHUB_ONLY_PREVIEW: 'true'
+          VITE_GITHUB_ONLY_MODE: 'true'
           VITE_GITHUB_APP_CLIENT_ID: ${{ vars.MOSAIC_GITHUB_APP_CLIENT_ID }}
           VITE_GITHUB_AUTH_BROKER_URL: ${{ vars.MOSAIC_AUTH_BROKER_URL }}
         run: |

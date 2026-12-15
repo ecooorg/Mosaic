@@ -55,6 +55,7 @@ import { StateNotice, driveLabel as sharedDriveLabel, driveTitle, historyLabel, 
 import { briefSections, BRIEF_EMPTY_TEXT } from './briefView.ts';
 
 import { api, stageIndex, sessionStatus, loginWithPassword } from './appApi.ts';
+import { isGitHubOnlyMode } from './platform/githubApiAdapter.ts';
 import { makeIdempotencyKey, formatExpertFailure, createOperationTracker } from './expertWorkflow.ts';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
 import { Header } from './AppHeader.tsx';
@@ -417,8 +418,8 @@ export default function App() {
       <div className="shell"><div className="empty">
         <h1>{en.app}</h1><p>{en.subtitle}</p>
         <div className="panel" style={{maxWidth:560,textAlign:'left'}}>
-          <h2>Sign in</h2><p>Enter the password to open this app.</p>
-          <input aria-label="Sign in" className="input credential-input" type="password" value={password} placeholder="Password" onChange={e=>setPassword(e.target.value)} onKeyDown={e=>{if(e.key==='Enter') void (async()=>{try{setAuthError('');await loginWithPassword(password);setAuthenticated(true);}catch(err:any){setAuthError(err.message||'Invalid password')}})()}} />
+          <h2>Sign in</h2><p>{isGitHubOnlyMode() ? 'Paste your GitHub token.' : 'Enter the password to open this app.'}</p>
+          <input aria-label="Sign in" className="input credential-input" type="password" value={password} placeholder={isGitHubOnlyMode() ? 'github_pat_…' : 'Password'} onChange={e=>setPassword(e.target.value)} onKeyDown={e=>{if(e.key==='Enter') void (async()=>{try{setAuthError('');await loginWithPassword(password);setAuthenticated(true);}catch(err:any){setAuthError(err.message||'Invalid password')}})()}} />
           {authError && <p className="alert error">{authError}</p>}
           <button className="primary" style={{marginTop:16}} onClick={()=>void (async()=>{try{setAuthError('');await loginWithPassword(password);setAuthenticated(true);}catch(err:any){setAuthError(err.message||'Invalid password')}})()}>Sign in</button>
         </div>

@@ -5,11 +5,15 @@ import './index.css';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
 import { installEmergencyDiagnostics } from './emergencyDiagnostics.ts';
 import { currentAppRoute } from './platform/appPaths.ts';
+import { installGitHubApiAdapter, isGitHubOnlyMode } from './platform/githubApiAdapter.ts';
+
+// GitHub-only deployment: the real interface runs unchanged and its /api calls are served by the private Actions worker.
+if (isGitHubOnlyMode()) installGitHubApiAdapter();
 
 installEmergencyDiagnostics();
 
 const path = currentAppRoute();
-const isRuntime = path === '/runtime' || path === '/auth/callback' || import.meta.env.VITE_GITHUB_ONLY_PREVIEW === 'true';
+const isRuntime = path === '/runtime' || path === '/auth/callback';
 const isProject = ['/project', '/project-legacy', '/architect'].some((route) => path === route || path.startsWith(route + '/'));
 const isImmoGR = path === '/immogr' || path.startsWith('/immogr/');
 

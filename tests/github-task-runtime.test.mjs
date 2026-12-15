@@ -58,3 +58,40 @@ test('returns structured ImmoGR archive results only after checksum verification
   assert.equal(result.externalSearchProvidersInvoked, false);
   assert.equal(result.data.cards[0].id, 'p1');
 });
+
+test('P133.88 API adapter serves session routes locally and proxies allowed calls through one api.proxy task', async () => {
+  const { createGitHubApiAdapter } = await import('../src/platform/githubApiAdapter.ts');
+  const submitted = [];
+  const fakeRuntime = {
+    submit: async (input) => { submitted.push(input); return { taskId: 'task1', accepted: true }; },
+    getTask: async () => ({ status: 'succeeded' }),
+    getResult: async () => ({ data: { status: 200, body: { success: true, reply: 'hi' }, retryAfter: null, requestId: 'r1' } }),
+  };
+  const realCalls = [];
+  const fetchImpl = async (url) => {
+    realCalls.push(String(url));
+    if (String(url).endsWith('/user')) return new Response(JSON.stringify({ id: 42, login: 'owner' }), { status: 200 });
+    if (String(url).endsWith('/repos/ecooorg/Mosaic-data')) return new Response(JSON.stringify({ id: 1497525425, private: true, permissions: { push: true } }), { status: 200 });
+    throw new Error('unexpected ' + url);
+  };
+  const adapter = createGitHubApiAdapter({ fetchImpl, pollMs: 1, createRuntime: () => fakeRuntime });
+  const call = (path, init) => adapter.handle(new URL(path, 'https://x.test'), init);
+  assert.deepEqual(await (await call('/api/session')).json(), { success: true, authenticated: false, required: true, projectModeEnabled: false });
+  assert.equal((await call('/api/agent/expert', { method: 'POST', body: '{}' })).status, 401);
+  const bad = await call('/api/login', { method: 'POST', body: JSON.stringify({ password: 'ghp_classic' }) });
+  assert.equal(bad.status, 401);
+  const ok = await call('/api/login', { method: 'POST', body: JSON.stringify({ password: 'github_pat_' + 'a'.repeat(30) }) });
+  assert.equal(ok.status, 200);
+  assert.equal((await (await call('/api/session')).json()).authenticated, true);
+  const res = await call('/api/agent/expert', { method: 'POST', body: JSON.stringify({ brief: { decision: 'x' } }) });
+  assert.equal(res.status, 200);
+  assert.equal((await res.json()).reply, 'hi');
+  assert.equal(res.headers.get('x-request-id'), 'r1');
+  assert.deepEqual(submitted[0], { taskType: 'api.proxy', payload: { method: 'POST', path: '/api/agent/expert', body: { brief: { decision: 'x' } } } });
+  const unavailable = await call('/api/projects', { method: 'POST', body: '{}' });
+  assert.equal(unavailable.status, 503);
+  assert.equal((await unavailable.json()).code, 'GITHUB_ONLY_UNAVAILABLE');
+  assert.equal(submitted.length, 1, 'unavailable routes never create tasks');
+  await call('/api/logout', { method: 'POST' });
+  assert.equal((await (await call('/api/session')).json()).authenticated, false);
+});
