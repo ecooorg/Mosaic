@@ -346,3 +346,18 @@ The compact-render workflow is an important additional check: it proves that the
 ### Private data repository documentation update
 
 The private repository `ecooorg/Mosaic-data` now has the initial data contract plus the selected single-repository GitHub App authorization profile. The private repository's `DATA_CONTRACT.md` now also documents the single-repository PKCE authorization profile. The repository remains private and currently contains documentation only; no private user records or credentials have been stored.
+
+
+## Final selective-tree verification after active workflow restoration (2026-12-15)
+
+Compared source `ecooorg/bf` at `66c507c6baf3f14f9231c7364627b35c3c843edb` with Mosaic at `8cc2fd8f2cc48b0f7f386168a89f35760c5569c2`:
+
+- Source: 2,215 blobs; target: 964 blobs.
+- **No source non-data file is missing** from Mosaic.
+- 12 non-data paths differ by design: README/docs, governance allowlists, the two regression tests, three ImmoGR workflow triggers, and four ImmoGR repository-default modules. These changes are migration-specific and recorded above.
+- The 1,429 source-only paths are data-only exclusions: transfer staging, duplicated extracted text, manual export history, unreferenced review shards/batches, raw/manual assets not read by the current code paths, backups/recovery/runs/reports, and other historical material. They remain in the source.
+- The initial 137-file runtime payload was SHA-identical at restoration time. Four files have since diverged because Mosaic's own successful workflows updated them: `manual-download-queue.json`, `queue-summary.json`, `storage-budget.json`, and `registry/manifest.json`. This is expected target-owned operational state, not transfer corruption.
+- All 44 additional selected files (35 locality property inputs, 3 locality-mapped PDFs, excluded-properties registry, ImmoGR README, and 4 active enrichment/discovery workflow state files) are present and SHA-identical to the source at this audit.
+- The compact HTML derivative and some archive state also differ because Mosaic's own workflows generated/updated them.
+
+No source repository file was modified. This is the verified selective migration boundary; no further source-only data is copied unless a live code path or failing acceptance test demonstrates the need.
