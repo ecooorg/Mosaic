@@ -196,8 +196,8 @@ export async function handleTaskRequestUpload(request, env, fetchImpl = fetch) {
       !Number.isSafeInteger(envelope.revision) || envelope.revision < 0 ||
       typeof envelope.idempotencyKey !== 'string' || !/^[A-Za-z0-9_-]{16,128}$/.test(envelope.idempotencyKey) ||
       !TASK_TYPES.has(envelope.taskType) ||
-      typeof envelope.createdAt !== 'string' || !Number.isFinite(Date.parse(envelope.createdAt)) ||
-      typeof envelope.expiresAt !== 'string' || !Number.isFinite(Date.parse(envelope.expiresAt)) ||
+      typeof envelope.createdAt !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/.test(envelope.createdAt) || !Number.isFinite(Date.parse(envelope.createdAt)) ||
+      typeof envelope.expiresAt !== 'string' || !/^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,3})?Z$/.test(envelope.expiresAt) || !Number.isFinite(Date.parse(envelope.expiresAt)) ||
       Date.parse(envelope.createdAt) > Date.now() + 5 * 60 * 1000 ||
       Date.parse(envelope.createdAt) < Date.now() - 60 * 60 * 1000 ||
       Date.parse(envelope.expiresAt) <= Date.now() ||
@@ -207,6 +207,13 @@ export async function handleTaskRequestUpload(request, env, fetchImpl = fetch) {
   }
   try { inspectTaskPayload(envelope.payload); }
   catch { return error(400, 'INVALID_TASK_REQUEST', 'Task request is invalid.', origin); }
+
+  const tokenDigest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+  const tokenFingerprint = Array.from(new Uint8Array(tokenDigest), (byte) => byte.toString(16).padStart(2, '0')).join('');
+  try {
+    const limit = await env.AUTH_USER_RATE_LIMITER.limit({ key: 'mosaic-task-token:' + tokenFingerprint });
+    if (!limit?.success) return rateLimited(origin);
+  } catch { return error(503, 'RATE_LIMITER_UNAVAILABLE', 'Task submission protection is temporarily unavailable.', origin); }
 
   let user;
   const authHeaders = { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2022-11-28' };
@@ -223,11 +230,6 @@ export async function handleTaskRequestUpload(request, env, fetchImpl = fetch) {
       return error(403, 'DATA_REPOSITORY_PERMISSION', 'The signed-in account cannot write to the private Mosaic-data repository.', origin);
     }
   } catch { return error(502, 'GITHUB_VERIFICATION_UNAVAILABLE', 'GitHub account verification is temporarily unavailable.', origin); }
-
-  try {
-    const limit = await env.AUTH_USER_RATE_LIMITER.limit({ key: 'mosaic-task-upload:' + envelope.ownerGitHubId });
-    if (!limit?.success) return rateLimited(origin);
-  } catch { return error(503, 'RATE_LIMITER_UNAVAILABLE', 'Task submission protection is temporarily unavailable.', origin); }
 
   const hash = await crypto.subtle.digest('SHA-256', bytes);
   const requestSha256 = 'sha256:' + Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
