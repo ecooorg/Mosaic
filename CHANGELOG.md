@@ -1,3 +1,14 @@
+## 2026-12-15 — P133.83 — Bind auth broker exchange to exact callback URL
+
+### Change record
+- Added a typed browser helper that sends only the one-time code, exact callback URL and PKCE verifier to the HTTPS broker; no client secret or repository ID is sent by the browser.
+- The Worker now rejects callback URL mismatches before exchanging a code.
+- Added tests for broker request minimization and callback binding.
+
+### Technical record
+- CHANGE: package patch advanced to 133.83; package-lock root metadata synchronized.
+- VERIFY: Core CI will run browser auth, broker, worker, PGlite and full build tests.
+
 ## 2026-12-15 — P133.82 — Correct broker request test and Wrangler entrypoint
 
 ### Change record
