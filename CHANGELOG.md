@@ -1,3 +1,15 @@
+## 2026-12-15 — P133.88 — The real BiForge interface on GitHub Pages through the private worker
+
+### Change record
+- The published site now runs the real BiForge interface instead of the preview page; the preview stays at `/runtime`.
+- Interface calls to `/api/...` are answered in the browser by a GitHub adapter: sign-in takes a fine-grained GitHub token, and every other call becomes one private worker task that runs the real BiForge server code.
+- Project routes, file attachments and document export stay unavailable and say so.
+
+### Technical record
+- CHANGE: `githubApiAdapter` (fetch interception for same-origin `/api/`, session routes local, allow-listed forwarding as `api.proxy` tasks), `VITE_GITHUB_ONLY_MODE` replaces the preview-only flag in the Pages build, sign-in copy adapts. Worker side lives in the private repository.
+- PASS: adapter unit test; real-server proxy test in the private contract workflow.
+- NOT_RUN: browser walkthrough of every screen; Project mode, attachments and export are not ported.
+
 ## 2026-12-15 — P133.87 — Shorter sign-in copy; end-to-end acceptance passed
 
 ### Change record

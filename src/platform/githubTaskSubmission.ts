@@ -1,7 +1,7 @@
 import { createGitHubActionsClient } from './githubActions';
 import { createGitHubDataStore, GitHubDataConflictError } from './githubData';
 
-export type MosaicTaskType = 'chat.respond' | 'expert.respond' | 'architect.execute' | 'immogr.locality-search' | 'immogr.maintenance';
+export type MosaicTaskType = 'chat.respond' | 'expert.respond' | 'architect.execute' | 'immogr.locality-search' | 'immogr.maintenance' | 'api.proxy';
 export type MosaicTaskPayload = Record<string, unknown>;
 type SubmissionOptions = {
   token: string;
