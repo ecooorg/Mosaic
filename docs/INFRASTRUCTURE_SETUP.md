@@ -31,7 +31,7 @@ Add these four repository Actions secrets in **ecooorg/Mosaic → Settings → S
 
 Enable the account's `workers.dev` subdomain if it is not enabled yet. Then run **Actions → Deploy GitHub authorization broker → Run workflow**. The workflow deploys the Worker and installs both GitHub App OAuth credentials as Cloudflare Worker secrets. It never prints their values. Push-triggered deployments remain disabled until you add the repository Actions variable `MOSAIC_CLOUDFLARE_DEPLOY_ENABLED=true`; after the first successful manual deployment, set this variable to enable automatic deployments for later broker changes. Manual dispatch works without this variable.
 
-The Worker enforces exact Pages-origin CORS and a Cloudflare rate-limit binding (10 requests per 60 seconds per client IP). Cloudflare documents this binding as approximate and location-local, not a globally strict quota. It is an initial abuse guard; a strict global limit would need a Durable Object.
+The Worker enforces exact Pages-origin CORS, limits repeated use of the same authorization code (3 attempts per 60 seconds), and limits verified GitHub users (10 requests per 60 seconds). It deliberately avoids IP-based throttling because shared NATs can block unrelated users. Cloudflare documents its binding as approximate and location-local, not a globally strict quota. A strict global limit would need a Durable Object.
 
 ## 2. GitHub App for browser sign-in and private data access
 
