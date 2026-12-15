@@ -1,3 +1,15 @@
+## 2026-12-15 — P133.78 — Add un-deployed server-side OAuth broker candidate
+
+### Change record
+- Added a Cloudflare Worker candidate for GitHub App OAuth code exchange, with exact-origin CORS, PKCE verification forwarding, fixed callback/repository restriction, user/repository permission checks, no-store responses and secret-only server-side configuration.
+- Removed the GitHub App client secret from the browser auth module; it now requires an injected broker callback.
+- Added broker contract tests for CORS, request bounds, PKCE/repository inputs, exact private-repository authorization and sanitized failures.
+- The Worker is not deployed. Cloudflare hosting, rate limiting, secret configuration and callback registration remain owner-approval gates.
+
+### Technical record
+- CHANGE: package patch advanced to 133.78; package-lock root metadata synchronized; test:core includes broker tests.
+- VERIFY: Core CI will execute the broker contract suite.
+
 ## 2026-12-15 — P133.77 — Add opaque GitHub Actions task dispatch client
 
 ### Change record
