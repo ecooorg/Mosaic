@@ -29,7 +29,7 @@
 |---:|---|---|---|
 | 1 | Confirm target and protect source | Target writable; source unchanged | DONE — repositories inspected |
 | 2 | Transfer required source files and runtime data | Application source, workflows, tests, configs, and required runtime data present; selected payload SHA-verified; exclusions documented | DONE — selective migration; full Git history and non-runtime historical/raw assets are intentionally not mirrored |
-| 3 | Inventory dependencies and runtime contracts | Dependency, route, env, provider, storage, schema, workflow, and data inventories | IN PROGRESS — confirmed server/DB/startup contracts, 117-route legacy index and 90-variable generated index found (both indexes need regeneration); 50 SQL migrations and 17 workflows identified; full classifications remain |
+| 3 | Inventory dependencies and runtime contracts | Dependency, route, env, provider, storage, schema, workflow, and data inventories | IN PROGRESS — 121 literal route registrations found in a preliminary scan; the 117-route generated index and 90-variable environment index are stale and need regeneration; 50 SQL migrations and 17 workflows identified; full classifications remain |
 | 4 | Finalize GitHub-native architecture | ADRs for execution, state, auth, secrets, limits, recovery | IN PROGRESS — public Mosaic + private Mosaic-data boundary approved; persistence and OAuth security details documented as gates |
 | 5 | Replace mandatory PostgreSQL persistence | Durable tested adapter and migration/rollback plan | PENDING |
 | 6 | Replace persistent Express/Render execution | Event-driven orchestration, queue, leases, checkpoints, recovery | PENDING |
@@ -300,7 +300,7 @@ CI evidence:
 - Core CI on `b7d23929aaf7d921cd61ed5a7371b389a5986e90`: **PASS** — repository/language policy, docs/scripts integrity, TypeScript, core tests, public-page smoke, and production build all passed.
 - ImmoGR archive regression on `e00f9933a906c0d21af42379ba94bc6563fe1e55`: **PASS**.
 - ImmoGR scheduled archive collection on `e00f9933a906c0d21af42379ba94bc6563fe1e55`: **PASS**, with operational state committed to Mosaic.
-- ImmoGR self-test on `b7d23929aaf7d921cd61ed5a7371b389a5986e90`: failed only because the historical 401-card recovery fixture was absent. The fixture and test path are now corrected; a fresh self-test is running on the latest commit. No self-test pass is claimed until that run completes.
+- ImmoGR self-test on `5572708d2589128aa17c3718c5ff6496ddb0e766`: **PASS** after moving the historical 401-card recovery file into `tests/fixtures/immogr/` and updating the test path. The prior missing-fixture failure is resolved.
 
 ### Stage 4 — final authorization choice requires owner confirmation
 
@@ -335,7 +335,12 @@ This is a deliberate minimum set. The remaining historical manual-research batch
 
 - ImmoGR self-test on `5572708d2589128aa17c3718c5ff6496ddb0e766`: **PASS** — archive regression tests, script allowlist, typecheck, and production client/server build all completed successfully.
 - Core CI on `55695907b3d77fe84dc075ea4829af2c1806e757`: **PASS**.
-- Compact-card render on `5572708d2589128aa17c3718c5ff6496ddb0e766`: failed at the first missing active workflow manifest; the four required workflow state files above were then restored. A fresh compact-render run is now in progress on `b16abfeb1f6c735c375dd7333229f856f468a450`; its result is pending.
-- Core CI is also rerunning on the same latest commit after the four workflow-state files were restored.
+- Compact-card render on `b16abfeb1f6c735c375dd7333229f856f468a450`: **PASS** after restoring the four active workflow state files. All integration, rendering, card presentation, type-safety, rebase, and atomic commit steps completed successfully.
+- Core CI on `aa21b71b373a844c319bcf6ca33e1cc3cb87fd5b` is in progress after the final documentation update; no result is claimed until it completes.
 
 The compact-render workflow is an important additional check: it proves that the canonical registry, manual research state, discovery state, and checked-in HTML derivative can be maintained together in Mosaic. Stage 2 remains a selective migration; no broad historical/review archive copy is authorized by this finding.
+
+
+### Private data repository documentation update
+
+The private repository `ecooorg/Mosaic-data` now has the initial data contract plus the selected single-repository GitHub App authorization profile. Latest data-contract commit: `a8d20771e3061b6d687e26c6ae45d66f17162c75`. The repository remains private and currently contains documentation only; no private user records or credentials have been stored.
