@@ -315,3 +315,12 @@ Navigator approved accelerated path after smoke A/B: one flag-gated intervention
 **Status:** Recommended design documented; owner confirmation is still required for the public-client client-secret tradeoff. Implementation is gated on that confirmation and subsequent GitHub App creation. No App credentials have been requested in chat or committed.
 
 **References:** GitHub's current guidance documents the `repository_id` restriction for a user access token, PKCE for web authorization, and the public-client limitation on keeping a client secret confidential: `https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app`, `https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/best-practices-for-creating-an-oauth-app`.
+
+
+## D-2026-12-15-02 — Owner-approved public-client GitHub App authorization profile
+
+**Owner confirmation (2026-12-15):** Proceed with the GitHub App web authorization-code flow using PKCE S256, a user token restricted to private repository ID `1497525425`, and in-memory-only token handling. The owner explicitly accepts that a static public SPA cannot keep the App client secret confidential and that the value will be present in the public bundle.
+
+**Security interpretation:** Treat the client secret as public client material, never as a secret or trust boundary. PKCE protects the authorization code but does not make the client secret confidential. Protect the short-lived user token with memory-only handling, repository/path allowlists, least privilege, strict CSP, no third-party scripts, expiry/revocation handling and owner-ID validation. Never expose an App private key, installation token, provider key, or broad credential to the browser. If the requested token cannot be restricted to `Mosaic-data`, stop before production access.
+
+**Implementation status:** Design accepted; GitHub App creation, installation, callback configuration, token-scope verification and production auth remain pending. No production access is enabled by this decision.
