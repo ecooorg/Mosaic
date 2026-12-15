@@ -1,3 +1,15 @@
+## 2026-12-15 — P133.64 — Correct generated migration inventories
+
+### Change record
+- Extended generated route discovery to include the nested ImmoGR route module.
+- Strengthened generated inventory validation: count/array consistency, ImmoGR route coverage, DATABASE_URL discovery and latest SQL migration coverage are now checked.
+- Added a push-triggered inventory refresh workflow so route, environment and SQL migration maps are regenerated from source instead of relying on stale counts.
+- Wired inventory validation into the documentation integrity gate.
+
+### Technical record
+- CHANGE: package patch advanced to 133.64; package-lock root metadata synchronized.
+- VERIFY: generated inventory refresh and Core CI are pending.
+
 ## 2026-12-15 — P133.63 — GitHub private data adapter foundation
 
 ### Change record
