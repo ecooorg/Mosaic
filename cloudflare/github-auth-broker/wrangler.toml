@@ -1,0 +1,11 @@
+name = "mosaic-github-auth-broker"
+main = "src/index.ts"
+compatibility_date = "2026-12-15"
+
+[vars]
+ALLOWED_ORIGIN = "https://ecooorg.github.io"
+CALLBACK_URL = "https://ecooorg.github.io/Mosaic/auth/callback"
+
+# Configure GITHUB_APP_CLIENT_ID as a Worker variable and
+# GITHUB_APP_CLIENT_SECRET with: wrangler secret put GITHUB_APP_CLIENT_SECRET
+# Do not commit either credential. Do not deploy until the owner approves the broker host.

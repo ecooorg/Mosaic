@@ -1,0 +1,122 @@
+const DATA_REPOSITORY = 'ecooorg/Mosaic-data';
+const DATA_REPOSITORY_ID = '1497525425';
+const GITHUB_TOKEN_URL = 'https://github.com/login/oauth/access_token';
+const GITHUB_API = 'https://api.github.com';
+const MAX_BODY_BYTES = 4096;
+
+function corsHeaders(origin) {
+  return {
+    'Access-Control-Allow-Origin': origin,
+    'Access-Control-Allow-Methods': 'POST, OPTIONS',
+    'Access-Control-Allow-Headers': 'Content-Type',
+    'Access-Control-Max-Age': '600',
+    'Vary': 'Origin',
+  };
+}
+function json(body, status, origin) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: {
+      'Content-Type': 'application/json; charset=utf-8',
+      'Cache-Control': 'no-store, max-age=0',
+      Pragma: 'no-cache',
+      ...corsHeaders(origin),
+    },
+  });
+}
+function error(status, code, message, origin) {
+  return json({ success: false, code, error: message }, status, origin);
+}
+
+export async function handleGitHubAuthRequest(request, env, fetchImpl = fetch) {
+  const origin = request.headers.get('Origin') || '';
+  const allowedOrigin = String(env.ALLOWED_ORIGIN || '');
+  if (!allowedOrigin || origin !== allowedOrigin) {
+    return new Response('Forbidden', { status: 403, headers: { 'Cache-Control': 'no-store' } });
+  }
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: 204, headers: corsHeaders(origin) });
+  }
+  if (request.method !== 'POST') return error(405, 'METHOD_NOT_ALLOWED', 'Use POST.', origin);
+  if (!String(request.headers.get('Content-Type') || '').toLowerCase().startsWith('application/json')) {
+    return error(415, 'UNSUPPORTED_MEDIA_TYPE', 'Use application/json.', origin);
+  }
+  if (!env.GITHUB_APP_CLIENT_ID || !env.GITHUB_APP_CLIENT_SECRET || !env.CALLBACK_URL) {
+    return error(503, 'BROKER_NOT_CONFIGURED', 'GitHub authorization broker is not configured.', origin);
+  }
+
+  const declaredLength = Number(request.headers.get('Content-Length') || 0);
+  if (declaredLength > MAX_BODY_BYTES) return error(413, 'REQUEST_TOO_LARGE', 'Authorization request is too large.', origin);
+  let input;
+  try { input = await request.json(); }
+  catch { return error(400, 'INVALID_JSON', 'Authorization request is invalid.', origin); }
+  if (new TextEncoder().encode(JSON.stringify(input)).byteLength > MAX_BODY_BYTES) {
+    return error(413, 'REQUEST_TOO_LARGE', 'Authorization request is too large.', origin);
+  }
+  const code = typeof input?.code === 'string' ? input.code : '';
+  const codeVerifier = typeof input?.codeVerifier === 'string' ? input.codeVerifier : '';
+  if (!code || code.length > 2048 || !/^[A-Za-z0-9._~-]{43,128}$/.test(codeVerifier)) {
+    return error(400, 'INVALID_AUTHORIZATION_CODE', 'Authorization code or PKCE verifier is invalid.', origin);
+  }
+
+  let tokenData;
+  try {
+    const tokenResponse = await fetchImpl(GITHUB_TOKEN_URL, {
+      method: 'POST',
+      headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: new URLSearchParams({
+        client_id: String(env.GITHUB_APP_CLIENT_ID),
+        client_secret: String(env.GITHUB_APP_CLIENT_SECRET),
+        code,
+        redirect_uri: String(env.CALLBACK_URL),
+        code_verifier: codeVerifier,
+        repository_id: DATA_REPOSITORY_ID,
+      }).toString(),
+    });
+    if (!tokenResponse.ok) return error(401, 'TOKEN_EXCHANGE_FAILED', 'GitHub did not authorize this sign-in.', origin);
+    tokenData = await tokenResponse.json();
+  } catch {
+    return error(502, 'TOKEN_EXCHANGE_UNAVAILABLE', 'GitHub authorization is temporarily unavailable.', origin);
+  }
+  if (tokenData?.error || typeof tokenData?.access_token !== 'string' || tokenData?.token_type !== 'bearer') {
+    return error(401, 'TOKEN_EXCHANGE_FAILED', 'GitHub did not return a valid user access token.', origin);
+  }
+
+  const token = tokenData.access_token;
+  const authHeaders = {
+    Accept: 'application/vnd.github+json',
+    Authorization: 'Bearer ' + token,
+    'X-GitHub-Api-Version': '2022-11-28',
+  };
+  try {
+    const userResponse = await fetchImpl(GITHUB_API + '/user', { headers: authHeaders });
+    if (!userResponse.ok) return error(401, 'USER_LOOKUP_FAILED', 'GitHub could not verify the signed-in user.', origin);
+    const user = await userResponse.json();
+    if (!Number.isSafeInteger(user?.id) || user.id <= 0 || typeof user?.login !== 'string') {
+      return error(401, 'USER_LOOKUP_FAILED', 'GitHub returned an invalid user identity.', origin);
+    }
+
+    const repositoryResponse = await fetchImpl(GITHUB_API + '/repos/' + DATA_REPOSITORY, { headers: authHeaders });
+    if (!repositoryResponse.ok) return error(403, 'DATA_REPOSITORY_UNAVAILABLE', 'This account cannot access the private Mosaic-data repository.', origin);
+    const repository = await repositoryResponse.json();
+    if (String(repository?.id) !== DATA_REPOSITORY_ID || repository?.private !== true ||
+        repository?.permissions?.pull !== true || repository?.permissions?.push !== true) {
+      return error(403, 'DATA_REPOSITORY_PERMISSION', 'The GitHub App must have read and write access to the private Mosaic-data repository.', origin);
+    }
+
+    return json({
+      access_token: token,
+      token_type: 'bearer',
+      expires_in: Number.isFinite(Number(tokenData.expires_in)) ? Number(tokenData.expires_in) : null,
+      user: { id: String(user.id), login: user.login },
+    }, 200, origin);
+  } catch {
+    return error(502, 'GITHUB_VERIFICATION_UNAVAILABLE', 'GitHub account verification is temporarily unavailable.', origin);
+  }
+}
+
+export default {
+  fetch(request, env) {
+    return handleGitHubAuthRequest(request, env);
+  },
+};
