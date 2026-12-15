@@ -1,3 +1,13 @@
+## 2026-12-15 — P133.70 — Record PGlite migration and snapshot verification
+
+### Change record
+- Recorded successful compatibility execution of all 50 SQL migrations under PGlite 0.6.3, resulting 58-table schema, migration ledger replay skip and snapshot/restore fingerprint check.
+- Documented PGlite as a worker-local candidate rather than a hosted database replacement, with the remaining data/worker/auth gates.
+
+### Technical record
+- CHANGE: package patch advanced to 133.70; package-lock root metadata synchronized.
+- VERIFY: Core CI run 49521586883 passed typecheck, Core tests, PGlite migration/snapshot probe, source-first smoke and production build.
+
 ## 2026-12-15 — P133.69 — Add PGlite migration compatibility gate
 
 ### Change record
