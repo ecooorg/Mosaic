@@ -27,6 +27,7 @@ const versionOnlyPackageJson = () => ({
 
 export default defineConfig(() => {
   return {
+    base: process.env.VITE_BASE_PATH || '/',
     plugins: [versionOnlyPackageJson(), react(), tailwindcss()],
     resolve: {
       alias: {
