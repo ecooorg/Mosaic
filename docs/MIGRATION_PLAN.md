@@ -992,3 +992,20 @@ Private contract workflow run `49538308725` completed **success** with 21 tests 
 
 
 The 180 per-locality archive metadata files actually required by `readLocalityArchive()` (`manifest.json`, `source-registry.json`, `documents.jsonl`, `properties.jsonl` for each of 45 localities) are already present in Mosaic. The remaining omitted archive payload is primarily extracted text files referenced by `textPath`, large manual-export staging JSONL/CSV, and owner-supplied/manual original PDFs/JPGs. The main ImmoGR canonical property-card search reads the 563-record registry and remains available; per-locality full-text evidence search and owner-supplied manual-upload enrichment are not yet fully migrated. No original binary or manual upload was copied.
+
+
+## 2026-12-15 continuation — OpenAI credential smoke and latest CI
+
+The private provider acceptance workflow now also performs an optional direct OpenAI Responses API reachability test when `OPENAI_API_KEY` is configured:
+- Uses `gpt-6-luna` by default (override with private-repository variable `OPENAI_MODEL`).
+- Sends a minimal test request with `store:false`; logs only model and pass/fail metadata, never response text or key material.
+- This verifies the API credential and endpoint only. A direct OpenAI provider adapter is still not present in the BiForge/Mosaic runtime and is not enabled for product routing.
+- Gemini/Groq, OpenAI, and Serper/Gemini Search/Jina probes run independently; a failure in one provider does not prevent the other probes from running. The workflow aggregates outcomes at the end.
+- The provider workflow is pinned to immutable Mosaic source commit `33b9ac4ac8dba662865b1aae6b387336d3fc5a73`, which passed Core CI.
+
+Verification:
+- Mosaic Core CI run `49539856155` completed **success** for `33b9ac4ac8dba662865b1aae6b387336d3fc5a73`, including the offline OpenAI smoke unit tests.
+- No live provider call was made; `OPENAI_API_KEY`, Gemini, Groq, Serper and Jina secrets have not been configured in Mosaic-data.
+- Private task-contract/YAML validation run `49539780209` completed **success** before the latest provider workflow pin update; a new validation run was queued for the updated workflow commit.
+
+Current Mosaic code head at this checkpoint: `33b9ac4ac8dba662865b1aae6b387336d3fc5a73`.
