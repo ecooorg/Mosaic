@@ -866,3 +866,18 @@ The contract gate intentionally validates structure only; it does not consume re
 - Core product build/test evidence: PASS for commit `f582d5927c16d3e216789b8d6cd20136cfd9b6a3`.
 - Private task-envelope contract: PASS for commit `b344df0d3fe3916fbcd8b7f5ab149467f46f6d5e`.
 - Live browser authorization, production data transfer, worker execution, provider credentials and cutover: NOT_RUN / BLOCKED as described above.
+
+
+## 2026-12-15 continuation — Stage 12 structural comparison refresh
+
+A fresh recursive Git tree comparison was run against the current default branches:
+- Preserved source `ecooorg/bf` HEAD: `00ccd5d5950db6dae152b46c2fe0f3b0168e4c6e`.
+- Mosaic target HEAD at comparison time: `753cb7074b61f57e593f745ef3db9c24920b8539`.
+- Both recursive trees were complete; neither response was truncated.
+- Source: 2,077 blobs. Target: 978 blobs.
+- Same path and same blob SHA: 711.
+- Same path, different blob SHA: 76.
+- Source-only paths: 1,290; all 1,290 are under `data/`. There are **zero source-only non-data paths**.
+- Target-only paths: 191, including migration-specific adapters, tests, documentation, and selected runtime data.
+
+This reproduces the prior structural baseline. It is not Stage 12 acceptance: the 155 source-only non-text data paths still need semantic runtime/workflow reference classification, and the comparison does not prove data contents, feature behavior, authentication, provider execution, transaction parity, or crash recovery. Stages 3–11 are not accepted, so Stage 12 remains **PENDING**. The source repository remains unchanged.
