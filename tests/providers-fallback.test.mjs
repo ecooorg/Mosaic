@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { QUOTA_COOLDOWN_MS, TRANSIENT_COOLDOWN_MS, GeminiKeyPool, callWithKeyPool, PoolExhaustedError } from '../server/geminiKeyPool.ts';
 import { SearchCircuitBreaker } from '../server/searchCarousel.ts';
+import { createOpenAICompatibleAdapter } from '../server/openaiCompatAdapter.ts';
 
 const server = fs.readFileSync(new URL('../server.ts', import.meta.url), 'utf8');
 const client = fs.readFileSync(new URL('../src/ConversationScreens.tsx', import.meta.url), 'utf8');
@@ -72,4 +73,28 @@ test('Gemini pool defaults to trying every configured project key', async () => 
     callWithKeyPool({ pool, model: 'gemini-3.5-flash-lite', now: () => 1, call: async () => { throw quotaError; } }),
     (error) => error instanceof PoolExhaustedError && error.attempted === 7,
   );
+});
+
+
+test('Groq OpenAI-compatible adapter uses max_completion_tokens', async () => {
+  let sent;
+  const adapter = createOpenAICompatibleAdapter({
+    providerId: 'groq',
+    baseUrl: 'https://api.groq.com/openai/v1',
+    apiKey: 'test-key',
+    fetchImpl: async (_url, init) => {
+      sent = JSON.parse(init.body);
+      return new Response(JSON.stringify({
+        choices: [{ finish_reason: 'stop', message: { content: '{"pong":true}' } }],
+        usage: { prompt_tokens: 2, completion_tokens: 2 },
+      }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    },
+  });
+  const result = await adapter.call({
+    requestId: 'groq-adapter-test', modelId: 'openai/gpt-oss-120b',
+    system: '', prompt: 'Return JSON {"pong":true}.', json: true, maxOutputTokens: 64, metadata: {},
+  }, { timeoutMs: 1000 });
+  assert.equal(result.status, 'ok');
+  assert.equal(sent.max_completion_tokens, 64);
+  assert.equal(sent.max_tokens, undefined);
 });
