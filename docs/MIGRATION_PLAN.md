@@ -140,7 +140,7 @@ The transfer report is maintained in this plan because repository documentation 
 
 ### Source basis
 
-The 16-page owner-provided DOCX `гитхаб без рендер и неон.docx` remains the baseline for the 12 stage names and the migration principles. It explicitly requires retaining all on-demand AI/search integrations, preserving the old BiForge independently, not treating Actions as a permanent server, and preserving all four product workspaces. The current product-agent distinction remains Chat, Expert, Architect; ImmoGR is a module.
+The 16-page owner-provided migration DOCX remains the baseline for the 12 stage names and the migration principles. It explicitly requires retaining all on-demand AI/search integrations, preserving the old BiForge independently, not treating Actions as a permanent server, and preserving all four product workspaces. The current product-agent distinction remains Chat, Expert, Architect; ImmoGR is a module.
 
 ### Private data repository
 
