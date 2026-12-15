@@ -31,12 +31,12 @@
 | 2 | Copy BiForge in full | Application source, workflows, tests, configuration, and all required runtime/operational data transferred; exclusions and checksums documented | DONE — selective migration by active code-path evidence; no full Git history or unused raw/history archive mirror |
 | 3 | Inventory all Render and Neon dependencies | Full inventory of hosting, database, env vars, API routes, providers, storage, workflows, and secrets | IN PROGRESS — server/DB/startup, route, migration, workflow, and ImmoGR data audits recorded; classifications remain |
 | 4 | Design the new architecture | ADRs for GitHub-native backend, data model, task execution, Pages, auth, security, limits, and recovery | IN PROGRESS — public Mosaic/private Mosaic-data split documented; OAuth public-client tradeoff awaits owner decision |
-| 5 | Build the GitHub-native backend | Core backend APIs and persistence/execution interfaces implemented and tested without Render/Neon | PENDING |
+| 5 | Build the GitHub-native backend | Core backend APIs and persistence/execution interfaces implemented and tested without Render/Neon | IN PROGRESS — persistence/PGlite/dispatch/auth primitives are tested; product services and task worker are not integrated |
 | 6 | Transfer the database and storage mechanisms | All required database state/data migrated to the new storage contract with integrity, concurrency, and recovery tests | PENDING |
-| 7 | Transfer background tasks | Durable task queue, bounded Actions workers, leases, checkpoints, retries, and recovery | PENDING |
-| 8 | Publish the interface through GitHub Pages | Reproducible static build/deploy; routing, assets, and browser flows work | PENDING |
+| 7 | Transfer background tasks | Durable task queue, bounded Actions workers, leases, checkpoints, retries, and recovery | IN PROGRESS — private request-envelope contract and validator added; no durable worker/lease execution yet |
+| 8 | Publish the interface through GitHub Pages | Reproducible static build/deploy; routing, assets, and browser flows work | IN PROGRESS — Pages-origin API CORS and auth client contracts tested; Pages build/deploy and browser acceptance not done |
 | 9 | Transfer authentication | Reviewed GitHub App authorization, least privilege, token lifecycle, CSRF/replay and privacy tests | PENDING |
-| 10 | Fully test all four modules | Feature-parity and regression acceptance for Chat, Expert, Architect, and ImmoGR | PENDING |
+| 10 | Fully test all four modules | Feature-parity and regression acceptance for Chat, Expert, Architect, and ImmoGR | IN PROGRESS — existing provider-free CI suites pass; GitHub-native runtime parity not demonstrated |
 | 11 | Verify all external integrations | Gemini, OpenAI-compatible providers, Groq, Serper, search, weather, Drive, and other optional integrations verified | PENDING |
 | 12 | Compare against the working BiForge | Side-by-side feature, data, behavior, and recovery comparison with the preserved source | NOT STARTED |
 
@@ -798,3 +798,48 @@ The canonical 12-row stage table at the beginning of this document is authoritat
 - Stage 12: rerun a semantic source/target comparison after Stages 2–11 have acceptance evidence; do not infer cutover readiness from tree counts.
 
 No source repository files, production database, production hosting, billing settings, repository visibility, or secrets were changed during this comparison.
+
+## 2026-12-15 continuation — private task request contract
+
+### Repository and CI recheck
+- Target Mosaic remains public and writable; private Mosaic-data remains private and writable. The source/control repository `ecooorg/bf` was not modified.
+- Mosaic `main` HEAD is `9e2646c2ed4404db784d8f7664f32dd34fd8ecd0`. Core CI run `49531474427` for this exact commit completed with conclusion `success`.
+- Mosaic package identity is `version=133`, `patch=133.84`. This continuation adds no Mosaic product-code change, so no product patch bump is applicable.
+
+### Stage 7 — request asset contract foundation
+Added to private `ecooorg/Mosaic-data`:
+- `DATA_CONTRACT.md`: immutable task request asset envelope v1, opaque workflow dispatch inputs, SHA-256 verification, owner/task/revision binding, UTC expiry, bounded asset references, credential/URL rejection, and explicit separation of validation from task execution.
+- `scripts/task-envelope.mjs`: strict UTF-8/JSON envelope validator with size, checksum, schema, owner, revision, idempotency, task type, expiry, and asset-reference checks.
+- `scripts/task-envelope.test.mjs`: regression coverage for valid requests, checksum tampering, task/revision mismatch, expiry, unsupported task types, credential/URL fields, duplicate asset references, unknown fields and size bounds.
+- `.github/workflows/task-envelope-contract.yml`: read-only Node test workflow, triggered only by relevant contract changes or manual dispatch.
+
+Private Mosaic-data commits:
+- `a1b98befe6005d59dae59133c4400e0b35105564` — request envelope contract.
+- `418286527b7fe8d0dcfc0810c777ac56f9e16d5e` — validator.
+- `dbaa4e1c2358f49f4c4e2046d8dfc2fb21bc3df5` — tests.
+- `6335a54e08c15a61eea12088de1bbd908ba5b690` — CI workflow.
+- Contract workflow run `49531990391` was in progress at the time of this record; its result must be checked before claiming the contract suite passed.
+
+This is a contract gate only. It does not claim a task, execute user work, implement leases/fencing/checkpoints, or enable the browser dispatch client. The existing `src/platform/githubActions.ts` continues to reference the not-yet-installed `mosaic-task-worker.yml`; that workflow was deliberately not created before the executor and durable task-state protocol exist.
+
+### Current stage status — canonical numbering
+- Stages 1–2: DONE under the documented selective-transfer boundary; no full Git history mirror.
+- Stage 3: IN PROGRESS — inventories exist, but full route/environment/provider/SQL/workflow classification is incomplete.
+- Stage 4: IN PROGRESS — synthetic Release asset lifecycle, PGlite migration/snapshot, pool adapter and Pages-origin CORS probes pass; production-size recovery/performance and deployed browser authorization remain open.
+- Stage 5: IN PROGRESS — persistence, PGlite, Actions-client and auth-broker primitives have test coverage; product-service integration and production runtime remain incomplete.
+- Stage 6: PENDING — no approved production PostgreSQL snapshot/export, import, parity check or rollback restore.
+- Stage 7: IN PROGRESS — request-envelope contract gate added; durable queue, worker, leases/fencing, execution, checkpoints and recovery remain unimplemented.
+- Stage 8: IN PROGRESS — static build/deploy, SPA routing, CSP and real browser flow not accepted.
+- Stage 9: PENDING — GitHub App configuration/installation and deployed broker are not verified; Cloudflare hosting, rate limiting, secret configuration and callback setup remain explicit approval/configuration gates.
+- Stage 10: IN PROGRESS — current Core CI is green, but feature parity on the migrated backend is not demonstrated.
+- Stage 11: PENDING — no live optional-provider credentials or provider acceptance runs.
+- Stage 12: PENDING — source/target structural baseline exists; semantic/data/behavior comparison must be repeated after Stages 2–11 acceptance.
+
+### Work skipped because prerequisites are unavailable or separately gated
+- Production PostgreSQL export/import: no approved snapshot or production export authorization/credential was available.
+- Cloudflare broker deployment and production GitHub App configuration: no Cloudflare hosting/rate-limit/secret setup or App installation evidence was available; no production secret was requested or changed.
+- Pages deployment and sign-in acceptance: the broker is not deployed and the real browser authorization flow is not available.
+- Live provider tests: no authorized live provider credential was made available.
+- Production cutover and source retirement: remain outside migration preparation and were not attempted.
+
+No Render/Neon resources, production data, billing settings, repository visibility, secrets, or source repository files were changed.
