@@ -2,9 +2,20 @@ import { z } from 'zod';
 
 const databaseUrlSchema = z.string().url().refine((value) => /^postgres(?:ql)?:\/\//i.test(value), 'DATABASE_URL must be a PostgreSQL URL');
 let poolPromise: Promise<any> | null = null;
+let workerPool: any | null = null;
+
+/** Install a single-process pool adapter before importing/using database-backed services in a bounded worker. */
+export function installDatabasePoolForWorker(pool: any): void {
+  if (!pool || typeof pool.query !== 'function' || typeof pool.connect !== 'function' || typeof pool.end !== 'function') {
+    throw new TypeError('Worker database pool must expose query, connect and end.');
+  }
+  if (poolPromise || workerPool) throw new Error('Database pool is already initialized.');
+  workerPool = pool;
+}
 
 /** Lazy pool creation: importing the server never opens a database connection. */
 export async function getPool(): Promise<any> {
+  if (workerPool) return workerPool;
   if (!process.env.DATABASE_URL) throw new Error('DATABASE_URL is not configured');
   const connectionString = databaseUrlSchema.parse(process.env.DATABASE_URL);
   if (!poolPromise) {
@@ -39,6 +50,12 @@ export async function checkDatabase(): Promise<boolean> {
 }
 
 export async function closeDatabase(): Promise<void> {
+  if (workerPool) {
+    const pool = workerPool;
+    workerPool = null;
+    await pool.end();
+    return;
+  }
   if (!poolPromise) return;
   const pool = await poolPromise.catch(() => null);
   poolPromise = null;
