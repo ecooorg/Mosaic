@@ -197,6 +197,13 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
     } else if (name === 'immogr-manual-zip-import.yml') {
       assert.deepEqual(events, ['workflow_dispatch']);
       assert.match(source, /\[skip render\] \[skip ci\] ImmoGR: persist expanded manual_uploads archives/);
+    } else if (name === 'deploy-github-auth-broker.yml') {
+      assert.deepEqual(events, ['workflow_dispatch', 'push']);
+      assert.ok(source.includes('branches: [main]'));
+      assert.ok(source.includes("'src/platform/githubAuthBrokerWorker.ts'"));
+      assert.ok(source.includes("'src/platform/github-auth-broker.wrangler.toml'"));
+      assert.match(source, /GITHUB_APP_CLIENT_SECRET/);
+      assert.match(source, /CLOUDFLARE_API_TOKEN/);
     } else assert.deepEqual(events, ['workflow_dispatch'], name + ' must remain manual-only');
   }
 });
