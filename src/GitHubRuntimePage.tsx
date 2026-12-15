@@ -3,8 +3,10 @@ import { createGitHubAppAuth, createGitHubAuthBrokerExchange } from './platform/
 import { createGitHubTaskRuntimeClient } from './platform/githubTaskRuntime';
 import { createGitHubDatasetClient } from './platform/githubDatasetClient';
 import { appPath } from './platform/appPaths';
+import { IMMOGR_LOCALITIES } from '../server/immogr/localities.ts';
 
-type Agent = 'Simple' | 'Expert' | 'Project';
+type Agent = 'Simple' | 'Expert' | 'Project' | 'ImmoGR';
+type ArchiveCard = { id: string; title: string; address: string | null; priceText: string | null; status?: string; evidence?: unknown[] };
 type TaskState = {
   status?: string;
   errorCode?: string;
@@ -16,6 +18,7 @@ const taskType = {
   Simple: 'chat.respond',
   Expert: 'expert.respond',
   Project: 'architect.execute',
+  ImmoGR: 'immogr.locality-search',
 } as const;
 
 export default function GitHubRuntimePage() {
@@ -37,6 +40,8 @@ export default function GitHubRuntimePage() {
   const [taskId, setTaskId] = useState('');
   const [taskState, setTaskState] = useState<TaskState | null>(null);
   const [result, setResult] = useState('');
+  const [localityId, setLocalityId] = useState('chur');
+  const [cards, setCards] = useState<ArchiveCard[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const runtimeRef = useRef<ReturnType<typeof createGitHubTaskRuntimeClient> | null>(null);
@@ -87,6 +92,8 @@ export default function GitHubRuntimePage() {
         if (state.status === 'succeeded') {
           const value = await runtime.getResult(id);
           setResult(value.output);
+          const found = (value.data as { cards?: ArchiveCard[] } | undefined)?.cards;
+          setCards(Array.isArray(found) ? found.slice(0, 50) : []);
           return;
         }
         if (state.status === 'failed' || state.status === 'cancelled') {
@@ -104,19 +111,22 @@ export default function GitHubRuntimePage() {
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     const runtime = runtimeRef.current;
-    if (!runtime || !prompt.trim() || busy) return;
+    if (!runtime || (agent !== 'ImmoGR' && !prompt.trim()) || busy) return;
     setBusy(true);
     setError('');
     setResult('');
+    setCards([]);
     setTaskState(null);
     setTaskId('');
     try {
       const receipt = await runtime.submit({
         taskType: taskType[agent],
-        payload: {
-          text: prompt.trim(),
-          ...(searchQuery.trim() ? { searchQuery: searchQuery.trim() } : {}),
-        },
+        payload: agent === 'ImmoGR'
+          ? { localityId, query: prompt.trim().slice(0, 500), limit: 50 }
+          : {
+            text: prompt.trim(),
+            ...(searchQuery.trim() ? { searchQuery: searchQuery.trim() } : {}),
+          },
       });
       setTaskId(receipt.taskId);
       await pollTask(receipt.taskId);
@@ -164,6 +174,7 @@ export default function GitHubRuntimePage() {
     setTaskId('');
     setTaskState(null);
     setResult('');
+    setCards([]);
   }
 
   return (
@@ -172,7 +183,7 @@ export default function GitHubRuntimePage() {
         <div>
           <div className="eyebrow">MOSAIC · GITHUB-ONLY RUNTIME PREVIEW</div>
           <h1 style={{ margin: '6px 0' }}>Mosaic Workspace</h1>
-          <p style={{ margin: 0, opacity: 0.75 }}>Chat, Expert and Architect through private GitHub Actions workers.</p>
+          <p style={{ margin: 0, opacity: 0.75 }}>Chat, Expert, Architect and ImmoGR archive search through private GitHub Actions workers.</p>
         </div>
         {session ? (
           <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
@@ -203,22 +214,46 @@ export default function GitHubRuntimePage() {
             <label>
               Workspace
               <select value={agent} onChange={(event) => setAgent(event.target.value as Agent)} disabled={busy} style={{ display: 'block', width: '100%', marginTop: 6 }}>
-                <option>Simple</option><option>Expert</option><option>Project</option>
+                <option>Simple</option><option>Expert</option><option>Project</option><option>ImmoGR</option>
               </select>
             </label>
-            <label>
-              What should Mosaic work on?
-              <textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={7} maxLength={100000} required disabled={busy} style={{ display: 'block', width: '100%', marginTop: 6 }} />
-            </label>
-            <label>
-              Optional web search query
-              <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} maxLength={1000} disabled={busy} style={{ display: 'block', width: '100%', marginTop: 6 }} placeholder="Uses Serper, then Brave, then Tavily if configured" />
-            </label>
-            <button className="primary" type="submit" disabled={busy || !prompt.trim()}>{busy ? 'Working…' : 'Send to Mosaic'}</button>
+            {agent === 'ImmoGR' ? (
+              <>
+                <label>
+                  Locality
+                  <select value={localityId} onChange={(event) => setLocalityId(event.target.value)} disabled={busy} style={{ display: 'block', width: '100%', marginTop: 6 }}>
+                    {IMMOGR_LOCALITIES.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                  </select>
+                </label>
+                <label>
+                  Archive search terms (optional)
+                  <input value={prompt} onChange={(event) => setPrompt(event.target.value)} maxLength={500} disabled={busy} style={{ display: 'block', width: '100%', marginTop: 6 }} placeholder="Reads the checked-in locality archive only; no external search" />
+                </label>
+              </>
+            ) : (
+              <>
+                <label>
+                  What should Mosaic work on?
+                  <textarea value={prompt} onChange={(event) => setPrompt(event.target.value)} rows={7} maxLength={100000} required disabled={busy} style={{ display: 'block', width: '100%', marginTop: 6 }} />
+                </label>
+                <label>
+                  Optional web search query
+                  <input value={searchQuery} onChange={(event) => setSearchQuery(event.target.value)} maxLength={1000} disabled={busy} style={{ display: 'block', width: '100%', marginTop: 6 }} placeholder="Uses Serper, then Brave, then Tavily if configured" />
+                </label>
+              </>
+            )}
+            <button className="primary" type="submit" disabled={busy || (agent !== 'ImmoGR' && !prompt.trim())}>{busy ? 'Working…' : agent === 'ImmoGR' ? 'Search archive' : 'Send to Mosaic'}</button>
           </form>
           {taskId ? <div style={{ marginTop: 18 }}><strong>Task:</strong> {taskId} · <strong>Status:</strong> {taskState?.status || 'submitted'}</div> : null}
           {error ? <p role="alert" style={{ marginTop: 16 }}>{error}</p> : null}
           {result ? <article style={{ marginTop: 20, whiteSpace: 'pre-wrap' }}><h2>Result</h2>{result}</article> : null}
+          {cards.length ? (
+            <ul style={{ marginTop: 12 }} data-testid="immogr-archive-cards">
+              {cards.map((card) => (
+                <li key={card.id}><strong>{card.title}</strong>{card.address ? ' · ' + card.address : ''}{card.priceText ? ' · ' + card.priceText : ''}{card.status ? ' · ' + card.status : ''}</li>
+              ))}
+            </ul>
+          ) : null}
         </section>
       )}
       {session ? (

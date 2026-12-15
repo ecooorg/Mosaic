@@ -1,3 +1,14 @@
+## 2026-12-15 — P133.85 — ImmoGR archive search in the GitHub-only runtime
+
+### Change record
+- The GitHub runtime page can now run an ImmoGR locality archive search as a private Actions task and list the matching property cards.
+- The search reads only the checked-in locality archive of a pinned Mosaic commit; no external search provider is called.
+
+### Technical record
+- CHANGE: `immogr.locality-search` result (`data`, `externalSearchProvidersInvoked`) accepted by the task runtime client; runtime page gained an ImmoGR mode; package patch 133.85 with lockfile metadata synchronized.
+- VERIFY: typecheck and the task-runtime/submission suites pass locally; the private worker contract suite (35 tests, including a real Chur archive search) passes in Mosaic-data CI.
+- NOT_RUN: real browser sign-in and an end-to-end dispatched ImmoGR task (GitHub App and broker are not configured).
+
 ## 2026-12-15 — P133.84 — Record auth broker and backend primitive gates
 
 ### Change record
