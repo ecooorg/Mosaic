@@ -843,3 +843,26 @@ This is a contract gate only. It does not claim a task, execute user work, imple
 - Production cutover and source retirement: remain outside migration preparation and were not attempted.
 
 No Render/Neon resources, production data, billing settings, repository visibility, secrets, or source repository files were changed.
+
+
+## 2026-12-15 continuation — task envelope validation gate accepted
+
+### Verification
+- Private Mosaic-data task-envelope contract workflow run `49532269532` completed **success** for commit `b344df0d3fe3916fbcd8b7f5ab149467f46f6d5e`. It ran all seven Node tests, including checksum tampering, task/revision binding, expiry, unsupported task types, credential/URL/path rejection, strict asset references, duplicate references, unknown fields and size bounds.
+- The preceding contract run `49532181138` correctly exposed a test expectation mismatch: the validator rejected an asset URL earlier at the general payload boundary than the asset-reference validator. The assertion was corrected to match the stricter rejection point; no validation was weakened.
+- Mosaic Core CI run `49532068961` completed **success** for the migration-plan update commit `f582d5927c16d3e216789b8d6cd20136cfd9b6a3`. Documentation/scripts integrity, TypeScript, Core tests, PGlite migration/pool compatibility, source-first smoke and production build passed.
+
+### Stage 7 status
+The private request-asset envelope and its independent CI contract gate are now **IMPLEMENTED / TESTED**. The following remain **OPEN** and the browser task client remains disabled:
+- workflow-dispatch worker `mosaic-task-worker.yml`;
+- private Release asset download and checksum verification inside the worker;
+- durable task state, idempotency ledger, lease/fencing and stale-revision claim;
+- bounded PGlite task execution, checkpoints, cancellation and retry/recovery;
+- sanitized terminal status and output-manifest publication.
+
+The contract gate intentionally validates structure only; it does not consume real user requests or execute user content.
+
+### Current verification boundary
+- Core product build/test evidence: PASS for commit `f582d5927c16d3e216789b8d6cd20136cfd9b6a3`.
+- Private task-envelope contract: PASS for commit `b344df0d3fe3916fbcd8b7f5ab149467f46f6d5e`.
+- Live browser authorization, production data transfer, worker execution, provider credentials and cutover: NOT_RUN / BLOCKED as described above.
