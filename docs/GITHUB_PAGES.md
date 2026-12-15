@@ -30,4 +30,6 @@ The Pages workflow always typechecks/tests/builds and uploads a Pages artifact. 
 - the browser OAuth flow, request upload, worker dispatch, task state, and result download pass an end-to-end browser test;
 - the existing legacy app routes no longer assume the old Express `/api/*` backend.
 
+The runtime preview also includes a read-only ImmoGR reference-data panel backed by the private latest-manifest pointer and individually addressed JSONL assets. It loads communes and localities only; restricted property rows remain server-side/private and are not downloaded by default. The dataset client verifies SHA-256, row count and stable keys, and requires an explicit restricted-data grant for property rows.
+
 The runtime preview is a limited migration slice, not full Mosaic parity. ImmoGR and maintenance workers, attachments, project plans/approvals, Drive workflows and remaining product services are not yet migrated. Do not describe the current preview as the complete application.
