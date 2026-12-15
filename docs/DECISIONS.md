@@ -266,3 +266,19 @@ This was the temporary default adopted during the documentation audit. It is sup
 
 Navigator approved accelerated path after smoke A/B: one flag-gated intervention for ungrounded quantitative claims. Default off until measured.
 
+
+
+## D-2026-12-15-02 — Public application and private user data plane
+
+**Owner-approved decision (2026-12-15):** The public Mosaic application may be published through GitHub Pages, while user-specific state and private data must be stored in the separate private repository `ecooorg/Mosaic-data`. Public `ecooorg/Mosaic` must not contain private conversations, project state, user files, private operational history, or credentials. The legacy `ecooorg/bf` remains the independent control copy until Stage 12 acceptance.
+
+**Private repository initialization:** `Mosaic-data` is confirmed private and accessible to the connected GitHub App with read/write permissions. It contains only a privacy-boundary README and a proposed data contract; no user payload or secrets have been committed.
+
+**Storage direction:** Use explicit per-user/workspace records and immutable event/checkpoint records. Treat Git as versioned document storage, not a relational database. Every write must use expected-head/revision checks, idempotency keys, conflict handling, and tested recovery. Do not use mutable shared JSON arrays, blind force pushes, or Actions artifacts as the sole durable store.
+
+**Authentication/security gate:** Use a GitHub App web authorization flow with PKCE as the leading candidate. GitHub guidance prefers web authorization with PKCE for browser apps and warns against device flow in browser-facing applications. A static SPA is a public client and cannot keep an App client secret confidential; token handling, least-privilege repository scoping, XSS exposure, revocation, and logout must be threat-reviewed before implementation. No private data is exposed to Pages until that review and Stage 8 acceptance pass. Do not put App private keys, installation tokens, provider secrets, or durable credentials in browser assets.
+
+**Consequences:** Stage 4 remains IN PROGRESS; Stage 5/6 implementation is gated on the persistence and authorization contracts. This decision does not authorize changes to Render/Neon production, repository visibility, or cutover.
+
+**References:** GitHub's PKCE announcement and current guidance: `https://github.blog/changelog/2025-07-14-pkce-support-for-oauth-and-github-app-authentication/`; `https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/best-practices-for-creating-an-oauth-app`; `https://docs.github.com/en/apps/creating-github-apps/authenticating-with-a-github-app/generating-a-user-access-token-for-a-github-app`.
+

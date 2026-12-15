@@ -1,6 +1,6 @@
 # Mosaic migration programme
 
-**Status:** IN PROGRESS — selective source transfer verified; runtime architecture migration underway.  
+**Status:** IN PROGRESS — Stages 1–2 complete; Stages 3–4 in progress; Stages 5–12 not yet accepted.  
 **Target:** `ecooorg/Mosaic`  
 **Source (preserve unchanged):** `ecooorg/bf`  
 **Objective:** retain all four workspaces and all on-demand external integrations while removing Render and Neon as required infrastructure. GitHub is the only always-required external platform.
@@ -29,8 +29,8 @@
 |---:|---|---|---|
 | 1 | Confirm target and protect source | Target writable; source unchanged | DONE — repositories inspected |
 | 2 | Transfer required source files and runtime data | Application source, workflows, tests, configs, and required runtime data present; selected payload SHA-verified; exclusions documented | DONE — selective migration; full Git history and non-runtime historical/raw assets are intentionally not mirrored |
-| 3 | Inventory dependencies and runtime contracts | Dependency, route, env, provider, storage, schema, workflow, and data inventories | IN PROGRESS — initial baseline and ImmoGR data audit recorded; full route/env/provider inventory remains |
-| 4 | Finalize GitHub-native architecture | ADRs for execution, state, auth, secrets, limits, recovery | IN PROGRESS — direction approved; implementation-level ADRs and security review being written |
+| 3 | Inventory dependencies and runtime contracts | Dependency, route, env, provider, storage, schema, workflow, and data inventories | IN PROGRESS — confirmed server/DB/startup contracts, 117-route legacy index and 90-variable generated index found (both indexes need regeneration); 50 SQL migrations and 17 workflows identified; full classifications remain |
+| 4 | Finalize GitHub-native architecture | ADRs for execution, state, auth, secrets, limits, recovery | IN PROGRESS — public Mosaic + private Mosaic-data boundary approved; persistence and OAuth security details documented as gates |
 | 5 | Replace mandatory PostgreSQL persistence | Durable tested adapter and migration/rollback plan | PENDING |
 | 6 | Replace persistent Express/Render execution | Event-driven orchestration, queue, leases, checkpoints, recovery | PENDING |
 | 7 | Publish static frontend with Pages | Reproducible build/deploy; routes and assets work | PENDING |
@@ -134,3 +134,39 @@ The transfer report is maintained in this plan because repository documentation 
 6. Implement Stage 8 authorization only after the data-visibility decision is settled.
 7. Run Stages 9–11 feature, integration, security, recovery, and cost/limit acceptance.
 8. Stage 12 remains owner-gated; never cut over or retire the source automatically.
+
+
+## 2026-12-15 continuation — private data plane and Stage 3/4 evidence
+
+### Source basis
+
+The 16-page owner-provided DOCX `гитхаб без рендер и неон.docx` remains the baseline for the 12 stage names and the migration principles. It explicitly requires retaining all on-demand AI/search integrations, preserving the old BiForge independently, not treating Actions as a permanent server, and preserving all four product workspaces. The current product-agent distinction remains Chat, Expert, Architect; ImmoGR is a module.
+
+### Private data repository
+
+The owner created `ecooorg/Mosaic-data` and approved the split: public Pages/application, private user data. The connected GitHub App installation sees this repository and reports admin/maintain/push/pull permissions. The repository is confirmed private. It is initialized with:
+- `README.md` — privacy boundary, allowed content, and no-secrets rules.
+- `DATA_CONTRACT.md` — proposed data envelope, concurrency, task lifecycle, authorization, privacy, and migration acceptance requirements.
+
+No user conversations, project data, provider keys, OAuth secrets, or access tokens have been written there. The new repository is a design boundary only until Stage 8 authorization and Stage 5 persistence are implemented and tested.
+
+### Stage 3 inventory — new evidence
+
+- Existing generated route inventory reports 117 routes; this is a prior generated artifact, not yet regenerated against current source.
+- Existing generated environment inventory reports 90 variable names; it is stale (for example, it omits the confirmed `DATABASE_URL` use), so it is not a complete current contract.
+- Target contains 50 numbered SQL migration files, including Project Mode and ImmoGR migrations. One migration (`061_restore_immogr_incomplete_research_leads.sql`) is approximately 608 KB and must be reviewed as data-bearing migration content before any database export/import.
+- Target contains 17 non-placeholder GitHub Actions workflow files. Their triggers, permissions, secrets, concurrency, retention, and cross-repository access are not yet fully classified.
+- CI at commit `e20fa08fb6adae4185a9708da3d587d0ccc89df7` failed in `Documentation and scripts integrity`; TypeScript, core tests, public-page smoke, and production build were skipped. This is not a product test failure and must not be represented as a passing build. The available job log reports README marker and docs allowlist/layout failures; those are being corrected and rerun.
+- Private repository initialization completed in `ecooorg/Mosaic-data`: README commit `5406edceacdb4531a84c188f559923e97ee2ab3d`; data contract commit `c75b82f4ba456913ca937937b7cc2d21d56fb871`.
+
+### Stage 4 — architecture/security constraints
+
+GitHub's current guidance recommends authorization-code flow with PKCE for browser applications and advises against enabling device flow for applications with a web interface. GitHub also documents that a public client cannot keep its client secret confidential; the public client must be treated accordingly. Therefore, a browser-only Pages deployment must not be treated as a trusted server. The app must use least-privilege user authorization limited to the private data repository, avoid persistent exposure of tokens, and pass a dedicated threat review before production data is accessible. No device-flow shortcut is approved.
+
+### Next actions
+
+1. Correct and rerun the documentation-integrity gate; then capture the actual TypeScript, core-test, smoke, and production-build results.
+2. Regenerate route and environment inventories from the current source, classify every variable and route, and map each SQL table/query/transaction to a persistence data class.
+3. Review all 17 workflows for trigger permissions, cross-repository writes, secrets, concurrency, artifact retention, and public-log leakage.
+4. Complete Stage 4 ADRs and threat model; decide whether GitHub App user authorization can meet the required browser security boundary without a persistent broker.
+5. Only then implement Stage 5/6 storage and event execution adapters. Keep the PostgreSQL path available for migration/rollback tests until parity is proven.
