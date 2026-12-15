@@ -45,6 +45,8 @@ export function createGitHubTaskRuntimeClient(options: RuntimeOptions) {
     if (await sha256(bytes) !== state.resultSha256) throw new Error('Private task result integrity check failed.');
     return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as {
       schemaVersion: number; taskId: string; taskType: MosaicTaskType; createdAt: string; output: string;
+      /** Structured result (ImmoGR locality search). Present only for task types that produce it. */
+      data?: unknown; externalSearchProvidersInvoked?: boolean;
     };
   }
 
