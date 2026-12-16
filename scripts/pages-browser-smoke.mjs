@@ -71,19 +71,28 @@ try {
   if (root.children < 1 || !root.text.includes('Sign in')) throw new Error('Mosaic root did not render the main application sign-in screen.');
   if (root.text.includes('initial GitHub-only runtime preview')) throw new Error('The Pages root incorrectly rendered the limited runtime preview.');
 
-  // Simulate an authenticated session to exercise the four real workspace entry cards, not just the sign-in shell.
-  await page.route('**/api/session', (route) => route.fulfill({
+  // Simulate an authenticated session in a fresh browser context to exercise all four workspace entry cards.
+  const authenticatedContext = await browser.newContext();
+  const authenticatedPage = await authenticatedContext.newPage();
+  authenticatedPage.on('pageerror', (error) => errors.push(String(error.message || error).slice(0, 300)));
+  authenticatedPage.on('requestfailed', (request) => {
+    if (request.url().startsWith(origin)) failedRequests.push({ url: request.url().replace(origin, ''), error: request.failure()?.errorText || 'request_failed' });
+  });
+  authenticatedPage.on('response', (response) => {
+    if (response.url().startsWith(origin) && response.status() >= 400) failedRequests.push({ url: response.url().replace(origin, ''), status: response.status() });
+  });
+  await authenticatedPage.route('**/api/session*', (route) => route.fulfill({
     status: 200, contentType: 'application/json',
     body: JSON.stringify({ success: true, authenticated: true, required: false, projectModeEnabled: false }),
   }));
-  await page.reload({ waitUntil: 'networkidle' });
+  await authenticatedPage.goto(origin + basePath + '/', { waitUntil: 'networkidle', timeout: 20000 });
   const workspaceIds = ['start-mode-simple', 'start-mode-expert', 'start-mode-project', 'start-immogr'];
-  for (const id of workspaceIds) await page.getByTestId(id).waitFor({ state: 'visible', timeout: 10000 });
-  const projectDisabled = await page.getByTestId('start-mode-project').isDisabled();
+  for (const id of workspaceIds) await authenticatedPage.getByTestId(id).waitFor({ state: 'visible', timeout: 10000 });
+  const projectDisabled = await authenticatedPage.getByTestId('start-mode-project').isDisabled();
   if (!projectDisabled) throw new Error('Project Mode was exposed without its persistent backend capability.');
 
-  await page.goto(origin + basePath + '/runtime', { waitUntil: 'networkidle', timeout: 20000 });
-  const runtimeText = await page.locator('body').innerText();
+  await authenticatedPage.goto(origin + basePath + '/runtime', { waitUntil: 'networkidle', timeout: 20000 });
+  const runtimeText = await authenticatedPage.locator('body').innerText();
   if (!runtimeText.includes('initial GitHub-only runtime preview')) throw new Error('The isolated /runtime preview route did not render.');
 
   if (errors.length || failedRequests.length) {
