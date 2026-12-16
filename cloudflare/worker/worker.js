@@ -622,6 +622,8 @@ async function refreshImmoGRRegistry(env) {
   const key="immogr/properties.jsonl";
   let object=await env.RESULTS.get(key);
   const metadata=object?.customMetadata||{};
+  const syncedAt=Date.parse(metadata.syncedAt||"");
+  if(object&&metadata.sourceRepository==="ecooorg/Mosaic"&&Number.isFinite(syncedAt)&&Date.now()-syncedAt<10*60*1000)return object;
   const headers={Accept:"text/plain"};
   if(metadata.sourceRepository==="ecooorg/Mosaic"&&metadata.sourceEtag)headers["If-None-Match"]=metadata.sourceEtag;
   let source;
@@ -865,8 +867,64 @@ export default {
   },
   async queue(batch, env) {
     for (const message of batch.messages) {
-      console.error(JSON.stringify({event:"queue_handler_not_yet_wired",messageId:message.id,queue:batch.queue}));
-      message.retry({delaySeconds:60});
+      const payload=message.body||{};
+      if(payload.type!=="architect_task"){
+        logEvent("queue_message_unsupported",{messageId:message.id,queue:batch.queue,type:String(payload.type||"unknown")});
+        message.ack();
+        continue;
+      }
+      const task=await env.DB.prepare("SELECT * FROM project_tasks WHERE id=? AND project_id=? AND owner_id=?")
+        .bind(String(payload.taskId||""),String(payload.projectId||""),String(payload.ownerId||"")).first();
+      if(!task||["DONE","FAILED","CANCELLED"].includes(task.state)){message.ack();continue;}
+      const attempt=Number(task.attempt||0)+1;
+      await env.DB.prepare("UPDATE project_tasks SET state='RUNNING',attempt=?,version=version+1,updated_at=?,blocked_reason=NULL WHERE id=? AND owner_id=?")
+        .bind(attempt,now(),task.id,payload.ownerId).run();
+      try {
+        const project=await env.DB.prepare("SELECT name,project_json FROM projects WHERE id=? AND owner_id=?").bind(payload.projectId,payload.ownerId).first();
+        if(!project)throw new Error("PROJECT_NOT_FOUND");
+        const plan=await env.DB.prepare("SELECT goal FROM project_plans WHERE id=? AND project_id=? AND owner_id=?").bind(task.plan_id,payload.projectId,payload.ownerId).first();
+        const prompt="Create a substantive, reviewable project deliverable for this approved Architect task. Return a complete Markdown document with: objective, assumptions, design or proposed work, concrete steps, acceptance checklist, risks, dependencies, and open questions. Do not claim code was executed, tests passed, or deployment occurred unless evidence is supplied.\nProject: "+project.name+"\nProject goal: "+String(plan?.goal||"") +"\nTask: "+task.title+"\nTask details: "+task.description;
+        const generated=await generate(env,{workspace:"architect",prompt,requestId:String(payload.requestId||crypto.randomUUID())});
+        if(!generated.reply)throw new Error("EMPTY_TASK_DELIVERABLE");
+        if(!env.RESULTS?.put)throw new Error("ARTIFACT_STORAGE_UNAVAILABLE");
+        const artifactId=crypto.randomUUID(),filename=(String(task.title).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,60)||"architect-deliverable")+".md";
+        const bytes=new TextEncoder().encode("# "+task.title+"\n\n"+generated.reply+"\n");
+        const digest=await crypto.subtle.digest("SHA-256",bytes),sha256=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+        const objectKey="project-artifacts/"+payload.ownerId+"/"+payload.projectId+"/"+artifactId+"/v1",stamp=now();
+        await env.RESULTS.put(objectKey,bytes,{httpMetadata:{contentType:"text/markdown; charset=utf-8"},customMetadata:{projectId:payload.projectId,ownerId:payload.ownerId,artifactId,version:"1",sha256}});
+        await env.DB.prepare("INSERT INTO project_artifacts(id,project_id,owner_id,artifact_id,version,filename,mime,size,sha256,object_key,created_at) VALUES(?,?,?,?,1,?,?,?,?,?,?)")
+          .bind(crypto.randomUUID(),payload.projectId,payload.ownerId,artifactId,filename,"text/markdown; charset=utf-8",bytes.byteLength,sha256,objectKey,stamp).run();
+        const result={artifactId,filename,version:1,sha256,size:bytes.byteLength,model:generated.model,provider:generated.provider};
+        await env.DB.prepare("UPDATE project_tasks SET state='VALIDATING',version=version+1,updated_at=?,result_json=?,blocked_reason=NULL WHERE id=? AND owner_id=?")
+          .bind(stamp,JSON.stringify(result),task.id,payload.ownerId).run();
+        await projectEvent(env,payload.ownerId,payload.projectId,"task.deliverable_created",{taskId:task.id,artifactId,filename,model:generated.model});
+        message.ack();
+      } catch(error) {
+        const code=String(error?.message||"ARCHITECT_TASK_FAILED").slice(0,100);
+        if(attempt<3){
+          await env.DB.prepare("UPDATE project_tasks SET state='QUEUED',version=version+1,updated_at=?,blocked_reason=? WHERE id=? AND owner_id=?")
+            .bind(now(),"Retry "+attempt+": "+code,task.id,payload.ownerId).run();
+          logEvent("architect_task_retry",{taskId:task.id,attempt,code});
+          message.retry({delaySeconds:Math.min(300,30*attempt)});
+        }else{
+          await env.DB.prepare("UPDATE project_tasks SET state='FAILED',version=version+1,updated_at=?,completed_at=?,blocked_reason=? WHERE id=? AND owner_id=?")
+            .bind(now(),now(),code,task.id,payload.ownerId).run();
+          await projectEvent(env,payload.ownerId,payload.projectId,"task.failed",{taskId:task.id,code,attempt});
+          logEvent("architect_task_failed",{taskId:task.id,attempt,code});
+          message.ack();
+        }
+      }
     }
+  },
+  async scheduled(controller, env, ctx) {
+    ctx.waitUntil((async()=>{
+      try {
+        await refreshImmoGRRegistry(env);
+        const result=await runImmoGRDiscoveryCycle(env);
+        logEvent("immogr_scheduled_run",{cron:controller.cron||"",scheduledTime:controller.scheduledTime||0,...result});
+      } catch(error) {
+        logEvent("immogr_scheduled_run_failed",{cron:controller.cron||"",code:String(error?.message||"SCHEDULE_FAILED").slice(0,100)});
+      }
+    })());
   },
 };
