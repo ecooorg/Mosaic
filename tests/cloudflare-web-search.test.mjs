@@ -5,7 +5,7 @@ import worker from '../cloudflare/worker/worker.js';
 function env(overrides = {}) {
   return {
     AI: { run: async (_model, input) => ({ response: 'Grounded response. ' + input.messages.at(-1).content }) },
-    DB: { prepare: () => { const stmt = { bind: () => stmt, first: async () => null, run: async () => ({ meta: { changes: 1 } }) }; return stmt; } },
+    DB: { prepare: () => { const stmt = { bind: () => stmt, first: async () => null, all: async () => ({ results: [] }), run: async () => ({ meta: { changes: 1 } }) }; return stmt; } },
     GUEST_CHAT_LIMITER: { limit: async () => ({ success: true }) },
     ...overrides
   };
