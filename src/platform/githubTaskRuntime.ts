@@ -44,8 +44,28 @@ export function createGitHubTaskRuntimeClient(options: RuntimeOptions) {
     if (state.status !== 'succeeded' || !Number.isSafeInteger(state.resultAssetId) || typeof state.resultSha256 !== 'string') {
       throw new Error('Task result is not available yet.');
     }
-    // Browsers cannot download Release assets (the storage host sends no CORS headers), so the worker also commits the
-    // result next to the task state; read those exact bytes through the Contents API and verify the same checksum.
+    // Large results are stored as sub-1 MiB Git blobs: the Contents API refuses base64 JSON for larger files,
+    // while browser access to Release asset redirects is not CORS-safe. Reassemble and verify before parsing.
+    if (Number.isSafeInteger(state.resultChunkCount) && state.resultChunkCount > 0) {
+      if (state.resultChunkCount > 16 || !Number.isSafeInteger(state.resultBytes) || state.resultBytes < 1 || state.resultBytes > 8 * 1024 * 1024) throw new Error('Task result chunk manifest is invalid.');
+      const chunks: Uint8Array[] = [];
+      for (let index = 0; index < state.resultChunkCount; index++) {
+        const part = String(index).padStart(4, '0');
+        const url = API + '/repos/ecooorg/Mosaic-data/contents/users/' + ownerGitHubId + '/results/' + safeIdForResult(taskId) + '/' + part + '.part?ref=main';
+        const response = await fetchImpl(url, { headers: { Accept: 'application/vnd.github.raw', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2022-11-28' } });
+        if (!response.ok) throw new Error('Private task result chunk download failed.');
+        chunks.push(new Uint8Array(await response.arrayBuffer()));
+      }
+      const total = chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0);
+      if (total !== state.resultBytes) throw new Error('Task result length verification failed.');
+      const joined = new Uint8Array(total);
+      let offset = 0;
+      for (const chunk of chunks) { joined.set(chunk, offset); offset += chunk.byteLength; }
+      const bytes = joined.buffer;
+      if (await sha256(bytes) !== state.resultSha256) throw new Error('Task result integrity check failed.');
+      return JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes)) as ResultShape;
+    }
+    // Small legacy results remain a single Contents API blob; older tasks fall back to their Release asset.
     try {
       const committed = await fetchImpl(API + '/repos/ecooorg/Mosaic-data/contents/users/' + ownerGitHubId + '/results/' + safeIdForResult(taskId) + '.json?ref=main', {
         headers: { Accept: 'application/vnd.github.raw+json', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2022-11-28' },
