@@ -42,3 +42,5 @@ The immutable `ecooorg/bf` repository, the production `biforge` Worker, and the 
 - Quality statuses distinguish provider failure/unavailability, missing model citations, unsupported links, and citations that match supplied search results. This is instrumentation, not a guarantee that a source is trustworthy or that its claims are true.
 
 - The Pages browser smoke has a one-shot live Tavily probe. A push commit whose message contains `[live-search-smoke]` enables it for that run only; the probe reports request ID, provider, latency and source counts without printing prompts, answers or secrets.
+
+- The one-shot live smoke also exercises the search-answer citation repair pass and writes its result/source audit to D1 for operator review.
