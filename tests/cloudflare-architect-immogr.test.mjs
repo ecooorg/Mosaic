@@ -107,6 +107,24 @@ test('Architect persists plans, requires approval, queues tasks and preserves pr
   assert.equal(sent[0].taskId,tasks[0].id);
 });
 
+test('Architect drafts a project-specific plan and leaves it pending owner approval',async()=>{
+  const DB=new ProjectDB(),token=await auth(DB);
+  const env={DB,RESULTS:{put:async()=>{}},AI:{run:async()=>({response:JSON.stringify({tasks:[
+    {title:'Map monthly income and expenses',description:'Define transaction fields and monthly totals.',priority:1},
+    {title:'Build the budget dashboard',description:'Create a dashboard with category totals and month filters.',priority:2}
+  ]})})},TASKS:{send:async()=>{}}};
+  const created=await worker.fetch(request('/api/projects','POST',{name:'Budget tracker',goal:'Create a personal budget tracker'},token),env);
+  const project=(await created.json()).data;
+  const response=await worker.fetch(request('/api/projects/'+project.id+'/plans','POST',{goal:'Create a personal budget tracker',source:'model'},token),env);
+  assert.equal(response.status,201);
+  const plan=(await response.json()).data;
+  assert.equal(plan.source,'model');
+  assert.equal(plan.status,'PENDING_APPROVAL');
+  assert.equal(plan.nodes.length,2);
+  assert.equal(plan.nodes[0].title,'Map monthly income and expenses');
+  assert.equal([...DB.approvals.values()][0].status,'PENDING');
+});
+
 test('Architect code build produces a downloadable source ZIP and a truthful partial validation report',async()=>{
   const DB=new ProjectDB(),token=await auth(DB),sent=[],objects=new Map();
   const RESULTS={put:async(key,body,options={})=>objects.set(key,{bytes:new Uint8Array(body),metadata:options.customMetadata||{}}),get:async key=>{const item=objects.get(key);return item?{size:item.bytes.byteLength,customMetadata:item.metadata,text:async()=>new TextDecoder().decode(item.bytes),body:new Blob([item.bytes]).stream()}:null;}};
