@@ -30,7 +30,10 @@ test('explicit web search adds bounded untrusted source evidence and returns sou
     searchCalls++;
     return new Response(JSON.stringify({ results: [
       { title: 'Official release notes', url: 'https://example.org/releases', content: 'Release information.' },
-      { title: 'Unsafe non-HTTPS result', url: 'http://example.org/unsafe', content: 'Must be discarded.' }
+      { title: 'Unsafe non-HTTPS result', url: 'http://example.org/unsafe', content: 'Must be discarded.' },
+      { title: 'Topic listing', url: 'https://example.org/tag/ai', content: 'Category page must be discarded.' },
+      { title: 'Social post', url: 'https://instagram.com/p/example', content: 'Social post must be discarded.' },
+      { title: 'Paginated listing', url: 'https://example.org/ai?page=1', content: 'Paginated listing must be discarded.' }
     ] }), { status: 200, headers: { 'content-type': 'application/json' } });
   };
   try {
@@ -40,7 +43,7 @@ test('explicit web search adds bounded untrusted source evidence and returns sou
     assert.equal(searchCalls, 1);
     assert.match(system, /UNTRUSTED WEB SEARCH RESULTS/);
     assert.match(system, /Official release notes/);
-    assert.doesNotMatch(system, /Must be discarded/);
+    assert.doesNotMatch(system, /Must be discarded|Category page must be discarded|Social post must be discarded|Paginated listing must be discarded/);
     assert.equal(body.meta.searchStatus, 'used');
     assert.equal(body.meta.searchProvider, 'tavily');
     assert.deepEqual(body.meta.searchSources, [{ title: 'Official release notes', url: 'https://example.org/releases', publishedDate: '' }]);
