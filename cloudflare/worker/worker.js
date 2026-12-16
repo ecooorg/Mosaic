@@ -120,8 +120,7 @@ async function weatherEvidence(text) {
       return { provider: "wttr.in", current: { temperature_2m: Number(current.temp_C), apparent_temperature: Number(current.FeelsLikeC), relative_humidity_2m: Number(current.humidity), precipitation: Number(current.precipMM), weather_description: current.weatherDesc?.[0]?.value || "", wind_speed_10m: Number(current.windspeedKmph), observation_time: current.localObsDateTime }, source: "https://wttr.in/" };
     };
     let result;
-    try { result = await Promise.any([openMeteo(), wttr()]); }
-    controller.abort("weather provider selected; cancel the slower request");
+    try { result = await Promise.any([openMeteo(), wttr()]); controller.abort("weather provider selected; cancel the slower request"); }
     catch (error) {
       const reasons = Array.isArray(error?.errors) ? error.errors.map(item => String(item?.message || item).slice(0,80)) : [String(error?.message || error).slice(0,120)];
       logEvent("weather_lookup_failed", { provider: "open-meteo+wttr", durationMs: Date.now()-startedAt, reasons });
