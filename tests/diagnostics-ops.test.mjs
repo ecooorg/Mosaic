@@ -221,6 +221,12 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
       assert.ok(source.includes('secrets.APP_CLIENT_ID'));
       assert.doesNotMatch(source, /MOSAIC_CLOUDFLARE_DEPLOY_ENABLED/);
       assert.match(source, /CLOUDFLARE_API_TOKEN/);
+    } else if (name === 'ci.yml') {
+      assert.deepEqual(events, ['push', 'schedule', 'workflow_dispatch']);
+      assert.ok(source.includes('branches: [main]'));
+      assert.match(source, /cron: '23 3 \\* \\* \\*'/);
+      assert.match(source, /Verification DAG/);
+      assert.match(source, /Evidence gate \\(fail closed\\)/);
     } else assert.deepEqual(events, ['workflow_dispatch'], name + ' must remain manual-only');
   }
 });
