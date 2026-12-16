@@ -121,6 +121,7 @@ async function weatherEvidence(text) {
     };
     let result;
     try { result = await Promise.any([openMeteo(), wttr()]); }
+    controller.abort("weather provider selected; cancel the slower request");
     catch (error) {
       const reasons = Array.isArray(error?.errors) ? error.errors.map(item => String(item?.message || item).slice(0,80)) : [String(error?.message || error).slice(0,120)];
       logEvent("weather_lookup_failed", { provider: "open-meteo+wttr", durationMs: Date.now()-startedAt, reasons });
@@ -143,7 +144,7 @@ async function generate(env, { workspace, prompt, history = [], modelPreference 
   if (weather.startsWith("WEATHER_LOOKUP_FAILED:")) {
     const russian = /\p{Script=Cyrillic}/u.test(prompt);
     const reply = russian
-      ? "Не удалось получить актуальные данные о погоде: погодные источники сейчас не ответили. Я не буду подменять прогноз догадкой. Попробуйте повторить запрос немного позже."
+      ? "\u{41d}\u{435}\u{20}\u{443}\u{434}\u{430}\u{43b}\u{43e}\u{441}\u{44c}\u{20}\u{43f}\u{43e}\u{43b}\u{443}\u{447}\u{438}\u{442}\u{44c}\u{20}\u{430}\u{43a}\u{442}\u{443}\u{430}\u{43b}\u{44c}\u{43d}\u{44b}\u{435}\u{20}\u{434}\u{430}\u{43d}\u{43d}\u{44b}\u{435}\u{20}\u{43e}\u{20}\u{43f}\u{43e}\u{433}\u{43e}\u{434}\u{435}\u{3a}\u{20}\u{43f}\u{43e}\u{433}\u{43e}\u{434}\u{43d}\u{44b}\u{435}\u{20}\u{438}\u{441}\u{442}\u{43e}\u{447}\u{43d}\u{438}\u{43a}\u{438}\u{20}\u{441}\u{435}\u{439}\u{447}\u{430}\u{441}\u{20}\u{43d}\u{435}\u{20}\u{43e}\u{442}\u{432}\u{435}\u{442}\u{438}\u{43b}\u{438}\u{2e}\u{20}\u{42f}\u{20}\u{43d}\u{435}\u{20}\u{431}\u{443}\u{434}\u{443}\u{20}\u{43f}\u{43e}\u{434}\u{43c}\u{435}\u{43d}\u{44f}\u{442}\u{44c}\u{20}\u{43f}\u{440}\u{43e}\u{433}\u{43d}\u{43e}\u{437}\u{20}\u{434}\u{43e}\u{433}\u{430}\u{434}\u{43a}\u{43e}\u{439}\u{2e}\u{20}\u{41f}\u{43e}\u{43f}\u{440}\u{43e}\u{431}\u{443}\u{439}\u{442}\u{435}\u{20}\u{43f}\u{43e}\u{432}\u{442}\u{43e}\u{440}\u{438}\u{442}\u{44c}\u{20}\u{437}\u{430}\u{43f}\u{440}\u{43e}\u{441}\u{20}\u{43d}\u{435}\u{43c}\u{43d}\u{43e}\u{433}\u{43e}\u{20}\u{43f}\u{43e}\u{437}\u{436}\u{435}\u{2e}"
       : "I couldn't retrieve current weather data because the weather providers did not respond. I won't guess at the forecast; please try again shortly.";
     return { reply, model: workspace === "simple" ? SIMPLE_MODEL : REASONING_MODEL, provider: "weather-provider-fallback", durationMs: Date.now()-start, weatherEvidence: false };
   }

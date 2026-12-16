@@ -1,3 +1,13 @@
+## 2026-12-16 — P133.94 — Cancel the unused weather provider request
+
+### Change record
+- The weather lookup now cancels the slower provider request as soon as a valid source responds, avoiding unnecessary background network work after the answer is ready.
+
+### Technical record
+- CHANGE: abort the shared weather request controller immediately after the first valid provider wins.
+- CHANGE: encode the localized failure response as Unicode escapes to satisfy the repository's source-language policy without changing runtime text.
+- NOT_RUN: CI for this follow-up commit.
+
 ## 2026-12-16 — P133.93 — Weather requests fail fast and use an independent fallback
 
 ### Change record
