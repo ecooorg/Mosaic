@@ -1,0 +1,157 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../cloudflare/worker/worker.js';
+
+const digest = async value => {
+  const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
+};
+
+class ProjectDB {
+  users = new Map(); sessions = new Map(); projects = new Map();
+  plans = new Map(); tasks = new Map(); approvals = new Map(); events = [];
+  prepare(sql) {
+    let v=[];
+    const stmt={
+      bind:(...args)=>{v=args;return stmt;},
+      first:async()=>{
+        if(sql.includes('FROM sessions s JOIN users u')){
+          const session=[...this.sessions.values()].find(x=>x.token_hash===v[0]&&x.expires_at>v[1]);
+          if(!session)return null;
+          const user=[...this.users.values()].find(x=>x.id===session.user_id);
+          return user?{...user,session_id:session.id}:null;
+        }
+        if(sql.includes('FROM projects WHERE id=? AND owner_id=?')){
+          const p=this.projects.get(v[0]);return p?.owner_id===v[1]?{...p}:null;
+        }
+        if(sql.includes('FROM project_approvals WHERE id=?')){
+          const a=this.approvals.get(v[0]);return a?.project_id===v[1]&&a.owner_id===v[2]?{...a}:null;
+        }
+        if(sql.includes('FROM project_tasks t JOIN project_plans p')){
+          const t=this.tasks.get(v[0]),p=t&&this.plans.get(t.plan_id);
+          return t&&t.project_id===v[1]&&t.owner_id===v[2]?{...t,plan_status:p?.status}:null;
+        }
+        if(sql.includes('FROM project_tasks WHERE id=?')){
+          const t=this.tasks.get(v[0]);return t?.project_id===v[1]&&t.owner_id===v[2]?{...t}:null;
+        }
+        return null;
+      },
+      all:async()=>{
+        if(sql.includes('FROM projects WHERE owner_id='))return{results:[...this.projects.values()].filter(p=>p.owner_id===v[0])};
+        if(sql.includes('FROM project_plans WHERE project_id='))return{results:[...this.plans.values()].filter(p=>p.project_id===v[0]&&p.owner_id===v[1])};
+        if(sql.includes('FROM project_approvals WHERE project_id='))return{results:[...this.approvals.values()].filter(a=>a.project_id===v[0]&&a.owner_id===v[1])};
+        if(sql.includes('FROM project_tasks WHERE project_id='))return{results:[...this.tasks.values()].filter(t=>t.project_id===v[0]&&t.owner_id===v[1])};
+        return{results:[]};
+      },
+      run:async()=>{
+        if(sql.includes('UPDATE sessions SET last_seen_at')){const s=this.sessions.get(v[1]);if(s)s.last_seen_at=v[0];}
+        else if(sql.includes('INSERT INTO projects')){const [id,owner_id,name,project_json,created_at,updated_at]=v;this.projects.set(id,{id,owner_id,name,project_json,version:1,updated_at,created_at});}
+        else if(sql.includes('INSERT INTO project_settings')){}
+        else if(sql.includes('INSERT INTO project_events'))this.events.push(v);
+        else if(sql.includes('INSERT INTO project_plans')){const [id,project_id,owner_id,source,template,goal,nodes_json,created_at,updated_at]=v;this.plans.set(id,{id,project_id,owner_id,version:1,status:'PENDING_APPROVAL',source,template,goal,nodes_json,created_at,updated_at});}
+        else if(sql.includes('INSERT INTO project_tasks')){const [id,plan_id,project_id,owner_id,title,description,priority,idempotency_key,created_at,updated_at,blocked_reason]=v;this.tasks.set(id,{id,plan_id,project_id,owner_id,title,description,priority,idempotency_key,created_at,updated_at,blocked_reason,state:'BLOCKED',version:1,attempt:0,result_json:'{}'});}
+        else if(sql.includes('INSERT INTO project_approvals')){const [id,project_id,owner_id,details_json,created_at]=v;this.approvals.set(id,{id,project_id,owner_id,kind:'plan',status:'PENDING',details_json,decision_json:'{}',created_at,decided_at:null});}
+        else if(sql.includes('UPDATE project_approvals SET status=')){const [status,decision_json,decided_at,id,owner]=v;const a=this.approvals.get(id);if(a?.owner_id===owner&&a.status==='PENDING'){Object.assign(a,{status,decision_json,decided_at});}}
+        else if(sql.includes('UPDATE project_plans SET status=')){const [status,updated_at,id,project_id,owner]=v;const p=this.plans.get(id);if(p?.project_id===project_id&&p.owner_id===owner)Object.assign(p,{status,updated_at});}
+        else if(sql.includes('UPDATE project_tasks SET state=?,blocked_reason=')){const [state,blocked_reason,updated_at,plan_id,owner]=v;for(const t of this.tasks.values())if(t.plan_id===plan_id&&t.owner_id===owner&&t.state==='BLOCKED')Object.assign(t,{state,blocked_reason,updated_at,version:t.version+1});}
+        else if(sql.includes("UPDATE project_tasks SET state='QUEUED'")){const [updated_at,id,owner,version]=v;const t=this.tasks.get(id);if(t?.owner_id===owner&&t.version===version&&t.state==='READY')Object.assign(t,{state:'QUEUED',updated_at,version:t.version+1,blocked_reason:null});}
+        else if(sql.includes('UPDATE projects SET project_json=')){const [project_json,updated_at,id,owner,version]=v;const p=this.projects.get(id);if(p?.owner_id===owner&&p.version===version)Object.assign(p,{project_json,updated_at,version:p.version+1});}
+        return{meta:{changes:1}};
+      }
+    };
+    return stmt;
+  }
+}
+
+const auth = async (db, token='architect-session') => {
+  const user={id:'gh:123',github_user_id:'123',github_login:'owner'};
+  db.users.set('123',user);
+  db.sessions.set('session-1',{id:'session-1',user_id:user.id,token_hash:await digest(token),expires_at:new Date(Date.now()+3600000).toISOString(),created_at:new Date().toISOString(),last_seen_at:new Date().toISOString()});
+  return token;
+};
+const request=(path,method='GET',body,token='architect-session')=>new Request('https://mosaic-api-staging.ecooorg.workers.dev'+path,{method,headers:{Authorization:'Bearer '+token,...(body?{'content-type':'application/json'}:{})},body:body?JSON.stringify(body):undefined});
+
+test('Architect persists plans, requires approval, queues tasks and preserves project ownership',async()=>{
+  const DB=new ProjectDB(),token=await auth(DB);
+  const sent=[];
+  const env={DB,AI:{run:async()=>({response:'Architect response'})},RESULTS:{put:async()=>{}},TASKS:{send:async message=>sent.push(message)}};
+  const created=await worker.fetch(request('/api/projects','POST',{name:'Mosaic launch',goal:'Deliver a stable product'},token),env);
+  assert.equal(created.status,201);
+  const project=(await created.json()).data;
+  const planResponse=await worker.fetch(request('/api/projects/'+project.id+'/plans','POST',{source:'template',template:'spec_arch_review_approval',goal:'Deliver a stable product'},token),env);
+  assert.equal(planResponse.status,201);
+  const plan=(await planResponse.json()).data;
+  assert.equal(plan.nodes.length,5);
+  assert.equal(plan.status,'PENDING_APPROVAL');
+  const approvals=await worker.fetch(request('/api/projects/'+project.id+'/approvals','GET',undefined,token),env);
+  const approval=(await approvals.json()).data[0];
+  assert.equal(approval.status,'PENDING');
+  const decision=await worker.fetch(request('/api/projects/'+project.id+'/approvals/'+approval.id+'/decision','POST',{decision:'APPROVED'},token),env);
+  assert.equal(decision.status,200);
+  const tasksResponse=await worker.fetch(request('/api/projects/'+project.id+'/tasks','GET',undefined,token),env);
+  const tasks=(await tasksResponse.json()).data;
+  assert.equal(tasks.length,5);
+  assert.ok(tasks.every(task=>task.state==='READY'));
+  const queued=await worker.fetch(request('/api/projects/'+project.id+'/tasks/'+tasks[0].id+'/queue','POST',{expected_version:tasks[0].version,idempotency_key:'test-queue-1'},token),env);
+  assert.equal(queued.status,200);
+  assert.equal(sent.length,1);
+  assert.equal(sent[0].type,'architect_task');
+  assert.equal(sent[0].taskId,tasks[0].id);
+});
+
+test('ImmoGR scheduled discovery rotates localities, stores deduplicated leads and reports unverified provenance',async()=>{
+  const state={id:1,cursor:0,lease_until:null,last_status:'never_run',total_leads:0};
+  const leads=new Map(),runs=new Map();
+  const DB={prepare(sql){
+    let v=[];
+    const stmt={bind:(...args)=>{v=args;return stmt;},
+      first:async()=>{
+        if(sql.includes('SELECT cursor FROM immogr_discovery_state'))return{cursor:state.cursor};
+        if(sql.includes('SELECT id FROM immogr_discovery_leads WHERE canonical_url='))return leads.has(v[0])?{id:leads.get(v[0]).id}:null;
+        if(sql.includes('SELECT COUNT(*) AS n FROM immogr_discovery_leads'))return{n:leads.size};
+        if(sql.includes('SELECT * FROM immogr_discovery_state'))return{...state,last_localities_json:JSON.stringify(state.lastLocalities||[])};
+        return null;
+      },
+      all:async()=>({results:[...runs.values()].sort((a,b)=>b.started_at.localeCompare(a.started_at)).slice(0,5)}),
+      run:async()=>{
+        if(sql.includes('INSERT OR IGNORE INTO immogr_discovery_state')){}
+        else if(sql.includes('UPDATE immogr_discovery_state SET lease_until=')){if(state.lease_until&&state.lease_until>v[3])return{meta:{changes:0}};state.lease_until=v[0];state.last_started_at=v[1];state.last_status='running';}
+        else if(sql.includes('INSERT INTO immogr_discovery_runs')){runs.set(v[0],{id:v[0],started_at:v[1],status:'running',localities_json:v[2],queries_count:0,results_count:0,new_leads_count:0,updated_leads_count:0});}
+        else if(sql.includes('INSERT INTO immogr_discovery_leads')){const [id,url,title,description,locality,host,provider,published,discovered,lastSeen,sourceStatus,verification,extracted,evidence]=v;leads.set(url,{id,canonical_url:url,title,description,locality_id:locality,source_host:host,source_provider:provider,published_at:published,discovered_at:discovered,last_seen_at:lastSeen,source_status:sourceStatus,verification_status:verification,extracted_json:extracted,evidence_json:evidence});}
+        else if(sql.includes('UPDATE immogr_discovery_runs SET completed_at=')){const [completed,status,queries,results,newCount,updated,error,id]=v;Object.assign(runs.get(id),{completed_at:completed,status,queries_count:queries,results_count:results,new_leads_count:newCount,updated_leads_count:updated,error_code:error});}
+        else if(sql.includes('UPDATE immogr_discovery_state SET cursor=')){const [cursor,completed,status,error,localities,found,total,updated]=v;Object.assign(state,{cursor,lease_until:null,last_completed_at:completed,last_status:status,last_error:error,lastLocalities:JSON.parse(localities),last_found_count:found,total_leads:total,updated_at:updated});}
+        return{meta:{changes:1}};
+      }
+    };return stmt;
+  }};
+  const objects=new Map();
+  const RESULTS={
+    get:async key=>{const item=objects.get(key);if(!item)return null;return{size:item.bytes.byteLength,customMetadata:item.metadata,text:async()=>new TextDecoder().decode(item.bytes),body:new Blob([item.bytes]).stream()};},
+    put:async(key,bytes,options={})=>objects.set(key,{bytes:bytes instanceof ArrayBuffer?new Uint8Array(bytes):new Uint8Array(bytes),metadata:options.customMetadata||{}})
+  };
+  const env={DB,RESULTS,TAVILY_API_KEY:'test-key'};
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async(url,init={})=>{
+    const target=String(url);
+    if(target.includes('raw.githubusercontent.com/ecooorg/Mosaic/')){
+      const record={propertyId:'seed-1',localityId:'chur',displayName:'Seed property',description:'seed registry'};
+      const line=JSON.stringify({...record,padding:'x'.repeat(1100)})+'\n';
+      return new Response(line,{status:200,headers:{etag:'"registry-v1"'}});
+    }
+    if(target==='https://api.tavily.com/search'){
+      return new Response(JSON.stringify({results:[{title:'2.5 Zimmer Wohnung in Chur',url:'https://www.homegate.ch/mieten/wohnung/ort-chur/123456',content:'2.5 Zimmer Wohnung in Chur, CHF 1,400 per month',published_date:'2026-12-15'}]}),{status:200,headers:{'content-type':'application/json'}});
+    }
+    throw new Error('Unexpected fetch '+target);
+  };
+  try{
+    const pending=[];
+    await worker.scheduled({cron:'0 */3 * * *',scheduledTime:Date.now()},env,{waitUntil:p=>pending.push(p)});
+    await Promise.all(pending);
+    assert.equal(leads.size,1);
+    const lead=[...leads.values()][0];
+    assert.equal(lead.locality_id,'chur');
+    assert.equal(lead.verification_status,'unverified');
+    assert.equal(state.last_status,'completed');
+    assert.equal(state.total_leads,1);
+  }finally{globalThis.fetch=originalFetch;}
+});
