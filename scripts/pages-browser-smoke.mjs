@@ -74,7 +74,7 @@ try {
   if (workerHealth.status !== 200 || !workerHealth.body?.bindings?.ai || !workerHealth.body?.bindings?.database || !workerHealth.body?.bindings?.objectStorage) {
     throw new Error('Live Cloudflare Worker health/CORS check failed: ' + JSON.stringify(workerHealth));
   }
-  await page.getByRole('heading', { name: 'Sign in' }).waitFor({ state: 'visible', timeout: 10000 });
+  await page.getByRole('heading', { name: 'Welcome to Mosaic' }).waitFor({ state: 'visible', timeout: 10000 });
   const root = await page.locator('#root').evaluate((element) => ({ children: element.childElementCount, text: element.innerText.slice(0, 500) }));
   if (root.children < 1 || !root.text.includes('Sign in')) throw new Error('Mosaic root did not render the main application sign-in screen.');
   if (root.text.includes('initial GitHub-only runtime preview')) throw new Error('The Pages root incorrectly rendered the limited runtime preview.');
