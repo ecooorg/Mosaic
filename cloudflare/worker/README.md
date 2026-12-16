@@ -30,4 +30,4 @@ Staging API for the Mosaic Pages application. This Worker is isolated from BiFor
 - Workers AI binding: `AI`
 - Worker: `mosaic-api-staging`
 
-The immutable `ecooorg/bf` repository and BiForge production service are not modified.
+The immutable `ecooorg/bf` repository, the production `biforge` Worker, and the existing `aether-chat-api` Worker are not modified.
