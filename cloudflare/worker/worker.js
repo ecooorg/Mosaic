@@ -345,7 +345,7 @@ async function projectArtifacts(env,userId,projectId) {
     .bind(projectId,userId,projectId,userId).all();
   return (result.results||[]).map(a=>({artifact_id:a.artifact_id,version:Number(a.version),filename:a.filename,hash:a.sha256,size:Number(a.size),mime:a.mime,created_at:a.created_at}));
 }
-async function handleProject(request, env, user, url) {
+async function handleProject(request, env, user, url, requestId = "") {
   const parts=url.pathname.replace(/^\/api\/projects\/?/,"").split("/").filter(Boolean).map(decodeURIComponent);
   const method=request.method;
   if(!parts.length&&method==="GET"){
@@ -579,11 +579,147 @@ async function handleProject(request, env, user, url) {
   }
   return json({success:false,error:"Architect route is not implemented on this staging runtime.",code:"ARCHITECT_OPERATION_NOT_READY",route:parts.join("/")},501);
 }
+
+const IMMOGR_LOCALITIES = [
+  ["araschgen","Araschgen"],["bonaduz","Bonaduz"],["cazis","Cazis"],["chur","Chur"],["churwalden","Churwalden"],
+  ["domat-ems","Domat/Ems"],["domleschg","Domleschg"],["felsberg","Felsberg"],["flasch","Fläsch"],["flims","Flims"],
+  ["grusch","Grüsch"],["haldenstein","Haldenstein"],["igis","Igis"],["jenins","Jenins"],["laax","Laax"],
+  ["landquart","Landquart"],["lenzerheide","Lenzerheide"],["maienfeld","Maienfeld"],["maladers","Maladers"],["malans","Malans"],
+  ["malix","Malix"],["mastrils","Mastrils"],["parpan","Parpan"],["passugg","Passugg"],["praden","Praden"],
+  ["pratval","Pratval"],["reichenau","Reichenau"],["rhazuns","Rhäzüns"],["rodels","Rodels"],["rothenbrunnen","Rothenbrunnen"],
+  ["says","Says"],["scharans","Scharans"],["sils-im-domleschg","Sils im Domleschg"],["st-peter","St. Peter"],["summaprada","Summaprada"],
+  ["tamins","Tamins"],["thusis","Thusis"],["trimmis","Trimmis"],["trin","Trin"],["trin-digg","Trin Digg"],
+  ["trin-mulin","Trin Mulin"],["tschiertschen","Tschiertschen"],["untervaz","Untervaz"],["valbella","Valbella"],["zizers","Zizers"]
+];
+const IMMOGR_ALLOWED_HOSTS = ["homegate.ch","immoscout24.ch","newhome.ch","flatfox.ch","comparis.ch","realadvisor.ch","immobilier.ch","properstar.com","tutti.ch","anibis.ch","ronorp.ch","womilo.ch","rentola.ch"];
+function cleanImmoText(value,max=420) {
+  return String(value||"").replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").replace(/\s+/g," ").replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g,"[contact omitted]").replace(/(?:\+?\d[\d\s()./-]{7,}\d)/g,"[phone omitted]").trim().slice(0,max);
+}
+function allowedImmoHost(host) {
+  const value=String(host||"").toLowerCase();
+  return IMMOGR_ALLOWED_HOSTS.some(domain=>value===domain||value.endsWith("."+domain));
+}
+function normalizeImmoUrl(value) {
+  const u=new URL(value);
+  if(u.protocol!=="https:"||!allowedImmoHost(u.hostname))return "";
+  u.hash="";
+  for(const key of [...u.searchParams.keys()])if(/^(?:utm_|fbclid|gclid|ref|source)/i.test(key))u.searchParams.delete(key);
+  return u.href;
+}
+function isImmoListingResult(source,localityName) {
+  let u;try{u=new URL(source.url);}catch{return false;}
+  if(!allowedImmoHost(u.hostname))return false;
+  const path=u.pathname.toLowerCase();
+  if(/(?:trefferliste|\/search\/?$|\/results?\/?$|\/angebote\/?$|\/immobilien\/?$|\/mieten\/?$|\/kaufen\/?$|\/marketplace\/?$|\/ort-[^/]+\/?$)/i.test(path))return false;
+  const text=(source.title+" "+source.snippet).toLowerCase();
+  const locality=String(localityName||"").toLowerCase();
+  const housing=/(wohnung|haus|ferienwohnung|ferienhaus|apartment|flat|chalet|property|immobil|mieten|rent|kaufen|buy|room|zimmer)/i.test(text+" "+path);
+  const localitySignal=!locality||text.includes(locality)||path.includes(locality.normalize("NFKD").replace(/[^a-z0-9]+/g,"-"));
+  return housing&&localitySignal&&path.split("/").filter(Boolean).length>=2;
+}
+async function refreshImmoGRRegistry(env) {
+  if(!env.RESULTS?.get||!env.RESULTS?.put)return null;
+  const key="immogr/properties.jsonl";
+  let object=await env.RESULTS.get(key);
+  const metadata=object?.customMetadata||{};
+  const headers={Accept:"text/plain"};
+  if(metadata.sourceRepository==="ecooorg/Mosaic"&&metadata.sourceEtag)headers["If-None-Match"]=metadata.sourceEtag;
+  let source;
+  try { source=await fetch("https://raw.githubusercontent.com/ecooorg/Mosaic/main/data/immogr/registry/properties.jsonl",{headers,redirect:"follow"}); }
+  catch(error) { if(object)return object; throw error; }
+  if(source.status===304&&object)return object;
+  if(!source.ok) {
+    if(object)return object;
+    source=await fetch("https://raw.githubusercontent.com/ecooorg/bf/main/data/immogr/registry/properties.jsonl",{headers:{Accept:"text/plain"}});
+    if(!source.ok)throw new Error("IMMOGR_SOURCE_HTTP_"+source.status);
+  }
+  if(!source.body)throw new Error("IMMOGR_SOURCE_BODY_MISSING");
+  const bytes=await source.arrayBuffer();
+  if(bytes.byteLength<1000||bytes.byteLength>12*1024*1024)throw new Error("IMMOGR_SOURCE_SIZE_INVALID");
+  await env.RESULTS.put(key,bytes,{httpMetadata:{contentType:"application/x-ndjson; charset=utf-8"},customMetadata:{sourceRepository:source.url.includes("/ecooorg/Mosaic/")||source.url.includes("ecooorg/Mosaic")?"ecooorg/Mosaic":"ecooorg/bf",sourcePath:"data/immogr/registry/properties.jsonl",sourceEtag:source.headers.get("etag")||"",readOnlySource:"true",syncedAt:now()}});
+  logEvent("immogr_registry_synced",{repository:"ecooorg/Mosaic",bytes:bytes.byteLength,etagPresent:Boolean(source.headers.get("etag"))});
+  return await env.RESULTS.get(key);
+}
+async function runImmoGRDiscoveryCycle(env, options={}) {
+  if(!env.DB?.prepare)return {status:"unavailable",error:"D1 binding unavailable"};
+  const startedAt=now(),runId=crypto.randomUUID();
+  await env.DB.prepare("INSERT OR IGNORE INTO immogr_discovery_state(id,cursor,updated_at) VALUES(1,0,?)").bind(startedAt).run();
+  const leaseUntil=new Date(Date.now()+8*60*1000).toISOString();
+  const claimed=await env.DB.prepare("UPDATE immogr_discovery_state SET lease_until=?,last_started_at=?,last_status='running',updated_at=? WHERE id=1 AND (lease_until IS NULL OR lease_until<?)")
+    .bind(leaseUntil,startedAt,startedAt,startedAt).run();
+  if(!claimed.meta?.changes)return {status:"already_running"};
+  const state=await env.DB.prepare("SELECT cursor FROM immogr_discovery_state WHERE id=1").first();
+  const startIndex=Number(state?.cursor||0)%IMMOGR_LOCALITIES.length;
+  const selected=options.localityId
+    ? IMMOGR_LOCALITIES.filter(item=>item[0]===String(options.localityId))
+    : Array.from({length:5},(_,i)=>IMMOGR_LOCALITIES[(startIndex+i)%IMMOGR_LOCALITIES.length]);
+  if(!selected.length) {
+    await env.DB.prepare("UPDATE immogr_discovery_state SET lease_until=NULL,last_status='invalid_locality',last_error='UNKNOWN_LOCALITY',updated_at=? WHERE id=1").bind(now()).run();
+    return {status:"invalid_locality"};
+  }
+  await env.DB.prepare("INSERT INTO immogr_discovery_runs(id,started_at,status,localities_json) VALUES(?,?,'running',?)").bind(runId,startedAt,JSON.stringify(selected.map(x=>x[0]))).run();
+  let queries=0,resultsCount=0,newLeads=0,updatedLeads=0,failedQueries=0;
+  try {
+    if(!env.TAVILY_API_KEY&&!env.BRAVE_SEARCH_API_KEY)throw new Error("WEB_SEARCH_KEY_UNAVAILABLE");
+    const searched=await Promise.all(selected.map(async ([localityId,localityName])=>{
+      const query="current residential apartments, houses and rental property listings in "+localityName+", Graubünden, Switzerland site:homegate.ch OR site:immoscout24.ch OR site:newhome.ch OR site:flatfox.ch OR site:comparis.ch";
+      return {localityId,localityName,result:await webSearchEvidence(env,query,runId+"-"+localityId)};
+    }));
+    queries=searched.length;
+    for(const item of searched) {
+      if(item.result.status!=="used"){failedQueries++;continue;}
+      for(const source of item.result.sources||[]) {
+        const canonicalUrl=normalizeImmoUrl(source.url);
+        if(!canonicalUrl||!isImmoListingResult({...source,url:canonicalUrl},item.localityName))continue;
+        resultsCount++;
+        const title=cleanImmoText(source.title,180)||"Residential property listing";
+        const description=cleanImmoText(source.snippet,420);
+        const stamp=now();
+        const existing=await env.DB.prepare("SELECT id FROM immogr_discovery_leads WHERE canonical_url=?").bind(canonicalUrl).first();
+        const leadId=existing?.id||("lead-"+(await hash(canonicalUrl)).slice(0,24));
+        const evidence={url:canonicalUrl,title,quote:description,provider:item.result.provider,publishedDate:source.publishedDate||null,retrievedAt:stamp,verification:"search result only; original listing has not been independently verified"};
+        await env.DB.prepare("INSERT INTO immogr_discovery_leads(id,canonical_url,title,description,locality_id,source_host,source_provider,published_at,discovered_at,last_seen_at,source_status,verification_status,extracted_json,evidence_json) VALUES(?,?,?,?,?,?,?,?,?,?,'search_indexed','unverified','{}',?) ON CONFLICT(canonical_url) DO UPDATE SET title=excluded.title,description=excluded.description,last_seen_at=excluded.last_seen_at,published_at=COALESCE(excluded.published_at,immogr_discovery_leads.published_at),evidence_json=excluded.evidence_json")
+          .bind(leadId,canonicalUrl,title,description,item.localityId,new URL(canonicalUrl).hostname,item.result.provider,source.publishedDate||null,stamp,stamp,JSON.stringify(evidence)).run();
+        if(existing)updatedLeads++;else newLeads++;
+      }
+    }
+    const completedAt=now(),status=failedQueries===queries?"failed":failedQueries?"partial":"completed";
+    const total=await env.DB.prepare("SELECT COUNT(*) AS n FROM immogr_discovery_leads").first();
+    const nextCursor=options.localityId?startIndex:(startIndex+selected.length)%IMMOGR_LOCALITIES.length;
+    await env.DB.prepare("UPDATE immogr_discovery_runs SET completed_at=?,status=?,queries_count=?,results_count=?,new_leads_count=?,updated_leads_count=?,error_code=? WHERE id=?")
+      .bind(completedAt,status,queries,resultsCount,newLeads,updatedLeads,failedQueries?"SEARCH_PROVIDER_FAILED":null,runId).run();
+    await env.DB.prepare("UPDATE immogr_discovery_state SET cursor=?,lease_until=NULL,last_completed_at=?,last_status=?,last_error=?,last_localities_json=?,last_found_count=?,total_leads=?,updated_at=? WHERE id=1")
+      .bind(nextCursor,completedAt,status,failedQueries?"SEARCH_PROVIDER_FAILED":null,JSON.stringify(selected.map(x=>x[0])),newLeads+updatedLeads,Number(total?.n||0),completedAt).run();
+    logEvent("immogr_discovery_cycle_completed",{runId,status,localities:selected.map(x=>x[0]),queries,resultsCount,newLeads,updatedLeads,failedQueries,totalLeads:Number(total?.n||0)});
+    return {status,runId,localities:selected.map(x=>x[0]),queries,resultsCount,newLeads,updatedLeads,totalLeads:Number(total?.n||0)};
+  } catch(error) {
+    const completedAt=now(),code=String(error?.message||"DISCOVERY_FAILED").slice(0,100);
+    await env.DB.prepare("UPDATE immogr_discovery_runs SET completed_at=?,status='failed',error_code=? WHERE id=?").bind(completedAt,code,runId).run();
+    await env.DB.prepare("UPDATE immogr_discovery_state SET lease_until=NULL,last_status='failed',last_error=?,last_localities_json=?,updated_at=? WHERE id=1").bind(code,JSON.stringify(selected.map(x=>x[0])),completedAt).run();
+    logEvent("immogr_discovery_cycle_failed",{runId,code,localities:selected.map(x=>x[0])});
+    return {status:"failed",runId,error:code};
+  }
+}
+async function getImmoGRStatus(env) {
+  const [state,leads,runs]=await Promise.all([
+    env.DB.prepare("SELECT * FROM immogr_discovery_state WHERE id=1").first(),
+    env.DB.prepare("SELECT COUNT(*) AS n FROM immogr_discovery_leads").first(),
+    env.DB.prepare("SELECT id,started_at,completed_at,status,localities_json,queries_count,results_count,new_leads_count,updated_leads_count,error_code FROM immogr_discovery_runs ORDER BY started_at DESC LIMIT 5").all()
+  ]);
+  return {status:state?.last_status||"never_run",lastStartedAt:state?.last_started_at||null,lastCompletedAt:state?.last_completed_at||null,lastError:state?.last_error||null,lastLocalities:parseJson(state?.last_localities_json,[]),lastFoundCount:Number(state?.last_found_count||0),totalLeads:Number(leads?.n||0),cursor:Number(state?.cursor||0),localityCount:IMMOGR_LOCALITIES.length,cadence:"every 3 hours; five localities per cycle",recentRuns:(runs.results||[]).map(r=>({...r,localities:parseJson(r.localities_json,[])}))};
+}
+async function listImmoGRLeadCards(env,limit=100) {
+  const result=await env.DB.prepare("SELECT * FROM immogr_discovery_leads ORDER BY last_seen_at DESC LIMIT ?").bind(limit).all();
+  return (result.results||[]).map(row=>{
+    const evidence=parseJson(row.evidence_json,{});
+    return {propertyId:row.id,id:row.id,displayName:row.title,title:row.title,localityId:row.locality_id,locality:row.locality_id,address:"",unitType:"residential_candidate",description:row.description,contacts:[],roles:[],aliases:[],rentalEpisodes:[],evidence:[{sourceId:"immogr-auto-discovery",url:row.canonical_url,title:row.title,quote:row.description,retrievedAt:row.discovered_at,confidence:"unverified"}],reviewStatus:"requires_confirmation",marketingStatus:"discovery_lead",sourceStatus:row.source_status,verificationStatus:row.verification_status,publishedAt:row.published_at,sourceProvider:row.source_provider,discoveryEvidence:evidence};
+  });
+}
 async function handleApi(request, env, user, url, requestId) {
   const path = url.pathname.replace(/^\/api\/?/, "");
   const method = request.method;
   if (path === "health" && method === "GET") return json({success:true,status:"ok",backend:"cloudflare-workers-ai",environment:env.ENVIRONMENT,requestId,bindings:{d1:Boolean(env.DB),r2:Boolean(env.RESULTS),queue:Boolean(env.TASKS),ai:Boolean(env.AI)}});
-  if (path === "projects") return handleProject(request,env,user,url);
+  if (path === "projects") return handleProject(request,env,user,url,requestId);
   if (path.startsWith("projects/")) return handleProject(request,env,user,url);
   if (path === "conversation" || path === "agent/conversational" || path === "agent/expert" || path === "agent/architect") {
     const body = await request.json();
