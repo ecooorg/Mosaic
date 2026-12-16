@@ -27,6 +27,10 @@ Staging API for the Mosaic Pages application. This Worker is isolated from BiFor
 
 ImmoGR remains its own property-research product workflow, not a fourth conversational agent. Architect project, plan, approval, task, artifact and queued source-build workflows are available on staging; the full multi-stage IR/AppBuilder pipeline remains in the main Node backend.
 
+## Staging database and schedules
+
+Apply migrations `0001_initial.sql` through `0004_project_build_jobs.sql` to `mosaic-staging-db`. Migration `0003_architect_immogr_runtime.sql` creates project plans/tasks/approvals/artifacts plus ImmoGR discovery state, runs and leads; `0004_project_build_jobs.sql` adds persistent source-build jobs. The staging Worker has one queue consumer on `mosaic-tasks-staging` (batch size 1, concurrency 1, three retries, dead-letter queue `mosaic-dlq-staging`) and a Cron Trigger `0 */3 * * *`.
+
 ## Resources
 
 - D1: `mosaic-staging-db`
