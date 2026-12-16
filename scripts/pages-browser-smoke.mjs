@@ -82,16 +82,24 @@ try {
     if (response.url().startsWith(origin) && response.status() >= 400) failedRequests.push({ url: response.url().replace(origin, ''), status: response.status() });
   });
   await authenticatedPage.addInitScript(() => {
-    const nativeFetch = window.fetch.bind(window);
-    window.fetch = async (input, init) => {
-      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
-      if (url.includes('/api/session')) {
-        return new Response(JSON.stringify({ success: true, authenticated: true, required: false, projectModeEnabled: false }), {
-          status: 200, headers: { 'Content-Type': 'application/json' },
-        });
-      }
-      return nativeFetch(input, init);
-    };
+    let currentFetch = window.fetch.bind(window);
+    Object.defineProperty(window, 'fetch', {
+      configurable: true,
+      get: () => currentFetch,
+      // The GitHub-only adapter installs itself during app boot. Wrap its fetch only after
+      // it is created, so its internal native-fetch reference cannot recurse into this mock.
+      set: (nextFetch) => {
+        currentFetch = async (input, init) => {
+          const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+          if (url.includes('/api/session')) {
+            return new Response(JSON.stringify({ success: true, authenticated: true, required: false, projectModeEnabled: false }), {
+              status: 200, headers: { 'Content-Type': 'application/json' },
+            });
+          }
+          return nextFetch(input, init);
+        };
+      },
+    });
   });
   await authenticatedPage.goto(origin + basePath + '/', { waitUntil: 'networkidle', timeout: 20000 });
   const workspaceIds = ['start-mode-simple', 'start-mode-expert', 'start-mode-project', 'start-immogr'];
