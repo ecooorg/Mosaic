@@ -1354,3 +1354,53 @@ Simple (`chat.respond`) and Expert (`expert.respond`) tasks in the private worke
 ## Stage 5/10 status: real interface on GitHub Pages
 
 The published root now runs the real BiForge interface; `/runtime` keeps the preview page. A browser adapter (`src/platform/githubApiAdapter.ts`) answers the session routes locally (the sign-in secret is a fine-grained GitHub token) and sends every other allowed `/api/...` call as one private `api.proxy` task. The Actions worker starts the pinned real server code without a database, signs in locally and returns its status and JSON unchanged, so Simple, Expert and the Expert stage routes keep the BiForge handlers and prompts. Private end-to-end run 22/22 PASS (sign-in, Git-carried request, dispatch, worker, result for ImmoGR, Simple, Expert, Architect and the interface path). Each interface call takes roughly 40 to 60 seconds. Not available yet: Project routes (no database), file attachments, document export and diagnostics. NOT_RUN: a browser walkthrough of every screen.
+
+## Architecture decision superseding the GitHub-only backend — 2026-12-16
+
+**Owner decision:** Mosaic will use **Cloudflare + GitHub**, not GitHub Actions as an interactive application backend. This decision supersedes the earlier GitHub-only execution/persistence direction recorded in this document and in historical work-log entries. Historical entries remain as evidence of what was attempted; they are not the target architecture.
+
+### Target
+
+- GitHub: source control, CI/CD, static frontend hosting and controlled maintenance workflows.
+- Cloudflare Workers: application API, authentication, authorization and task orchestration.
+- Cloudflare Queues: asynchronous agent execution, bounded retries and dead-letter handling.
+- Cloudflare D1: relational application state, after a deliberate PostgreSQL-to-SQLite schema/repository migration.
+- Cloudflare R2: uploads, documents, large results and generated artifacts.
+- External AI/search/weather providers: server-side secrets only, optional/on-demand and subject to provider quotas/costs.
+- `ecooorg/Mosaic-data`: private migration snapshots and controlled exports, not the interactive task backend.
+- `ecooorg/bf`: immutable BiForge reference and live service; no changes, reconfiguration, cutover or shutdown until Mosaic passes full acceptance and the owner separately authorizes a cutover.
+
+### Why the architecture changes
+
+The GitHub-only browser adapter currently submits each API call as a private GitHub Actions task and polls GitHub repository state for task status/results. That is a transitional transport, not a persistent API server. It introduces runner startup/queue latency and makes application availability depend on Actions dispatch, private repository permissions and artifact/state operations. The observed user errors (task submission rejected and private task status unavailable) are consistent with failures in this transport path; they are not evidence that individual agent prompts alone are the root cause.
+
+Cloudflare will own the interactive request/task lifecycle. GitHub Actions will remain for tests and deployments only. The browser will not submit interactive product requests to Actions after Cloudflare acceptance.
+
+### Preparation completed in this commit series
+
+- Added [CLOUDFLARE_GITHUB_ARCHITECTURE.md](CLOUDFLARE_GITHUB_ARCHITECTURE.md), defining the topology, responsibilities, task lifecycle, D1/R2 data boundaries, GitHub App authentication, diagnostics, free-tier limits, phased migration and acceptance gates.
+- Updated the root README to stop describing GitHub Actions as the target backend and to make BiForge preservation explicit.
+- No Cloudflare account resources, DNS, secrets, production services, databases or provider credentials were changed.
+- No change was made to `ecooorg/bf` or its Render service.
+- Existing GitHub Pages/Actions runtime remains transitional and is not declared production-ready.
+
+### Immediate implementation order
+
+1. Complete the route, environment, PostgreSQL query and data-class inventory; define the BiForge golden scenarios for Simple, Expert, Architect and ImmoGR.
+2. Add a health-only Cloudflare Worker scaffold, Wrangler configuration with non-secret placeholders, local test harness and CI validation.
+3. Create isolated staging D1, R2 and Queue resources only after the owner completes Cloudflare account setup; do not point production traffic at them.
+4. Implement and test GitHub App OAuth in the Worker; remove browser-held GitHub PAT as the production authentication design.
+5. Port persistence deliberately from PostgreSQL to D1 and binary storage to R2; do not mechanically convert the 50 existing SQL migrations.
+6. Implement the task state machine and Queue consumer with idempotency, leases, checkpoints, retry/backoff, cancellation and DLQ.
+7. Port and prove Simple, Expert, Architect and ImmoGR one at a time against real backend/provider calls.
+8. Run full browser-to-Worker-to-Queue-to-provider-to-D1/R2-to-browser acceptance, quota tests, failure recovery and side-by-side BiForge comparison.
+9. Only after all gates pass, prepare a separate rollback-capable cutover proposal for owner approval. BiForge stays live until then.
+
+### Free-tier constraints
+
+Free tiers are bounded and can suspend or reject work when quotas are exhausted. At the date of this decision, official Cloudflare documentation lists Workers Free at 100,000 requests/day and 10 ms CPU/request; Queues Free at 10,000 operations/day and 24-hour message retention; D1 Free at 500 MB/database and 5 GB/account storage with 7-day Time Travel. Queue consumer wall time is bounded to 15 minutes. These are infrastructure allowances, not free AI inference. Re-check current limits and R2 terms before creating resources or estimating capacity. See the linked official limits in the architecture ADR.
+
+### Current status — do not overclaim
+
+This repository is **prepared for the architecture transition**, not yet migrated to a working Cloudflare backend. The Cloudflare Worker, production authentication, D1 schema/repositories, R2 adapter, Queue consumer, four-space API parity and real browser end-to-end acceptance are still to be implemented. Existing GitHub-only errors are not considered fixed by this documentation decision. Mosaic is not yet a replacement for BiForge.
+
