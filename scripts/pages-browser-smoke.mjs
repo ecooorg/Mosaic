@@ -1,0 +1,92 @@
+import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { chromium } from 'playwright';
+
+const dist = path.resolve(process.cwd(), 'dist');
+const basePath = '/Mosaic';
+const mime = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.json': 'application/json; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.woff2': 'font/woff2',
+  '.ico': 'image/x-icon',
+};
+
+const server = createServer(async (req, res) => {
+  try {
+    const pathname = decodeURIComponent(new URL(req.url || '/', 'http://127.0.0.1').pathname);
+    if (pathname !== basePath && !pathname.startsWith(basePath + '/')) {
+      res.writeHead(404).end('Not found');
+      return;
+    }
+    const relative = pathname.slice(basePath.length).replace(/^\\/+/, '');
+    let file = path.resolve(dist, relative || 'index.html');
+    if (!file.startsWith(dist + path.sep) && file !== path.join(dist, 'index.html')) {
+      res.writeHead(400).end('Bad path');
+      return;
+    }
+    let body;
+    try {
+      body = await readFile(file);
+    } catch {
+      // GitHub Pages SPA fallback: application routes resolve to the compiled index.
+      if (path.extname(file)) {
+        res.writeHead(404).end('Not found');
+        return;
+      }
+      file = path.join(dist, 'index.html');
+      body = await readFile(file);
+    }
+    res.writeHead(200, { 'content-type': mime[path.extname(file)] || 'application/octet-stream', 'cache-control': 'no-store' });
+    res.end(body);
+  } catch {
+    res.writeHead(500).end('Smoke server error');
+  }
+});
+
+const browser = await chromium.launch({ headless: true });
+const errors = [];
+const failedRequests = [];
+try {
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const address = server.address();
+  const origin = 'http://127.0.0.1:' + address.port;
+  const context = await browser.newContext();
+  const page = await context.newPage();
+  page.on('pageerror', (error) => errors.push(String(error.message || error).slice(0, 300)));
+  page.on('requestfailed', (request) => {
+    if (request.url().startsWith(origin)) failedRequests.push({ url: request.url().replace(origin, ''), error: request.failure()?.errorText || 'request_failed' });
+  });
+  page.on('response', (response) => {
+    if (response.url().startsWith(origin) && response.status() >= 400) failedRequests.push({ url: response.url().replace(origin, ''), status: response.status() });
+  });
+
+  await page.goto(origin + basePath + '/', { waitUntil: 'networkidle', timeout: 20000 });
+  await page.getByRole('heading', { name: 'Sign in' }).waitFor({ state: 'visible', timeout: 10000 });
+  const root = await page.locator('#root').evaluate((element) => ({ children: element.childElementCount, text: element.innerText.slice(0, 500) }));
+  if (root.children < 1 || !root.text.includes('Sign in')) throw new Error('Mosaic root did not render the main application sign-in screen.');
+  if (root.text.includes('initial GitHub-only runtime preview')) throw new Error('The Pages root incorrectly rendered the limited runtime preview.');
+
+  await page.goto(origin + basePath + '/runtime', { waitUntil: 'networkidle', timeout: 20000 });
+  const runtimeText = await page.locator('body').innerText();
+  if (!runtimeText.includes('initial GitHub-only runtime preview')) throw new Error('The isolated /runtime preview route did not render.');
+
+  if (errors.length || failedRequests.length) {
+    throw new Error('Browser errors: ' + JSON.stringify({ errors, failedRequests }));
+  }
+  process.stdout.write('MOSAIC_UI_SMOKE ' + JSON.stringify({
+    status: 'PASS',
+    root: 'full Mosaic App',
+    runtime: 'isolated preview',
+    rootChildren: root.children,
+    browserErrors: errors.length,
+    failedRequests: failedRequests.length,
+  }) + '\\n');
+} finally {
+  await browser.close();
+  await new Promise((resolve) => server.close(resolve));
+}
