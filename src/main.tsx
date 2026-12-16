@@ -13,8 +13,8 @@ if (isGitHubOnlyMode()) installGitHubApiAdapter();
 installEmergencyDiagnostics();
 
 const path = currentAppRoute();
-// The Pages site root is the documented GitHub-only runtime entry point.
-const isRuntime = path === '/' || path === '/runtime' || path === '/auth/callback';
+// Keep the full Mosaic application as the Pages entry point. The GitHub-only runtime is a separate migration/diagnostic preview.
+const isRuntime = path === '/runtime' || path === '/auth/callback';
 const isProject = ['/project', '/project-legacy', '/architect'].some((route) => path === route || path.startsWith(route + '/'));
 const isImmoGR = path === '/immogr' || path.startsWith('/immogr/');
 
