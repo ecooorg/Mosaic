@@ -858,7 +858,8 @@ function isImmoListingResult(source,localityName) {
   let u;try{u=new URL(source.url);}catch{return false;}
   if(!allowedImmoHost(u.hostname))return false;
   const path=u.pathname.toLowerCase();
-  if(/(?:trefferliste|\/search\/?$|\/results?\/?$|\/angebote\/?$|\/immobilien\/?$|\/mieten\/?$|\/kaufen\/?$|\/marketplace\/?$|\/ort-[^/]+\/?$)/i.test(path))return false;
+  if(/(?:^|\/)(?:trefferliste|search|suchen|suche|results?|angebote|liste|agency|agencies|agentur|agenturen|broker|makler|about|company|contact|impressum|marketplace)(?:\/|$)/i.test(path))return false;
+  if(/(?:^|[?&])(?:page|offset|cursor|skipCount|rowCount|limit|start|pageNumber|immocode)=/i.test(u.search))return false;
   const text=(source.title+" "+source.snippet).toLowerCase();
   const locality=String(localityName||"").toLowerCase();
   const housing=/(wohnung|haus|ferienwohnung|ferienhaus|apartment|flat|chalet|property|immobil|mieten|rent|kaufen|buy|room|zimmer)/i.test(text+" "+path);
@@ -927,7 +928,9 @@ function parseImmoListingHtml(html) {
   const parsedRooms=Number.isFinite(rooms)&&rooms>0?rooms:roomMatch?Number(roomMatch[1].replace(",",".")):null;
   const parsedArea=Number.isFinite(area)&&area>0?area:areaMatch?Number(areaMatch[1].replace(",",".")):null;
   const parsedPrice=Number.isFinite(price)&&price>0?price:null;
-  const priceText=parsedPrice?currency+" "+parsedPrice.toLocaleString("de-CH"):(combined.match(/CHF\s*[\d'’.,]+(?:\s*\/\s*(?:month|monat|year|jahr))?/i)||[])[0]||"";
+  const rawPriceText=(combined.match(/CHF\s*[\d'’.,]+(?:\s*\/\s*(?:month|monat|year|jahr))?/i)||[])[0]||"";
+  const rawPriceValue=Number(rawPriceText.replace(/[^0-9]/g,""));
+  const priceText=parsedPrice?currency+" "+parsedPrice.toLocaleString("de-CH"):(rawPriceValue>0?rawPriceText:"");
   const type=String(item["@type"]||"");
   return {
     title:cleanImmoText(item.name||title,180),
