@@ -834,8 +834,9 @@ function isImmoListingResult(source,localityName) {
   return housing&&localitySignal&&path.split("/").filter(Boolean).length>=2;
 }
 async function refreshImmoGRRegistry(env) {
-  if(!env.RESULTS?.get||!env.RESULTS?.put)return null;
+  if(!env.RESULTS?.get)return null;
   const key="immogr/properties.jsonl";
+  if(!env.RESULTS?.put)return await env.RESULTS.get(key);
   let object=await env.RESULTS.get(key);
   const metadata=object?.customMetadata||{};
   const syncedAt=Date.parse(metadata.syncedAt||"");
