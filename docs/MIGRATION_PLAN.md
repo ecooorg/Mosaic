@@ -1417,9 +1417,10 @@ Authenticated Cloudflare access is available and has been used to inspect the ac
 
 - Created EU D1 `mosaic-staging-db` (`0e863f76-7fc4-4a94-952b-9e133d583c07`), empty.
 - Created EU Queues `mosaic-tasks-staging` and `mosaic-dlq-staging`, each with 24-hour retention.
-- Added health-only Worker scaffold and initial D1 schema draft in the public Mosaic repository.
-- R2 is not enabled on the account: Cloudflare API returned error 10042 directing activation in the Dashboard. No paid R2 subscription was created.
+- Added health-only Worker scaffold and initial D1 schema in the public Mosaic repository; applied migration and Cloudflare reports six tables.
+- Deployed `mosaic-api-staging` with D1, Queues and R2 bindings. Observability logs and traces are enabled at 100% sampling.
+- Owner enabled R2. Created `mosaic-staging-objects` in WEUR and bound it to the staging Worker. A temporary EU-jurisdiction test bucket was deleted empty after Worker binding validation exposed an API limitation.
 - Existing Cloudflare Workers `biforge` and `aether-chat-api` were not changed. `aether-chat-api` was inspected read-only; it is not presumed to be the Mosaic runtime.
 - No Worker deployment, OAuth setup, secret changes, DNS changes, production routing or BiForge changes have occurred.
 
-Next: validate/apply the D1 schema, deploy a health-only staging Worker, enable R2 through the Dashboard if the free terms are acceptable, then implement authentication and the task engine. No production traffic is to be routed to staging.
+Next: implement GitHub App OAuth/session security, then authenticated task APIs and the real queue consumer/workspace handlers. No production traffic is to be routed to staging.
