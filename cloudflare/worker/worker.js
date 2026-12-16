@@ -304,7 +304,7 @@ export default {
         stage = "read_login_payload";
         const body = await request.json();
         stage = "github_authentication";
-        const suppliedToken = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim() || String(body.password || "").trim();
+        const suppliedToken = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
         const identity = await authenticateGitHub(suppliedToken, requestId);
         const stamp = now();
         const userId = "gh:" + identity.githubUserId;
