@@ -127,3 +127,21 @@ test('does not reveal upstream token or response details on exchange failure', a
   assert.equal(text.includes('sensitive upstream detail'), false);
   assert.equal(text.includes('app-client-secret'), false);
 });
+
+
+test('classifies invalid GitHub App credentials without exposing upstream descriptions', async () => {
+  const response = await handleGitHubAuthRequest(request({ code: 'one-time-code', codeVerifier: 'A'.repeat(43) }), env,
+    async () => jsonResponse({ error: 'incorrect_client_credentials', error_description: 'never expose this detail' }, 200));
+  assert.equal(response.status, 502);
+  assert.equal((await response.json()).code, 'BROKER_CLIENT_CREDENTIALS_INVALID');
+  assert.equal(await response.text().catch(() => ''), '');
+});
+
+test('classifies rejected one-time authorization codes', async () => {
+  const response = await handleGitHubAuthRequest(request({ code: 'one-time-code', codeVerifier: 'A'.repeat(43) }), env,
+    async () => jsonResponse({ error: 'bad_verification_code' }, 200));
+  assert.equal(response.status, 401);
+  const payload = await response.json();
+  assert.equal(payload.code, 'TOKEN_EXCHANGE_FAILED');
+  assert.match(payload.error, /fresh sign-in/i);
+});
