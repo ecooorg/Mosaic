@@ -56,7 +56,7 @@ async function currentUser(request, env) {
   return row;
 }
 async function weatherEvidence(text) {
-  const match = text.match(/(?:weather|forecast|\\u043f\\u043e\\u0433\\u043e\\u0434[\\u0430\\u044b\\u0443\\u0435]|\\u0442\\u0435\\u043c\\u043f\\u0435\\u0440\\u0430\\u0442\\u0443\\u0440[\\u0430\\u044b\\u0443\\u0435])(?:\s+(?:in|for|в|на))?\s+([\p{L}][\p{L}\s.'-]{1,50})/iu);
+  const match = text.match(/(?:weather|forecast|\u043f\u043e\u0433\u043e\u0434[\u0430\u044b\u0443\u0435]|\u0442\u0435\u043c\u043f\u0435\u0440\u0430\u0442\u0443\u0440[\u0430\u044b\u0443\u0435])(?:\s+(?:in|for|\u0432|\u043d\u0430))?\s+([\p{L}][\p{L}\s.'-]{1,50})/iu);
   if (!match) return "";
   const place = match[1].trim().replace(/[?.!,;:]+$/, "");
   try {
