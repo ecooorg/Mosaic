@@ -1,0 +1,107 @@
+{
+  "schemaVersion": 1,
+  "localityId": "tschiertschen",
+  "localityName": "Tschiertschen",
+  "policy": {
+    "independentDiscovery": true,
+    "benchmarkTargetsNotRuntimeInputs": true,
+    "publicPagesOnly": true,
+    "respectRobotsAndAccessControls": true,
+    "notResearchMethodAuthority": true,
+    "notCompleteHistoricalSourceInventory": true
+  },
+  "seeds": [
+    {
+      "label": "Chur Tourismus — öffentliche Suchergebnisliste (33 Einträge)",
+      "url": "https://shop.churtourismus.ch/Tschiertschen/ukv/search?globalReset=1",
+      "sourceId": "chur_tourismus",
+      "format": "html"
+    },
+    {
+      "label": "Tschiertschen Tourismus — Ferienwohnungen",
+      "url": "https://www.tschiertschen.ch/de/ferien-buchen/unterkuenfte/ferienwohnungen",
+      "sourceId": "tschiertschen_tourism",
+      "format": "html"
+    },
+    {
+      "label": "Tschiertschen Tourismus — Unterkunftsübersicht",
+      "url": "https://www.tschiertschen.ch/de/ferien-buchen/unterkuenfte",
+      "sourceId": "tschiertschen_tourism",
+      "format": "html"
+    },
+    {
+      "label": "E-domizil — Tschiertschen Unterkunftssuche",
+      "url": "https://www.e-domizil.ch/ferienhaeuser/ch/chur-und-umgebung/tschiertschen/1375/",
+      "sourceId": "e-domizil",
+      "format": "html"
+    },
+    {
+      "label": "Chur Tourismus Suchergebnisse",
+      "url": "https://shop.churtourismus.ch/Tschiertschen/ukv/result/",
+      "sourceId": "chur_tourismus",
+      "format": "html"
+    },
+    {
+      "label": "Gemeinde Tschiertschen-Praden — Unterkunfts-/Adressregister",
+      "url": "https://tschiertschen-praden.ch/",
+      "sourceId": "municipality",
+      "format": "html"
+    },
+    {
+      "label": "Expydoc — Unterkunftsbroschüre Archiv",
+      "url": "https://expydoc.com/doc/5573966/unterkunftsb%C3%BCrosch%C3%BCre",
+      "sourceId": "expydoc_archive",
+      "format": "html"
+    },
+    {
+      "label": "Ferienwohnung Jucker — Website",
+      "url": "https://ferienwohnung-tschiertschen.ch/",
+      "sourceId": "jucker",
+      "format": "html"
+    },
+    {
+      "label": "Web-Suche — Tschiertschen Ferienwohnung",
+      "url": "https://html.duckduckgo.com/html/?q=Tschiertschen%20Ferienwohnung",
+      "sourceId": "web_search_html",
+      "format": "html"
+    },
+    {
+      "label": "Web-Suche — Tschiertschen Ferienhaus mieten",
+      "url": "https://html.duckduckgo.com/html/?q=Tschiertschen%20Ferienhaus%20mieten",
+      "sourceId": "web_search_html",
+      "format": "html"
+    },
+    {
+      "label": "Web-Suche — Tschiertschen Unterkunft privat",
+      "url": "https://html.duckduckgo.com/html/?q=Tschiertschen%20Unterkunft%20privat",
+      "sourceId": "web_search_html",
+      "format": "html"
+    },
+    {
+      "label": "DuckDuckGo — Ferienwohnungen Tschiertschen",
+      "url": "https://html.duckduckgo.com/html/?q=ferienwohnung+tschiertschen",
+      "sourceId": "search_public",
+      "format": "html"
+    },
+    {
+      "label": "DuckDuckGo — Ferienhaus Tschiertschen mieten",
+      "url": "https://html.duckduckgo.com/html/?q=ferienhaus+tschiertschen+mieten",
+      "sourceId": "search_public",
+      "format": "html"
+    },
+    {
+      "label": "DuckDuckGo — Unterkunft Tschiertschen Praden",
+      "url": "https://html.duckduckgo.com/html/?q=unterkunft+tschiertschen+praden",
+      "sourceId": "search_public",
+      "format": "html"
+    },
+    {
+      "label": "DuckDuckGo — Maiensäss Tschiertschen",
+      "url": "https://html.duckduckgo.com/html/?q=maiensass+tschiertschen+mieten",
+      "sourceId": "search_public",
+      "format": "html"
+    }
+  ],
+  "status": "LEGACY_TECHNICAL_CRAWLER_SEEDS_NOT_RESEARCH_METHOD",
+  "description": "Seed input for an earlier bounded source-first crawler experiment. Not a complete source inventory, not the approved source priority, and not a substitute for independent historical-source discovery. Do not infer the research method from this portal-heavy seed list."
+}

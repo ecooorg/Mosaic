@@ -1,0 +1,166 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../cloudflare/worker/worker.js';
+
+class FakeDB {
+  users = new Map(); sessions = new Map(); projects = new Map();
+  prepare(sql) {
+    let values = [];
+    const stmt = { bind: (...args) => { values = args; return stmt; },
+      first: async () => {
+        if (sql.includes('FROM sessions s JOIN users u')) {
+          const [tokenHash, expires] = values;
+          const s = [...this.sessions.values()].find(x => x.token_hash === tokenHash && x.expires_at > expires);
+          if (!s) return null;
+          const u = [...this.users.values()].find(x => x.id === s.user_id);
+          return u ? {id:u.id,github_user_id:u.github_user_id,github_login:u.github_login,session_id:s.id} : null;
+        }
+        if (sql.includes('FROM projects WHERE id=') ) {
+          const [id, owner] = values; const p = this.projects.get(id);
+          return p?.owner_id === owner ? {...p,project_json:p.state} : null;
+        }
+        return null;
+      },
+      all: async () => {
+        if (sql.includes('FROM projects WHERE owner_id=')) return {results:[...this.projects.values()].filter(p=>p.owner_id===values[0]).map(p=>({...p}))};
+        return {results:[]};
+      },
+      run: async () => {
+        if (sql.includes('INSERT INTO users')) {
+          const [id,github_user_id,github_login,created_at,updated_at]=values;
+          this.users.set(github_user_id,{id,github_user_id,github_login,created_at,updated_at});
+        } else if (sql.includes('INSERT INTO sessions')) {
+          const [id,user_id,token_hash,expires_at,created_at,last_seen_at]=values;
+          this.sessions.set(id,{id,user_id,token_hash,expires_at,created_at,last_seen_at});
+        } else if (sql.includes('UPDATE sessions SET last_seen_at')) {
+          const [last_seen_at,id]=values; const s=this.sessions.get(id); if(s)s.last_seen_at=last_seen_at;
+        } else if (sql.includes('DELETE FROM sessions')) {
+          for(const [id,s] of this.sessions) if(s.token_hash===values[0]) this.sessions.delete(id);
+        } else if (sql.includes('INSERT INTO projects')) {
+          const [id,owner_id,name,project_json,created_at,updated_at]=values;
+          this.projects.set(id,{id,owner_id,name,state:project_json,project_json,version:1,updated_at,created_at});
+        } else if (sql.includes('UPDATE projects SET project_json')) {
+          const [state,updated_at,id,owner_id,version]=values; const p=this.projects.get(id);
+          if(p?.owner_id===owner_id && p.version===version){p.state=state;p.project_json=state;p.version++;p.updated_at=updated_at;}
+        } else if (sql.includes('DELETE FROM projects')) this.projects.delete(values[0]);
+        return {meta:{changes:1}};
+      }
+    };
+    return stmt;
+  }
+}
+const env = () => ({DB:new FakeDB(),AI:{run:async (_model,input)=>({response:"Cloudflare test answer. " + input.messages.at(-1).content})},RESULTS:{get:async()=>null},ENVIRONMENT:"staging",GUEST_CHAT_LIMITER:{limit:async()=>({success:true})}});
+const request = (path, method="GET", body, token="") => new Request("https://mosaic-api-staging.ecooorg.workers.dev"+path,{method,headers:{...(token?{Authorization:"Bearer "+token}:{}),...(body?{"content-type":"application/json"}:{})},body:body?JSON.stringify(body):undefined});
+
+test("Cloudflare Worker authenticates GitHub OAuth into an opaque D1 session", async () => {
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async url=>String(url).endsWith("/user")
+    ? new Response(JSON.stringify({id:12345,login:"test-owner"}),{status:200})
+    : new Response(JSON.stringify({id:1497525425,private:true,permissions:{push:true}}),{status:200});
+  try {
+    const e=env();
+    const response=await worker.fetch(request("/api/login","POST",{}, "github_pat_abcdefghijklmnopqrstuvwxyz1234567890"),e);
+    const body=await response.json();
+    assert.equal(response.status,200); assert.equal(body.success,true); assert.equal(typeof body.token,"string");
+    const session=await worker.fetch(request("/api/session","GET",undefined,body.token),e);
+    assert.equal((await session.json()).authenticated,true);
+  } finally { globalThis.fetch=originalFetch; }
+});
+
+test("Cloudflare Worker serves AI chat and persists Architect projects", async () => {
+  const e=env();
+  const user={id:"gh:123",github_user_id:"123",github_login:"owner"};
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async()=>new Response("{}",{status:200});
+  try {
+    const token="session-token";
+    e.DB.users.set("123",user);
+    const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));
+    const tokenHash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+    e.DB.sessions.set("s1",{id:"s1",user_id:user.id,token_hash:tokenHash,expires_at:new Date(Date.now()+3600000).toISOString(),created_at:new Date().toISOString(),last_seen_at:new Date().toISOString()});
+    const chat=await worker.fetch(request("/api/conversation","POST",{brief:{decision:"Explain photosynthesis"}},token),e);
+    const chatBody=await chat.json();
+    assert.equal(chat.status,200); assert.match(chatBody.data.reply,/Cloudflare test answer/);
+    const create=await worker.fetch(request("/api/projects","POST",{name:"Test project",goal:"Build an app"},token),e);
+    const project=(await create.json()).data;
+    assert.equal(create.status,201); assert.equal(project.state_version,1);
+    const update=await worker.fetch(request("/api/projects/"+project.id+"/state","PUT",{expected_version:1,state:{goal:"Updated"}},token),e);
+    assert.equal(update.status,200); assert.equal((await update.json()).data.state_version,2);
+    const list=await worker.fetch(request("/api/projects","GET",undefined,token),e);
+    assert.equal((await list.json()).data.length,1);
+  } finally { globalThis.fetch=originalFetch; }
+});
+
+
+test("Cloudflare weather lookup falls back quickly when Open-Meteo returns HTTP 525", async () => {
+  const e=env(), user={id:"gh:123",github_user_id:"123",github_login:"owner"}, token="weather-session";
+  e.DB.users.set("123",user);
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));
+  const tokenHash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+  e.DB.sessions.set("weather",{id:"weather",user_id:user.id,token_hash:tokenHash,expires_at:new Date(Date.now()+3600000).toISOString(),created_at:new Date().toISOString(),last_seen_at:new Date().toISOString()});
+  const originalFetch=globalThis.fetch; let sawFallback=false, systemPrompt="", geocodingUrl="";
+  e.AI.run=async (_model,input)=>{systemPrompt=input.messages[0].content;return {response:"Zurich weather answer."};};
+  globalThis.fetch=async url=>{
+    const target=String(url);
+    if(target.includes("geocoding-api.open-meteo.com")) { geocodingUrl=target; return new Response(JSON.stringify({results:[{name:"Zurich",country:"Switzerland",latitude:47.3769,longitude:8.5417}]}),{status:200}); }
+    if(target.includes("api.open-meteo.com/v1/forecast")) return new Response("TLS origin failure",{status:525});
+    if(target.startsWith("https://wttr.in/")) { sawFallback=true; return new Response(JSON.stringify({current_condition:[{temp_C:"4",FeelsLikeC:"2",humidity:"80",precipMM:"0.1",windspeedKmph:"9",weatherDesc:[{value:"Cloudy"}]}]}),{status:200}); }
+    throw new Error("Unexpected fetch URL: "+target);
+  };
+  try {
+    const response=await worker.fetch(request("/api/conversation","POST",{brief:{decision:"Какая сейчас погода в Цюрихе?"}},token),e);
+    const body=await response.json();
+    assert.equal(response.status,200); assert.equal(sawFallback,true); assert.equal(body.meta.weatherEvidence,true); assert.match(geocodingUrl,/name=Zurich/);
+    assert.match(systemPrompt,/wttr.in/); assert.match(systemPrompt,/"temperature_2m":4/);
+  } finally { globalThis.fetch=originalFetch; }
+});
+
+test("Cloudflare weather lookup is time-bounded and fails closed when both providers are unavailable", async () => {
+  const e=env(), user={id:"gh:123",github_user_id:"123",github_login:"owner"}, token="weather-timeout-session";
+  e.DB.users.set("123",user);
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));
+  const tokenHash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+  e.DB.sessions.set("weather-timeout",{id:"weather-timeout",user_id:user.id,token_hash:tokenHash,expires_at:new Date(Date.now()+3600000).toISOString(),created_at:new Date().toISOString(),last_seen_at:new Date().toISOString()});
+  const originalFetch=globalThis.fetch; let modelCalled=false;
+  e.AI.run=async()=>{modelCalled=true;return {response:"I have no real-time capabilities."};};
+  globalThis.fetch=async (url,init={})=>{
+    const target=String(url);
+    if(target.includes("geocoding-api.open-meteo.com")) return new Response(JSON.stringify({results:[{name:"Zurich",country:"Switzerland",latitude:47.3769,longitude:8.5417}]}),{status:200});
+    if(target.includes("api.open-meteo.com/v1/forecast")) return new Promise((resolve,reject)=>{
+      const signal=init.signal; if(signal?.aborted) return reject(new DOMException("Aborted","AbortError"));
+      signal?.addEventListener("abort",()=>reject(new DOMException("Aborted","AbortError")),{once:true});
+    });
+    if(target.startsWith("https://wttr.in/")) return new Response("Unavailable",{status:503});
+    throw new Error("Unexpected fetch URL: "+target);
+  };
+  try {
+    const started=Date.now();
+    const response=await worker.fetch(request("/api/conversation","POST",{brief:{decision:"Какая сейчас погода в Цюрихе?"}},token),e);
+    const elapsed=Date.now()-started, body=await response.json();
+    assert.equal(response.status,200); assert.ok(elapsed<6000,"weather lookup should finish within six seconds");
+    assert.equal(modelCalled,false); assert.match(body.data.reply,/погодные источники сейчас не ответили/i);
+  } finally { globalThis.fetch=originalFetch; }
+});
+
+
+test("Guest mode can use rate-limited conversational AI but cannot access projects", async () => {
+  const e=env();
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async()=>new Response("{}",{status:200});
+  try {
+    const makeGuest=()=>new Request("https://mosaic-api-staging.ecooorg.workers.dev/api/agent/conversational",{
+      method:"POST",
+      headers:{"content-type":"application/json","X-Mosaic-Guest":"1","CF-Connecting-IP":"203.0.113.5"},
+      body:JSON.stringify({brief:{decision:"Explain photosynthesis"},history:[]})
+    });
+    const chat=await worker.fetch(makeGuest(),e);
+    const chatBody=await chat.json();
+    assert.equal(chat.status,200);
+    assert.match(chatBody.data.reply,/Cloudflare test answer/);
+    const projects=await worker.fetch(new Request("https://mosaic-api-staging.ecooorg.workers.dev/api/projects",{headers:{"X-Mosaic-Guest":"1"}}),e);
+    assert.equal(projects.status,401);
+    e.GUEST_CHAT_LIMITER.limit=async()=>({success:false});
+    const limited=await worker.fetch(makeGuest(),e);
+    assert.equal(limited.status,429);
+  } finally { globalThis.fetch=originalFetch; }
+});

@@ -1,0 +1,87 @@
+name: Build and publish Mosaic on GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  # Scheduled builds recover from automated data commits that deliberately use
+  # [skip ci], which suppresses push-triggered Actions workflows.
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mosaic-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+          cache: npm
+      - name: Install dependencies
+        run: npm ci
+      - name: Typecheck and core tests
+        run: npm run typecheck && npm run test:core
+      - name: Build static Pages site
+        env:
+          VITE_BASE_PATH: /Mosaic/
+          VITE_GITHUB_ONLY_MODE: 'true'
+          VITE_CLOUDFLARE_API_URL: https://mosaic-api-staging.ecooorg.workers.dev
+          VITE_GITHUB_APP_CLIENT_ID: ${{ secrets.APP_CLIENT_ID }}
+          VITE_GITHUB_AUTH_BROKER_URL: https://mosaic-github-auth-broker.ecooorg.workers.dev
+        run: |
+          set -euo pipefail
+          npm run build
+          cp dist/index.html dist/404.html
+          touch dist/.nojekyll
+          test -s dist/index.html
+          test -s dist/404.html
+          test -d dist/assets
+          if grep -qE 'src="/?src/main\\.tsx"|src="/src/main\\.tsx"' dist/index.html; then
+            echo "::error::Pages artifact contains the uncompiled TSX entrypoint."
+            exit 1
+          fi
+          if ! grep -qE '<script[^>]+type="module"[^>]+src=' dist/index.html; then
+            echo "::error::Pages artifact is missing the compiled JavaScript entrypoint."
+            exit 1
+          fi
+          if grep -R -nE 'gh[pousr]_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z_-]{30,}|BEGIN (RSA|EC|OPENSSH) PRIVATE KEY' dist; then
+            echo "::error::A credential-like value was detected in the static bundle."
+            exit 1
+          fi
+      - name: Install Chromium for browser smoke test
+        run: npx playwright install --with-deps chromium
+      - name: Verify the full app root and isolated runtime route in Chromium
+        run: node scripts/pages-browser-smoke.mjs
+      - name: Upload Pages build artifact
+        uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        with:
+          path: dist
+
+  deploy:
+    if: github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - name: Deploy GitHub Pages artifact
+        id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.0

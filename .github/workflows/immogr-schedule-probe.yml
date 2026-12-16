@@ -1,0 +1,14 @@
+name: ImmoGR schedule probe
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Report manually requested trigger
+        run: |
+          echo "event=${GITHUB_EVENT_NAME}"
+          echo "schedule=${{ github.event.schedule }}"
+          date -u

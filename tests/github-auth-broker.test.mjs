@@ -89,7 +89,6 @@ test('fails closed when either rate-limit binding is missing, unavailable, or ex
   assert.equal(userKey, 'github-user:42');
 });
 
-
 test('rejects wrong origin, method, media type, malformed code and oversized payload', async () => {
   assert.equal((await handleGitHubAuthRequest(request({ code: 'x', codeVerifier: 'A'.repeat(43) }, { origin: 'https://evil.example' }), env)).status, 403);
   assert.equal((await handleGitHubAuthRequest(request({}, { method: 'GET' }), env)).status, 405);

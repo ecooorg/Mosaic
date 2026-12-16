@@ -1,0 +1,33 @@
+name: Refresh generated inventories
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: refresh-generated-inventories-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    if: github.actor != 'github-actions[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Regenerate source inventories
+        run: node scripts/docsGenerateInventories.mjs
+      - name: Commit generated inventory changes
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/generated-route-inventory.json docs/generated-env-inventory.json docs/generated-migration-inventory.json
+          if git diff --cached --quiet; then
+            echo "Generated inventories are already current."
+          else
+            git commit -m "chore(docs): refresh generated inventories"
+            git push
+          fi

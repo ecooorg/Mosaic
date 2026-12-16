@@ -1,0 +1,96 @@
+name: Regenerate ImmoGR compact cards
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'data/immogr/registry/properties.jsonl'
+      - 'data/immogr/registry/manifest.json'
+      - 'data/immogr/enrichment/manual-research/**'
+      - 'data/immogr/discovery/**'
+      - 'scripts/immogr-integrate-manual-research.mjs'
+      - 'scripts/immogr-integrate-valuation-candidate.mjs'
+      - 'tests/immogr-canonical-registry.test.mjs'
+      - 'tests/immogr-archive-collector.test.mjs'
+      - 'scripts/immogr-integrate-discovery-batch.mjs'
+      - 'scripts/immogr-property-card-export.mjs'
+      - 'server/immogr/canonical-registry.ts'
+      - 'src/immogr/property-display-model.ts'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.nvmrc'
+      - '.github/workflows/immogr-compact-render.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+# Serialize with every other canonical/archive writer. The workflow checks out
+# the newest main after acquiring the lock, then derives HTML from that registry.
+# Registry-only enrichment commits must never leave the checked-in HTML stale.
+# The screen snapshot refactor is covered by the same presentation and type-safety gate.
+concurrency:
+  group: immogr-archive-main-writer
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install locked dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Integrate owner-authorized valuation candidate into canonical property cards
+        run: node scripts/immogr-integrate-valuation-candidate.mjs
+      - name: Integrate pending manual research into canonical property cards
+        run: node scripts/immogr-integrate-manual-research.mjs
+      - name: Integrate pending manually researched discovery records additively
+        run: node scripts/immogr-integrate-discovery-batch.mjs
+      - name: Render HTML exclusively from the canonical registry and verify the derived view
+        run: |
+          npm run immogr:export-cards
+          node --input-type=module <<'NODE'
+          import { readFileSync } from "node:fs";
+          const rows = readFileSync("data/immogr/registry/properties.jsonl", "utf8").split(/\r?\n/).filter(Boolean);
+          const html = readFileSync("data/immogr-properties-compact.html", "utf8");
+          const cards = html.split('<article class="card"').slice(1).map(part => part.split("</article>")[0]);
+          if (cards.length !== rows.length) throw new Error("HTML card count differs from canonical registry");
+          for (const [index, card] of cards.entries()) {
+            for (const label of ["Address:", "Type and characteristics:", "Property page:", "Number of rooms:", "Price:", "Google Maps:", "Contact information:", "Description:"]) {
+              if (!card.includes("<strong>" + label + "</strong>")) throw new Error("Card " + index + " lacks " + label);
+            }
+          }
+          NODE
+      - name: Test card presentation and type safety against the freshly rendered HTML
+        run: |
+          npm run test:immogr:archive
+          npm run typecheck
+      - name: Rebase on latest main and render the latest registry snapshot
+        run: |
+          git fetch origin main
+          git reset --hard origin/main
+          node scripts/immogr-integrate-valuation-candidate.mjs
+          node scripts/immogr-integrate-manual-research.mjs
+          node scripts/immogr-integrate-discovery-batch.mjs
+          node --input-type=module -e 'import { readFileSync } from "node:fs"; const p=JSON.parse(readFileSync("data/immogr/discovery/pending.json","utf8")); if(p.status==="PENDING") throw new Error("Discovery batch remained pending after rebase integration");'
+          npm run immogr:export-cards
+          node --input-type=module -e 'import { readFileSync } from "node:fs"; const rows=readFileSync("data/immogr/registry/properties.jsonl","utf8").split(/\r?\n/).filter(Boolean); const html=readFileSync("data/immogr-properties-compact.html","utf8"); const cards=(html.match(/<article class="card"/g)||[]).length; if(cards!==rows.length) throw new Error("Compact HTML count "+cards+" does not match canonical registry count "+rows.length);'
+      - name: Commit the integrated canonical registry, progress ledger and derived HTML atomically
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/immogr/registry/properties.jsonl data/immogr/registry/manifest.json data/immogr/enrichment/manual-research/progress.json data/immogr/discovery/pending.json data/immogr-properties-compact.html
+          if git diff --cached --quiet; then
+            echo "Compact HTML is already up to date."
+            exit 0
+          fi
+          git commit -m "[skip ci] ImmoGR: regenerate compact HTML from canonical registry"
+          git push origin HEAD:main

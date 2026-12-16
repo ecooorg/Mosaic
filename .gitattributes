@@ -1,0 +1,2 @@
+data/immogr/archive/manual_uploads/**/*.sqlite filter=lfs diff=lfs merge=lfs -text
+data/immogr/archive/manual_uploads/**/*.geojson filter=lfs diff=lfs merge=lfs -text
