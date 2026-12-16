@@ -105,6 +105,22 @@ function PropertyCard({card}:{card:ArchiveCard}) {
 }
 const SORTED_LOCALITIES=[...LOCALITIES].sort((a,b)=>a[1].localeCompare(b[1],'de-CH'));
 const REGISTRY_SNAPSHOT_KEY='immogr.canonical-registry-snapshot.v1';
+async function loadCanonicalArchive(): Promise<ArchiveReport> {
+ let offset=0;const cards:ArchiveCard[]=[];let totalBytes=0;let first:ArchiveReport|null=null;
+ for(let page=0;page<128;page++){
+  const response=await fetch('/api/immogr/search-all?offset='+offset,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({})});
+  const body=await response.json().catch(()=>({}));
+  if(!response.ok||!body.success||body.localityId!=='all'||!Array.isArray(body.cards))throw new Error(body.error||('Registry load failed ('+response.status+')'));
+  if(!first)first=body as ArchiveReport;
+  cards.push(...body.cards);
+  totalBytes=Number(body.page?.totalBytes||totalBytes);
+  const next=body.page?.nextOffset;
+  if(next==null)return {...first,cards,summary:{...first.summary,total:cards.length},completeness:{...(first.completeness as any),totalBytes,loadedCards:cards.length}};
+  if(!Number.isSafeInteger(next)||next<=offset)throw new Error('Invalid ImmoGR registry page cursor.');
+  offset=next;
+ }
+ throw new Error('ImmoGR registry exceeded the maximum number of pages.');
+}
 export default function ImmoGR() {
  const [selectedLocalities,setSelectedLocalities]=useState<string[]>(()=>LOCALITIES.map(([id])=>id)),[localityPickerOpen,setLocalityPickerOpen]=useState(false),[busy,setBusy]=useState(false),[loadingSaved,setLoadingSaved]=useState(false);
  const [filtersOpen,setFiltersOpen]=useState(false);
@@ -122,8 +138,7 @@ export default function ImmoGR() {
   }catch{/* An invalid or unavailable browser snapshot is ignored safely. */}
   if(cached)setReport(cached);
   setError('');setProcessingReport(null);setBusy(false);setLoadingSaved(!cached);
-  void fetch('/api/immogr/search-all',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({})})
-   .then(async response=>{const body=await response.json().catch(()=>({}));if(!response.ok||!body.success||body.localityId!=='all'||!Array.isArray(body.cards))throw new Error(body.error||('Registry load failed ('+response.status+')'));return body as ArchiveReport;})
+  void loadCanonicalArchive()
    .then(body=>{if(active&&sequence===requestSequence.current){setReport(body);try{sessionStorage.setItem(REGISTRY_SNAPSHOT_KEY,JSON.stringify(body));}catch{/* Snapshot caching is best-effort; in-memory view remains valid. */}}})
    .catch(reason=>{if(active&&sequence===requestSequence.current&&!cached)setError(reason instanceof Error?reason.message:'Could not load saved cards');})
    .finally(()=>{if(active&&sequence===requestSequence.current)setLoadingSaved(false);});
@@ -171,9 +186,8 @@ export default function ImmoGR() {
    }
    if(!processing?.success)throw new Error('Timed out waiting for the archive processor. Please retry.');
    if(sequence===requestSequence.current)setProcessingReport(processing);
-   const r=await fetch('/api/immogr/search-all',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({})});
-   const b=await r.json().catch(()=>({}));if(!r.ok||!b.success||b.localityId!=='all'||!Array.isArray(b.cards))throw new Error(b.error||('Registry refresh failed ('+r.status+')'));
-   if(sequence===requestSequence.current){const next=b as ArchiveReport;setReport(next);try{sessionStorage.setItem(REGISTRY_SNAPSHOT_KEY,JSON.stringify(next));}catch{/* Snapshot caching is best-effort. */}}
+   const next=await loadCanonicalArchive();
+   if(sequence===requestSequence.current){setReport(next);try{sessionStorage.setItem(REGISTRY_SNAPSHOT_KEY,JSON.stringify(next));}catch{/* Snapshot caching is best-effort. */}}
   } catch(e) { if(sequence===requestSequence.current)setError(e instanceof Error?e.message:'Could not process the archive'); }
   finally { if(sequence===requestSequence.current)setBusy(false); }
  }
