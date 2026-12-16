@@ -858,7 +858,8 @@ function isImmoListingResult(source,localityName) {
   let u;try{u=new URL(source.url);}catch{return false;}
   if(!allowedImmoHost(u.hostname))return false;
   const path=u.pathname.toLowerCase();
-  if(/(?:^|\/)(?:trefferliste|search|suchen|suche|results?|angebote|liste|agency|agencies|agentur|agenturen|broker|makler|about|company|contact|impressum|marketplace)(?:\/|$)/i.test(path))return false;
+  if(/(?:^|\/)(?:trefferliste|search|suchen|suche|results?|angebote|liste|matching-list|matching|agency|agencies|agentur|agenturen|broker|makler|about|company|contact|impressum|marketplace)(?:\/|$)/i.test(path))return false;
+  if(/\/(?:city|ort)-[^/]+\/?$/i.test(path))return false;
   if(/(?:^|[?&])(?:page|offset|cursor|skipCount|rowCount|limit|start|pageNumber)=/i.test(u.search))return false;
   const text=(source.title+" "+source.snippet).toLowerCase();
   const locality=String(localityName||"").toLowerCase();
