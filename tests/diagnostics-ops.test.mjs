@@ -44,6 +44,24 @@ test('buildCommit resolves platform env or build-stamp', () => {
   assert.doesNotMatch(src, /RAILWAY_GIT_COMMIT/);
 });
 
+test('Pages browser smoke verifies a real guest chat round-trip through the staging Worker', () => {
+  const smoke = read('scripts/pages-browser-smoke.mjs');
+  assert.match(smoke, /MOSAIC_SMOKE_PORT \|\| 5173/);
+  assert.match(smoke, /\/api\/agent\/conversational/);
+  assert.match(smoke, /X-Mosaic-Guest/);
+  assert.match(smoke, /AbortSignal\.timeout\(60000\)/);
+  assert.match(smoke, /liveChat\.reply\.trim\(\)\.length < 8/);
+});
+
+test('ImmoGR locality catalogue is client-safe and server compatibility path only re-exports it', () => {
+  const page = read('src/GitHubRuntimePage.tsx');
+  const serverEntry = read('server/immogr/localities.ts');
+  const rules = JSON.parse(read('docs/architecture-boundary-rules.json'));
+  assert.match(page, /from '\.\/immogr\/localities\.ts'/);
+  assert.match(serverEntry, /export \* from '\.\.\/\.\.\/src\/immogr\/localities\.ts'/);
+  assert.ok(rules.allowedExceptions.some((entry) => entry.from === 'server/immogr/localities.ts' && entry.to === 'src/immogr/localities.ts'));
+});
+
 test('P126.19 client-render route and simple_direct_exchange instrumentation exist', () => {
   const server = read('server.ts');
   assert.match(server, /\/api\/diagnostics\/client-render/);
