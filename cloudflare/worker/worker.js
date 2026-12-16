@@ -164,7 +164,7 @@ async function handleApi(request, env, user, url, requestId) {
       const source = await fetch("https://raw.githubusercontent.com/ecooorg/bf/main/data/immogr/registry/properties.jsonl", {headers:{Accept:"text/plain"}});
       if (!source.ok) return json({success:false,error:"The canonical ImmoGR registry could not be fetched from the read-only BiForge source.",code:"IMMOGR_SOURCE_UNAVAILABLE"},503);
       const sourceBytes = Number(source.headers.get("content-length")||0);
-      if (sourceBytes < 1000 || sourceBytes > 12*1024*1024 || !source.body) return json({success:false,error:"The canonical ImmoGR registry size failed validation.",code:"IMMOGR_SOURCE_SIZE_INVALID"},502);
+      if ((sourceBytes > 0 && sourceBytes < 1000) || sourceBytes > 12*1024*1024 || !source.body) return json({success:false,error:"The canonical ImmoGR registry size failed validation.",code:"IMMOGR_SOURCE_SIZE_INVALID"},502);
       // Stream directly into R2 so the free-plan 10 ms CPU budget is not spent buffering a multi-megabyte archive.
       await env.RESULTS.put(key,source.body,{httpMetadata:{contentType:"application/x-ndjson; charset=utf-8"},customMetadata:{sourceRepository:"ecooorg/bf",sourcePath:"data/immogr/registry/properties.jsonl",sourceEtag:source.headers.get("etag")||"",readOnlySource:"true"}});
       object = await env.RESULTS.get(key);
