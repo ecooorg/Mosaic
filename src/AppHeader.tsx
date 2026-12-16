@@ -194,7 +194,7 @@ export function Header(props: {
               </button>
             )}
             {props.onUserGuide && (
-              <button type="button" className="ghost" role="menuitem" onClick={() => { setMoreOpen(false); props.onUserGuide?.(); }} title="Open the BiForge user guide">
+              <button type="button" className="ghost" role="menuitem" onClick={() => { setMoreOpen(false); props.onUserGuide?.(); }} title="Open the Mosaic user guide">
                 <CircleHelp size={14} /> User guide
               </button>
             )}
