@@ -102,17 +102,26 @@ export function createGitHubApiAdapter(options: AdapterOptions = {}) {
     if (!runtime) return reply(401, { success: false, error: 'Sign in with your GitHub token first.', code: 'UNAUTHORIZED' });
     const started = Date.now();
     let taskIdForLog = '';
+    let phase: 'submit' | 'poll' | 'result' = 'submit';
     const done = (response: Response, extra: Partial<LogEntry> = {}) => { record({ at: new Date(started).toISOString(), method, route: target, status: response.status, durationMs: Date.now() - started, taskId: taskIdForLog || undefined, ...extra }); return response; };
     try {
       const receipt = await runtime.submit({ taskType: 'api.proxy', payload: { method, route: target, ...(method === 'POST' ? { bodyJson: JSON.stringify(body ?? {}) } : {}) } });
       taskIdForLog = receipt.taskId;
+      phase = 'poll';
+      let statusReadFailures = 0;
       for (;;) {
         await sleep(pollMs, signal);
         if (Date.now() - started > timeoutMs) return done(reply(504, { success: false, error: 'The request timed out in the GitHub worker.', code: 'TASK_TIMEOUT', retryable: true }), { code: 'TASK_TIMEOUT' });
         let state: any = null;
-        try { state = await runtime.getTask(receipt.taskId); } catch { state = null; }
+        try { state = await runtime.getTask(receipt.taskId); statusReadFailures = 0; }
+        catch {
+          statusReadFailures++;
+          if (statusReadFailures >= 3) return done(reply(503, { success: false, error: 'The task status could not be read from the private backend.', code: 'GITHUB_TASK_STATUS_UNAVAILABLE', retryable: true }), { code: 'GITHUB_TASK_STATUS_UNAVAILABLE', note: 'status_read_failed' });
+          continue;
+        }
         if (!state) continue;
         if (state.status === 'succeeded') {
+          phase = 'result';
           const result = await runtime.getResult(receipt.taskId);
           const data = (result.data || {}) as { status?: number; body?: unknown; retryAfter?: string | null; requestId?: string | null };
           const extra: Record<string, string> = {};
@@ -129,7 +138,9 @@ export function createGitHubApiAdapter(options: AdapterOptions = {}) {
       }
     } catch (error) {
       if ((error as any)?.name === 'AbortError') throw error;
-      return done(reply(503, { success: false, error: 'The GitHub backend is temporarily unavailable.', code: 'GITHUB_BACKEND_UNAVAILABLE', retryable: true }), { code: 'GITHUB_BACKEND_UNAVAILABLE', note: String((error as any)?.message || error).slice(0, 300) });
+      const code = phase === 'result' ? 'GITHUB_RESULT_UNAVAILABLE' : phase === 'poll' ? 'GITHUB_TASK_STATUS_UNAVAILABLE' : 'GITHUB_TASK_SUBMISSION_UNAVAILABLE';
+      const message = phase === 'result' ? 'The task completed, but its verified result could not be downloaded.' : phase === 'poll' ? 'The private backend task status could not be read.' : 'The private backend could not accept the task.';
+      return done(reply(phase === 'result' ? 502 : 503, { success: false, error: message, code, retryable: true }), { code, note: phase + '_failed' });
     }
   }
 
