@@ -38,15 +38,13 @@ The workflow can be started manually after all four secrets exist. Push-triggere
 
 ## Current status and remaining gates
 
-The Worker, rate-limit binding, offline security tests, Wrangler config, CI deployment workflow, and broker-backed task request upload route are implemented. The Pages client now has a task-submission adapter that uploads the request through this broker and dispatches only opaque metadata to `mosaic-task-worker.yml`. The Worker is **not deployed** because the Cloudflare account credentials and GitHub App OAuth credentials have not yet been configured.
+As of 2026-12-16, the GitHub authorization broker is deployed successfully. Workflow run 45 completed its offline security tests, deployment-credential validation, Worker deployment, and server-side secret configuration. The active Cloudflare bindings enforce a per-client-IP limit before OAuth code exchange and a separate per-user limit after identity verification.
 
-The main Mosaic UI still uses its existing server/API and local-storage paths. The OAuth module and private data adapter are tested primitives, not yet wired into the user-facing UI. Before enabling sign-in, complete:
-1. GitHub App registration and installation on `ecooorg/Mosaic-data` only.
-2. Add the four deployment secrets listed above.
-3. Run the broker deployment workflow and record the resulting `workers.dev` URL.
-4. Configure the Pages build's broker URL and implement/verify the callback route and sign-in UI.
-5. Wire the tested task-submission adapter and status/result reader into the user-facing Chat/Expert/Architect flows; verify that only opaque metadata is sent to Actions.
-6. Run a real browser authorization + task submission test and verify read/write access only to the private Mosaic-data repository.
+The main Pages application is wired to GitHub App OAuth with PKCE: `src/App.tsx` handles the callback and `src/main.tsx` installs the Cloudflare API adapter when `VITE_GITHUB_ONLY_MODE=true`. The Pages workflow sets that flag, the staging API URL, the App client ID, and the deployed broker URL. The browser keeps the GitHub token in memory during sign-in; the Cloudflare API creates its own opaque D1 session.
+
+This does **not** mean that all four workspaces have reached production parity. The Cloudflare API Worker is still a staging migration slice. Its documented gaps include the durable queue/task lifecycle, full Architect plans/approvals/code generation/review/artifacts, ImmoGR source acquisition and enrichment, and full provider/search parity. Unsupported API routes return `ROUTE_NOT_IMPLEMENTED` rather than silently succeeding. See `cloudflare/worker/README.md` and `GITHUB_PAGES.md`.
+
+The separate `/Mosaic/runtime` preview uses the GitHub Actions task adapter and private request/result assets. It is not the main application's Cloudflare API path. A real browser end-to-end acceptance run for OAuth, the four workspace flows, persistence, queue recovery, and rollback is still outstanding. Do not switch production traffic or describe the staging Worker as complete until those gates pass.
 
 Do not put client secrets, access tokens, private keys, database URLs or provider keys in the public bundle, repository files, workflow inputs, logs or chat.
 
