@@ -9,7 +9,7 @@ type ArchiveCard = PropertyCardInput & {
   contacts: NonNullable<PropertyCardInput['contacts']>;
 };
 type DocumentMatch = { id: string; title: string; url: string; archiveUrl?: string | null; publisher?: string | null; sourceFamily: string; publishedAt?: string | null; retrievedAt: string; excerpt: string; score: number };
-type ArchiveReport = { success: boolean; mode: string; localityId: string; localityName: string; summary: Record<string, number>; cards: ArchiveCard[]; documentMatches: DocumentMatch[]; coverage: unknown[]; completeness: unknown; disclaimer: string };
+type ArchiveReport = { success: boolean; mode: string; localityId: string; localityName: string; summary: Record<string, number>; cards: ArchiveCard[]; documentMatches: DocumentMatch[]; coverage: unknown[]; completeness: unknown; disclaimer: string; collection?: {status:string;lastCompletedAt?:string|null;lastError?:string|null;totalLeads?:number;cadence?:string;lastLocalities?:string[]}; };
 const LOCALITIES = [
  ['araschgen','Araschgen'],
  ['bonaduz','Bonaduz'],
@@ -242,8 +242,14 @@ export default function ImmoGR() {
    </section>
   </div>}
   {processingReport&&<p role="status" data-testid="immogr-processing-result" style={{padding:10,marginBottom:12,borderRadius:8,background:'#17334a',color:'#d9edff'}}>
-   {processingReport.status==='waiting'?'The archive is busy; waiting for the background process and retrying…':'Sources checked: discovered '+Number(processingReport.sourceCollection?.discovery?.leadsAdded||0)+', captured documents '+Number(processingReport.sourceCollection?.captured||0)+', processed documents '+Number(processingReport.byLocality?.[selectedLocalityId||'']?.documents||0)+', candidates '+Number(processingReport.byLocality?.[selectedLocalityId||'']?.candidates||0)+', new cards '+Number(processingReport.byLocality?.[selectedLocalityId||'']?.newCards||0)+', enriched cards '+Number(processingReport.byLocality?.[selectedLocalityId||'']?.updatedCards||0)+'.'}
+   {processingReport.status==='waiting'?'The archive is busy; waiting for the background process and retrying…':processingReport.newLeads!=null?'Discovery checked '+Number(processingReport.queries||0)+' locality search(es), found '+Number(processingReport.resultsCount||0)+' listing candidates, added '+Number(processingReport.newLeads||0)+' new and refreshed '+Number(processingReport.updatedLeads||0)+' existing leads.':'Sources checked: discovered '+Number(processingReport.sourceCollection?.discovery?.leadsAdded||0)+', captured documents '+Number(processingReport.sourceCollection?.captured||0)+', processed documents '+Number(processingReport.byLocality?.[selectedLocalityId||'']?.documents||0)+', candidates '+Number(processingReport.byLocality?.[selectedLocalityId||'']?.candidates||0)+', new cards '+Number(processingReport.byLocality?.[selectedLocalityId||'']?.newCards||0)+', enriched cards '+Number(processingReport.byLocality?.[selectedLocalityId||'']?.updatedCards||0)+'.'}
    {processingReport.status==='idle'?' No new cards found.':''}
+  </p>}
+  {report?.collection&&<p role="status" data-testid="immogr-auto-discovery-status" style={{padding:10,marginBottom:12,borderRadius:8,background:'#edf6ff',border:'1px solid #c8dced',color:'#17334a'}}>
+   Automatic discovery: <strong>{report.collection.status}</strong> · {Number(report.collection.totalLeads||0)} discovery leads · {report.collection.cadence||'scheduled'}.
+   {report.collection.lastCompletedAt?' Last run: '+new Date(report.collection.lastCompletedAt).toLocaleString():''}
+   {report.collection.lastError?' · Last issue: '+report.collection.lastError:''}
+   <span> · Discovery candidates are unverified until their original listing pages are checked.</span>
   </p>}
   {error&&<div role="alert" style={{padding:10,marginBottom:12,borderRadius:8,background:'#38271f',border:'1px solid #79523c',color:'#ffd0bd'}}>{error}</div>}
   <nav data-testid="immogr-locality-toc" aria-label="Locality index" style={{background:'#fff',border:'1px solid #d6dce3',borderRadius:10,padding:12,marginBottom:20}}>
