@@ -155,7 +155,8 @@ export function createGitHubApiAdapter(options: AdapterOptions = {}) {
       let secret = '';
       let remember = '';
       try { const parsed = JSON.parse(String(init?.body || '{}')); secret = String(parsed.password || ''); remember = String(parsed.remember || ''); } catch { /* invalid body */ }
-      const saved = secret.startsWith('github_pat_') ? null : (() => { try { return storage?.getItem(VAULT_KEY) ?? null; } catch { return null; } })();
+      const isPastedGitHubPat = /^github_pat_[A-Za-z0-9_]{20,250}$/.test(secret.trim()) || /^ghp_[A-Za-z0-9]{20,250}$/.test(secret.trim());
+      const saved = isPastedGitHubPat ? null : (() => { try { return storage?.getItem(VAULT_KEY) ?? null; } catch { return null; } })();
       if (saved) {
         const opened = await openToken(saved, secret);
         if (!opened) return reply(401, { success: false, error: 'Wrong password.', code: 'VAULT_PASSWORD' });
