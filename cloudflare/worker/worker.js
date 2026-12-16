@@ -160,7 +160,7 @@ async function webSearchEvidence(env, prompt, requestId = "") {
     return { evidence: "", status: "unavailable", provider: "none", failureCode: "SEARCH_KEY_MISSING", durationMs: 0 };
   }
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort("web search timeout"), 5000);
+  const timer = setTimeout(() => controller.abort("web search timeout"), 12000);
   const startedAt = Date.now();
   try {
     const query = String(prompt).slice(0, 400);
@@ -286,6 +286,14 @@ async function generate(env, { workspace, prompt, history = [], modelPreference 
           result = repaired;
           reply = repairedReply;
           citationRepairSucceeded = true;
+        } else {
+          // Fail closed: if the model still cannot cite exact search URLs, return a deterministic source digest.
+          reply = (search.sources || []).map((source, index) => {
+            const date = source.publishedDate ? " — " + source.publishedDate : " — date unknown";
+            const excerpt = source.snippet ? "\\n  " + source.snippet : "";
+            return (index + 1) + ". [" + source.title + "](" + source.url + ")" + date + excerpt;
+          }).join("\\n\\n");
+          citationRepairSucceeded = false;
         }
         logEvent("search_citation_repair", { requestId, model, succeeded: citationRepairSucceeded, verifiedLinkCount: repairedStats.verifiedLinkCount, unsupportedLinkCount: repairedStats.unsupportedLinkCount });
       } catch (error) {
@@ -438,7 +446,7 @@ async function handleApi(request, env, user, url, requestId) {
     const body = await request.json();
     const prompt = String(body.prompt || body.question || body.text || body.goal || JSON.stringify(body)).slice(0,12000);
     try {
-      const out = await generate(env,{workspace:"expert",prompt});
+      const out = await generate(env,{workspace:"expert",prompt,requestId});
       return json(apiOk({text:out.reply,reply:out.reply,analysis:out.reply,items:[],recommendations:[],risks:[],questions:[]},{provider:out.provider,model:out.model,durationMs:out.durationMs,requestId}));
     } catch(error) { return json({success:false,error:"Expert service unavailable.",code:String(error?.message||"AI_UNAVAILABLE"),retryable:true},503); }
   }
@@ -481,10 +489,11 @@ export default {
         response = json({success:true});
       } else if (url.pathname.startsWith("/api/")) {
         const user = await currentUser(request,env);
-        const guestChat = request.method === "POST" && url.pathname === "/api/agent/conversational" && request.headers.get("X-Mosaic-Guest") === "1";
+        const guestRoutes = new Set(["/api/agent/conversational","/api/agent/expert","/api/agent/architect","/api/immogr/search-all","/api/immogr/process","/api/understand","/api/neutralize","/api/radar","/api/knowledge-map","/api/expand","/api/redteam-pair","/api/redteam","/api/premortem","/api/experiment-draft","/api/forecast-wording","/api/synthesis","/api/review","/api/revise-document"]);
+        const guestChat = request.method === "POST" && guestRoutes.has(url.pathname) && request.headers.get("X-Mosaic-Guest") === "1";
         if (!user && guestChat) {
           const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-          const limit = await env.GUEST_CHAT_LIMITER.limit({key:"guest-chat:" + ip});
+          const limit = await env.GUEST_CHAT_LIMITER.limit({key:"guest-api:" + ip});
           if (!limit?.success) response = json({success:false,error:"Guest chat limit reached. Please try again in a minute or sign in.",code:"GUEST_RATE_LIMITED",retryable:true},429);
           else response = await handleApi(request,env,{id:"guest",github_user_id:"guest",github_login:"Guest"},url,requestId);
         } else if (!user) response = json({success:false,error:"Sign in with GitHub to continue. Guest access is limited to chat.",code:"UNAUTHORIZED"},401);
