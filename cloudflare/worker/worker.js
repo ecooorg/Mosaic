@@ -1266,12 +1266,14 @@ export default {
   },
   async scheduled(controller, env, ctx) {
     ctx.waitUntil((async()=>{
+      let registryStatus="not_configured";
+      try { await refreshImmoGRRegistry(env); registryStatus="refreshed_or_cached"; }
+      catch(error) { registryStatus="refresh_failed"; logEvent("immogr_registry_refresh_failed",{code:String(error?.message||"REGISTRY_REFRESH_FAILED").slice(0,100)}); }
       try {
-        await refreshImmoGRRegistry(env);
         const result=await runImmoGRDiscoveryCycle(env);
-        logEvent("immogr_scheduled_run",{cron:controller.cron||"",scheduledTime:controller.scheduledTime||0,...result});
+        logEvent("immogr_scheduled_run",{cron:controller.cron||"",scheduledTime:controller.scheduledTime||0,registryStatus,...result});
       } catch(error) {
-        logEvent("immogr_scheduled_run_failed",{cron:controller.cron||"",code:String(error?.message||"SCHEDULE_FAILED").slice(0,100)});
+        logEvent("immogr_scheduled_run_failed",{cron:controller.cron||"",registryStatus,code:String(error?.message||"SCHEDULE_FAILED").slice(0,100)});
       }
     })());
   },
