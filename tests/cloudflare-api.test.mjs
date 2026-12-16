@@ -15,9 +15,9 @@ class FakeDB {
           const u = [...this.users.values()].find(x => x.id === s.user_id);
           return u ? {id:u.id,github_user_id:u.github_user_id,github_login:u.github_login,session_id:s.id} : null;
         }
-        if (sql.includes('FROM projects WHERE id=')) {
+        if (sql.includes('FROM projects WHERE id=') ) {
           const [id, owner] = values; const p = this.projects.get(id);
-          return p?.owner_id === owner ? {...p} : null;
+          return p?.owner_id === owner ? {...p,project_json:p.state} : null;
         }
         return null;
       },
@@ -38,10 +38,10 @@ class FakeDB {
           for(const [id,s] of this.sessions) if(s.token_hash===values[0]) this.sessions.delete(id);
         } else if (sql.includes('INSERT INTO projects')) {
           const [id,owner_id,name,project_json,created_at,updated_at]=values;
-          this.projects.set(id,{id,owner_id,name,state:project_json,version:1,updated_at,created_at});
+          this.projects.set(id,{id,owner_id,name,state:project_json,project_json,version:1,updated_at,created_at});
         } else if (sql.includes('UPDATE projects SET project_json')) {
           const [state,updated_at,id,owner_id,version]=values; const p=this.projects.get(id);
-          if(p?.owner_id===owner_id && p.version===version){p.state=state;p.version++;p.updated_at=updated_at;}
+          if(p?.owner_id===owner_id && p.version===version){p.state=state;p.project_json=state;p.version++;p.updated_at=updated_at;}
         } else if (sql.includes('DELETE FROM projects')) this.projects.delete(values[0]);
         return {meta:{changes:1}};
       }
