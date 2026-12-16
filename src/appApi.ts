@@ -4,7 +4,6 @@ import { getStoredUiLanguage } from './ui.ts';
 import { STAGES, type Step } from './decision.ts';
 
 export async function api(path: string, body: unknown, opts?: { idempotencyKey?: string }) {
-  try { if (sessionStorage.getItem('mosaic-guest-mode') === '1') throw new Error('Guest mode is local-only. Sign in with GitHub to use cloud AI and private projects.'); } catch (error) { if (error instanceof Error && error.message.startsWith('Guest mode')) throw error; }
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   try {
     const key = localStorage.getItem('bifurcation_gemini_key_v15') || '';
