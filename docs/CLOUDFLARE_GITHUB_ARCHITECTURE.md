@@ -112,7 +112,7 @@ Official limits:
 
 ## Required repository work before implementation
 
-1. Add Worker source under `cloudflare/worker/` with a typed environment contract and health-only route first.
+1. Add Worker source under `cloudflare/worker/` with a typed environment contract and health route first — done; selected APIs are now implemented.
 2. Add `wrangler.toml` (or `wrangler.jsonc`) with placeholder resource IDs and explicit `dev` / `staging` / `production` environments. Never commit secrets.
 3. Add D1 migrations under `cloudflare/migrations/`; start with health/task schema only, not a blind PostgreSQL dump.
 4. Add queue producer/consumer and DLQ bindings; keep handlers small and resumable.
@@ -148,13 +148,15 @@ The connected Cloudflare account was inspected using its authenticated account c
 - R2 was subsequently enabled by the owner. Created bucket `mosaic-staging-objects` in Western Europe (`WEUR`, standard storage, default jurisdiction) and bound it to the staging Worker as `RESULTS`. A first empty EU-jurisdiction bucket was created during testing, then deleted after Cloudflare's Worker binding API did not resolve jurisdiction-scoped buckets; no objects were written. The active staging bucket is the `WEUR` location-hinted default-jurisdiction bucket.
 
 **Repository scaffold added:**
-- `cloudflare/worker/src/index.ts`: typed health-only API contract; all product routes return 501 and queue messages are never marked successful without a real handler.
-- `cloudflare/worker/worker.js`: API-upload entrypoint deployed as Worker `mosaic-api-staging` at `https://mosaic-api-staging.ecooorg.workers.dev`; staging-only, with health route and 501 for all product routes. Workers Logs and Traces are enabled at 100% sampling. D1 and both Queues are bound; no queue consumer is attached yet.
+- `cloudflare/worker/src/index.ts`: TypeScript CI shim for the directly uploaded Worker entrypoint.
+- `cloudflare/worker/worker.js`: deployed staging API with GitHub fine-grained PAT authentication, opaque D1 sessions, Workers AI Simple/Expert chat, basic D1 Architect project CRUD, paginated ImmoGR canonical registry reads from R2, weather evidence via Open-Meteo, CORS restricted to Mosaic Pages/local development, and structured request diagnostics. Workers Logs and Traces are enabled at 100% sampling.
+- The ImmoGR registry is lazily copied read-only from `ecooorg/bf` into private staging R2; the source repository is not modified. Cards are streamed to the browser in bounded pages.
+- The Queue bindings exist but no consumer is attached. Long-running task orchestration, full Architect plans/approvals/code-build parity, ImmoGR live acquisition/enrichment and provider/search parity remain incomplete.
 - `cloudflare/worker/tsconfig.json`: isolated Worker TypeScript settings.
 - `cloudflare/worker/README.md`: staging and safety boundaries.
 - `cloudflare/migrations/0001_initial.sql`: initial D1 identity/session/task/event/project/approval schema. Applied successfully to the empty staging D1 database; table inventory and runtime binding tests remain.
 
-**Important:** only the isolated health-only staging Worker was deployed. No product API, OAuth, provider secret, production URL, DNS, GitHub Pages routing, GitHub Actions task workflow, or BiForge resource was changed. Direct external HTTP smoke testing from this environment was blocked by the network fetch layer; the Worker upload, deployment metadata, bindings, workers.dev enablement and observability settings were verified through the Cloudflare API. The D1 database and Queues are staging resources only. The R2 bucket is empty. Do not send production user traffic to them.
+**Important:** the staging Worker now serves selected product APIs, but this is not production parity. The current frontend build is configured to use it for test traffic only. Direct external HTTP smoke testing from this environment was blocked by the network fetch layer; deployment metadata and bindings were verified through the Cloudflare API, while runtime acceptance is still pending. The staging database, bucket and queues are isolated from BiForge. Do not route BiForge traffic or production users to them.
 
 ### Owner actions still required
 
@@ -166,8 +168,8 @@ The connected Cloudflare account was inspected using its authenticated account c
 ### Next implementation sequence
 
 1. Complete D1 schema tests and apply the initial migration to the empty staging database — done; Cloudflare reports six tables.
-2. Add a real Worker build/deploy path and deploy only the health-only staging Worker with D1/Queues/R2 bindings and observability enabled — done; Worker is `mosaic-api-staging`.
+2. Deploy the staging Worker with D1/Queues/R2/Workers AI bindings and observability enabled — done; Worker is `mosaic-api-staging`.
 3. Enable R2, create the staging bucket and bind it — done.
 4. Implement GitHub App OAuth/session security before any private application API.
 5. Implement durable task creation/status/results and queue processing; prove with synthetic tasks.
-6. Port Simple, Expert, Architect and ImmoGR one by one and run real end-to-end acceptance.
+6. Complete the remaining Architect operations and asynchronous queue consumer, then run real end-to-end acceptance for all four spaces.
