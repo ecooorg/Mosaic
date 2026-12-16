@@ -1,6 +1,6 @@
 # Mosaic migration programme
 
-**Status:** IN PROGRESS — Stages 1–2 complete; Stages 3–4 in progress; Stages 5–12 in active implementation and acceptance.  
+**Status:** PREPARATION FOR CLOUDFLARE + GITHUB — source transfer and audit work retained; the interactive GitHub Actions backend is transitional and is being replaced. Full migration and four-space acceptance are NOT complete.  
 **Target:** `ecooorg/Mosaic`  
 **Source (preserve unchanged):** `ecooorg/bf`  
 **Objective:** retain all four workspaces and all on-demand external integrations while removing Render and Neon as required infrastructure. GitHub is the only always-required external platform.
@@ -14,14 +14,19 @@
 5. No production cutover, source deletion/rename, or billing/hosting changes during preparation.
 6. The target is public at present. Never put secrets or private operational data in it.
 
-## Target architecture direction
+## Target architecture direction (superseded 2026-12-16)
 
-- **UI:** retain React + Vite as a static frontend, published with GitHub Pages through GitHub Actions.
-- **Execution:** event-triggered GitHub Actions for bounded background work. Actions are not a persistent web server or always-on worker; long tasks need checkpoints, resumability, concurrency controls, and truthful status.
-- **Persistence:** remove mandatory PostgreSQL only after defining and testing a GitHub-native persistence contract. Issues/PRs/commits/releases/artifacts have different semantics and quotas; they are not a relational database. Choose storage per data class with explicit retention, locking, recovery, and privacy rules.
-- **External services:** retain Gemini, OpenAI-compatible providers, Groq, Serper, search, weather, Google Drive, and other existing integrations where supported. Invoke them only when needed. Secrets belong in GitHub Actions secrets or an explicitly approved user-managed secret mechanism, never in the static frontend.
-- **Authentication:** design and test secure browser-to-GitHub authorization before exposing private data or privileged Actions dispatch. Never put a GitHub token in browser storage or static assets. A static Pages site has no confidential server-side OAuth secret; this is a design gate.
-- **ImmoGR scope rule:** preserve the module's current product contract. In particular, its user-facing locality search reads the selected locality's checked-in archive only; external search-provider calls are not allowed from that button. Separately approved source collection/enrichment workflows retain their own bounded provider policies. Shared search integrations remain available to other modules.
+The former GitHub-only backend direction below is retained in historical work-log entries only. The current target is documented in [CLOUDFLARE_GITHUB_ARCHITECTURE.md](CLOUDFLARE_GITHUB_ARCHITECTURE.md):
+
+- **UI and CI/CD:** GitHub Pages and GitHub Actions.
+- **Interactive backend/auth:** Cloudflare Workers.
+- **Async execution:** Cloudflare Queues with checkpoints, bounded retries and dead-letter handling.
+- **Relational state:** Cloudflare D1 after deliberate PostgreSQL-to-SQLite migration.
+- **Files/artifacts:** Cloudflare R2.
+- **Providers:** server-side optional integrations with secrets outside the browser and Git.
+- **ImmoGR:** preserve its current archive-first user-facing locality search contract and separately controlled collection/enrichment workflows.
+
+GitHub Actions is not the interactive API or task backend.
 
 ## Twelve execution stages
 
