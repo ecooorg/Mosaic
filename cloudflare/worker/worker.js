@@ -635,9 +635,9 @@ async function refreshImmoGRRegistry(env) {
     source=await fetch("https://raw.githubusercontent.com/ecooorg/bf/main/data/immogr/registry/properties.jsonl",{headers:{Accept:"text/plain"}});
     if(!source.ok)throw new Error("IMMOGR_SOURCE_HTTP_"+source.status);
   }
-  if(!source.body)throw new Error("IMMOGR_SOURCE_BODY_MISSING");
+  if(!source.body){if(object)return object;throw new Error("IMMOGR_SOURCE_BODY_MISSING");}
   const bytes=await source.arrayBuffer();
-  if(bytes.byteLength<1000||bytes.byteLength>12*1024*1024)throw new Error("IMMOGR_SOURCE_SIZE_INVALID");
+  if(bytes.byteLength<1000||bytes.byteLength>12*1024*1024){if(object)return object;throw new Error("IMMOGR_SOURCE_SIZE_INVALID");}
   await env.RESULTS.put(key,bytes,{httpMetadata:{contentType:"application/x-ndjson; charset=utf-8"},customMetadata:{sourceRepository:source.url.includes("/ecooorg/Mosaic/")||source.url.includes("ecooorg/Mosaic")?"ecooorg/Mosaic":"ecooorg/bf",sourcePath:"data/immogr/registry/properties.jsonl",sourceEtag:source.headers.get("etag")||"",readOnlySource:"true",syncedAt:now()}});
   logEvent("immogr_registry_synced",{repository:"ecooorg/Mosaic",bytes:bytes.byteLength,etagPresent:Boolean(source.headers.get("etag"))});
   return await env.RESULTS.get(key);
