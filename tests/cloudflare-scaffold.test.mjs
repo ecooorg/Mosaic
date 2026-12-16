@@ -8,7 +8,7 @@ test('Cloudflare staging worker exposes health only and never pretends product r
   const worker = read('../cloudflare/worker/src/index.ts');
   assert.match(worker, /url\.pathname === "\/health"/);
   assert.match(worker, /not_implemented/);
-  assert.match(worker, /message\\.retry/);
+  assert.match(worker, /message\.retry/);
   assert.doesNotMatch(worker, /message\.ack\(\).*task_completed/s);
   for (const workspace of ['simple', 'expert', 'architect', 'immogr']) assert.ok(worker.includes(workspace));
 });
