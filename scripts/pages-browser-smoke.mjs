@@ -140,7 +140,7 @@ try {
   // One-shot live ImmoGR collector smoke. It searches one locality and logs only aggregate counts.
   const liveImmoGR = process.env.MOSAIC_IMMOGR_DISCOVERY_SMOKE === '1'
     ? await page.evaluate(async (url) => {
-      const response = await fetch(url.replace(/\\/+$/, '') + '/api/immogr/process', {
+      const response = await fetch(url.replace(/\/+$/, '') + '/api/immogr/process', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Mosaic-Guest': '1' },
         body: JSON.stringify({ localityId: 'chur' }),
