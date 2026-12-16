@@ -175,7 +175,7 @@ export default function App() {
     try { return createGitHubAppAuth({ clientId, redirectUri, exchangeCode: createGitHubAuthBrokerExchange({ brokerUrl }) }); }
     catch { return null; }
   }, []);
-  const [guestMode, setGuestMode] = useState(false);
+  const [guestMode, setGuestMode] = useState(() => { try { return sessionStorage.getItem('mosaic-guest-mode') === '1'; } catch { return false; } });
   const oauthCallbackStarted = useRef(false);
   const [authRequired, setAuthRequired] = useState(false);
   const [projectModeEnabled, setProjectModeEnabled] = useState(false);
@@ -200,6 +200,7 @@ export default function App() {
           const response = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken }, body: '{}' });
           const payload = await response.json().catch(() => ({}));
           if (!response.ok || !payload.success) throw new Error(payload.error || 'Mosaic could not create your session.');
+          try { sessionStorage.removeItem('mosaic-guest-mode'); } catch {}
           window.history.replaceState({}, '', appPath('/'));
           setMessage('Signed in with GitHub as ' + identity.login + '.');
         }
@@ -456,7 +457,7 @@ export default function App() {
           {authError && <p className="alert error">{authError}</p>}
           <button className="primary" style={{marginTop:16,width:'100%'}} disabled={!githubAuth} onClick={async()=>{try{setAuthError('');if(!githubAuth)throw new Error('GitHub sign-in is not configured.');window.location.assign(await githubAuth.beginLogin());}catch(err:any){setAuthError(err?.message||'Could not start GitHub sign-in.');}}}>Continue with GitHub</button>
           {!githubAuth ? <p className="alert" style={{marginTop:10}}>GitHub sign-in configuration is missing. Check the Pages build variables.</p> : null}
-          <button className="ghost" style={{marginTop:12,width:'100%'}} onClick={()=>{setGuestMode(true);setAuthError('');setMessage('Guest mode: conversations and files stay in this browser. Server-backed AI and private projects require GitHub sign-in.');}}>Continue as guest</button>
+          <button className="ghost" style={{marginTop:12,width:'100%'}} onClick={()=>{try{sessionStorage.setItem('mosaic-guest-mode','1');}catch{}setGuestMode(true);setAuthError('');setMessage('Guest mode: conversations and files stay in this browser. Server-backed AI and private projects require GitHub sign-in.');}}>Continue as guest</button>
           <p style={{fontSize:12,opacity:.72,marginTop:12}}>Guest mode is local-only. Sign in with GitHub to use Mosaic's cloud AI and private project storage.</p>
         </div>
       </div></div>
