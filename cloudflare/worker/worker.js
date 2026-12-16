@@ -38,12 +38,19 @@ async function authenticateGitHub(token, requestId = "") {
   let userResponse;
   try { userResponse = await fetch("https://api.github.com/user", { headers }); }
   catch { logEvent("auth_stage_failed", { requestId, stage: "github_identity", code: "GITHUB_NETWORK" }); throw new Error("GITHUB_NETWORK"); }
-  logEvent("auth_stage", { requestId, stage: "github_identity", status: userResponse.status, rateLimitRemaining: userResponse.headers.get("x-ratelimit-remaining") || undefined });
+  const identityBody = await userResponse.clone().json().catch(() => ({}));
+  const githubMessage = String(identityBody?.message || "").slice(0, 180);
+  const ssoRequired = /required/i.test(userResponse.headers.get("x-github-sso") || "");
+  const rateLimitRemaining = userResponse.headers.get("x-ratelimit-remaining") || "";
+  const retryAfter = userResponse.headers.get("retry-after") || "";
+  logEvent("auth_stage", { requestId, stage: "github_identity", status: userResponse.status, rateLimitRemaining: rateLimitRemaining || undefined, rateLimitReset: userResponse.headers.get("x-ratelimit-reset") || undefined, retryAfterPresent: Boolean(retryAfter), ssoRequired, githubMessage: githubMessage || undefined });
   if (!userResponse.ok) {
+    if (userResponse.status === 403 && ssoRequired) throw new Error("GITHUB_IDENTITY_SSO:GitHub requires organization SSO authorization for this token.");
+    if (userResponse.status === 403 && (rateLimitRemaining === "0" || Boolean(retryAfter) || /rate limit/i.test(githubMessage))) throw new Error("GITHUB_IDENTITY_429:GitHub rate-limited the token identity check.");
     const detail = userResponse.status === 401
       ? "GitHub returned 401 for the token identity check."
       : userResponse.status === 403
-        ? "GitHub returned 403 for the token identity check; check organization SSO or token policy."
+        ? "GitHub returned 403 for the token identity check. Check organization SSO, organization token policy, or an organization IP allow list."
         : "GitHub could not verify the token identity (HTTP " + userResponse.status + ").";
     throw new Error("GITHUB_IDENTITY_" + userResponse.status + ":" + detail);
   }
@@ -281,7 +288,8 @@ export default {
         TOKEN_FORMAT: {status:400,error:"Paste the actual GitHub token value, not the Actions secret name. Supported: fine-grained github_pat_… or classic ghp_… ."},
         GITHUB_ACCESS: {status:401,error:"GitHub rejected the token during authentication."},
         GITHUB_IDENTITY_401: {status:401,error:"GitHub returned 401 while checking the token identity. The token is invalid, expired, revoked, or was copied incompletely."},
-        GITHUB_IDENTITY_403: {status:403,error:"GitHub blocked the token identity check (403). Check organization SSO authorization or organization token policies."},
+        GITHUB_IDENTITY_403: {status:403,error:"GitHub blocked the token identity check (403). Check organization SSO, organization token policy, or an organization IP allow list."},
+        GITHUB_IDENTITY_SSO: {status:403,error:"GitHub requires organization SSO authorization for this token. Repository permissions alone cannot resolve this identity-level block."},
         GITHUB_IDENTITY_429: {status:429,error:"GitHub rate-limited the token identity check. Wait briefly and retry."},
         GITHUB_REPOSITORY_401: {status:401,error:"GitHub authenticated the initial request but rejected access to Mosaic-data (401). Re-check token validity and organization authorization."},
         GITHUB_REPOSITORY_429: {status:429,error:"GitHub rate-limited the private repository access check. Wait before retrying."},
