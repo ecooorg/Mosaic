@@ -57,3 +57,26 @@ test('general weather education does not trigger a live weather lookup', async (
     globalThis.fetch = originalFetch;
   }
 });
+
+test('current weather requests without a location ask for one instead of guessing', async () => {
+  const env = makeEnv();
+  let systemPrompt = '';
+  env.AI.run = async (_model, input) => {
+    systemPrompt = input.messages[0].content;
+    return { response: 'Which city should I check?' };
+  };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error('no location means no weather lookup'); };
+  try {
+    const request = new Request('https://mosaic-api-staging.ecooorg.workers.dev/api/agent/conversational', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'X-Mosaic-Guest': '1', 'CF-Connecting-IP': '203.0.113.9' },
+      body: JSON.stringify({ brief: { decision: "What's the weather?" }, history: [] })
+    });
+    const response = await worker.fetch(request, env);
+    assert.equal(response.status, 200);
+    assert.match(systemPrompt, /ask which location/i);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
