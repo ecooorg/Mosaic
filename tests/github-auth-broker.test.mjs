@@ -145,3 +145,13 @@ test('classifies rejected one-time authorization codes', async () => {
   assert.equal(payload.code, 'TOKEN_EXCHANGE_FAILED');
   assert.match(payload.error, /fresh sign-in/i);
 });
+
+
+test('explains when the GitHub App installation cannot access the private data repository', async () => {
+  const response = await handleGitHubAuthRequest(request({ code: 'one-time-code', codeVerifier: 'A'.repeat(43) }), env,
+    async () => jsonResponse({ error: 'installation_missing_access' }, 200));
+  assert.equal(response.status, 403);
+  const payload = await response.json();
+  assert.equal(payload.code, 'APP_INSTALLATION_MISSING_ACCESS');
+  assert.match(payload.error, /install.*ecooorg.*Mosaic-data/i);
+});
