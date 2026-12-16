@@ -511,7 +511,8 @@ async function handleProject(request, env, user, url, requestId = "") {
       const events=await env.DB.prepare("SELECT project_id,event_type,details_json,created_at FROM project_events WHERE owner_id=? ORDER BY created_at DESC LIMIT 500").bind(user.id).all();
       const builds=await env.DB.prepare("SELECT id,project_id,status,outcome,error_code,note,created_at,updated_at FROM project_build_jobs WHERE owner_id=? ORDER BY created_at DESC LIMIT 100").bind(user.id).all();
       const payload={generatedAt:now(),privacy:"No prompts, answers, access tokens or provider secrets are exported.",events:(events.results||[]).map(e=>({...e,details:parseJson(e.details_json,{})})),buildJobs:builds.results||[]};
-      return new Response(JSON.stringify(payload,null,2),{headers:{"content-type":"application/json; charset=utf-8","content-disposition":'attachment; filename="mosaic-architect-diagnostics.json"',"cache-control":"no-store"}});
+      const archive=buildStoredZip({"diagnostics.json":JSON.stringify(payload,null,2),"README.txt":"Mosaic Architect diagnostic export. This archive intentionally excludes prompts, answers, tokens and provider secrets.\\n"});
+      return new Response(archive,{headers:{"content-type":"application/zip","content-disposition":'attachment; filename="mosaic-diagnostics.zip"',"cache-control":"no-store"}});
     }
     return json({success:false,error:"Unknown diagnostics operation.",code:"DIAGNOSTIC_OPERATION_UNKNOWN"},404);
   }
@@ -744,7 +745,7 @@ async function handleProject(request, env, user, url, requestId = "") {
   }
   if(parts[1]==="code"&&parts.length===2&&method==="GET"){
     const result=await env.DB.prepare("SELECT id,status,outcome,goal_implemented,stack,artifact_id,note,created_at,updated_at FROM project_build_jobs WHERE project_id=? AND owner_id=? ORDER BY created_at DESC LIMIT 30").bind(id,user.id).all();
-    return json(apiOk((result.results||[]).map(j=>({...j,goal_implemented:Boolean(j.goal_implemented)}))));
+    return json(apiOk((result.results||[]).map(j=>({...j,taskId:j.id,goal_implemented:Boolean(j.goal_implemented)}))));
   }
   if(parts[1]==="code"&&parts[2]==="build"&&parts[3]==="preview"&&method==="POST"){
     const body=await request.json(),goal=String(body.goal||"").trim();
