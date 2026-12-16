@@ -346,15 +346,15 @@ async function projectArtifacts(env,userId,projectId) {
   return (result.results||[]).map(a=>({artifact_id:a.artifact_id,version:Number(a.version),filename:a.filename,hash:a.sha256,size:Number(a.size),mime:a.mime,created_at:a.created_at}));
 }
 function safeGeneratedPath(value) {
-  const path=String(value||"").replace(/\\\\/g,"/").replace(/^\\.\\//,"").replace(/^\\/+/, "").trim();
+  const path=String(value||"").replace(/\\/g,"/").replace(/^\.\//,"").replace(/^\/+/, "").trim();
   const segments=path.split("/");
-  if(!path||path.length>180||segments.some(part=>!part||part===".."||part==="." )||segments.some(part=>/^(?:\\.git|node_modules)$/i.test(part)))return "";
-  if(!/^[A-Za-z0-9._@+ -]+(?:\\/[A-Za-z0-9._@+ -]+)*$/.test(path))return "";
+  if(!path||path.length>180||segments.some(part=>!part||part===".."||part==="." )||segments.some(part=>/^(?:\.git|node_modules)$/i.test(part)))return "";
+  if(!/^[A-Za-z0-9._@+ -]+(?:\/[A-Za-z0-9._@+ -]+)*$/.test(path))return "";
   return path;
 }
 function normalizeBuildFiles(reply) {
   let parsed=null;
-  const text=String(reply||"").trim().replace(/^\\x60{3}(?:json)?\\s*/i,"").replace(/\\s*\\x60{3}$/,"");
+  const text=String(reply||"").trim().replace(/^\x60{3}(?:json)?\s*/i,"").replace(/\s*\x60{3}$/,"");
   const first=text.indexOf("{"),last=text.lastIndexOf("}");
   if(first>=0&&last>first){try{parsed=JSON.parse(text.slice(first,last+1));}catch{}}
   const files={};
@@ -376,10 +376,10 @@ function fallbackBuildFiles(goal,projectName) {
   const safeGoal=String(goal||"").replace(/[<>]/g,"").slice(0,1500);
   const safeName=String(projectName||"Mosaic project").replace(/[<>]/g,"").slice(0,100);
   return {
-    "index.html":'<!doctype html>\\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+safeName+'</title><link rel="stylesheet" href="styles.css"></head><body><main><p class="eyebrow">Project starter</p><h1>'+safeName+'</h1><p>'+safeGoal+'</p><section id="app" aria-live="polite"></section></main><script type="module" src="app.js"></script></body></html>',
+    "index.html":'<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+safeName+'</title><link rel="stylesheet" href="styles.css"></head><body><main><p class="eyebrow">Project starter</p><h1>'+safeName+'</h1><p>'+safeGoal+'</p><section id="app" aria-live="polite"></section></main><script type="module" src="app.js"></script></body></html>',
     "styles.css":'body{margin:0;min-height:100vh;background:#101827;color:#eef4ff;font:16px/1.6 system-ui,sans-serif;display:grid;place-items:center}main{width:min(760px,90vw);padding:40px;background:#19283c;border-radius:18px}.eyebrow{color:#8fc9ff;text-transform:uppercase;letter-spacing:.12em;font-size:.8rem}h1{font-size:clamp(2rem,7vw,4rem);line-height:1.1}section{margin-top:2rem;padding:1rem;border:1px solid #38516e;border-radius:12px}',
     "app.js":'const root=document.querySelector("#app");root.innerHTML="<h2>Next steps</h2><p>Review the project goal, replace this starter panel with the first feature, and follow README.md.</p>";',
-    "README.md":"# "+safeName+"\\n\\n## Goal\\n"+safeGoal+"\\n\\n## Run locally\\nOpen index.html in a modern browser. This is a fallback starter because the model did not return a valid file manifest; it does not implement the complete goal.\\n"
+    "README.md":"# "+safeName+"\n\n## Goal\n"+safeGoal+"\n\n## Run locally\nOpen index.html in a modern browser. This is a fallback starter because the model did not return a valid file manifest; it does not implement the complete goal.\n"
   };
 }
 function crc32(bytes) {
@@ -444,16 +444,16 @@ async function processArchitectCodeBuild(env,payload) {
     "User-approved brief: "+job.approved_brief,
     "User notes: "+job.user_notes,
     Object.keys(baseFiles).length?"Existing project source files (edit these; preserve unrelated files): "+JSON.stringify(baseFiles):"This is a new project."
-  ].filter(Boolean).join("\\n\\n");
+  ].filter(Boolean).join("\n\n");
   const generated=await generate(env,{workspace:"architect",prompt,requestId:"build-"+job.id});
   const normalized=normalizeBuildFiles(generated.reply);
   let files={...baseFiles,...normalized.files};
   let structured=normalized.structured;
   if(!Object.keys(files).length){files=fallbackBuildFiles(job.goal,project.name);structured=false;}
-  if(!files["README.md"])files["README.md"]="# "+(normalized.name||project.name)+"\\n\\n## Goal\\n"+job.goal+"\\n\\n## Run locally\\nOpen index.html in a browser, or follow the package scripts if a server is included.\\n";
-  const sourcePaths=Object.keys(files).filter(path=>/\\.(?:html?|[cm]?js|[cm]?ts|tsx|jsx|css|py|vue|svelte)$/i.test(path)&&String(files[path]).trim().length>0);
+  if(!files["README.md"])files["README.md"]="# "+(normalized.name||project.name)+"\n\n## Goal\n"+job.goal+"\n\n## Run locally\nOpen index.html in a browser, or follow the package scripts if a server is included.\n";
+  const sourcePaths=Object.keys(files).filter(path=>/\.(?:html?|[cm]?js|[cm]?ts|tsx|jsx|css|py|vue|svelte)$/i.test(path)&&String(files[path]).trim().length>0);
   if(!sourcePaths.length){files={...fallbackBuildFiles(job.goal,project.name),...files};structured=false;}
-  const secretPattern=/\\b(?:sk-[A-Za-z0-9]{24,}|ghp_[A-Za-z0-9]{24,}|AKIA[0-9A-Z]{16})\\b/;
+  const secretPattern=/\b(?:sk-[A-Za-z0-9]{24,}|ghp_[A-Za-z0-9]{24,}|AKIA[0-9A-Z]{16})\b/;
   for(const [path,content] of Object.entries(files))if(secretPattern.test(content))throw new Error("GENERATED_SECRET_PATTERN_REJECTED:"+path);
   const stamp=now(),artifactId=crypto.randomUUID(),filename=(String(project.name||"mosaic-project").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,50)||"mosaic-project")+"-source.zip";
   const fileEntries=[];
@@ -466,8 +466,8 @@ async function processArchitectCodeBuild(env,payload) {
   }
   const checks=["safe_file_paths","source_file_present","readme_present","secret_scan"];
   const report={status:"PARTIAL",outcome:"PARTIAL",goalImplemented:false,checksDeclared:checks,checksRun:checks,checksNotRun:["runtime_execution","browser_smoke","dependency_install"],failureReason:structured? "runtime_validation_not_performed":"model_file_manifest_unavailable_fallback_scaffold",humanBrief:"A source archive was produced. Static path and secret checks ran; generated code was not executed or browser-tested. Review and run it locally before deployment.",fileCount:fileEntries.length,model:generated.model,provider:generated.provider};
-  files["build-report.json"]=JSON.stringify(report,null,2)+"\\n";
-  files["BIFORGE-README.txt"]="Generated source archive for Mosaic Architect. No generated code was executed on the server. Review README.md and validate locally before deployment.\\n";
+  files["build-report.json"]=JSON.stringify(report,null,2)+"\n";
+  files["BIFORGE-README.txt"]="Generated source archive for Mosaic Architect. No generated code was executed on the server. Review README.md and validate locally before deployment.\n";
   const zip=buildStoredZip(files);
   if(zip.byteLength>5*1024*1024)throw new Error("BUILD_ARCHIVE_TOO_LARGE");
   const artifactKey="project-artifacts/"+payload.ownerId+"/"+payload.projectId+"/"+artifactId+"/v1";
