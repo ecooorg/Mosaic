@@ -1,5 +1,9 @@
 name: Core CI — Full Project Verification
 on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '23 3 * * *'
   workflow_dispatch:
 
 permissions:
