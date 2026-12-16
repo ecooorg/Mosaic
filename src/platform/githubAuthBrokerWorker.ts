@@ -33,11 +33,6 @@ function rateLimited(origin) {
     headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store, max-age=0', 'Retry-After': '60', Pragma: 'no-cache', ...corsHeaders(origin) },
   });
 }
-async function hashAuthorizationCode(code) {
-  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(code));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-}
-
 export async function handleGitHubAuthRequest(request, env, fetchImpl = fetch) {
   const origin = request.headers.get('Origin') || '';
   const allowedOrigin = String(env.ALLOWED_ORIGIN || '');
@@ -48,7 +43,7 @@ export async function handleGitHubAuthRequest(request, env, fetchImpl = fetch) {
     return new Response(null, { status: 204, headers: corsHeaders(origin) });
   }
   if (request.method !== 'POST') return error(405, 'METHOD_NOT_ALLOWED', 'Use POST.', origin);
-  if (!env.AUTH_CODE_RATE_LIMITER || typeof env.AUTH_CODE_RATE_LIMITER.limit !== 'function' ||
+  if (!env.AUTH_IP_RATE_LIMITER || typeof env.AUTH_IP_RATE_LIMITER.limit !== 'function' ||
       !env.AUTH_USER_RATE_LIMITER || typeof env.AUTH_USER_RATE_LIMITER.limit !== 'function') {
     return error(503, 'RATE_LIMITER_NOT_CONFIGURED', 'Authorization protection is not configured.', origin);
   }
@@ -77,13 +72,19 @@ export async function handleGitHubAuthRequest(request, env, fetchImpl = fetch) {
     return error(400, 'CALLBACK_MISMATCH', 'GitHub authorization callback URL does not match the configured callback.', origin);
   }
 
-  let codeLimit;
+  // Cloudflare supplies CF-Connecting-IP at the edge. Never trust a client-
+  // supplied X-Forwarded-For value for an authentication abuse-control key.
+  const clientIp = String(request.headers.get('CF-Connecting-IP') || '').trim();
+  if (!clientIp || clientIp.length > 64 || /[\\s,]/.test(clientIp)) {
+    return error(503, 'RATE_LIMITER_UNAVAILABLE', 'Client identity is unavailable; authorization is temporarily blocked.', origin);
+  }
+  let ipLimit;
   try {
-    codeLimit = await env.AUTH_CODE_RATE_LIMITER.limit({ key: 'github-oauth-code:' + await hashAuthorizationCode(code) });
+    ipLimit = await env.AUTH_IP_RATE_LIMITER.limit({ key: 'github-auth-ip:' + clientIp });
   } catch {
     return error(503, 'RATE_LIMITER_UNAVAILABLE', 'Authorization protection is temporarily unavailable.', origin);
   }
-  if (!codeLimit?.success) return rateLimited(origin);
+  if (!ipLimit?.success) return rateLimited(origin);
 
   let tokenData;
   try {

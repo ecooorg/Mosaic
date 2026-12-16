@@ -12,7 +12,7 @@ This Worker is the server-side OAuth code-exchange and private task-upload broke
 - It verifies the authenticated GitHub user and exact private repository access, including push permission.
 - Tokens are returned with no-store headers and are never logged or persisted by the Worker.
 - The browser client keeps the token in memory only.
-- POST requests fail closed if the Cloudflare rate-limit binding is missing or unavailable. The configured initial limit is 10 requests per 60 seconds per client IP.
+- POST requests fail closed if either Cloudflare rate-limit binding is missing or unavailable. The broker rate-limits authorization attempts to 10 requests per 60 seconds per client IP using Cloudflare's trusted `CF-Connecting-IP` header before exchanging the OAuth code, then applies a separate per-user limit after identity verification. Do not substitute client-controlled `X-Forwarded-For` for the edge-provided address.
 
 Cloudflare's Workers Rate Limiting binding is approximate and counters are local to each Cloudflare location. It is an initial abuse guard, not a strict global quota. A strict cross-location limit requires a Durable Object or an account-level edge rate-limiting rule.
 
