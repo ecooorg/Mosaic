@@ -538,7 +538,11 @@ async function handleProject(request, env, user, url, requestId = "") {
   }
   if(parts[1]==="plans"&&parts.length===2&&method==="GET"){
     const result=await env.DB.prepare("SELECT * FROM project_plans WHERE project_id=? AND owner_id=? ORDER BY created_at DESC").bind(id,user.id).all();
-    return json(apiOk((result.results||[]).map(p=>({id:p.id,projectId:p.project_id,version:Number(p.version),status:p.status,source:p.source,template:p.template,goal:p.goal,nodes:parseJson(p.nodes_json,[]),createdAt:p.created_at,updatedAt:p.updated_at}))));
+    const plans=await Promise.all((result.results||[]).map(async p=>{
+      const tasks=await env.DB.prepare("SELECT id,title,description,state,priority,version,blocked_reason FROM project_tasks WHERE plan_id=? AND owner_id=? ORDER BY priority,created_at").bind(p.id,user.id).all();
+      return {id:p.id,projectId:p.project_id,version:Number(p.version),status:p.status,source:p.source,template:p.template,goal:p.goal,nodes:(tasks.results||[]).map(t=>({id:t.id,title:t.title,description:t.description,state:t.state,priority:Number(t.priority),version:Number(t.version),blockedReason:t.blocked_reason||null})),createdAt:p.created_at,updatedAt:p.updated_at};
+    }));
+    return json(apiOk(plans));
   }
   if(parts[1]==="plans"&&parts.length===2&&method==="POST"){
     const body=await request.json();
@@ -635,6 +639,10 @@ async function handleProject(request, env, user, url, requestId = "") {
     const passed=body.passed===true,stamp=now();
     await env.DB.prepare("UPDATE project_tasks SET state=?,version=version+1,completed_at=?,updated_at=?,result_json=? WHERE id=? AND owner_id=? AND version=?")
       .bind(passed?"DONE":"FAILED",stamp,stamp,JSON.stringify({...parseJson(task.result_json,{}),validation:{passed,evidence,validatedBy:user.github_login,validatedAt:stamp}}),task.id,user.id,task.version).run();
+    if(passed){
+      const remaining=await env.DB.prepare("SELECT COUNT(*) AS n FROM project_tasks WHERE plan_id=? AND owner_id=? AND state!='DONE'").bind(task.plan_id,user.id).first();
+      if(Number(remaining?.n||0)===0)await env.DB.prepare("UPDATE project_plans SET status='COMPLETED',updated_at=? WHERE id=? AND project_id=? AND owner_id=?").bind(stamp,task.plan_id,id,user.id).run();
+    }
     await projectEvent(env,user.id,id,"task.validated",{taskId:task.id,passed,evidenceCount:evidence.length});
     return json(apiOk({taskId:task.id,state:passed?"DONE":"FAILED",version:Number(task.version)+1}));
   }
