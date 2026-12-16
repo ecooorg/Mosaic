@@ -32,7 +32,7 @@ function responseFor(request, response) {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 async function authenticateGitHub(token) {
-  if (!/^github_pat_[A-Za-z0-9_]{20,250}$/.test(token)) throw new Error("TOKEN_FORMAT");
+  if (!/^(?:github_pat_[A-Za-z0-9_]{20,250}|ghp_[A-Za-z0-9]{20,250})$/.test(token)) throw new Error("TOKEN_FORMAT");
   const headers = { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
   const [userResponse, repoResponse] = await Promise.all([
     fetch("https://api.github.com/user", { headers }),
@@ -246,7 +246,13 @@ export default {
     } catch(error) {
       const code = String(error?.message||"INTERNAL_ERROR").slice(0,100);
       console.error(JSON.stringify({event:"request_failed",requestId,path:url.pathname,method:request.method,code}));
-      response = json({success:false,error:"Mosaic backend request failed.",code,requestId},500);
+      const loginErrors = {
+        TOKEN_FORMAT: {status:400,error:"Paste the actual GitHub token value, not the Actions secret name. Supported: fine-grained github_pat_… or classic ghp_… ."},
+        GITHUB_ACCESS: {status:401,error:"GitHub rejected this token. Check that it is active, not expired or revoked, and copy the complete value."},
+        REPOSITORY_ACCESS: {status:403,error:"Token is valid, but it needs access to private ecooorg/Mosaic-data with Contents: Read and write permission."}
+      };
+      const loginFailure = url.pathname === "/api/login" ? loginErrors[code] : null;
+      response = json({success:false,error:loginFailure?.error || "Mosaic backend request failed.",code,requestId},loginFailure?.status || 500);
     }
     const headers = new Headers(response.headers);
     headers.set("x-request-id",requestId);
