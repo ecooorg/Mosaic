@@ -859,7 +859,7 @@ function isImmoListingResult(source,localityName) {
   if(!allowedImmoHost(u.hostname))return false;
   const path=u.pathname.toLowerCase();
   if(/(?:^|\/)(?:trefferliste|search|suchen|suche|results?|angebote|liste|agency|agencies|agentur|agenturen|broker|makler|about|company|contact|impressum|marketplace)(?:\/|$)/i.test(path))return false;
-  if(/(?:^|[?&])(?:page|offset|cursor|skipCount|rowCount|limit|start|pageNumber|immocode)=/i.test(u.search))return false;
+  if(/(?:^|[?&])(?:page|offset|cursor|skipCount|rowCount|limit|start|pageNumber)=/i.test(u.search))return false;
   const text=(source.title+" "+source.snippet).toLowerCase();
   const locality=String(localityName||"").toLowerCase();
   const housing=/(wohnung|haus|ferienwohnung|ferienhaus|apartment|flat|chalet|property|immobil|mieten|rent|kaufen|buy|room|zimmer)/i.test(text+" "+path);
