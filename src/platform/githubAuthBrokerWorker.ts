@@ -75,7 +75,7 @@ export async function handleGitHubAuthRequest(request, env, fetchImpl = fetch) {
   // Cloudflare supplies CF-Connecting-IP at the edge. Never trust a client-
   // supplied X-Forwarded-For value for an authentication abuse-control key.
   const clientIp = String(request.headers.get('CF-Connecting-IP') || '').trim();
-  if (!clientIp || clientIp.length > 64 || /[\\s,]/.test(clientIp)) {
+  if (!clientIp || clientIp.length > 64 || /[\s,]/.test(clientIp)) {
     return error(503, 'RATE_LIMITER_UNAVAILABLE', 'Client identity is unavailable; authorization is temporarily blocked.', origin);
   }
   let ipLimit;
