@@ -3,7 +3,7 @@ const ALLOWED_ORIGINS = new Set([
   "http://localhost:5173",
   "http://127.0.0.1:5173",
 ]);
-const MODEL = "@cf/meta/llama-3.1-8b-instruct";
+const MODEL = "@cf/ibm-granite/granite-4.0-h-micro";
 const WORKSPACES = new Set(["simple", "expert", "architect", "immogr"]);
 const now = () => new Date().toISOString();
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), {
