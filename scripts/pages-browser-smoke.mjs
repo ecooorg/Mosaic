@@ -71,6 +71,17 @@ try {
   if (root.children < 1 || !root.text.includes('Sign in')) throw new Error('Mosaic root did not render the main application sign-in screen.');
   if (root.text.includes('initial GitHub-only runtime preview')) throw new Error('The Pages root incorrectly rendered the limited runtime preview.');
 
+  // Simulate an authenticated session to exercise the four real workspace entry cards, not just the sign-in shell.
+  await page.route('**/api/session', (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ success: true, authenticated: true, required: false, projectModeEnabled: false }),
+  }));
+  await page.reload({ waitUntil: 'networkidle' });
+  const workspaceIds = ['start-mode-simple', 'start-mode-expert', 'start-mode-project', 'start-immogr'];
+  for (const id of workspaceIds) await page.getByTestId(id).waitFor({ state: 'visible', timeout: 10000 });
+  const projectDisabled = await page.getByTestId('start-mode-project').isDisabled();
+  if (!projectDisabled) throw new Error('Project Mode was exposed without its persistent backend capability.');
+
   await page.goto(origin + basePath + '/runtime', { waitUntil: 'networkidle', timeout: 20000 });
   const runtimeText = await page.locator('body').innerText();
   if (!runtimeText.includes('initial GitHub-only runtime preview')) throw new Error('The isolated /runtime preview route did not render.');
@@ -83,6 +94,8 @@ try {
     root: 'full Mosaic App',
     runtime: 'isolated preview',
     rootChildren: root.children,
+    workspaceCards: 4,
+    projectModeBackendGate: projectDisabled ? 'correctly gated' : 'unexpectedly enabled',
     browserErrors: errors.length,
     failedRequests: failedRequests.length,
   }) + '\n');
