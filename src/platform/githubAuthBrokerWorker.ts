@@ -113,6 +113,7 @@ export async function handleGitHubAuthRequest(request, env, fetchImpl = fetch) {
     Accept: 'application/vnd.github+json',
     Authorization: 'Bearer ' + token,
     'X-GitHub-Api-Version': '2022-11-28',
+    'User-Agent': 'Mosaic-Workspace/1.0',
   };
   try {
     const userResponse = await fetchImpl(GITHUB_API + '/user', { headers: authHeaders });
