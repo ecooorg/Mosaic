@@ -1210,6 +1210,7 @@ export default {
             await env.DB.prepare("UPDATE project_build_jobs SET status='failed',error_code=?,note=?,updated_at=?,completed_at=? WHERE id=? AND owner_id=?")
               .bind(code,"Build failed after three attempts: "+code,now(),now(),job.id,payload.ownerId).run();
             await projectEvent(env,payload.ownerId,payload.projectId,"code_build.failed",{jobId:job.id,code,attempt});
+            if(env.TASKS_DLQ?.send)await env.TASKS_DLQ.send({type:"architect_code_build_failed",jobId:job.id,projectId:payload.projectId,ownerId:payload.ownerId,errorCode:code,attempt,failedAt:now()}).catch(()=>{});
             logEvent("architect_code_build_failed",{jobId:job.id,attempt,code});
             message.ack();
           }
@@ -1258,6 +1259,7 @@ export default {
           await env.DB.prepare("UPDATE project_tasks SET state='FAILED',version=version+1,updated_at=?,completed_at=?,blocked_reason=? WHERE id=? AND owner_id=?")
             .bind(now(),now(),code,task.id,payload.ownerId).run();
           await projectEvent(env,payload.ownerId,payload.projectId,"task.failed",{taskId:task.id,code,attempt});
+          if(env.TASKS_DLQ?.send)await env.TASKS_DLQ.send({type:"architect_task_failed",taskId:task.id,projectId:payload.projectId,ownerId:payload.ownerId,errorCode:code,attempt,failedAt:now()}).catch(()=>{});
           logEvent("architect_task_failed",{taskId:task.id,attempt,code});
           message.ack();
         }
