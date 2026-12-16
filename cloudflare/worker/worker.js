@@ -290,9 +290,9 @@ async function generate(env, { workspace, prompt, history = [], modelPreference 
           // Fail closed: if the model still cannot cite exact search URLs, return a deterministic source digest.
           reply = (search.sources || []).map((source, index) => {
             const date = source.publishedDate ? " — " + source.publishedDate : " — date unknown";
-            const excerpt = source.snippet ? "\\n  " + source.snippet : "";
+            const excerpt = source.snippet ? "\n  " + source.snippet : "";
             return (index + 1) + ". [" + source.title + "](" + source.url + ")" + date + excerpt;
-          }).join("\\n\\n");
+          }).join("\n\n");
           citationRepairSucceeded = false;
         }
         logEvent("search_citation_repair", { requestId, model, succeeded: citationRepairSucceeded, verifiedLinkCount: repairedStats.verifiedLinkCount, unsupportedLinkCount: repairedStats.unsupportedLinkCount });
