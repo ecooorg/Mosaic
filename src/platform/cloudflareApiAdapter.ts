@@ -26,6 +26,13 @@ export function createCloudflareApiAdapter(fetchImpl: FetchLike = globalThis.fet
       return json({...result,token:undefined,requestId:result.requestId||response.headers.get("x-request-id")||undefined},response.status);
     }
     const token = readToken();
+    let guestMode = false;
+    try { guestMode = sessionStorage.getItem("mosaic-guest-mode") === "1"; } catch {}
+    if (!token && guestMode && route === "agent/conversational" && method === "POST") {
+      headers.set("X-Mosaic-Guest", "1");
+      const body = init?.body ?? (input instanceof Request ? await input.clone().arrayBuffer() : undefined);
+      return fetchImpl(API_BASE + url.pathname + url.search,{method,headers,body,signal:init?.signal,redirect:init?.redirect,cache:"no-store"});
+    }
     if (route === "logout") {
       const response = await fetchImpl(API_BASE + "/api/logout",{method:"POST",headers:{Authorization:"Bearer "+token,"content-type":"application/json"},body:"{}"});
       writeToken("");
