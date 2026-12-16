@@ -82,7 +82,7 @@ try {
   // Real browser -> staging Worker -> Workers AI request. This intentionally uses
   // the public guest path so the smoke covers CORS, rate limiting, routing and inference.
   const liveChat = await page.evaluate(async (url) => {
-    const response = await fetch(url.replace(/\/+$/, '') + '/api/agent/conversational', {
+      const response = await fetch(url.replace(/\/+$/, '') + '/api/agent/conversational', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'X-Mosaic-Guest': '1' },
       body: JSON.stringify({
