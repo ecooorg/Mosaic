@@ -71,8 +71,8 @@ try {
   if (root.children < 1 || !root.text.includes('Sign in')) throw new Error('Mosaic root did not render the main application sign-in screen.');
   if (root.text.includes('initial GitHub-only runtime preview')) throw new Error('The Pages root incorrectly rendered the limited runtime preview.');
 
-  // Simulate an authenticated session in a fresh browser context to exercise all four workspace entry cards.
-  const authenticatedContext = await browser.newContext();
+  // Simulate an authenticated session before app code runs; this bypasses the external GitHub auth broker.
+  const authenticatedContext = await browser.newContext({ serviceWorkers: 'block' });
   const authenticatedPage = await authenticatedContext.newPage();
   authenticatedPage.on('pageerror', (error) => errors.push(String(error.message || error).slice(0, 300)));
   authenticatedPage.on('requestfailed', (request) => {
@@ -81,14 +81,19 @@ try {
   authenticatedPage.on('response', (response) => {
     if (response.url().startsWith(origin) && response.status() >= 400) failedRequests.push({ url: response.url().replace(origin, ''), status: response.status() });
   });
+  await authenticatedPage.addInitScript(() => {
+    const nativeFetch = window.fetch.bind(window);
+    window.fetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+      if (url.includes('/api/session')) {
+        return new Response(JSON.stringify({ success: true, authenticated: true, required: false, projectModeEnabled: false }), {
+          status: 200, headers: { 'Content-Type': 'application/json' },
+        });
+      }
+      return nativeFetch(input, init);
+    };
+  });
   await authenticatedPage.goto(origin + basePath + '/', { waitUntil: 'networkidle', timeout: 20000 });
-  await authenticatedPage.getByRole('heading', { name: 'Sign in' }).waitFor({ state: 'visible', timeout: 10000 });
-  await authenticatedPage.route(new RegExp('/api/login'), (route) => route.fulfill({
-    status: 200, contentType: 'application/json',
-    body: JSON.stringify({ success: true }),
-  }));
-  await authenticatedPage.getByLabel('Sign in').fill('github_pat_' + 'a'.repeat(30));
-  await authenticatedPage.getByRole('button', { name: 'Sign in' }).click();
   const workspaceIds = ['start-mode-simple', 'start-mode-expert', 'start-mode-project', 'start-immogr'];
   await authenticatedPage.waitForTimeout(250);
   const firstWorkspaceVisible = await authenticatedPage.getByTestId('start-mode-simple').isVisible().catch(() => false);
