@@ -7,7 +7,7 @@ Staging API for the Mosaic Pages application. This Worker is isolated from BiFor
 - `GET /health`: reports runtime bindings.
 - `POST /api/login`: validates a GitHub fine-grained PAT against the private `ecooorg/Mosaic-data` repository and creates an opaque D1 session. The PAT is not stored in D1.
 - `GET /api/session` and `POST /api/logout`: session lifecycle.
-- `POST /api/conversation`, `/api/agent/conversational`, `/api/agent/expert`: Workers AI chat using `@cf/ibm-granite/granite-4.0-h-micro`.
+- `POST /api/conversation`, `/api/agent/conversational`, `/api/agent/expert`: Workers AI chat using `@cf/ibm-granite/granite-4.0-h-micro` for Simple and `@cf/google/gemma-4-26b-a4b-it` for Expert/Architect reasoning.
 - Inference uses the Workers AI Free allocation (10,000 neurons/day); on the Free Workers plan, requests stop when that daily allocation is exhausted. No paid billing method was added.
 - `/api/projects`: D1 project list/create/read/update/delete and optimistic state versioning.
 - `POST /api/immogr/search-all`: lazily copies the canonical JSONL registry read-only from `ecooorg/bf` to private R2 and streams cards in bounded pages.
