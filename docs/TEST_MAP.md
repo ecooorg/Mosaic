@@ -8,6 +8,7 @@
 
 | Category file | Product zone | When to edit |
 |---------------|--------------|--------------|
+| `cloudflare-scaffold.test.mjs` | Cloudflare Worker staging scaffold and D1 schema contracts | Worker/API scaffold or initial D1 migration changes |
 | `agents-contract.test.mjs` | ModeMenu, App/Project chrome, routes, labels, All Logs menu wiring | UI agent switch, More menu, rename modes; general BiForge contracts |
 | `conversation-simple-direct.test.mjs` | Simple Direct prompt/handler | Simple conversation path |
 | `search-retrieval.test.mjs` + `search-decoupling.test.mjs` | Search, planner, Simple vs search | Retrieval / follow-up |
