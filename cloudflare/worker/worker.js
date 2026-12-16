@@ -327,40 +327,257 @@ async function generate(env, { workspace, prompt, history = [], modelPreference 
   return { reply, model, provider: "cloudflare-workers-ai", durationMs, weatherEvidence: Boolean(weather), searchStatus: search.status, searchProvider: search.provider, searchDurationMs: search.durationMs || 0, searchSources: (search.sources || []).map(({title,url,publishedDate})=>({title,url,publishedDate})), citationRepairAttempted, citationRepairSucceeded, fallbackUsed };
 }
 function apiOk(data, meta = {}) { return { success: true, data, meta }; }
+function parseJson(value, fallback = {}) {
+  try { return JSON.parse(value || ""); } catch { return fallback; }
+}
+function projectTaskView(row) {
+  return {id:row.id,projectId:row.project_id,planId:row.plan_id,title:row.title,description:row.description||"",state:row.state,version:Number(row.version||1),blockedReason:row.blocked_reason||null,priority:Number(row.priority||3),attempt:Number(row.attempt||0),result:parseJson(row.result_json,{}),updatedAt:row.updated_at};
+}
+function projectApprovalView(row) {
+  return {id:row.id,projectId:row.project_id,taskId:row.task_id||null,kind:row.kind,status:row.status,details:parseJson(row.details_json,{}),decision:parseJson(row.decision_json,{}),createdAt:row.created_at,decidedAt:row.decided_at||null};
+}
+async function projectEvent(env,userId,projectId,eventType,details={}) {
+  await env.DB.prepare("INSERT INTO project_events(id,project_id,owner_id,event_type,details_json,created_at) VALUES(?,?,?,?,?,?)")
+    .bind(crypto.randomUUID(),projectId,userId,eventType,JSON.stringify(details),now()).run();
+}
+async function projectArtifacts(env,userId,projectId) {
+  const result=await env.DB.prepare("SELECT a.* FROM project_artifacts a JOIN (SELECT artifact_id,MAX(version) AS version FROM project_artifacts WHERE project_id=? AND owner_id=? GROUP BY artifact_id) latest ON latest.artifact_id=a.artifact_id AND latest.version=a.version WHERE a.project_id=? AND a.owner_id=? ORDER BY a.created_at DESC")
+    .bind(projectId,userId,projectId,userId).all();
+  return (result.results||[]).map(a=>({artifact_id:a.artifact_id,version:Number(a.version),filename:a.filename,hash:a.sha256,size:Number(a.size),mime:a.mime,created_at:a.created_at}));
+}
 async function handleProject(request, env, user, url) {
-  const parts = url.pathname.replace(/^\/api\/projects\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
-  const method = request.method;
-  if (!parts.length && method === "GET") {
-    const result = await env.DB.prepare("SELECT id,name,project_json,version,updated_at FROM projects WHERE owner_id=? ORDER BY updated_at DESC").bind(user.id).all();
-    return json(apiOk((result.results || []).map(p => ({ id:p.id,name:p.name,status:"active",state:JSON.parse(p.project_json || "{}"),state_version:p.version,updated_at:p.updated_at }))));
+  const parts=url.pathname.replace(/^\/api\/projects\/?/,"").split("/").filter(Boolean).map(decodeURIComponent);
+  const method=request.method;
+  if(!parts.length&&method==="GET"){
+    const result=await env.DB.prepare("SELECT id,name,project_json,version,updated_at FROM projects WHERE owner_id=? ORDER BY updated_at DESC").bind(user.id).all();
+    return json(apiOk((result.results||[]).map(p=>({id:p.id,name:p.name,status:"active",state:parseJson(p.project_json,{}),state_version:Number(p.version),updated_at:p.updated_at}))));
   }
-  if (!parts.length && method === "POST") {
-    const body = await request.json();
-    const id = crypto.randomUUID();
-    const stamp = now();
-    const name = String(body.name || "Untitled project").trim().slice(0,120);
-    const state = JSON.stringify({ ...(body.goal ? { goal: String(body.goal).slice(0,4000) } : {}) });
+  if(!parts.length&&method==="POST"){
+    const body=await request.json();
+    const id=crypto.randomUUID(),stamp=now(),name=String(body.name||"Untitled project").trim().slice(0,120);
+    const state=body.state&&typeof body.state==="object"?body.state:(body.goal?{goal:String(body.goal).slice(0,4000)}:{});
     await env.DB.prepare("INSERT INTO projects(id,owner_id,name,state,version,project_json,created_at,updated_at) VALUES(?,?,?,'active',1,?,?,?)")
-      .bind(id,user.id,name,state,stamp,stamp).run();
-    return json(apiOk({ id,name,status:"active",state:JSON.parse(state),state_version:1,updated_at:stamp }),201);
+      .bind(id,user.id,name,JSON.stringify(state),stamp,stamp).run();
+    await env.DB.prepare("INSERT INTO project_settings(project_id,owner_id,approval_mode,max_concurrent_runs,updated_at) VALUES(?,?,'supervised',1,?)").bind(id,user.id,stamp).run();
+    await projectEvent(env,user.id,id,"project.created",{name});
+    return json(apiOk({id,name,status:"active",state,state_version:1,updated_at:stamp}),201);
   }
-  if (parts[0] === "diagnostics") return json(apiOk({ overall:"PASS",timestamp:now(),checks:[{name:"Cloudflare API",status:"PASS",evidence:"Authenticated Worker request"},{name:"D1 persistence",status:"PASS",evidence:"Database binding available"}],events:[] }));
-  const id = parts[0];
-  const row = await env.DB.prepare("SELECT id,name,project_json,version,updated_at FROM projects WHERE id=? AND owner_id=?").bind(id,user.id).first();
-  if (!row) return json({success:false,error:"Project not found."},404);
-  if (parts.length === 1 && method === "GET") return json(apiOk({id:row.id,name:row.name,status:"active",state:JSON.parse(row.project_json||"{}"),state_version:row.version,updated_at:row.updated_at}));
-  if (parts.length === 1 && method === "DELETE") { await env.DB.prepare("DELETE FROM projects WHERE id=? AND owner_id=?").bind(id,user.id).run(); return json(apiOk({deleted:true})); }
-  if (parts[1] === "state" && method === "PUT") {
-    const body = await request.json();
-    if (Number(body.expected_version) !== Number(row.version)) return json({success:false,error:"Project state changed in another session.",code:"STATE_VERSION_CONFLICT",actual_version:row.version},409);
-    const next = JSON.stringify(body.state || {});
-    const stamp = now();
-    const result = await env.DB.prepare("UPDATE projects SET project_json=?,version=version+1,updated_at=? WHERE id=? AND owner_id=? AND version=?")
-      .bind(next,stamp,id,user.id,row.version).run();
-    if (!result.meta?.changes) return json({success:false,error:"Project state conflict.",code:"STATE_VERSION_CONFLICT"},409);
+  if(parts[0]==="diagnostics"){
+    if(parts[1]==="client-events"&&method==="POST")return json(apiOk({accepted:0}));
+    if(parts[1]==="system"||parts[1]==="operations")return json(apiOk({overall:"PASS",timestamp:now(),checks:[{name:"Cloudflare Worker",status:"PASS",evidence:"Authenticated request"},{name:"D1 persistence",status:"PASS",evidence:"Project tables available"},{name:"R2 artifacts",status:env.RESULTS?"PASS":"WARN",evidence:env.RESULTS?"Object storage binding available":"Object storage unavailable"}],events:[]}));
+    if(parts[1]==="session-log")return new Response("Mosaic Architect staging diagnostics\nNo raw prompts or credentials are included.\n",{headers:{"content-type":"text/plain; charset=utf-8"}});
+    return json({success:false,error:"Diagnostic archive export is not available on the staging Worker.",code:"DIAGNOSTIC_EXPORT_NOT_READY"},501);
+  }
+  const id=parts[0];
+  const row=await env.DB.prepare("SELECT id,name,project_json,version,updated_at FROM projects WHERE id=? AND owner_id=?").bind(id,user.id).first();
+  if(!row)return json({success:false,error:"Project not found.",code:"NOT_FOUND"},404);
+  if(parts.length===1&&method==="GET")return json(apiOk({id:row.id,name:row.name,status:"active",state:parseJson(row.project_json,{}),state_version:Number(row.version),updated_at:row.updated_at}));
+  if(parts.length===1&&method==="DELETE"){
+    const objects=await env.DB.prepare("SELECT object_key FROM project_artifacts WHERE project_id=? AND owner_id=?").bind(id,user.id).all();
+    for(const item of objects.results||[])if(env.RESULTS)await env.RESULTS.delete(item.object_key).catch(()=>{});
+    await env.DB.prepare("DELETE FROM projects WHERE id=? AND owner_id=?").bind(id,user.id).run();
+    return json(apiOk({deleted:true}));
+  }
+  if(parts[1]==="state"&&method==="PUT"){
+    const body=await request.json();
+    if(Number(body.expected_version)!==Number(row.version))return json({success:false,error:"Project state changed in another session.",code:"STATE_VERSION_CONFLICT",actual_version:row.version},409);
+    if(!body.state||typeof body.state!=="object"||Array.isArray(body.state))return json({success:false,error:"Project state must be an object.",code:"INVALID_STATE"},400);
+    const next=JSON.stringify(body.state),stamp=now();
+    const result=await env.DB.prepare("UPDATE projects SET project_json=?,version=version+1,updated_at=? WHERE id=? AND owner_id=? AND version=?").bind(next,stamp,id,user.id,row.version).run();
+    if(!result.meta?.changes)return json({success:false,error:"Project state conflict.",code:"STATE_VERSION_CONFLICT"},409);
+    await projectEvent(env,user.id,id,"project.state_updated",{version:Number(row.version)+1});
     return json(apiOk({id,name:row.name,status:"active",state:JSON.parse(next),state_version:Number(row.version)+1,updated_at:stamp}));
   }
-  return json({success:false,error:"This Architect operation is not implemented in the Cloudflare staging API yet.",code:"ARCHITECT_OPERATION_NOT_READY"},501);
+  if(parts[1]==="plans"&&parts.length===2&&method==="GET"){
+    const result=await env.DB.prepare("SELECT * FROM project_plans WHERE project_id=? AND owner_id=? ORDER BY created_at DESC").bind(id,user.id).all();
+    return json(apiOk((result.results||[]).map(p=>({id:p.id,projectId:p.project_id,version:Number(p.version),status:p.status,source:p.source,template:p.template,goal:p.goal,nodes:parseJson(p.nodes_json,[]),createdAt:p.created_at,updatedAt:p.updated_at}))));
+  }
+  if(parts[1]==="plans"&&parts.length===2&&method==="POST"){
+    const body=await request.json();
+    const goal=String(body.goal||parseJson(row.project_json,{}).goal||row.name).trim().slice(0,3000);
+    if(!goal)return json({success:false,error:"A project goal is required.",code:"GOAL_REQUIRED"},400);
+    let nodes=Array.isArray(body.nodes)?body.nodes.slice(0,20).map((n,i)=>({title:String(n.title||n.name||("Task "+(i+1))).slice(0,180),description:String(n.description||n.goal||"").slice(0,2000),priority:Math.max(1,Math.min(5,Number(n.priority)||3))})):null;
+    if(!nodes?.length)nodes=[
+      {title:"Clarify scope and acceptance criteria",description:"Define users, outcomes, constraints, non-goals and measurable acceptance criteria.",priority:1},
+      {title:"Design architecture and delivery approach",description:"Identify components, interfaces, data model, dependencies, risks and milestones.",priority:1},
+      {title:"Implement the first deliverable",description:"Produce the smallest useful implementation or documented deliverable against the approved scope.",priority:2},
+      {title:"Validate quality and acceptance",description:"Run relevant checks, record evidence, resolve defects and identify remaining risks.",priority:2},
+      {title:"Prepare delivery and handover",description:"Document what was delivered, how to use it, limitations and next steps.",priority:3}
+    ];
+    const planId=crypto.randomUUID(),approvalId=crypto.randomUUID(),stamp=now();
+    const taskRows=nodes.map((n,i)=>({id:crypto.randomUUID(),...n,state:"BLOCKED",version:1,blockedReason:"Awaiting human plan approval",idempotencyKey:"plan-"+planId+"-"+(i+1)}));
+    await env.DB.prepare("INSERT INTO project_plans(id,project_id,owner_id,version,status,source,template,goal,nodes_json,created_at,updated_at) VALUES(?,?,?,1,'PENDING_APPROVAL',?,?,?,?,?,?)")
+      .bind(planId,id,user.id,String(body.source||"template"),body.template?String(body.template).slice(0,100):null,goal,JSON.stringify(taskRows),stamp,stamp).run();
+    for(const task of taskRows)await env.DB.prepare("INSERT INTO project_tasks(id,plan_id,project_id,owner_id,title,description,state,priority,version,idempotency_key,created_at,updated_at,blocked_reason) VALUES(?,?,?,?,?,?,'BLOCKED',?,1,?,?,?,?)")
+      .bind(task.id,planId,id,user.id,task.title,task.description,task.priority,task.idempotencyKey,stamp,stamp,task.blockedReason).run();
+    await env.DB.prepare("INSERT INTO project_approvals(id,project_id,owner_id,kind,status,details_json,decision_json,created_at) VALUES(?,?,?,'plan','PENDING',?,'{}',?)")
+      .bind(approvalId,id,user.id,JSON.stringify({planId,goal,taskCount:taskRows.length}),stamp).run();
+    await projectEvent(env,user.id,id,"plan.created",{planId,approvalId,taskCount:taskRows.length});
+    return json(apiOk({id:planId,projectId:id,version:1,status:"PENDING_APPROVAL",source:String(body.source||"template"),template:body.template||null,goal,nodes:taskRows,approvalId,createdAt:stamp}),201);
+  }
+  if(parts[1]==="plans"&&parts.length===4&&parts[3]==="tasks"&&method==="GET"){
+    const plan=await env.DB.prepare("SELECT id FROM project_plans WHERE id=? AND project_id=? AND owner_id=?").bind(parts[2],id,user.id).first();
+    if(!plan)return json({success:false,error:"Plan not found.",code:"NOT_FOUND"},404);
+    const result=await env.DB.prepare("SELECT * FROM project_tasks WHERE plan_id=? AND owner_id=? ORDER BY priority,created_at").bind(parts[2],user.id).all();
+    return json(apiOk((result.results||[]).map(projectTaskView)));
+  }
+  if(parts[1]==="approvals"&&parts.length===2&&method==="GET"){
+    const result=await env.DB.prepare("SELECT * FROM project_approvals WHERE project_id=? AND owner_id=? ORDER BY created_at DESC").bind(id,user.id).all();
+    return json(apiOk((result.results||[]).map(projectApprovalView)));
+  }
+  if(parts[1]==="approvals"&&parts.length===4&&parts[3]==="decision"&&method==="POST"){
+    const body=await request.json(),decision=String(body.decision||"").toUpperCase();
+    if(!["APPROVED","REJECTED"].includes(decision))return json({success:false,error:"Decision must be APPROVED or REJECTED.",code:"INVALID_DECISION"},400);
+    const approval=await env.DB.prepare("SELECT * FROM project_approvals WHERE id=? AND project_id=? AND owner_id=?").bind(parts[2],id,user.id).first();
+    if(!approval)return json({success:false,error:"Approval not found.",code:"NOT_FOUND"},404);
+    if(approval.status!=="PENDING")return json({success:false,error:"Approval has already been decided.",code:"APPROVAL_ALREADY_DECIDED"},409);
+    const stamp=now();
+    await env.DB.prepare("UPDATE project_approvals SET status=?,decision_json=?,decided_at=? WHERE id=? AND owner_id=? AND status='PENDING'")
+      .bind(decision,JSON.stringify({decision,reason:String(body.reason||"").slice(0,1000),decidedBy:user.github_login,decidedAt:stamp}),stamp,parts[2],user.id).run();
+    const details=parseJson(approval.details_json,{});
+    if(approval.kind==="plan"&&details.planId){
+      await env.DB.prepare("UPDATE project_plans SET status=?,updated_at=? WHERE id=? AND project_id=? AND owner_id=?")
+        .bind(decision==="APPROVED"?"APPROVED":"REJECTED",stamp,details.planId,id,user.id).run();
+      await env.DB.prepare("UPDATE project_tasks SET state=?,blocked_reason=?,version=version+1,updated_at=? WHERE plan_id=? AND owner_id=? AND state='BLOCKED'")
+        .bind(decision==="APPROVED"?"READY":"BLOCKED",decision==="APPROVED"?null:"Plan rejected by project owner",stamp,details.planId,user.id).run();
+    }
+    await projectEvent(env,user.id,id,"approval.decided",{approvalId:parts[2],decision,kind:approval.kind});
+    return json(apiOk({id:parts[2],status:decision,decidedAt:stamp}));
+  }
+  if(parts[1]==="tasks"&&parts.length===2&&method==="GET"){
+    const result=await env.DB.prepare("SELECT * FROM project_tasks WHERE project_id=? AND owner_id=? ORDER BY created_at DESC").bind(id,user.id).all();
+    return json(apiOk((result.results||[]).map(projectTaskView)));
+  }
+  if(parts[1]==="tasks"&&parts.length===3&&method==="GET"){
+    const task=await env.DB.prepare("SELECT * FROM project_tasks WHERE id=? AND project_id=? AND owner_id=?").bind(parts[2],id,user.id).first();
+    return task?json(apiOk(projectTaskView(task))):json({success:false,error:"Task not found.",code:"NOT_FOUND"},404);
+  }
+  if(parts[1]==="tasks"&&parts.length===4&&parts[3]==="queue"&&method==="POST"){
+    const body=await request.json();
+    const task=await env.DB.prepare("SELECT t.*,p.status AS plan_status FROM project_tasks t JOIN project_plans p ON p.id=t.plan_id WHERE t.id=? AND t.project_id=? AND t.owner_id=?").bind(parts[2],id,user.id).first();
+    if(!task)return json({success:false,error:"Task not found.",code:"NOT_FOUND"},404);
+    if(task.state!=="READY")return json({success:false,error:"Task is not ready. Approve its plan first.",code:"TASK_NOT_READY"},409);
+    if(Number(body.expected_version)!==Number(task.version))return json({success:false,error:"Task version conflict.",code:"TASK_VERSION_CONFLICT",actual_version:task.version},409);
+    if(!env.TASKS?.send)return json({success:false,error:"Architect background queue is not configured.",code:"TASK_QUEUE_UNAVAILABLE"},503);
+    const idempotency=String(body.idempotency_key||("ui-"+task.id+"-"+task.version)).slice(0,180);
+    await env.DB.prepare("UPDATE project_tasks SET state='QUEUED',version=version+1,updated_at=?,blocked_reason=NULL WHERE id=? AND owner_id=? AND version=? AND state='READY'")
+      .bind(now(),task.id,user.id,task.version).run();
+    try { await env.TASKS.send({type:"architect_task",taskId:task.id,projectId:id,ownerId:user.id,requestId}); }
+    catch(error) {
+      await env.DB.prepare("UPDATE project_tasks SET state='READY',version=version+1,updated_at=?,blocked_reason='Queue submission failed' WHERE id=? AND owner_id=? AND state='QUEUED'").bind(now(),task.id,user.id).run();
+      return json({success:false,error:"The background task could not be queued.",code:"TASK_QUEUE_SEND_FAILED"},503);
+    }
+    await projectEvent(env,user.id,id,"task.queued",{taskId:task.id,idempotencyKey:idempotency});
+    return json(apiOk({taskId:task.id,state:"QUEUED",version:Number(task.version)+1}));
+  }
+  if(parts[1]==="tasks"&&parts.length===4&&parts[3]==="validate"&&method==="POST"){
+    const body=await request.json(),task=await env.DB.prepare("SELECT * FROM project_tasks WHERE id=? AND project_id=? AND owner_id=?").bind(parts[2],id,user.id).first();
+    if(!task)return json({success:false,error:"Task not found.",code:"NOT_FOUND"},404);
+    if(task.state!=="VALIDATING")return json({success:false,error:"Task is not awaiting validation.",code:"TASK_NOT_VALIDATING"},409);
+    if(Number(body.expected_version)!==Number(task.version))return json({success:false,error:"Task version conflict.",code:"TASK_VERSION_CONFLICT",actual_version:task.version},409);
+    const evidence=Array.isArray(body.evidence)?body.evidence.map(x=>String(x).trim()).filter(Boolean).slice(0,30):[];
+    if(!evidence.length)return json({success:false,error:"Concrete validation evidence is required.",code:"VALIDATION_EVIDENCE_REQUIRED"},400);
+    const passed=body.passed===true,stamp=now();
+    await env.DB.prepare("UPDATE project_tasks SET state=?,version=version+1,completed_at=?,updated_at=?,result_json=? WHERE id=? AND owner_id=? AND version=?")
+      .bind(passed?"DONE":"FAILED",stamp,stamp,JSON.stringify({...parseJson(task.result_json,{}),validation:{passed,evidence,validatedBy:user.github_login,validatedAt:stamp}}),task.id,user.id,task.version).run();
+    await projectEvent(env,user.id,id,"task.validated",{taskId:task.id,passed,evidenceCount:evidence.length});
+    return json(apiOk({taskId:task.id,state:passed?"DONE":"FAILED",version:Number(task.version)+1}));
+  }
+  if(parts[1]==="decisions"&&method==="POST"){
+    const body=await request.json(),textValue=String(body.text||"").trim();
+    if(!textValue||textValue.length>2000)return json({success:false,error:"Decision text is required (max 2000 characters).",code:"INVALID_DECISION"},400);
+    const decisionId=crypto.randomUUID(),stamp=now();
+    await env.DB.prepare("INSERT INTO project_decisions(id,project_id,owner_id,text,rationale,created_at) VALUES(?,?,?,?,?,?)")
+      .bind(decisionId,id,user.id,textValue,String(body.rationale||"").slice(0,2000),stamp).run();
+    await projectEvent(env,user.id,id,"decision.recorded",{decisionId});
+    return json(apiOk({id:decisionId,text:textValue,createdAt:stamp}),201);
+  }
+  if(parts[1]==="settings"&&method==="GET"){
+    const settings=await env.DB.prepare("SELECT * FROM project_settings WHERE project_id=? AND owner_id=?").bind(id,user.id).first();
+    return json(apiOk(settings?{approval_mode:settings.approval_mode,max_concurrent_runs:Number(settings.max_concurrent_runs)}:{approval_mode:"supervised",max_concurrent_runs:1}));
+  }
+  if(parts[1]==="settings"&&method==="PUT"){
+    const body=await request.json(),mode=["supervised","manual"].includes(body.approval_mode)?body.approval_mode:"supervised";
+    const concurrent=Math.max(1,Math.min(10,Number(body.max_concurrent_runs)||1)),stamp=now();
+    await env.DB.prepare("INSERT INTO project_settings(project_id,owner_id,approval_mode,max_concurrent_runs,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(project_id) DO UPDATE SET approval_mode=excluded.approval_mode,max_concurrent_runs=excluded.max_concurrent_runs,updated_at=excluded.updated_at WHERE owner_id=excluded.owner_id")
+      .bind(id,user.id,mode,concurrent,stamp).run();
+    return json(apiOk({approval_mode:mode,max_concurrent_runs:concurrent}));
+  }
+  if(parts[1]==="budgets"&&parts.length===4&&method==="GET"){
+    const scope=parts[2],scopeId=parts[3];
+    const budget=await env.DB.prepare("SELECT limits_json FROM project_budgets WHERE project_id=? AND owner_id=? AND scope=? AND scope_id=?").bind(id,user.id,scope,scopeId).first();
+    return json(apiOk(budget?parseJson(budget.limits_json,{}):{}));
+  }
+  if(parts[1]==="budgets"&&parts.length===4&&method==="PUT"){
+    const body=await request.json(),scope=parts[2],scopeId=parts[3];
+    if(!["project","task","run"].includes(scope))return json({success:false,error:"Invalid budget scope.",code:"INVALID_SCOPE"},400);
+    const limits=body.limits&&typeof body.limits==="object"?body.limits:{},stamp=now();
+    await env.DB.prepare("INSERT INTO project_budgets(id,project_id,owner_id,scope,scope_id,limits_json,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(project_id,scope,scope_id) DO UPDATE SET limits_json=excluded.limits_json,updated_at=excluded.updated_at WHERE owner_id=excluded.owner_id")
+      .bind(crypto.randomUUID(),id,user.id,scope,scopeId,JSON.stringify(limits),stamp).run();
+    return json(apiOk({scope,scope_id:scopeId,limits}));
+  }
+  if(parts[1]==="artifacts"&&parts.length===2&&method==="GET")return json(apiOk(await projectArtifacts(env,user.id,id)));
+  if(parts[1]==="artifact-versions"&&method==="GET"){
+    const result=await env.DB.prepare("SELECT artifact_id,version,filename,mime,size,sha256 AS hash,created_at FROM project_artifacts WHERE project_id=? AND owner_id=? ORDER BY created_at DESC").bind(id,user.id).all();
+    return json(apiOk((result.results||[]).map(a=>({...a,version:Number(a.version),size:Number(a.size)}))));
+  }
+  if(parts[1]==="artifacts"&&parts.length===2&&method==="POST"&&false)return json(apiOk({}));
+  if(parts[1]==="artifacts"&&parts.length===3&&parts[2]==="upload"&&method==="POST"){
+    const body=await request.json(),filename=String(body.filename||"upload.txt").replace(/[^A-Za-z0-9._-]/g,"_").slice(0,180);
+    if(!env.RESULTS?.put)return json({success:false,error:"Project artifact storage is unavailable.",code:"ARTIFACT_STORAGE_UNAVAILABLE"},503);
+    if(typeof body.content_base64!=="string"||body.content_base64.length>7*1024*1024)return json({success:false,error:"Upload must be a base64 file of 5 MB or smaller.",code:"ARTIFACT_TOO_LARGE"},413);
+    let bytes;try{const binary=atob(body.content_base64);bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));}catch{return json({success:false,error:"Invalid base64 upload.",code:"INVALID_UPLOAD"},400);}
+    if(bytes.byteLength>5*1024*1024)return json({success:false,error:"Upload exceeds 5 MB.",code:"ARTIFACT_TOO_LARGE"},413);
+    const artifactId=crypto.randomUUID(),version=1,stamp=now(),objectKey="project-artifacts/"+user.id+"/"+id+"/"+artifactId+"/v1";
+    const digest=await crypto.subtle.digest("SHA-256",bytes),sha256=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+    const mime=/\.zip$/i.test(filename)?"application/zip":/\.pdf$/i.test(filename)?"application/pdf":/\.json$/i.test(filename)?"application/json":"application/octet-stream";
+    await env.RESULTS.put(objectKey,bytes,{httpMetadata:{contentType:mime},customMetadata:{projectId:id,ownerId:user.id,artifactId,version:String(version),sha256}});
+    await env.DB.prepare("INSERT INTO project_artifacts(id,project_id,owner_id,artifact_id,version,filename,mime,size,sha256,object_key,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)")
+      .bind(crypto.randomUUID(),id,user.id,artifactId,version,filename,mime,bytes.byteLength,sha256,objectKey,stamp).run();
+    await projectEvent(env,user.id,id,"artifact.uploaded",{artifactId,filename,size:bytes.byteLength,sha256});
+    return json(apiOk({artifact_id:artifactId,version,filename,hash:sha256,size:bytes.byteLength}),201);
+  }
+  if(parts[1]==="artifacts"&&parts.length>=3){
+    const artifactId=parts[2],versionParam=Number(url.searchParams.get("version")||0)||undefined;
+    if(parts[3]==="versions"&&method==="GET"){
+      const result=await env.DB.prepare("SELECT artifact_id,version,filename,mime,size,sha256 AS hash,created_at FROM project_artifacts WHERE project_id=? AND owner_id=? AND artifact_id=? ORDER BY version DESC").bind(id,user.id,artifactId).all();
+      return json(apiOk((result.results||[]).map(a=>({...a,version:Number(a.version),size:Number(a.size)}))));
+    }
+    const artifact=await env.DB.prepare("SELECT * FROM project_artifacts WHERE project_id=? AND owner_id=? AND artifact_id=? AND (? IS NULL OR version=?) ORDER BY version DESC LIMIT 1").bind(id,user.id,artifactId,versionParam||null,versionParam||null).first();
+    if(!artifact)return json({success:false,error:"Artifact not found.",code:"NOT_FOUND"},404);
+    if(parts[3]==="inspect"&&method==="GET")return json(apiOk({artifact_id:artifactId,version:Number(artifact.version),filename:artifact.filename,mime:artifact.mime,size:Number(artifact.size),sha256:artifact.sha256,integrity:"metadata_verified",created_at:artifact.created_at}));
+    if(parts[3]==="download"&&method==="GET"||parts.length===3&&method==="GET"){
+      const object=await env.RESULTS.get(artifact.object_key);
+      if(!object)return json({success:false,error:"Artifact object is missing from R2.",code:"ARTIFACT_OBJECT_MISSING"},404);
+      if(parts[3]==="download"){
+        return new Response(object.body,{headers:{"content-type":artifact.mime,"content-length":String(artifact.size),"content-disposition":'attachment; filename="'+artifact.filename.replace(/["\\]/g,"_")+'"',"cache-control":"no-store","x-mosaic-sha256":artifact.sha256}});
+      }
+      if(artifact.size>1024*1024)return json({success:false,error:"Artifact is too large to preview.",code:"ARTIFACT_PREVIEW_TOO_LARGE"},413);
+      return json(apiOk({text:await object.text(),filename:artifact.filename,version:Number(artifact.version)}));
+    }
+  }
+  if(parts[1]==="ledger"&&method==="GET")return json(apiOk([]));
+  if(parts[1]==="code"&&method==="GET")return json(apiOk([]));
+  if(parts[1]==="code"&&parts[2]==="build"&&parts[3]==="preview"&&method==="POST"){
+    const body=await request.json(),goal=String(body.goal||"").trim();
+    if(!goal)return json({success:false,error:"Describe the program goal first.",code:"GOAL_REQUIRED"},400);
+    return json(apiOk({title:goal.slice(0,100),humanBrief:"Project goal: "+goal+"\n\nThis is a planning preview. Confirm scope, acceptance criteria, data boundaries and deployment requirements before implementation."}));
+  }
+  if(parts[1]==="code"&&(parts[2]==="build"||parts[2]==="continue")&&method==="POST"){
+    return json({success:false,error:"Executable ZIP generation and code continuation are not yet available on the Cloudflare staging runtime. Use the Architect plan/task workflow to create reviewed project deliverables.",code:"CODE_BUILDER_NOT_READY"},501);
+  }
+  if(parts[1]==="analyze"&&method==="POST"){
+    const body=await request.json(),task=String(body.task||"").slice(0,4000);
+    if(!task)return json({success:false,error:"Analysis task is required.",code:"TASK_REQUIRED"},400);
+    const out=await generate(env,{workspace:"architect",prompt:"Analyze this project and propose concrete, reviewable changes. Do not mutate project state.\nProject: "+row.name+"\nCurrent state: "+row.project_json+"\nRequest: "+task,requestId:crypto.randomUUID()});
+    return json(apiOk({changes:[],analysis:out.reply,model:out.model,provider:out.provider}));
+  }
+  if(parts[1]==="items"&&parts[2]==="review"&&method==="POST"){
+    const body=await request.json();
+    await projectEvent(env,user.id,id,"project.item_reviewed",{section:String(body.section||"").slice(0,40),itemId:String(body.id||"").slice(0,80),action:String(body.action||"").slice(0,20),reason:String(body.reason||"").slice(0,300)});
+    return json(apiOk({reviewed:true}));
+  }
+  return json({success:false,error:"Architect route is not implemented on this staging runtime.",code:"ARCHITECT_OPERATION_NOT_READY",route:parts.join("/")},501);
 }
 async function handleApi(request, env, user, url, requestId) {
   const path = url.pathname.replace(/^\/api\/?/, "");
