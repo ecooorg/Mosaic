@@ -25,12 +25,12 @@ Worker source:
 Deployment workflow:
 - `.github/workflows/deploy-github-auth-broker.yml`
 
-The workflow deploys with Wrangler 4.68.0 and sets both `GITHUB_APP_CLIENT_ID` and `GITHUB_APP_CLIENT_SECRET` as Worker secrets. It requires these GitHub repository Actions secrets in `ecooorg/Mosaic`:
+The workflow deploys with Wrangler 4.68.0 and sets both `APP_CLIENT_ID` and `APP_CLIENT_SECRET` as Worker secrets. It requires these GitHub repository Actions secrets in `ecooorg/Mosaic`:
 
 - `CLOUDFLARE_API_TOKEN`
 - `CLOUDFLARE_ACCOUNT_ID`
-- `GITHUB_APP_CLIENT_ID`
-- `GITHUB_APP_CLIENT_SECRET`
+- `APP_CLIENT_ID`
+- `APP_CLIENT_SECRET`
 
 The Cloudflare token should be a user-owned custom token from **My Profile → API Tokens**, scoped to the one account hosting the Worker, with **Workers Scripts → Edit**, **Account Settings → Read**, **User Details → Read**, and **Memberships → Read** (the UI may label Workers Scripts as Write). Do not grant KV, R2, DNS/routes, billing or Workers AI permissions for this broker deployment.
 
