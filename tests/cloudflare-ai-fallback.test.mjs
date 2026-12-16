@@ -4,7 +4,7 @@ import worker from '../cloudflare/worker/worker.js';
 
 const makeEnv = () => ({
   AI: { run: async () => ({ response: 'Fallback answer.' }) },
-  DB: { prepare: () => { throw new Error('Guest chat must not touch the database'); } },
+  DB: { prepare: () => { let values = []; const stmt = { bind: (...args) => { values = args; return stmt; }, first: async () => ({ id: 'user-1', github_user_id: '123', github_login: 'test-owner', session_id: 'session-1' }), run: async () => ({ meta: { changes: 1 } }) }; return stmt; } },
   GUEST_CHAT_LIMITER: { limit: async () => ({ success: true }) },
   ENVIRONMENT: 'test'
 });
@@ -20,9 +20,9 @@ test('AI Core uses the alternate configured model when the primary model fails',
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => { throw new Error('non-weather questions must not call external providers'); };
   try {
-    const request = new Request('https://mosaic-api-staging.ecooorg.workers.dev/api/agent/conversational', {
+    const request = new Request('https://mosaic-api-staging.ecooorg.workers.dev/api/agent/architect', {
       method: 'POST',
-      headers: { 'content-type': 'application/json', 'X-Mosaic-Guest': '1', 'CF-Connecting-IP': '203.0.113.7' },
+      headers: { 'content-type': 'application/json', 'Authorization': 'Bearer valid-test-session' },
       body: JSON.stringify({ productMode: 'architect', brief: { decision: 'Design a resilient application architecture' }, history: [] })
     });
     const response = await worker.fetch(request, env);
