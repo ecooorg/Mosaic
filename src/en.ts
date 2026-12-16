@@ -1,6 +1,6 @@
 /** Plain, friendly UI strings */
 export const en = {
-  app: 'BiForge',
+  app: 'Mosaic',
   subtitle: 'A calm way to think through a hard choice',
   formula: 'Understand → Explore → Challenge → Check → Learn',
   human: 'You',
