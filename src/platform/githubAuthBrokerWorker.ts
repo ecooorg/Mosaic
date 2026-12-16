@@ -109,7 +109,7 @@ export async function handleGitHubAuthRequest(request, env, fetchImpl = fetch) {
         return error(502, 'BROKER_CLIENT_CREDENTIALS_INVALID', 'The GitHub App Client ID or Client Secret configured in the broker is invalid or does not match.', origin);
       }
       if (upstreamError === 'installation_missing_access') {
-        return error(403, 'APP_INSTALLATION_MISSING_ACCESS', 'The GitHub App is not installed on the account that owns the private Mosaic-data repository, or that repository is not selected in the installation. Install the app for the ecooorg organization and grant it access to Mosaic-data, then retry sign-in.', origin);
+        return error(403, 'APP_INSTALLATION_MISSING_ACCESS', 'Install the GitHub App for ecooorg and grant it access to Mosaic-data, then retry sign-in.', origin);
       }
       if (upstreamError === 'redirect_uri_mismatch') {
         return error(400, 'CALLBACK_MISMATCH', 'The GitHub App callback URL does not match its registered configuration.', origin);
