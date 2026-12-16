@@ -1,3 +1,5 @@
+> **Architecture status (2026-12-16):** GitHub Pages remains the static frontend host. The GitHub Actions task adapter described below is transitional and is not the target interactive backend. New API/auth/task execution will be provided by Cloudflare Workers + Queues, with D1 and R2. See [Cloudflare + GitHub architecture](CLOUDFLARE_GITHUB_ARCHITECTURE.md) and [migration plan](MIGRATION_PLAN.md). Keep the existing Pages deployment during preparation; do not change DNS or production routing until the Cloudflare runtime passes all acceptance gates.
+
 # GitHub Pages and GitHub-only runtime preview
 
 The Vite project is built for the project site path `/Mosaic/`. `src/platform/appPaths.ts` keeps navigation and route detection correct both at root in local development and under the Pages subpath. The Pages build creates a `404.html` SPA fallback and a `.nojekyll` marker.
@@ -28,7 +30,7 @@ Every private task-worker execution in `ecooorg/Mosaic-data` emits correlated `M
 
 The private task run is discoverable by its run name (`Mosaic task <task-id>`) in the Mosaic-data Actions history. The GitHub connector can retrieve the run's jobs and decoded job logs directly; no user prompt or result body is needed to correlate a failure. Unstructured log lines and free-text message/prompt/response fields are omitted from the connector-facing trace. Credentials, tokens, addresses, contact details and property result payloads are excluded.
 
-The authenticated app's All Logs archive is split into `simple/`, `expert/`, `architect/`, and `immogr/` folders. ImmoGR contributes bounded `diagnostic.log` files only, never its property/contact `result.json` records. The limited runtime preview's own browser-side request log remains separate from server-side task-worker logs.
+The authenticated app's All Logs archive is split into `simple/`, `expert/`, `architect/`, and `immogr/` folders. ImmoGR contributes bounded `diagnostic.log` files only, never its property/contact `result.json` records. The transitional GitHub runtime's own browser-side request log remains separate from server-side task-worker logs. These Actions logs are migration diagnostics, not the future production observability system.
 
 ## Deployment gate
 
@@ -41,3 +43,8 @@ The Pages workflow always typechecks/tests/builds and uploads a Pages artifact. 
 The runtime preview also includes a read-only ImmoGR reference-data panel backed by the private latest-manifest pointer and individually addressed JSONL assets. It loads communes and localities only; restricted property rows remain server-side/private and are not downloaded by default. The dataset client verifies SHA-256, row count and stable keys, and requires an explicit restricted-data grant for property rows.
 
 The runtime preview is a limited migration slice, not full Mosaic parity. ImmoGR and maintenance workers, attachments, project plans/approvals, Drive workflows and remaining product services are not yet migrated. Do not describe the current preview as the complete application.
+
+
+## Transition rule
+
+Do not extend the GitHub Actions task adapter as the long-term API. It may remain available only to support the current transitional deployment while the Cloudflare Worker API is built and tested. Production traffic must not be switched until authentication, all four workspace APIs, persistence, queue recovery, provider calls, diagnostics, mobile browser flows and rollback have passed end-to-end acceptance. The existing GitHub Pages URL remains in place until a separately approved cutover.
