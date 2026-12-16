@@ -191,6 +191,8 @@ test('ImmoGR scheduled discovery rotates localities, stores deduplicated leads a
     const lead=[...leads.values()][0];
     assert.equal(lead.locality_id,'chur');
     assert.equal(lead.verification_status,'unverified');
+    assert.equal(lead.source_status,'page_accessible');
+    assert.equal(JSON.parse(lead.extracted_json).rooms,2.5);
     assert.equal(state.last_status,'completed');
     assert.equal(state.total_leads,1);
   }finally{globalThis.fetch=originalFetch;}
