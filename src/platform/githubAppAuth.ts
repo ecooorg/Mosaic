@@ -147,8 +147,9 @@ export function createGitHubAppAuth(options: AuthOptions) {
         codeVerifier: verifier,
         repositoryId: MOSAIC_DATA_REPOSITORY_ID,
       });
-    } catch {
-      throw new GitHubAppAuthError('TOKEN_EXCHANGE_FAILED', 'The server-side GitHub token-exchange broker could not complete sign-in.');
+    } catch (error) {
+      const detail = error instanceof Error ? error.message : 'The server-side GitHub token-exchange broker could not complete sign-in.';
+      throw new GitHubAppAuthError('TOKEN_EXCHANGE_FAILED', detail);
     }
     if (tokenData.error || typeof tokenData.access_token !== 'string' || tokenData.token_type !== 'bearer') {
       throw new GitHubAppAuthError('TOKEN_EXCHANGE_FAILED', 'GitHub did not return a valid user access token.');
