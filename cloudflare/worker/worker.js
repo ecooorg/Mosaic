@@ -21,7 +21,7 @@ const randomToken = () => {
 function responseFor(request, response) {
   const origin = request.headers.get("Origin") || "";
   const headers = new Headers(response.headers);
-  if (ALLOWED_ORIGINS.has(origin)) {
+  if (ALLOWED_ORIGINS.has(origin) || /^http:\/\/(?:localhost|127\.0\.0\.1):\d+$/.test(origin)) {
     headers.set("Access-Control-Allow-Origin", origin);
     headers.set("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS");
     headers.set("Access-Control-Allow-Headers", "Authorization,Content-Type,X-Request-Id,X-Idempotency-Key,X-Model-Preference");
