@@ -122,3 +122,51 @@ Official limits:
 8. Keep current frontend adapter behind an explicit transitional flag until the Cloudflare adapter passes end-to-end tests.
 9. Add a feature-parity matrix and golden end-to-end tests for each workspace.
 10. Update this plan after each phase with commit IDs, workflow run IDs, measured quotas and acceptance evidence.
+
+
+## Cloudflare account preparation — completed 2026-12-16
+
+The connected Cloudflare account was inspected using its authenticated account connection. No existing production resource was modified.
+
+**Account:** Ecooorg Gmail account (account ID is recorded below for deployment configuration; it is not a credential).
+
+**Created isolated EU staging resources:**
+
+| Resource | Name | Identifier | State |
+|---|---|---|---|
+| D1 | `mosaic-staging-db` | `0e863f76-7fc4-4a94-952b-9e133d583c07` | Created, empty, EU jurisdiction, EEUR primary |
+| Queue | `mosaic-tasks-staging` | `09feed3d01614609ba07f572496e6263` | Created, EU jurisdiction, 24-hour retention |
+| Queue | `mosaic-dlq-staging` | `22bba2ec694b4927b43ae1c3ea51f8ab` | Created, EU jurisdiction, 24-hour retention |
+
+**Account ID:** `52f2abf0a336145695b2e788580db529`  
+**Workers subdomain:** `ecooorg.workers.dev`
+
+**Existing resources observed, left untouched:**
+- Worker `biforge` exists in this Cloudflare account. It was not read for source, updated, redeployed or otherwise modified.
+- Worker `aether-chat-api` exists and has a KV binding named `AETHER_CHAT`. It was inspected read-only only; no changes were made. It is not assumed to be Mosaic's API.
+- No D1 databases or Queues existed before this preparation.
+- R2 API returned Cloudflare error 10042: R2 must first be enabled through the Cloudflare Dashboard. No R2 subscription or bucket was created.
+
+**Repository scaffold added:**
+- `cloudflare/worker/src/index.ts`: isolated health-only API scaffold; all product routes return 501 and queue messages are never marked successful without a real handler.
+- `cloudflare/worker/tsconfig.json`: isolated Worker TypeScript settings.
+- `cloudflare/worker/README.md`: staging and safety boundaries.
+- `cloudflare/migrations/0001_initial.sql`: initial D1 identity/session/task/event/project/approval schema draft. It has not yet been applied to D1.
+
+**Important:** no Worker was deployed and no production URL, DNS, GitHub Pages routing, GitHub Actions workflow, OAuth app, provider secret, or BiForge resource was changed. The created D1/Queues are empty staging resources only. Do not send production user traffic to them.
+
+### Owner actions still required
+
+1. Enable R2 in the Cloudflare Dashboard (R2 Object Storage → enable/get started). Confirm that no paid plan or paid commitment is required before accepting any billing prompt; stop if Cloudflare requests a paid subscription.
+2. Enable two-factor authentication on the Cloudflare account.
+3. Create a GitHub OAuth App or, preferably, GitHub App for Mosaic staging after the callback URL is finalized. Do not send its client secret/private key in chat or commit it; add it only as a Cloudflare Worker secret after the Worker exists.
+4. Decide whether the staging Worker should be deployed to the default `ecooorg.workers.dev` subdomain or a custom domain. No custom domain is required for staging.
+
+### Next implementation sequence
+
+1. Complete D1 schema tests and apply the initial migration to the empty staging database.
+2. Add a real Worker build/deploy path and deploy only the health-only staging Worker with D1/Queues bindings and observability enabled.
+3. Create the R2 bucket after the owner enables R2, then bind it to staging.
+4. Implement GitHub App OAuth/session security before any private application API.
+5. Implement durable task creation/status/results and queue processing; prove with synthetic tasks.
+6. Port Simple, Expert, Architect and ImmoGR one by one and run real end-to-end acceptance.
