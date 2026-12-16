@@ -46,6 +46,7 @@ export default function GitHubRuntimePage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const runtimeRef = useRef<ReturnType<typeof createGitHubTaskRuntimeClient> | null>(null);
+  const oauthCallbackStarted = useRef(false);
   const datasetRef = useRef<ReturnType<typeof createGitHubDatasetClient> | null>(null);
   const [datasetSummary, setDatasetSummary] = useState<{ communes: number; localities: number; properties: number; localityNames: string[] } | null>(null);
   const [datasetBusy, setDatasetBusy] = useState(false);
@@ -65,6 +66,8 @@ export default function GitHubRuntimePage() {
     if (!auth) return;
     const params = new URLSearchParams(window.location.search);
     if (params.has('code') || params.has('error')) {
+      if (oauthCallbackStarted.current) return;
+      oauthCallbackStarted.current = true;
       auth.completeLogin(window.location.search)
         .then((value) => {
           window.history.replaceState({}, '', appPath('/runtime'));
