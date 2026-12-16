@@ -75,6 +75,11 @@
       "from": "server/immogr/canonical-registry.ts",
       "to": "src/immogr/property-display-model.ts",
       "reason": "This exact pure, framework-free display-model module is shared by the ImmoGR client and server-generated Markdown export; keep the dependency scoped to this file until a dedicated shared package is introduced."
+    },
+    {
+      "from": "server/immogr/localities.ts",
+      "to": "src/immogr/localities.ts",
+      "reason": "Pure ImmoGR locality constants and selectors are shared by the client runtime UI and server acquisition/search logic; keep the client-safe source in src and preserve the legacy server import path as a re-export."
     }
   ],
   "notes": [
