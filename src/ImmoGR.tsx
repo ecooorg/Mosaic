@@ -112,7 +112,8 @@ async function loadCanonicalArchive(): Promise<ArchiveReport> {
   const body=await response.json().catch(()=>({}));
   if(!response.ok||!body.success||body.localityId!=='all'||!Array.isArray(body.cards))throw new Error(body.error||('Registry load failed ('+response.status+')'));
   if(!first)first=body as ArchiveReport;
-  cards.push(...body.cards);
+  const names=new Map<string,string>(LOCALITIES.map(([id,name])=>[id,name]));
+  cards.push(...body.cards.map((card:ArchiveCard)=>({...card,locality:names.get(card.localityId||'')||card.locality||card.localityId||''})));
   totalBytes=Number(body.page?.totalBytes||totalBytes);
   const next=body.page?.nextOffset;
   if(next==null)return {...first,cards,summary:{...first.summary,total:cards.length},completeness:{...(first.completeness as any),totalBytes,loadedCards:cards.length}};
