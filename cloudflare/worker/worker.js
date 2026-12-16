@@ -59,12 +59,17 @@ async function currentUser(request, env) {
 async function weatherEvidence(text) {
   const match = text.match(/(?:weather|forecast|\u043f\u043e\u0433\u043e\u0434[\u0430\u044b\u0443\u0435]|\u0442\u0435\u043c\u043f\u0435\u0440\u0430\u0442\u0443\u0440[\u0430\u044b\u0443\u0435])(?:\s+(?:in|for|\u0432|\u043d\u0430))?\s+([\p{L}][\p{L}\s.'-]{1,50})/iu);
   if (!match) return "";
-  const place = match[1].trim().replace(/[?.!,;:]+$/, "");
+  const place = match[1].trim().split(/\\s+(?:today|tomorrow|tonight|\\u0441\\u0435\\u0433\\u043e\\u0434\\u043d\\u044f|\\u0437\\u0430\\u0432\\u0442\\u0440\\u0430)\\b/iu)[0].replace(/[?.!,;:]+$/, "").trim();
   try {
-    const geo = await fetch("https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(place) + "&count=1&language=en&format=json");
-    if (!geo.ok) return "";
-    const g = await geo.json();
-    const hit = g.results?.[0];
+    const candidates = [place, place.replace(/\\u0435$/iu, "")].filter((value,index,all)=>value&&all.indexOf(value)===index);
+    let hit = null;
+    for (const candidate of candidates) {
+      const geo = await fetch("https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(candidate) + "&count=1&language=ru&format=json");
+      if (!geo.ok) continue;
+      const g = await geo.json();
+      hit = g.results?.[0] || null;
+      if (hit) break;
+    }
     if (!hit) return "";
     const forecast = await fetch("https://api.open-meteo.com/v1/forecast?latitude=" + hit.latitude + "&longitude=" + hit.longitude + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=3&timezone=auto");
     if (!forecast.ok) return "";
