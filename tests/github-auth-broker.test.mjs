@@ -6,8 +6,8 @@ const origin = 'https://ecooorg.github.io';
 const env = {
   ALLOWED_ORIGIN: origin,
   CALLBACK_URL: origin + '/Mosaic/auth/callback',
-  GITHUB_APP_CLIENT_ID: 'app-client-id',
-  GITHUB_APP_CLIENT_SECRET: 'app-client-secret',
+  APP_CLIENT_ID: 'app-client-id',
+  APP_CLIENT_SECRET: 'app-client-secret',
   AUTH_CODE_RATE_LIMITER: { limit: async () => ({ success: true }) },
   AUTH_USER_RATE_LIMITER: { limit: async () => ({ success: true }) },
 };
