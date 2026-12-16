@@ -18,7 +18,7 @@ export function createCloudflareApiAdapter(fetchImpl: FetchLike = globalThis.fet
       return response;
     }
     if (route === "login" && method === "POST") {
-      const githubToken = String(headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "").trim();
+      const githubToken = String(headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
       if (!githubToken) return json({success:false,error:"Continue with GitHub to create a Mosaic session.",code:"GITHUB_OAUTH_REQUIRED"},401);
       const response = await fetchImpl(API_BASE + "/api/login",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+githubToken,"x-request-id":headers.get("x-request-id")||""},body:"{}"});
       const result:any = await response.clone().json().catch(()=>({}));
