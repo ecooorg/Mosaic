@@ -36,7 +36,7 @@ The immutable `ecooorg/bf` repository, the production `biforge` Worker, and the 
 
 ## Search diagnostics
 
-- Every requested live search writes a bounded record to D1 `search_diagnostics` (14-day retention). It includes request ID, provider/status/timing, source title/URL/publication date/snippet, a one-way prompt hash and query length, and citation/date-claim quality counters.
+- Every requested live search writes a bounded record to D1 `search_diagnostics` (14-day retention). It includes request ID, provider/status/latency, source title/URL/publication date/snippet, a one-way prompt hash and query length, and citation/date-claim quality counters.
 - Raw prompts, model replies, user identifiers, API keys and authorization headers are never stored in the diagnostic table.
 - The table is created by migration `migrations/0002_search_diagnostics.sql`. Operators can read it through the Cloudflare D1 API or the connected Cloudflare tools; records can be joined to Worker request logs using `request_id`.
 - Quality statuses distinguish provider failure/unavailability, missing model citations, unsupported links, and citations that match supplied search results. This is instrumentation, not a guarantee that a source is trustworthy or that its claims are true.
