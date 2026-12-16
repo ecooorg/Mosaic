@@ -195,7 +195,9 @@ async function generate(env, { workspace, prompt, history = [], modelPreference 
       throw new Error("AI_ALL_MODELS_FAILED");
     }
   }
-  return { reply: readReply(result), model, provider: "cloudflare-workers-ai", durationMs: Date.now() - start, weatherEvidence: Boolean(weather), fallbackUsed };
+  const durationMs = Date.now() - start;
+  logEvent("ai_generation_completed", { workspace, model, provider: "cloudflare-workers-ai", fallbackUsed, durationMs });
+  return { reply: readReply(result), model, provider: "cloudflare-workers-ai", durationMs, weatherEvidence: Boolean(weather), fallbackUsed };
 }
 function apiOk(data, meta = {}) { return { success: true, data, meta }; }
 async function handleProject(request, env, user, url) {
