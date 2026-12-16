@@ -118,7 +118,8 @@ test('ImmoGR loads cards exclusively from the canonical registry before manual s
  assert.match(ui,/REGISTRY_SNAPSHOT_KEY/);
  assert.match(ui,/sessionStorage\.getItem/);
  assert.match(ui,/const cards=allCards\.filter\(card=>selectedLocalities\.includes/);
- assert.match(ui,/async function loadCanonicalArchive\(\)/);\n assert.match(ui,/fetch\('\/api\/immogr\/search-all\?offset='/);
+ assert.match(ui,/async function loadCanonicalArchive\(\)/);
+ assert.match(ui,/fetch\('\/api\/immogr\/search-all\?offset='/);
  assert.match(ui,/data-testid="immogr-locality-picker"/);
   assert.match(ui,/data-testid="immogr-locality-checkbox"/);
   assert.match(ui,/data-testid="immogr-locality-select-all"/);
