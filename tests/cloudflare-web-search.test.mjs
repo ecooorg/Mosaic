@@ -43,7 +43,7 @@ test('explicit web search adds bounded untrusted source evidence and returns sou
     assert.doesNotMatch(system, /Must be discarded/);
     assert.equal(body.meta.searchStatus, 'used');
     assert.equal(body.meta.searchProvider, 'tavily');
-    assert.deepEqual(body.meta.searchSources, [{ title: 'Official release notes', url: 'https://example.org/releases' }]);
+    assert.deepEqual(body.meta.searchSources, [{ title: 'Official release notes', url: 'https://example.org/releases', publishedDate: '' }]);
   } finally { globalThis.fetch = originalFetch; }
 });
 
@@ -96,7 +96,7 @@ test('live search writes privacy-preserving citation diagnostics to D1', async (
     { title: 'Official article', url: 'https://example.org/article', content: 'Verified report.', published_date: '2026-12-16' }
   ] }), { status: 200, headers: { 'content-type': 'application/json' } });
   try {
-    const response = await worker.fetch(guestRequest('Find the latest AI news today'), e);
+    const response = await worker.fetch(guestRequest('Search the web for the latest AI news today'), e);
     const body = await response.json();
     const insert = writes.find(item => item.sql.includes('INSERT INTO search_diagnostics'));
     assert.equal(response.status, 200);
