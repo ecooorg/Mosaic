@@ -154,7 +154,8 @@ try {
     projectModeBackendGate: projectDisabled ? 'disabled' : 'enabled',
     cloudflareWorkerHealth: workerHealth.status,
     liveBrowserToWorkerChat: 'PASS',
-    liveChatModel: liveChat.model,\n    workerSearchContract: liveChat.searchStatus,
+    liveChatModel: liveChat.model,
+    workerSearchContract: liveChat.searchStatus,
     browserErrors: errors.length,
     failedRequests: failedRequests.length,
   }) + '\n');
