@@ -99,13 +99,24 @@ export async function handleGitHubAuthRequest(request, env, fetchImpl = fetch) {
         repository_id: DATA_REPOSITORY_ID,
       }).toString(),
     });
-    if (!tokenResponse.ok) return error(401, 'TOKEN_EXCHANGE_FAILED', 'GitHub did not authorize this sign-in.', origin);
-    tokenData = await tokenResponse.json();
+    tokenData = await tokenResponse.json().catch(() => ({}));
+    const upstreamError = typeof tokenData?.error === 'string' ? tokenData.error.slice(0, 80) : '';
+    if (!tokenResponse.ok || upstreamError || typeof tokenData?.access_token !== 'string' || tokenData?.token_type !== 'bearer') {
+      // Log only GitHub's machine-readable error code and HTTP status. Never log codes,
+      // tokens, client secrets, or upstream descriptions that may contain sensitive data.
+      console.warn(JSON.stringify({ event: 'github_oauth_exchange_failed', status: tokenResponse.status, upstreamError: upstreamError || undefined }));
+      if (upstreamError === 'incorrect_client_credentials' || upstreamError === 'bad_client_secret' || upstreamError === 'invalid_client') {
+        return error(502, 'BROKER_CLIENT_CREDENTIALS_INVALID', 'The GitHub App Client ID or Client Secret configured in the broker is invalid or does not match.', origin);
+      }
+      if (upstreamError === 'redirect_uri_mismatch') {
+        return error(400, 'CALLBACK_MISMATCH', 'The GitHub App callback URL does not match its registered configuration.', origin);
+      }
+      return error(401, 'TOKEN_EXCHANGE_FAILED', upstreamError === 'bad_verification_code'
+        ? 'GitHub rejected this one-time authorization code. Start a fresh sign-in and do not reuse the callback URL.'
+        : 'GitHub did not authorize this sign-in (' + (upstreamError || 'HTTP ' + tokenResponse.status) + ').', origin);
+    }
   } catch {
     return error(502, 'TOKEN_EXCHANGE_UNAVAILABLE', 'GitHub authorization is temporarily unavailable.', origin);
-  }
-  if (tokenData?.error || typeof tokenData?.access_token !== 'string' || tokenData?.token_type !== 'bearer') {
-    return error(401, 'TOKEN_EXCHANGE_FAILED', 'GitHub did not return a valid user access token.', origin);
   }
 
   const token = tokenData.access_token;
