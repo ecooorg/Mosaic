@@ -345,6 +345,144 @@ async function projectArtifacts(env,userId,projectId) {
     .bind(projectId,userId,projectId,userId).all();
   return (result.results||[]).map(a=>({artifact_id:a.artifact_id,version:Number(a.version),filename:a.filename,hash:a.sha256,size:Number(a.size),mime:a.mime,created_at:a.created_at}));
 }
+function safeGeneratedPath(value) {
+  const path=String(value||"").replace(/\\\\/g,"/").replace(/^\\.\\//,"").replace(/^\\/+/, "").trim();
+  const segments=path.split("/");
+  if(!path||path.length>180||segments.some(part=>!part||part===".."||part==="." )||segments.some(part=>/^(?:\\.git|node_modules)$/i.test(part)))return "";
+  if(!/^[A-Za-z0-9._@+ -]+(?:\\/[A-Za-z0-9._@+ -]+)*$/.test(path))return "";
+  return path;
+}
+function normalizeBuildFiles(reply) {
+  let parsed=null;
+  const text=String(reply||"").trim().replace(/^\\x60{3}(?:json)?\\s*/i,"").replace(/\\s*\\x60{3}$/,"");
+  const first=text.indexOf("{"),last=text.lastIndexOf("}");
+  if(first>=0&&last>first){try{parsed=JSON.parse(text.slice(first,last+1));}catch{}}
+  const files={};
+  const rows=Array.isArray(parsed?.files)?parsed.files:
+    parsed?.files&&typeof parsed.files==="object"?Object.entries(parsed.files).map(([path,content])=>({path,content})):
+    Array.isArray(parsed?.project?.files)?parsed.project.files:[];
+  let total=0;
+  for(const item of rows.slice(0,20)){
+    const path=safeGeneratedPath(item?.path||item?.filename);
+    const content=typeof item?.content==="string"?item.content:typeof item?.source==="string"?item.source:null;
+    if(!path||content===null||new TextEncoder().encode(content).byteLength>150000)continue;
+    const bytes=new TextEncoder().encode(content);total+=bytes.byteLength;
+    if(total>1500000)break;
+    files[path]=content;
+  }
+  return {files,stack:String(parsed?.stack||parsed?.framework||"static_site").slice(0,60),name:String(parsed?.name||"").slice(0,100),structured:Object.keys(files).length>0};
+}
+function fallbackBuildFiles(goal,projectName) {
+  const safeGoal=String(goal||"").replace(/[<>]/g,"").slice(0,1500);
+  const safeName=String(projectName||"Mosaic project").replace(/[<>]/g,"").slice(0,100);
+  return {
+    "index.html":'<!doctype html>\\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+safeName+'</title><link rel="stylesheet" href="styles.css"></head><body><main><p class="eyebrow">Project starter</p><h1>'+safeName+'</h1><p>'+safeGoal+'</p><section id="app" aria-live="polite"></section></main><script type="module" src="app.js"></script></body></html>',
+    "styles.css":'body{margin:0;min-height:100vh;background:#101827;color:#eef4ff;font:16px/1.6 system-ui,sans-serif;display:grid;place-items:center}main{width:min(760px,90vw);padding:40px;background:#19283c;border-radius:18px}.eyebrow{color:#8fc9ff;text-transform:uppercase;letter-spacing:.12em;font-size:.8rem}h1{font-size:clamp(2rem,7vw,4rem);line-height:1.1}section{margin-top:2rem;padding:1rem;border:1px solid #38516e;border-radius:12px}',
+    "app.js":'const root=document.querySelector("#app");root.innerHTML="<h2>Next steps</h2><p>Review the project goal, replace this starter panel with the first feature, and follow README.md.</p>";',
+    "README.md":"# "+safeName+"\\n\\n## Goal\\n"+safeGoal+"\\n\\n## Run locally\\nOpen index.html in a modern browser. This is a fallback starter because the model did not return a valid file manifest; it does not implement the complete goal.\\n"
+  };
+}
+function crc32(bytes) {
+  let crc=0xffffffff;
+  for(const byte of bytes){
+    crc^=byte;
+    for(let i=0;i<8;i++)crc=(crc>>>1)^((crc&1)?0xedb88320:0);
+  }
+  return (crc^0xffffffff)>>>0;
+}
+function concatBytes(parts) {
+  const length=parts.reduce((sum,p)=>sum+p.length,0),out=new Uint8Array(length);
+  let offset=0;for(const part of parts){out.set(part,offset);offset+=part.length;}return out;
+}
+function buildStoredZip(files) {
+  const encoder=new TextEncoder(),local=[],central=[];
+  let offset=0,totalEntries=0;
+  for(const [path,content] of Object.entries(files)){
+    const name=encoder.encode(path),data=encoder.encode(content),crc=crc32(data);
+    const localHeader=new Uint8Array(30+name.length),lv=new DataView(localHeader.buffer);
+    lv.setUint32(0,0x04034b50,true);lv.setUint16(4,20,true);lv.setUint16(6,0x0800,true);lv.setUint16(8,0,true);
+    lv.setUint16(10,0,true);lv.setUint16(12,0,true);lv.setUint32(14,crc,true);lv.setUint32(18,data.length,true);lv.setUint32(22,data.length,true);
+    lv.setUint16(26,name.length,true);lv.setUint16(28,0,true);localHeader.set(name,30);
+    local.push(localHeader,data);
+    const centralHeader=new Uint8Array(46+name.length),cv=new DataView(centralHeader.buffer);
+    cv.setUint32(0,0x02014b50,true);cv.setUint16(4,20,true);cv.setUint16(6,20,true);cv.setUint16(8,0x0800,true);cv.setUint16(10,0,true);
+    cv.setUint16(12,0,true);cv.setUint16(14,0,true);cv.setUint32(16,crc,true);cv.setUint32(20,data.length,true);cv.setUint32(24,data.length,true);
+    cv.setUint16(28,name.length,true);cv.setUint16(30,0,true);cv.setUint16(32,0,true);cv.setUint16(34,0,true);cv.setUint16(36,0,true);
+    cv.setUint32(38,0,true);cv.setUint32(42,offset,true);centralHeader.set(name,46);central.push(centralHeader);
+    offset+=localHeader.length+data.length;totalEntries++;
+  }
+  const centralBytes=concatBytes(central),centralOffset=offset;
+  const end=new Uint8Array(22),ev=new DataView(end.buffer);
+  ev.setUint32(0,0x06054b50,true);ev.setUint16(4,0,true);ev.setUint16(6,0,true);ev.setUint16(8,totalEntries,true);ev.setUint16(10,totalEntries,true);
+  ev.setUint32(12,centralBytes.length,true);ev.setUint32(16,centralOffset,true);ev.setUint16(20,0,true);
+  return concatBytes([...local,centralBytes,end]);
+}
+async function processArchitectCodeBuild(env,payload) {
+  const job=await env.DB.prepare("SELECT * FROM project_build_jobs WHERE id=? AND project_id=? AND owner_id=?").bind(payload.jobId,payload.projectId,payload.ownerId).first();
+  if(!job||job.status==="cancelled")return;
+  const project=await env.DB.prepare("SELECT name,project_json FROM projects WHERE id=? AND owner_id=?").bind(payload.projectId,payload.ownerId).first();
+  if(!project)throw new Error("PROJECT_NOT_FOUND");
+  let baseFiles={};
+  if(job.base_job_id){
+    const base=await env.DB.prepare("SELECT files_json FROM project_build_jobs WHERE id=? AND project_id=? AND owner_id=? AND status='done'").bind(job.base_job_id,payload.projectId,payload.ownerId).first();
+    if(base){
+      const entries=parseJson(base.files_json,[]);
+      for(const entry of entries.slice(0,12)){
+        const object=await env.RESULTS.get(entry.objectKey);
+        if(object){const text=await object.text();if(text.length<=40000)baseFiles[entry.path]=text;}
+      }
+    }
+  }
+  const prompt=[
+    "Build a small, coherent, runnable software project from the goal below. Return ONLY one JSON object with keys name, stack, files. files must be an array of {path,content}. No Markdown fences, no commentary.",
+    "Prefer a simple static HTML/CSS/JavaScript project unless the goal clearly requires a server. Include index.html, styles.css, app.js and README.md for a static site. If a server is needed include package.json, server source, .env.example and README.md.",
+    "Create real, useful functionality for the stated goal, not a generic placeholder. Use relative local files, responsive accessible UI, input validation and clear empty/error states. Do not use external CDNs. Do not include secrets, credentials, binaries, node_modules, .git, path traversal or generated-code execution instructions.",
+    "Limit to 12 files and 150 KB per file. Source files only. Do not claim tests were executed.",
+    "Project: "+project.name,
+    "Goal: "+job.goal,
+    "Constraints: "+job.constraints_text,
+    "User-approved brief: "+job.approved_brief,
+    "User notes: "+job.user_notes,
+    Object.keys(baseFiles).length?"Existing project source files (edit these; preserve unrelated files): "+JSON.stringify(baseFiles):"This is a new project."
+  ].filter(Boolean).join("\\n\\n");
+  const generated=await generate(env,{workspace:"architect",prompt,requestId:"build-"+job.id});
+  const normalized=normalizeBuildFiles(generated.reply);
+  let files={...baseFiles,...normalized.files};
+  let structured=normalized.structured;
+  if(!Object.keys(files).length){files=fallbackBuildFiles(job.goal,project.name);structured=false;}
+  if(!files["README.md"])files["README.md"]="# "+(normalized.name||project.name)+"\\n\\n## Goal\\n"+job.goal+"\\n\\n## Run locally\\nOpen index.html in a browser, or follow the package scripts if a server is included.\\n";
+  const sourcePaths=Object.keys(files).filter(path=>/\\.(?:html?|[cm]?js|[cm]?ts|tsx|jsx|css|py|vue|svelte)$/i.test(path)&&String(files[path]).trim().length>0);
+  if(!sourcePaths.length){files={...fallbackBuildFiles(job.goal,project.name),...files};structured=false;}
+  const secretPattern=/\\b(?:sk-[A-Za-z0-9]{24,}|ghp_[A-Za-z0-9]{24,}|AKIA[0-9A-Z]{16})\\b/;
+  for(const [path,content] of Object.entries(files))if(secretPattern.test(content))throw new Error("GENERATED_SECRET_PATTERN_REJECTED:"+path);
+  const stamp=now(),artifactId=crypto.randomUUID(),filename=(String(project.name||"mosaic-project").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,50)||"mosaic-project")+"-source.zip";
+  const fileEntries=[];
+  for(const [path,content] of Object.entries(files)){
+    const safePath=safeGeneratedPath(path);if(!safePath)continue;
+    const bytes=new TextEncoder().encode(content),sha=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");
+    const objectKey="project-builds/"+payload.ownerId+"/"+payload.projectId+"/"+job.id+"/files/"+safePath;
+    await env.RESULTS.put(objectKey,bytes,{httpMetadata:{contentType:"text/plain; charset=utf-8"},customMetadata:{jobId:job.id,path:safePath,sha256:sha}});
+    fileEntries.push({path:safePath,objectKey,size:bytes.byteLength,sha256:sha,state:"ready"});
+  }
+  const checks=["safe_file_paths","source_file_present","readme_present","secret_scan"];
+  const report={status:"PARTIAL",outcome:"PARTIAL",goalImplemented:false,checksDeclared:checks,checksRun:checks,checksNotRun:["runtime_execution","browser_smoke","dependency_install"],failureReason:structured? "runtime_validation_not_performed":"model_file_manifest_unavailable_fallback_scaffold",humanBrief:"A source archive was produced. Static path and secret checks ran; generated code was not executed or browser-tested. Review and run it locally before deployment.",fileCount:fileEntries.length,model:generated.model,provider:generated.provider};
+  files["build-report.json"]=JSON.stringify(report,null,2)+"\\n";
+  files["BIFORGE-README.txt"]="Generated source archive for Mosaic Architect. No generated code was executed on the server. Review README.md and validate locally before deployment.\\n";
+  const zip=buildStoredZip(files);
+  if(zip.byteLength>5*1024*1024)throw new Error("BUILD_ARCHIVE_TOO_LARGE");
+  const artifactKey="project-artifacts/"+payload.ownerId+"/"+payload.projectId+"/"+artifactId+"/v1";
+  const zipHash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",zip)),b=>b.toString(16).padStart(2,"0")).join("");
+  await env.RESULTS.put(artifactKey,zip,{httpMetadata:{contentType:"application/zip"},customMetadata:{projectId:payload.projectId,ownerId:payload.ownerId,artifactId,version:"1",sha256:zipHash}});
+  await env.DB.prepare("INSERT INTO project_artifacts(id,project_id,owner_id,artifact_id,version,filename,mime,size,sha256,object_key,created_at) VALUES(?,?,?,?,1,?,?,?,?,?,?)")
+    .bind(crypto.randomUUID(),payload.projectId,payload.ownerId,artifactId,filename,"application/zip",zip.byteLength,zipHash,artifactKey,stamp).run();
+  const reportJson=JSON.stringify(report),filesJson=JSON.stringify(fileEntries),note=structured
+    ?"PARTIAL: source ZIP generated and static checks passed. Runtime and browser validation were not run; review and test the project locally."
+    :"PARTIAL: a fallback starter ZIP was produced because the model did not return a valid file manifest. The requested goal is not yet implemented.";
+  const result={artifactId,filename,version:1,hash:zipHash,size:zip.byteLength,stack:normalized.stack||"static_site"};
+  await env.DB.prepare("UPDATE project_build_jobs SET status='done',outcome='PARTIAL',goal_implemented=0,stack=?,files_json=?,artifact_id=?,report_json=?,result_json=?,note=?,updated_at=?,completed_at=?,error_code=NULL WHERE id=? AND owner_id=?")
+    .bind(result.stack,filesJson,artifactId,reportJson,JSON.stringify(result),note,stamp,stamp,job.id,payload.ownerId).run();
+  await projectEvent(env,payload.ownerId,payload.projectId,"code_build.completed",{jobId:job.id,artifactId,filename,size:zip.byteLength,outcome:"PARTIAL",fileCount:fileEntries.length});
+}
 async function handleProject(request, env, user, url, requestId = "") {
   const parts=url.pathname.replace(/^\/api\/projects\/?/,"").split("/").filter(Boolean).map(decodeURIComponent);
   const method=request.method;
