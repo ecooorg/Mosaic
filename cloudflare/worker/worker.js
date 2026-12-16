@@ -42,6 +42,7 @@ async function authenticateGitHub(token, requestId = "") {
   const responseText = await userResponse.clone().text().catch(() => "");
   const githubMessage = String(identityBody?.message || responseText.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 180));
   const ssoHeader = userResponse.headers.get("x-github-sso") || "";
+  const ssoRequired = /required/i.test(ssoHeader);
   const rateLimitRemaining = userResponse.headers.get("x-ratelimit-remaining") || "";
   const retryAfter = userResponse.headers.get("retry-after") || "";
   logEvent("auth_stage", { requestId, stage: "github_identity", status: userResponse.status, contentType: userResponse.headers.get("content-type") || undefined, server: userResponse.headers.get("server") || undefined, githubRequestId: userResponse.headers.get("x-github-request-id") || undefined, rateLimitRemaining: rateLimitRemaining || undefined, rateLimitLimit: userResponse.headers.get("x-ratelimit-limit") || undefined, rateLimitResource: userResponse.headers.get("x-ratelimit-resource") || undefined, rateLimitReset: userResponse.headers.get("x-ratelimit-reset") || undefined, retryAfterPresent: Boolean(retryAfter), ssoHeader: ssoHeader.slice(0, 120) || undefined, githubMessage: githubMessage || undefined });
