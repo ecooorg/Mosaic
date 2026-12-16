@@ -36,6 +36,7 @@ jobs:
         env:
           VITE_BASE_PATH: /Mosaic/
           VITE_GITHUB_ONLY_MODE: 'true'
+          VITE_CLOUDFLARE_API_URL: https://mosaic-api-staging.ecooorg.workers.dev
           VITE_GITHUB_APP_CLIENT_ID: ${{ vars.MOSAIC_GITHUB_APP_CLIENT_ID }}
           VITE_GITHUB_AUTH_BROKER_URL: ${{ vars.MOSAIC_AUTH_BROKER_URL }}
         run: |
