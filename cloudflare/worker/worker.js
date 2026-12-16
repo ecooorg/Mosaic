@@ -1164,6 +1164,33 @@ export default {
   async queue(batch, env) {
     for (const message of batch.messages) {
       const payload=message.body||{};
+      if(payload.type==="architect_code_build"){
+        const job=await env.DB.prepare("SELECT * FROM project_build_jobs WHERE id=? AND project_id=? AND owner_id=?")
+          .bind(String(payload.jobId||""),String(payload.projectId||""),String(payload.ownerId||"")).first();
+        if(!job||["done","failed","cancelled"].includes(job.status)){message.ack();continue;}
+        const attempt=Number(job.attempt||0)+1;
+        await env.DB.prepare("UPDATE project_build_jobs SET status='running',attempt=?,updated_at=? WHERE id=? AND owner_id=?")
+          .bind(attempt,now(),job.id,payload.ownerId).run();
+        try{
+          await processArchitectCodeBuild(env,payload);
+          message.ack();
+        }catch(error){
+          const code=String(error?.message||"ARCHITECT_BUILD_FAILED").slice(0,120);
+          if(attempt<3){
+            await env.DB.prepare("UPDATE project_build_jobs SET status='queued',error_code=?,note=?,updated_at=? WHERE id=? AND owner_id=?")
+              .bind(code,"Build attempt "+attempt+" failed; retrying safely.",now(),job.id,payload.ownerId).run();
+            logEvent("architect_code_build_retry",{jobId:job.id,attempt,code});
+            message.retry({delaySeconds:Math.min(300,30*attempt)});
+          }else{
+            await env.DB.prepare("UPDATE project_build_jobs SET status='failed',error_code=?,note=?,updated_at=?,completed_at=? WHERE id=? AND owner_id=?")
+              .bind(code,"Build failed after three attempts: "+code,now(),now(),job.id,payload.ownerId).run();
+            await projectEvent(env,payload.ownerId,payload.projectId,"code_build.failed",{jobId:job.id,code,attempt});
+            logEvent("architect_code_build_failed",{jobId:job.id,attempt,code});
+            message.ack();
+          }
+        }
+        continue;
+      }
       if(payload.type!=="architect_task"){
         logEvent("queue_message_unsupported",{messageId:message.id,queue:batch.queue,type:String(payload.type||"unknown")});
         message.ack();
