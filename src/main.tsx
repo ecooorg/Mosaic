@@ -8,7 +8,7 @@ import { currentAppRoute } from './platform/appPaths.ts';
 import { isGitHubOnlyMode } from './platform/githubApiAdapter.ts';
 import { installCloudflareApiAdapter } from './platform/cloudflareApiAdapter.ts';
 
-// GitHub-only deployment: the real interface runs unchanged and its /api calls are served by the private Actions worker.
+// The full Mosaic interface uses the Cloudflare staging API for its /api calls.
 if (isGitHubOnlyMode()) installCloudflareApiAdapter();
 
 installEmergencyDiagnostics();
