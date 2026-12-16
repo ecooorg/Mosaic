@@ -2,23 +2,35 @@
 
 Mosaic is the umbrella platform for four connected workspaces:
 
-- **Mosaic Chat** — conversational assistance.
+- **Mosaic Chat (Simple)** — conversational assistance.
 - **Mosaic Expert** — structured analysis and expert workflows.
-- **Mosaic Architect** — planning, building, validating, and delivering software artifacts.
+- **Mosaic Architect (Project)** — planning, building, validating, and delivering software artifacts.
 - **Mosaic ImmoGR** — property research and rental prospecting.
 
-The three core assistant agents remain Chat, Expert, and Architect. ImmoGR is a product module, not a fourth agent. ImmoGR is the direct-to-owner rental prospecting research system; see [its mission and method](docs/IMMOGR_MISSION_AND_METHOD.md).
+The three core assistant agents remain Chat, Expert, and Architect. ImmoGR is a product module, not a fourth agent. ImmoGR's mission and method are documented in [IMMOGR_MISSION_AND_METHOD.md](docs/IMMOGR_MISSION_AND_METHOD.md).
 
-> **GitHub-only runtime preview:** the Pages build serves the initial Simple/Expert/Project runtime shell at `/Mosaic/`. See [GitHub Pages setup](docs/GITHUB_PAGES.md) and [migration status](docs/MIGRATION_PLAN.md). Full product parity and live authentication deployment are still in progress.
+## Target architecture
+
+Mosaic is moving to **Cloudflare + GitHub**:
+
+- GitHub hosts source code, CI/CD and the static React/Vite frontend.
+- Cloudflare Workers provides the application API and authentication.
+- Cloudflare Queues executes asynchronous agent tasks.
+- Cloudflare D1 stores relational application state; Cloudflare R2 stores files and large artifacts.
+- External AI/search/weather providers remain server-side, optional and subject to their own quotas and costs.
+
+See [Cloudflare + GitHub architecture](docs/CLOUDFLARE_GITHUB_ARCHITECTURE.md) for the target design, constraints, phases and acceptance gates, and [MIGRATION_PLAN.md](docs/MIGRATION_PLAN.md) for the overall migration record.
 
 ## Repository governance
 
 Follow [AGENTS.md](AGENTS.md) for repository rules, security boundaries, and contribution requirements.
 
-## Migration status
+## Migration and BiForge preservation
 
-This repository is the target for the Render/Neon independence programme. The source repository `ecooorg/bf` is preserved unchanged during migration.
+- Target repository: `ecooorg/Mosaic`.
+- Private data boundary: `ecooorg/Mosaic-data`.
+- Reference application and live service: `ecooorg/bf`.
 
-See [the migration plan](docs/MIGRATION_PLAN.md) for scope, architecture decisions, execution stages, verification gates, and current blockers. Private user state is reserved for the separate private repository `ecooorg/Mosaic-data`; it is not included in this public repository.
+**`ecooorg/bf` and the working BiForge service are frozen and must not be modified, reconfigured, migrated, or switched off during Mosaic development.** BiForge remains available for side-by-side comparison until Mosaic has passed full four-workspace end-to-end acceptance and the owner separately authorizes any cutover.
 
-**Current state: migration in progress.** Selective source and required ImmoGR runtime/processor data are SHA-verified, and the migrated ImmoGR collector has successfully run against Mosaic. The Render/Neon replacement, static deployment, private-data authorization, and full runtime acceptance are still pending; do not treat this repository as production-ready.
+The currently published Mosaic runtime is transitional. GitHub Actions is not the target interactive backend. Do not describe Mosaic as production-ready or feature-equivalent to BiForge until the Cloudflare runtime, persistence, authentication, all four workspaces and rollback have passed their acceptance gates.
