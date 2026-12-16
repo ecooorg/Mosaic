@@ -66,6 +66,22 @@ test('requested live search without a configured provider is disclosed and does 
   } finally { globalThis.fetch = originalFetch; }
 });
 
+test('guest Expert and Architect routes are available through the staging API', async () => {
+  const e = env();
+  for (const [path, productMode] of [['/api/agent/expert','expert'],['/api/agent/architect','architect']]) {
+    const request = new Request('https://mosaic-api-staging.ecooorg.workers.dev' + path, {
+      method:'POST', headers:{'content-type':'application/json','X-Mosaic-Guest':'1','CF-Connecting-IP':'203.0.113.11'},
+      body:JSON.stringify({brief:{decision:'Explain a testable plan'},productMode,history:[]})
+    });
+    const response = await worker.fetch(request,e);
+    assert.equal(response.status,200);
+    const body=await response.json();
+    assert.equal(body.success,true);
+    assert.equal(typeof body.meta.requestId,'string');
+    assert.ok(body.meta.requestId.length>0);
+  }
+});
+
 test('ordinary questions do not trigger web search', async () => {
   const e = env({ TAVILY_API_KEY: 'test-key' });
   let externalCalls = 0;
