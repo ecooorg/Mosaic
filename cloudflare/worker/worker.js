@@ -34,12 +34,26 @@ function responseFor(request, response) {
 async function authenticateGitHub(token) {
   if (!/^(?:github_pat_[A-Za-z0-9_]{20,250}|ghp_[A-Za-z0-9]{20,250})$/.test(token)) throw new Error("TOKEN_FORMAT");
   const headers = { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
-  const [userResponse, repoResponse] = await Promise.all([
-    fetch("https://api.github.com/user", { headers }),
-    fetch("https://api.github.com/repos/ecooorg/Mosaic-data", { headers }),
-  ]);
-  if (!userResponse.ok || !repoResponse.ok) throw new Error("GITHUB_ACCESS");
-  const [user, repo] = await Promise.all([userResponse.json(), repoResponse.json()]);
+  const userResponse = await fetch("https://api.github.com/user", { headers });
+  if (!userResponse.ok) {
+    const detail = userResponse.status === 401
+      ? "GitHub returned 401 for the token identity check."
+      : userResponse.status === 403
+        ? "GitHub returned 403 for the token identity check; check organization SSO or token policy."
+        : "GitHub could not verify the token identity (HTTP " + userResponse.status + ").";
+    throw new Error("GITHUB_IDENTITY_" + userResponse.status + ":" + detail);
+  }
+  const user = await userResponse.json();
+  const repoResponse = await fetch("https://api.github.com/repos/ecooorg/Mosaic-data", { headers });
+  if (!repoResponse.ok) {
+    const detail = repoResponse.status === 404
+      ? "GitHub cannot see private ecooorg/Mosaic-data with this token. Check that the token owner has repository access and that the token is authorized for this repository."
+      : repoResponse.status === 403
+        ? "GitHub denied access to ecooorg/Mosaic-data (403). Check fine-grained token repository selection, Contents permissions, organization approval, and SSO."
+        : "GitHub repository access check failed (HTTP " + repoResponse.status + ").";
+    throw new Error("GITHUB_REPOSITORY_" + repoResponse.status + ":" + detail);
+  }
+  const repo = await repoResponse.json();
   if (!Number.isSafeInteger(user.id) || !user.login || repo.id !== 1497525425 || repo.private !== true || repo.permissions?.push !== true) {
     throw new Error("REPOSITORY_ACCESS");
   }
@@ -248,7 +262,12 @@ export default {
       console.error(JSON.stringify({event:"request_failed",requestId,path:url.pathname,method:request.method,code}));
       const loginErrors = {
         TOKEN_FORMAT: {status:400,error:"Paste the actual GitHub token value, not the Actions secret name. Supported: fine-grained github_pat_… or classic ghp_… ."},
-        GITHUB_ACCESS: {status:401,error:"GitHub rejected this token. Check that it is active, not expired or revoked, and copy the complete value."},
+        GITHUB_ACCESS: {status:401,error:"GitHub rejected the token during authentication."},
+        GITHUB_IDENTITY_401: {status:401,error:"GitHub returned 401 while checking the token identity. The token is invalid, expired, revoked, or was copied incompletely."},
+        GITHUB_IDENTITY_403: {status:403,error:"GitHub blocked the token identity check (403). Check organization SSO authorization or organization token policies."},
+        GITHUB_IDENTITY_429: {status:429,error:"GitHub rate-limited the token identity check. Wait briefly and retry."},
+        GITHUB_REPOSITORY_404: {status:403,error:"GitHub authenticated the token, but it cannot see private ecooorg/Mosaic-data. Confirm the token owner has access and the repository is selected in the fine-grained token."},
+        GITHUB_REPOSITORY_403: {status:403,error:"GitHub authenticated the token, but denied access to Mosaic-data (403). Check organization approval, SSO, repository selection, and Contents permissions."},
         REPOSITORY_ACCESS: {status:403,error:"Token is valid, but it needs access to private ecooorg/Mosaic-data with Contents: Read and write permission."}
       };
       const loginFailure = url.pathname === "/api/login" ? loginErrors[code] : null;
