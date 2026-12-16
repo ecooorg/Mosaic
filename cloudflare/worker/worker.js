@@ -89,7 +89,7 @@ async function generate(env, { workspace, prompt, history = [], modelPreference 
   messages.push({ role: "user", content: prompt.slice(0, 12000) });
   const model = MODEL;
   const result = await env.AI.run(model, { messages, max_tokens: 1200, temperature: 0.25 });
-  const reply = String(result?.response || result?.result?.response || "").trim();
+  const reply = String(result?.response || result?.result?.response || result?.choices?.[0]?.message?.content || result?.result?.choices?.[0]?.message?.content || "").trim();
   if (!reply) throw new Error("AI_EMPTY_RESPONSE");
   return { reply, model, provider: "cloudflare-workers-ai", durationMs: Date.now() - start, weatherEvidence: Boolean(weather) };
 }
