@@ -54,8 +54,8 @@ import { STEP_TITLE } from './uiTerms.ts';
 import { StateNotice, driveLabel as sharedDriveLabel, driveTitle, historyLabel, HISTORY_OFF_TITLE } from './uiStates.tsx';
 import { briefSections, BRIEF_EMPTY_TEXT } from './briefView.ts';
 
-import { api, stageIndex, sessionStatus, loginWithPassword } from './appApi.ts';
-import { isGitHubOnlyMode, hasSavedToken, forgetSavedToken } from './platform/githubApiAdapter.ts';
+import { api, stageIndex, sessionStatus } from './appApi.ts';
+import { createGitHubAppAuth, createGitHubAuthBrokerExchange } from './platform/githubAppAuth.ts';
 import { makeIdempotencyKey, formatExpertFailure, createOperationTracker } from './expertWorkflow.ts';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
 import { Header } from './AppHeader.tsx';
@@ -166,13 +166,16 @@ export default function App() {
   const [migrationReport] = useState(() => getMigrationReport());
   const [authChecked, setAuthChecked] = useState(false);
   const [authenticated, setAuthenticated] = useState(false);
-  const [password, setPassword] = useState('');
-  const [rememberPassword, setRememberPassword] = useState('');
-  const [, setAuthTick] = useState(0);
-  const githubOnly = isGitHubOnlyMode();
-  const savedToken = githubOnly && hasSavedToken();
-  const signInNow = async () => { try { setAuthError(''); await loginWithPassword(password, githubOnly && !savedToken ? rememberPassword : undefined); setPassword(''); setRememberPassword(''); setAuthenticated(true); } catch (err: any) { setAuthError(err.message || 'Invalid password'); } };
   const [authError, setAuthError] = useState('');
+  const githubAuth = useMemo(() => {
+    const clientId = String((import.meta as any).env?.VITE_GITHUB_APP_CLIENT_ID || '');
+    const brokerUrl = String((import.meta as any).env?.VITE_GITHUB_AUTH_BROKER_URL || '');
+    if (!clientId || !brokerUrl) return null;
+    const redirectUri = new URL(appPath('/auth/callback'), window.location.origin).toString();
+    try { return createGitHubAppAuth({ clientId, redirectUri, exchangeCode: createGitHubAuthBrokerExchange({ brokerUrl }) }); }
+    catch { return null; }
+  }, []);
+  const [guestMode, setGuestMode] = useState(false);
   const [authRequired, setAuthRequired] = useState(false);
   const [projectModeEnabled, setProjectModeEnabled] = useState(false);
   const [showGoogleAI, setShowGoogleAI] = useState(false);
@@ -182,8 +185,32 @@ export default function App() {
   const [uiLanguage, setUiLanguage] = useState<'en' | 'ru'>('en');
 
   useEffect(() => {
-    sessionStatus().then(s => { setAuthenticated(s.authenticated); setAuthRequired(s.required); setProjectModeEnabled(s.projectModeEnabled); setAuthChecked(true); }).catch(() => { setAuthChecked(true); setAuthRequired(false); setProjectModeEnabled(false); setAuthenticated(true); });
-  }, []);
+    let cancelled = false;
+    const params = new URLSearchParams(window.location.search);
+    const isOAuthCallback = params.has('code') || params.has('error');
+    const finish = async () => {
+      try {
+        if (isOAuthCallback) {
+          if (!githubAuth) throw new Error('GitHub sign-in is not configured yet.');
+          const identity = await githubAuth.completeLogin(window.location.search);
+          const accessToken = githubAuth.getAccessToken();
+          if (!accessToken) throw new Error('GitHub did not provide an active sign-in session.');
+          const response = await fetch('/api/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + accessToken }, body: '{}' });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok || !payload.success) throw new Error(payload.error || 'Mosaic could not create your session.');
+          window.history.replaceState({}, '', appPath('/'));
+          if (!cancelled) setMessage('Signed in with GitHub as ' + identity.login + '.');
+        }
+        const s = await sessionStatus();
+        if (!cancelled) { setAuthenticated(s.authenticated); setAuthRequired(s.required); setProjectModeEnabled(s.projectModeEnabled); setAuthChecked(true); }
+      } catch (err: any) {
+        if (!cancelled) { setAuthError(err?.message || 'GitHub sign-in failed.'); setAuthChecked(true); setAuthRequired(true); setAuthenticated(false); }
+        if (isOAuthCallback) window.history.replaceState({}, '', appPath('/'));
+      }
+    };
+    void finish();
+    return () => { cancelled = true; };
+  }, [githubAuth]);
 
   // Project mode is a separate route (/project). A leftover session value of "Project"
   // on the chat shell must not hide the mode start screen.
@@ -414,22 +441,22 @@ export default function App() {
     }
   };
 
-  // --- Deployment password gate ---
+  // --- GitHub OAuth gate; guest mode keeps work local to this browser. ---
   if (!authChecked) {
     return <div className="shell"><div className="empty"><h1>{en.app}</h1><StateNotice kind="loading">Loading…</StateNotice></div></div>;
   }
-  if (authRequired && !authenticated) {
+  if (authRequired && !authenticated && !guestMode) {
     return (
       <div className="shell"><div className="empty">
         <h1>{en.app}</h1><p>{en.subtitle}</p>
         <div className="panel" style={{maxWidth:560,textAlign:'left'}}>
-          <h2>Sign in</h2>
-          <p>{!githubOnly ? 'Enter the password to open this app.' : savedToken ? 'Enter your password.' : 'Paste your GitHub token.'}</p>
-          <input aria-label="Sign in" className="input credential-input" type="password" autoComplete="current-password" value={password} placeholder={!githubOnly ? 'Password' : savedToken ? 'Password' : 'github_pat_…'} onChange={e=>setPassword(e.target.value)} onKeyDown={e=>{if(e.key==='Enter') void signInNow()}} />
-          {githubOnly && !savedToken ? <input aria-label="Password to remember the token" className="input credential-input" type="password" autoComplete="new-password" value={rememberPassword} placeholder="Optional: new password (10+ characters) to skip the token next time" onChange={e=>setRememberPassword(e.target.value)} style={{marginTop:8}} /> : null}
+          <h2>Welcome to Mosaic</h2>
+          <p>Sign in securely with GitHub. No password or personal access token is needed.</p>
           {authError && <p className="alert error">{authError}</p>}
-          <button className="primary" style={{marginTop:16}} onClick={()=>void signInNow()}>Sign in</button>
-          {githubOnly && savedToken ? <button style={{marginTop:16,marginLeft:8}} onClick={()=>{forgetSavedToken();setAuthError('');setPassword('');setAuthTick(t=>t+1)}}>Forget saved token</button> : null}
+          <button className="primary" style={{marginTop:16,width:'100%'}} disabled={!githubAuth} onClick={async()=>{try{setAuthError('');if(!githubAuth)throw new Error('GitHub sign-in is not configured.');window.location.assign(await githubAuth.beginLogin());}catch(err:any){setAuthError(err?.message||'Could not start GitHub sign-in.');}}}>Continue with GitHub</button>
+          {!githubAuth ? <p className="alert" style={{marginTop:10}}>GitHub sign-in configuration is missing. Check the Pages build variables.</p> : null}
+          <button className="ghost" style={{marginTop:12,width:'100%'}} onClick={()=>{setGuestMode(true);setAuthError('');setMessage('Guest mode: conversations and files stay in this browser. Server-backed AI and private projects require GitHub sign-in.');}}>Continue as guest</button>
+          <p style={{fontSize:12,opacity:.72,marginTop:12}}>Guest mode is local-only. Sign in with GitHub to use Mosaic's cloud AI and private project storage.</p>
         </div>
       </div></div>
     );
