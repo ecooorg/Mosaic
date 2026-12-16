@@ -22,6 +22,14 @@ Set these repository Actions variables (not secrets):
 
 The GitHub App callback URL must exactly equal `https://ecooorg.github.io/Mosaic/auth/callback`. Its user authorization must grant access to the private `ecooorg/Mosaic-data` repository with read/write contents/releases and Actions workflow dispatch permission. The Cloudflare Worker needs its App client secret and rate-limit bindings; never put these in Pages variables.
 
+## Diagnostics and connector access
+
+Every private task-worker execution in `ecooorg/Mosaic-data` emits correlated `MOSAIC_DIAG` JSON lines to its GitHub Actions job log. The record includes task/run IDs, task type, workspace classification (Chat, Expert, Architect, ImmoGR), lifecycle stage, duration, result size, provider/model metadata where available, and stable error codes. API-proxy tasks also emit a bounded allowlisted subset of structured server events.
+
+The private task run is discoverable by its run name (`Mosaic task <task-id>`) in the Mosaic-data Actions history. The GitHub connector can retrieve the run's jobs and decoded job logs directly; no user prompt or result body is needed to correlate a failure. Unstructured log lines and free-text message/prompt/response fields are omitted from the connector-facing trace. Credentials, tokens, addresses, contact details and property result payloads are excluded.
+
+The authenticated app's All Logs archive is split into `simple/`, `expert/`, `architect/`, and `immogr/` folders. ImmoGR contributes bounded `diagnostic.log` files only, never its property/contact `result.json` records. The limited runtime preview's own browser-side request log remains separate from server-side task-worker logs.
+
 ## Deployment gate
 
 The Pages workflow always typechecks/tests/builds and uploads a Pages artifact. The deploy job runs only when repository variable `MOSAIC_PAGES_DEPLOY_ENABLED` equals `true`. Keep this gate disabled until:
