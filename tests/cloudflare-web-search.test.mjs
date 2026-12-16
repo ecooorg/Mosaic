@@ -108,10 +108,11 @@ test('live search writes privacy-preserving citation diagnostics to D1', async (
     assert.equal(insert.params[6], 'citations_verified');
     assert.equal(insert.params[12], 1);
     assert.ok(insert.params[9] >= 0);
-    assert.equal(insert.params[17], 0);
     assert.equal(insert.params[15], 1);
-    assert.match(insert.params[12], /https:\\/\\/example.org\\/article/);
+    assert.equal(insert.params[16], 1);
+    assert.equal(insert.params[17], 0);
+    assert.match(insert.params[13], /https:\\/\\/example.org\\/article/);
     assert.doesNotMatch(JSON.stringify(insert.params), /Find the latest AI news today/);
-    assert.doesNotMatch(JSON.stringify(insert.params), /Today: \\[Official article/);
+    assert.equal(JSON.stringify(insert.params).includes('Today: [Official article'), false);
   } finally { globalThis.fetch = originalFetch; }
 });
