@@ -148,12 +148,13 @@ The connected Cloudflare account was inspected using its authenticated account c
 - R2 API returned Cloudflare error 10042: R2 must first be enabled through the Cloudflare Dashboard. No R2 subscription or bucket was created.
 
 **Repository scaffold added:**
-- `cloudflare/worker/src/index.ts`: isolated health-only API scaffold; all product routes return 501 and queue messages are never marked successful without a real handler.
+- `cloudflare/worker/src/index.ts`: typed health-only API contract; all product routes return 501 and queue messages are never marked successful without a real handler.
+- `cloudflare/worker/worker.js`: API-upload entrypoint deployed as Worker `mosaic-api-staging` at `https://mosaic-api-staging.ecooorg.workers.dev`; staging-only, with health route and 501 for all product routes. Workers Logs and Traces are enabled at 100% sampling. D1 and both Queues are bound; no queue consumer is attached yet.
 - `cloudflare/worker/tsconfig.json`: isolated Worker TypeScript settings.
 - `cloudflare/worker/README.md`: staging and safety boundaries.
 - `cloudflare/migrations/0001_initial.sql`: initial D1 identity/session/task/event/project/approval schema. Applied successfully to the empty staging D1 database; table inventory and runtime binding tests remain.
 
-**Important:** no Worker was deployed and no production URL, DNS, GitHub Pages routing, GitHub Actions workflow, OAuth app, provider secret, or BiForge resource was changed. The created D1/Queues are empty staging resources only. Do not send production user traffic to them.
+**Important:** only the isolated health-only staging Worker was deployed. No product API, OAuth, provider secret, production URL, DNS, GitHub Pages routing, GitHub Actions task workflow, or BiForge resource was changed. Direct external HTTP smoke testing from this environment was blocked by the network fetch layer; the Worker upload, deployment metadata, bindings, workers.dev enablement and observability settings were verified through the Cloudflare API. The created D1/Queues are empty staging resources only. Do not send production user traffic to them.
 
 ### Owner actions still required
 
