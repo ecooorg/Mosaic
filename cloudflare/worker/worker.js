@@ -643,7 +643,7 @@ async function refreshImmoGRRegistry(env) {
   return await env.RESULTS.get(key);
 }
 function immoMeta(html,key) {
-  for(const match of html.matchAll(/<meta\\b([^>]*)>/gi)){
+  for(const match of html.matchAll(/<meta\b([^>]*)>/gi)){
     const attrs=match[1]||"",name=(attrs.match(/(?:property|name)=["']([^"']+)["']/i)||[])[1]||"";
     if(name.toLowerCase()!==key.toLowerCase())continue;
     return cleanImmoText((attrs.match(/content=["']([^"']*)["']/i)||[])[1]||"",600);
@@ -651,10 +651,10 @@ function immoMeta(html,key) {
   return "";
 }
 function parseImmoListingHtml(html) {
-  const title=immoMeta(html,"og:title")||cleanImmoText((html.match(/<title\\b[^>]*>([\\s\\S]*?)<\\/title>/i)||[])[1]||"",180);
+  const title=immoMeta(html,"og:title")||cleanImmoText((html.match(/<title\b[^>]*>([\s\S]*?)<\/title>/i)||[])[1]||"",180);
   const metaDescription=immoMeta(html,"og:description")||immoMeta(html,"description");
   const objects=[];
-  for(const match of html.matchAll(/<script\\b[^>]*type=["']application\\/ld\\+json["'][^>]*>([\\s\\S]*?)<\\/script>/gi)){
+  for(const match of html.matchAll(/<script\b[^>]*type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)){
     try{
       const value=JSON.parse(match[1]);
       const visit=item=>{if(!item||typeof item!=="object")return;if(Array.isArray(item)){item.forEach(visit);return;}objects.push(item);for(const [key,child] of Object.entries(item))if(key==="@graph"||key==="mainEntity"||key==="itemListElement"||key==="offers")visit(child);};
@@ -673,12 +673,12 @@ function parseImmoListingHtml(html) {
   const area=Number(typeof areaValue==="object"?areaValue.value:areaValue);
   const text=cleanImmoText((item.description||metaDescription||""),600);
   const combined=(title+" "+text+" "+html.slice(0,20000)).replace(/<[^>]*>/g," ");
-  const roomMatch=combined.match(/(\\d+(?:[.,]\\d+)?)\\s*(?:zimmer|rooms?)/i);
-  const areaMatch=combined.match(/(\\d+(?:[.,]\\d+)?)\\s*(?:m²|m2|sqm)/i);
+  const roomMatch=combined.match(/(\d+(?:[.,]\d+)?)\s*(?:zimmer|rooms?)/i);
+  const areaMatch=combined.match(/(\d+(?:[.,]\d+)?)\s*(?:m²|m2|sqm)/i);
   const parsedRooms=Number.isFinite(rooms)&&rooms>0?rooms:roomMatch?Number(roomMatch[1].replace(",",".")):null;
   const parsedArea=Number.isFinite(area)&&area>0?area:areaMatch?Number(areaMatch[1].replace(",",".")):null;
   const parsedPrice=Number.isFinite(price)&&price>0?price:null;
-  const priceText=parsedPrice?currency+" "+parsedPrice.toLocaleString("de-CH"):(combined.match(/CHF\\s*[\\d'’.,]+(?:\\s*\\/\\s*(?:month|monat|year|jahr))?/i)||[])[0]||"";
+  const priceText=parsedPrice?currency+" "+parsedPrice.toLocaleString("de-CH"):(combined.match(/CHF\s*[\d'’.,]+(?:\s*\/\s*(?:month|monat|year|jahr))?/i)||[])[0]||"";
   const type=String(item["@type"]||"");
   return {
     title:cleanImmoText(item.name||title,180),
@@ -709,7 +709,7 @@ async function inspectImmoListing(url) {
     }
     if(!response.ok)return {sourceStatus:"http_"+response.status,finalUrl,extracted:{}};
     const contentType=response.headers.get("content-type")||"";
-    if(contentType&&!/text\\/html|application\\/xhtml/i.test(contentType))return {sourceStatus:"unsupported_content",finalUrl,extracted:{}};
+    if(contentType&&!/text\/html|application\/xhtml/i.test(contentType))return {sourceStatus:"unsupported_content",finalUrl,extracted:{}};
     if(!response.body)return {sourceStatus:"empty_body",finalUrl,extracted:{}};
     const reader=response.body.getReader(),decoder=new TextDecoder();
     let html="",bytes=0;
