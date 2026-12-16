@@ -89,7 +89,7 @@ async function currentUser(request, env) {
   return row;
 }
 async function weatherEvidence(text) {
-  const match = text.match(/(?:weather|forecast|\u043f\u043e\u0433\u043e\u0434[\u0430\u044b\u0443\u0435]|\u0442\u0435\u043c\u043f\u0435\u0440\u0430\u0442\u0443\u0440[\u0430\u044b\u0443\u0435])\s+(?:in|for|\u0432|\u043d\u0430)\s+([\p{L}][\p{L}\s.'-]{1,50})/iu);
+  const match = text.match(/(?:weather|forecast|rain(?:ing)?|snow(?:ing)?|temperature|current conditions|\u043f\u043e\u0433\u043e\u0434[\u0430\u044b\u0443\u0435]|\u0442\u0435\u043c\u043f\u0435\u0440\u0430\u0442\u0443\u0440[\u0430\u044b\u0443\u0435]|\u0434\u043e\u0436\u0434[\u044c\u044f\u0438])\s+(?:in|for|\u0432|\u043d\u0430)\s+([\p{L}][\p{L}\s.'-]{1,50})/iu);
   if (!match) return "";
   const rawPlace = match[1].trim().split(/\s+(?:today|tomorrow|tonight|\u0441\u0435\u0433\u043e\u0434\u043d\u044f|\u0437\u0430\u0432\u0442\u0440\u0430)\b/iu)[0].replace(/[?.!,;:]+$/, "").trim();
   const cityAliases = new Map([
