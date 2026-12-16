@@ -7,6 +7,7 @@ const SIMPLE_MODEL = "@cf/ibm-granite/granite-4.0-h-micro";
 const REASONING_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const WORKSPACES = new Set(["simple", "expert", "architect", "immogr"]);
 const now = () => new Date().toISOString();
+const logEvent = (event, fields = {}) => console.info(JSON.stringify({ event, at: now(), ...fields }));
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers },
 });
@@ -31,10 +32,13 @@ function responseFor(request, response) {
   headers.set("Access-Control-Expose-Headers", "X-Request-Id,Retry-After");
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
-async function authenticateGitHub(token) {
+async function authenticateGitHub(token, requestId = "") {
   if (!/^(?:github_pat_[A-Za-z0-9_]{20,250}|ghp_[A-Za-z0-9]{20,250})$/.test(token)) throw new Error("TOKEN_FORMAT");
   const headers = { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
-  const userResponse = await fetch("https://api.github.com/user", { headers });
+  let userResponse;
+  try { userResponse = await fetch("https://api.github.com/user", { headers }); }
+  catch { logEvent("auth_stage_failed", { requestId, stage: "github_identity", code: "GITHUB_NETWORK" }); throw new Error("GITHUB_NETWORK"); }
+  logEvent("auth_stage", { requestId, stage: "github_identity", status: userResponse.status, rateLimitRemaining: userResponse.headers.get("x-ratelimit-remaining") || undefined });
   if (!userResponse.ok) {
     const detail = userResponse.status === 401
       ? "GitHub returned 401 for the token identity check."
@@ -44,7 +48,10 @@ async function authenticateGitHub(token) {
     throw new Error("GITHUB_IDENTITY_" + userResponse.status + ":" + detail);
   }
   const user = await userResponse.json();
-  const repoResponse = await fetch("https://api.github.com/repos/ecooorg/Mosaic-data", { headers });
+  let repoResponse;
+  try { repoResponse = await fetch("https://api.github.com/repos/ecooorg/Mosaic-data", { headers }); }
+  catch { logEvent("auth_stage_failed", { requestId, stage: "github_repository", code: "GITHUB_NETWORK" }); throw new Error("GITHUB_NETWORK"); }
+  logEvent("auth_stage", { requestId, stage: "github_repository", status: repoResponse.status, rateLimitRemaining: repoResponse.headers.get("x-ratelimit-remaining") || undefined });
   if (!repoResponse.ok) {
     const detail = repoResponse.status === 404
       ? "GitHub cannot see private ecooorg/Mosaic-data with this token. Check that the token owner has repository access and that the token is authorized for this repository."
@@ -55,8 +62,10 @@ async function authenticateGitHub(token) {
   }
   const repo = await repoResponse.json();
   if (!Number.isSafeInteger(user.id) || !user.login || repo.id !== 1497525425 || repo.private !== true || repo.permissions?.push !== true) {
+    logEvent("auth_stage_failed", { requestId, stage: "repository_permission_check", code: "REPOSITORY_ACCESS", repoIdMatches: repo.id === 1497525425, private: repo.private === true, push: repo.permissions?.push === true });
     throw new Error("REPOSITORY_ACCESS");
   }
+  logEvent("auth_stage", { requestId, stage: "github_auth_complete", status: "ok" });
   return { githubUserId: String(user.id), login: String(user.login) };
 }
 async function currentUser(request, env) {
@@ -229,20 +238,27 @@ export default {
     const requestId = request.headers.get("x-request-id") || crypto.randomUUID();
     if (request.method === "OPTIONS") return responseFor(request,new Response(null,{status:204}));
     let response;
+    let stage = "route_dispatch";
     try {
       if (request.method === "GET" && url.pathname === "/health") {
         response = json({ok:true,service:"mosaic-api",environment:env.ENVIRONMENT,requestId,bindings:{database:Boolean(env.DB),taskQueue:Boolean(env.TASKS),deadLetterQueue:Boolean(env.TASKS_DLQ),objectStorage:Boolean(env.RESULTS),ai:Boolean(env.AI)}});
       } else if (url.pathname === "/api/login" && request.method === "POST") {
+        stage = "read_login_payload";
         const body = await request.json();
-        const identity = await authenticateGitHub(String(body.password||"").trim());
+        stage = "github_authentication";
+        const identity = await authenticateGitHub(String(body.password||"").trim(), requestId);
         const stamp = now();
         const userId = "gh:" + identity.githubUserId;
+        stage = "d1_upsert_user";
         await env.DB.prepare("INSERT INTO users(id,github_user_id,github_login,created_at,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(github_user_id) DO UPDATE SET github_login=excluded.github_login,updated_at=excluded.updated_at")
           .bind(userId,identity.githubUserId,identity.login,stamp,stamp).run();
         const token = randomToken();
+        stage = "d1_create_session";
         await env.DB.prepare("INSERT INTO sessions(id,user_id,token_hash,expires_at,created_at,last_seen_at) VALUES(?,?,?,?,?,?)")
           .bind(crypto.randomUUID(),userId,await hash(token),new Date(Date.now()+12*60*60*1000).toISOString(),stamp,stamp).run();
-        response = json({success:true,authenticated:true,token,login:identity.login});
+        stage = "login_complete";
+        logEvent("login_succeeded", { requestId, stage });
+        response = json({success:true,authenticated:true,token,login:identity.login,requestId});
       } else if (url.pathname === "/api/session" && request.method === "GET") {
         const user = await currentUser(request,env);
         response = json({success:true,authenticated:Boolean(user),required:true,projectModeEnabled:Boolean(user)});
@@ -259,19 +275,22 @@ export default {
       }
     } catch(error) {
       const code = String(error?.message||"INTERNAL_ERROR").slice(0,100);
-      console.error(JSON.stringify({event:"request_failed",requestId,path:url.pathname,method:request.method,code}));
+      console.error(JSON.stringify({event:"request_failed",at:now(),requestId,path:url.pathname,method:request.method,stage,code,errorName:String(error?.name||"Error")}));
       const loginErrors = {
         TOKEN_FORMAT: {status:400,error:"Paste the actual GitHub token value, not the Actions secret name. Supported: fine-grained github_pat_… or classic ghp_… ."},
         GITHUB_ACCESS: {status:401,error:"GitHub rejected the token during authentication."},
         GITHUB_IDENTITY_401: {status:401,error:"GitHub returned 401 while checking the token identity. The token is invalid, expired, revoked, or was copied incompletely."},
         GITHUB_IDENTITY_403: {status:403,error:"GitHub blocked the token identity check (403). Check organization SSO authorization or organization token policies."},
         GITHUB_IDENTITY_429: {status:429,error:"GitHub rate-limited the token identity check. Wait briefly and retry."},
+        GITHUB_REPOSITORY_401: {status:401,error:"GitHub authenticated the initial request but rejected access to Mosaic-data (401). Re-check token validity and organization authorization."},
+        GITHUB_REPOSITORY_429: {status:429,error:"GitHub rate-limited the private repository access check. Wait before retrying."},
+        GITHUB_NETWORK: {status:503,error:"Cloudflare Worker could not reach GitHub API. This is a network/provider issue, not proof of a bad token."},
         GITHUB_REPOSITORY_404: {status:403,error:"GitHub authenticated the token, but it cannot see private ecooorg/Mosaic-data. Confirm the token owner has access and the repository is selected in the fine-grained token."},
         GITHUB_REPOSITORY_403: {status:403,error:"GitHub authenticated the token, but denied access to Mosaic-data (403). Check organization approval, SSO, repository selection, and Contents permissions."},
         REPOSITORY_ACCESS: {status:403,error:"Token is valid, but it needs access to private ecooorg/Mosaic-data with Contents: Read and write permission."}
       };
       const loginFailure = url.pathname === "/api/login" ? loginErrors[code] : null;
-      response = json({success:false,error:loginFailure?.error || "Mosaic backend request failed.",code,requestId},loginFailure?.status || 500);
+      response = json({success:false,error:loginFailure?.error || "Mosaic backend request failed during " + stage + ".",code,requestId,stage},loginFailure?.status || 500);
     }
     const headers = new Headers(response.headers);
     headers.set("x-request-id",requestId);
