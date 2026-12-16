@@ -46,10 +46,12 @@ export function createGitHubTaskRuntimeClient(options: RuntimeOptions) {
     }
     // Large results are stored as sub-1 MiB Git blobs: the Contents API refuses base64 JSON for larger files,
     // while browser access to Release asset redirects is not CORS-safe. Reassemble and verify before parsing.
-    if (Number.isSafeInteger(state.resultChunkCount) && state.resultChunkCount > 0) {
-      if (state.resultChunkCount > 16 || !Number.isSafeInteger(state.resultBytes) || state.resultBytes < 1 || state.resultBytes > 8 * 1024 * 1024) throw new Error('Task result chunk manifest is invalid.');
+    const resultChunkCount = typeof state.resultChunkCount === 'number' ? state.resultChunkCount : 0;
+    const resultByteLength = typeof state.resultBytes === 'number' ? state.resultBytes : 0;
+    if (Number.isSafeInteger(resultChunkCount) && resultChunkCount > 0) {
+      if (resultChunkCount > 16 || !Number.isSafeInteger(resultByteLength) || resultByteLength < 1 || resultByteLength > 8 * 1024 * 1024) throw new Error('Task result chunk manifest is invalid.');
       const chunks: Uint8Array[] = [];
-      for (let index = 0; index < state.resultChunkCount; index++) {
+      for (let index = 0; index < resultChunkCount; index++) {
         const part = String(index).padStart(4, '0');
         const url = API + '/repos/ecooorg/Mosaic-data/contents/users/' + ownerGitHubId + '/results/' + safeIdForResult(taskId) + '/' + part + '.part?ref=main';
         const response = await fetchImpl(url, { headers: { Accept: 'application/vnd.github.raw', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2022-11-28' } });
@@ -57,7 +59,7 @@ export function createGitHubTaskRuntimeClient(options: RuntimeOptions) {
         chunks.push(new Uint8Array(await response.arrayBuffer()));
       }
       const total = chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0);
-      if (total !== state.resultBytes) throw new Error('Task result length verification failed.');
+      if (total !== resultByteLength) throw new Error('Task result length verification failed.');
       const joined = new Uint8Array(total);
       let offset = 0;
       for (const chunk of chunks) { joined.set(chunk, offset); offset += chunk.byteLength; }
