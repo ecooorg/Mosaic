@@ -16,7 +16,11 @@ test('All Logs server builder and authenticated download route exist', () => {
   assert.match(allLogs, /buildAllLogsZip/);
   assert.match(allLogs, /REQUEST_INDEX/);
   assert.match(allLogs, /exchanges\.jsonl/);
-  assert.match(allLogs, /conversations-full/);\n  assert.match(allLogs, /architect: logs\\.filter/);\n  assert.match(allLogs, /immogr: logs\\.filter/);\n  assert.match(allLogs, /diagnostic\\.log/);\n  assert.match(allLogs, /result\\.json.*excluded|result\\.json/);
+  assert.match(allLogs, /conversations-full/);
+  assert.ok(allLogs.includes('architect: logs.filter'));
+  assert.ok(allLogs.includes('immogr: logs.filter'));
+  assert.ok(allLogs.includes('diagnostic.log'));
+  assert.ok(allLogs.includes('result.json'));
   assert.match(allLogs, /assistant\//);
   assert.match(allLogs, /MANIFEST\.sha256|manifest/);
   const server = read('server.ts');
