@@ -264,7 +264,7 @@ async function generate(env, { workspace, prompt, history = [], modelPreference 
     const links = [...reply.matchAll(/\[[^\]]+\]\((https?:\/\/[^)\s]+)\)|https?:\/\/[^\s)\]>]+/g)].map(match => match[1] || match[0]);
     const normalizedSources = new Set(sources.map(source => { try { return new URL(source.url).href.replace(/\/$/, ""); } catch { return ""; } }));
     const verifiedLinkCount = links.filter(link => { try { return normalizedSources.has(new URL(link).href.replace(/\/$/, "")); } catch { return false; } }).length;
-    const answerDateClaimCount = (reply.match(/\b(?:today|published|yesterday|\u{441}\u{435}\u{433}\u{43e}\u{434}\u{43d}\u{44f}|\u{432}\u{447}\u{435}\u{440}\u{430}|\u{43e}\u{43f}\u{443}\u{431}\u{43b}\u{438}\u{43a}\u{43e}\u{432}\u{430}\u{43d}\p{L}*)\b|\b20\d{2}-\d{2}-\d{2}\b/giu) || []).length;
+    const answerDateClaimCount = (reply.match(/\\b(?:today|published|yesterday)\\b|\\u{441}\\u{435}\\u{433}\\u{43e}\\u{434}\\u{43d}\\u{44f}|\\u{432}\\u{447}\\u{435}\\u{440}\\u{430}|\\u{43e}\\u{43f}\\u{443}\\u{431}\\u{43b}\\u{438}\\u{43a}\\u{43e}\\u{432}\\u{430}\\u{43d}\\p{L}*|\\b20\\d{2}-\\d{2}-\\d{2}\\b/giu) || []).length;
     const queryHash = await hash(prompt);
     const qualityStatus = search.status !== "used" ? "search_" + search.status
       : links.length === 0 ? "model_no_citations"
