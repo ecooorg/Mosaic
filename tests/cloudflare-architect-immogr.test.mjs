@@ -177,7 +177,9 @@ test('ImmoGR scheduled discovery rotates localities, stores deduplicated leads a
       return new Response(JSON.stringify({results:[
         {title:'2.5 Zimmer Wohnung in Chur',url:'https://www.homegate.ch/mieten/wohnung/ort-chur/123456',content:'2.5 Zimmer Wohnung in Chur, CHF 1,400 per month',published_date:'2026-12-15'},
         {title:'Immobilien mieten und kaufen | newhome.ch',url:'https://www.newhome.ch/de/mieten/suchen/wohnung/wohnung/ort-churwalden/liste?skipCount=0&rowCount=20&immocode=6115916',content:'Wohnung in Churwalden'},
-        {title:'DEFLORIN AG',url:'https://www.homegate.ch/agency/h413/deflorin-ag',content:'Immobilien in Cazis'}
+        {title:'DEFLORIN AG',url:'https://www.homegate.ch/agency/h413/deflorin-ag',content:'Immobilien in Cazis'},
+        {title:'Property for rent in Flims GR',url:'https://www.homegate.ch/rent/real-estate/city-flims/matching-list',content:'Property for rent in Flims'},
+        {title:'Flats for rent: Flims',url:'https://www.immoscout24.ch/en/flat/rent/city-flims',content:'Apartment in Flims'}
       ]}),{status:200,headers:{'content-type':'application/json'}});
     }
     if(target.includes('homegate.ch')){
