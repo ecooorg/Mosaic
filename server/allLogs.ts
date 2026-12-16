@@ -49,13 +49,14 @@ function jsonLines(rows: unknown[]): string {
   return rows.map((r) => softRedact(JSON.stringify(r))).join('\n') + (rows.length ? '\n' : '');
 }
 
-function modeOf(row: Record<string, unknown>): 'simple' | 'expert' | 'project' | 'shared' {
+function modeOf(row: Record<string, unknown>): 'simple' | 'expert' | 'architect' | 'immogr' | 'shared' {
   const d = (row.details && typeof row.details === 'object') ? row.details as Record<string, unknown> : {};
   const pm = String(d.productMode || d.product_mode || '').toLowerCase();
   const agent = String(d.agent || '').toLowerCase();
   const component = String(row.component || '').toLowerCase();
   if (pm === 'expert' || agent === 'expert') return 'expert';
-  if (pm === 'project' || component.includes('project') || component.includes('app-builder')) return 'project';
+  if (pm === 'immogr' || component.includes('immogr') || String(row.event || '').toLowerCase().startsWith('immogr_')) return 'immogr';
+  if (pm === 'project' || pm === 'architect' || component.includes('project') || component.includes('app-builder') || component.includes('architect')) return 'architect';
   if (pm === 'simple' || agent === 'conversational' || String(row.event || '').startsWith('simple_')) return 'simple';
   if (component === 'conversation') return 'simple'; // default conversation path historically Simple/shared
   return 'shared';
@@ -142,7 +143,8 @@ export async function buildAllLogsZip(): Promise<{ buffer: Buffer; filename: str
   const byMode = {
     simple: logs.filter((r) => modeOf(r) === 'simple'),
     expert: logs.filter((r) => modeOf(r) === 'expert'),
-    project: logs.filter((r) => modeOf(r) === 'project'),
+    architect: logs.filter((r) => modeOf(r) === 'architect'),
+    immogr: logs.filter((r) => modeOf(r) === 'immogr'),
   };
 
   for (const [folder, modeLogs] of Object.entries(byMode) as [string, Record<string, unknown>[]][]) {
@@ -164,6 +166,24 @@ export async function buildAllLogsZip(): Promise<{ buffer: Buffer; filename: str
     add(`${folder}/exchanges.jsonl`, jsonLines(modeExchanges));
   }
 
+  // Keep the historical project folder as a compatibility alias for Architect diagnostics.
+  add('project/application-logs.jsonl', jsonLines(byMode.architect));
+  add('project/SUMMARY.md', '# Project / Architect diagnostic alias\\n\\nSee architect/ for the canonical module log.\\n');
+
+  // ImmoGR run diagnostics are bounded, content-compacted files produced by server/immogr/run-diagnostics.ts.
+  // Include diagnostic.log only; never copy result.json/property/contact records into the assistant log bundle.
+  const immogrRunsDir = path.resolve(process.cwd(), 'data', 'immogr', 'runs');
+  try {
+    const runDirs = fs.readdirSync(immogrRunsDir, { withFileTypes: true })
+      .filter((entry) => entry.isDirectory() && !entry.name.includes('.tmp-'))
+      .map((entry) => entry.name).sort().slice(-10);
+    for (const runDir of runDirs) {
+      const diagnosticPath = path.join(immogrRunsDir, runDir, 'diagnostic.log');
+      if (!fs.existsSync(diagnosticPath)) continue;
+      add('immogr/runs/' + runDir + '/diagnostic.log', fs.readFileSync(diagnosticPath, 'utf8'));
+    }
+  } catch { add('immogr/RUN_DIAGNOSTICS_STATUS.txt', 'No local ImmoGR run-diagnostic directory is available in this runtime.\\n'); }
+
   add('project/build-operations.jsonl', jsonLines(logs.filter((r) =>
     /build|operation|artifact|scaffold|app-builder/i.test(String(r.component || '') + String(r.event || '')))));
 
@@ -177,7 +197,7 @@ export async function buildAllLogsZip(): Promise<{ buffer: Buffer; filename: str
       consoleLines: capturedConsole().length,
       simpleRows: byMode.simple.length,
       expertRows: byMode.expert.length,
-      projectRows: byMode.project.length,
+      architectRows: byMode.architect.length,\n      immogrRows: byMode.immogr.length,
       exchangeEvents: logs.filter((r) => String(r.event || '') === 'simple_direct_exchange' || String(r.event || '') === 'conversation_response_pipeline').length,
       clientRenderAcks: logs.filter((r) => String(r.event || '') === 'conversation_client_render').length,
     },
@@ -189,7 +209,7 @@ export async function buildAllLogsZip(): Promise<{ buffer: Buffer; filename: str
     notes: [
       'Only API keys and bearer tokens are redacted.',
       'P126.19: REQUEST_INDEX links requestId to user text and reply; client-render acks mark painted replies.',
-      'Mode folders use productMode/agent tags; shared/conversations-full.md is the single full narrative.',
+      'Four workspace folders: simple, expert, architect, immogr. Project is retained as an Architect compatibility alias.',\n      'ImmoGR includes bounded diagnostic.log files only; property/contact result.json payloads are deliberately excluded.'
     ],
   };
   add('assistant/ASSISTANT-BRIEF.md', [
@@ -202,7 +222,7 @@ export async function buildAllLogsZip(): Promise<{ buffer: Buffer; filename: str
     '',
     '## How to read',
     '- `shared/REQUEST_INDEX.md` — start here for user-visible turns',
-    '- `simple|expert|project/exchanges.jsonl` — mode-scoped exchange events',
+    '- `simple|expert|architect|immogr/` — workspace-scoped diagnostic events and run logs',
     '- `shared/conversations-full.md` — full diagnostic narrative (once)',
     '',
   ].join('\n'));
@@ -212,6 +232,6 @@ export async function buildAllLogsZip(): Promise<{ buffer: Buffer; filename: str
   const buffer = Buffer.from(await zip.generateAsync({ type: 'nodebuffer', compression: 'DEFLATE', compressionOptions: { level: 6 } }));
   const check = await JSZip.loadAsync(buffer);
   if (!check.files['MANIFEST.sha256']) throw new Error('all-logs archive integrity check failed');
-  const filename = `biforge-all-logs-${stamp.slice(0, 19)}.zip`;
+  const filename = `mosaic-all-logs-${stamp.slice(0, 19)}.zip`;
   return { buffer, filename, manifest };
 }
