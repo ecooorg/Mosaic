@@ -137,6 +137,38 @@ try {
       requestId: liveSearch.requestId,
     }));
   }
+  // One-shot live ImmoGR collector smoke. It searches one locality and logs only aggregate counts.
+  const liveImmoGR = process.env.MOSAIC_IMMOGR_DISCOVERY_SMOKE === '1'
+    ? await page.evaluate(async (url) => {
+      const response = await fetch(url.replace(/\\/+$/, '') + '/api/immogr/process', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Mosaic-Guest': '1' },
+        body: JSON.stringify({ localityId: 'chur' }),
+        signal: AbortSignal.timeout(60000),
+        cache: 'no-store',
+      });
+      const body = await response.json().catch(() => ({}));
+      const result = body?.data || {};
+      return {
+        status: response.status,
+        runId: result.runId || null,
+        runStatus: result.status || null,
+        localityCount: Array.isArray(result.localities) ? result.localities.length : 0,
+        queryCount: Number(result.queries || 0),
+        resultCount: Number(result.resultsCount || 0),
+        newLeads: Number(result.newLeads || 0),
+        totalLeads: Number(result.totalLeads || 0),
+        errorCode: result.error || body?.code || null,
+      };
+    }, apiBase)
+    : null;
+  if (process.env.MOSAIC_IMMOGR_DISCOVERY_SMOKE === '1' && (
+    liveImmoGR.status !== 200 || !liveImmoGR.runId ||
+    !['completed', 'partial'].includes(liveImmoGR.runStatus) ||
+    liveImmoGR.localityCount !== 1 || liveImmoGR.queryCount !== 1
+  )) {
+    throw new Error('Live ImmoGR discovery smoke failed: ' + JSON.stringify(liveImmoGR));
+  }
   await page.getByRole('heading', { name: 'Welcome to Mosaic' }).waitFor({ state: 'visible', timeout: 10000 });
   const root = await page.locator('#root').evaluate((element) => ({ children: element.childElementCount, text: element.innerText.slice(0, 500) }));
   if (root.children < 1 || !root.text.includes('Sign in')) throw new Error('Mosaic root did not render the main application sign-in screen.');
