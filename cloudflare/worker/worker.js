@@ -3,7 +3,8 @@ const ALLOWED_ORIGINS = new Set([
   "http://localhost:5173",
   "http://127.0.0.1:5173",
 ]);
-const MODEL = "@cf/ibm-granite/granite-4.0-h-micro";
+const SIMPLE_MODEL = "@cf/ibm-granite/granite-4.0-h-micro";
+const REASONING_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const WORKSPACES = new Set(["simple", "expert", "architect", "immogr"]);
 const now = () => new Date().toISOString();
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), {
@@ -87,7 +88,7 @@ async function generate(env, { workspace, prompt, history = [], modelPreference 
     }
   }
   messages.push({ role: "user", content: prompt.slice(0, 12000) });
-  const model = MODEL;
+  const model = workspace === "simple" ? SIMPLE_MODEL : REASONING_MODEL;
   const result = await env.AI.run(model, { messages, max_tokens: 1200, temperature: 0.25 });
   const reply = String(result?.response || result?.result?.response || result?.choices?.[0]?.message?.content || result?.result?.choices?.[0]?.message?.content || "").trim();
   if (!reply) throw new Error("AI_EMPTY_RESPONSE");
