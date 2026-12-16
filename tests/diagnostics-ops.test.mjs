@@ -24,9 +24,9 @@ test('All Logs server builder and authenticated download route exist', () => {
   assert.match(allLogs, /assistant\//);
   assert.match(allLogs, /MANIFEST\.sha256|manifest/);
   const server = read('server.ts');
-  assert.match(server, /\/api\/diagnostics\/recent/);
-  assert.match(server, /recentApplicationLogs\(500\)/);
-  assert.match(server, /\/api\/diagnostics\/all-logs/);
+  assert.ok(server.includes('/api/diagnostics/recent'));
+  assert.ok(server.includes('recentApplicationLogs(500)'));
+  assert.ok(server.includes('/api/diagnostics/all-logs'));
   assert.match(server, /buildAllLogsZip/);
 });
 
