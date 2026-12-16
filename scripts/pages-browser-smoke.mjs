@@ -52,9 +52,13 @@ const browser = await chromium.launch({ headless: true });
 const errors = [];
 const failedRequests = [];
 try {
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  const address = server.address();
-  const origin = 'http://127.0.0.1:' + address.port;
+  // Use the exact localhost origin allowed by the staging Worker CORS policy.
+  const smokePort = Number(process.env.MOSAIC_SMOKE_PORT || 5173);
+  await new Promise((resolve, reject) => {
+    server.once('error', reject);
+    server.listen(smokePort, '127.0.0.1', resolve);
+  });
+  const origin = 'http://127.0.0.1:' + smokePort;
   const context = await browser.newContext();
   const page = await context.newPage();
   page.on('pageerror', (error) => errors.push(String(error.message || error).slice(0, 300)));
@@ -73,6 +77,27 @@ try {
   }, apiBase);
   if (workerHealth.status !== 200 || !workerHealth.body?.bindings?.ai || !workerHealth.body?.bindings?.database || !workerHealth.body?.bindings?.objectStorage) {
     throw new Error('Live Cloudflare Worker health/CORS check failed: ' + JSON.stringify(workerHealth));
+  }
+
+  // Real browser -> staging Worker -> Workers AI request. This intentionally uses
+  // the public guest path so the smoke covers CORS, rate limiting, routing and inference.
+  const liveChat = await page.evaluate(async (url) => {
+    const response = await fetch(url.replace(/\\/+$/, '') + '/api/agent/conversational', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Mosaic-Guest': '1' },
+      body: JSON.stringify({
+        productMode: 'simple',
+        brief: { decision: 'Reply with a short greeting and identify yourself as Mosaic.' },
+        history: [],
+      }),
+      signal: AbortSignal.timeout(60000),
+      cache: 'no-store',
+    });
+    const body = await response.json().catch(() => ({}));
+    return { status: response.status, reply: body?.data?.reply, error: body?.error || body?.message || null, model: body?.meta?.model || null };
+  }, apiBase);
+  if (liveChat.status !== 200 || typeof liveChat.reply !== 'string' || liveChat.reply.trim().length < 8) {
+    throw new Error('Live browser-to-Worker AI chat failed: ' + JSON.stringify({ status: liveChat.status, error: liveChat.error, model: liveChat.model, replyLength: liveChat.reply?.length || 0 }));
   }
   await page.getByRole('heading', { name: 'Welcome to Mosaic' }).waitFor({ state: 'visible', timeout: 10000 });
   const root = await page.locator('#root').evaluate((element) => ({ children: element.childElementCount, text: element.innerText.slice(0, 500) }));
@@ -128,6 +153,8 @@ try {
     workspaceCards: 4,
     projectModeBackendGate: projectDisabled ? 'disabled' : 'enabled',
     cloudflareWorkerHealth: workerHealth.status,
+    liveBrowserToWorkerChat: 'PASS',
+    liveChatModel: liveChat.model,
     browserErrors: errors.length,
     failedRequests: failedRequests.length,
   }) + '\n');
