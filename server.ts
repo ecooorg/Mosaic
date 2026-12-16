@@ -14,7 +14,7 @@ import { SUPPORT_CONTACTS, hasDistressMarker } from './src/support.ts';
 import { collectAllowedFromInput, safeValidateNumbers } from './src/numberValidator.ts';
 
 import { APP_VERSION } from './src/config.ts';
-import { buildCommit, requestDiagnosticsMiddleware, recordApplicationLog, installLogCapture } from './server/projectDiagnostics.ts';
+import { buildCommit, requestDiagnosticsMiddleware, recordApplicationLog, recentApplicationLogs, installLogCapture } from './server/projectDiagnostics.ts';
 import { conversationSessionLog } from './server/conversationDiagnostics.ts';
 import { buildAllLogsZip } from './server/allLogs.ts';
 import { observeSimpleResponseDelivery, simpleConversationMetricDetails } from './server/simpleConversationDiagnostics.ts';
@@ -427,6 +427,17 @@ app.post('/api/diagnostics/client-render', async (req, res) => {
     return res.json({ ok: true });
   } catch (error) {
     return res.status(500).json({ ok: false, error: String((error as Error)?.message || error).slice(0, 200) });
+  }
+});
+
+// Private task-worker diagnostics: return only in-memory/database application events to the authenticated local proxy.
+app.get('/api/diagnostics/recent', async (req, res) => {
+  if (!authenticated(req)) return res.status(401).json({ success: false, error: 'Authentication required', code: 'UNAUTHORIZED' });
+  try {
+    const snapshot = await recentApplicationLogs(500);
+    return res.json({ success: true, logs: snapshot.logs, source: snapshot.source, dbWriteFailures: snapshot.dbWriteFailures });
+  } catch {
+    return res.status(500).json({ success: false, error: 'Diagnostic snapshot unavailable' });
   }
 });
 
