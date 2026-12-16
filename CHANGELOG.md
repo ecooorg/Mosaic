@@ -1,3 +1,12 @@
+## 2026-12-16 — P133.95 — Keep weather fallback cancellation inside its guarded block
+
+### Change record
+- The provider race now cancels the slower weather request inside the guarded success path, preserving valid Worker module syntax.
+
+### Technical record
+- CHANGE: correct the try/catch boundary around Promise.any and the winning-provider cancellation.
+- NOT_RUN: CI and Worker upload validation for this follow-up commit.
+
 ## 2026-12-16 — P133.94 — Cancel the unused weather provider request
 
 ### Change record
