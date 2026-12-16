@@ -52,6 +52,21 @@ class FakeDB {
 const env = () => ({DB:new FakeDB(),AI:{run:async (_model,input)=>({response:"Cloudflare test answer. " + input.messages.at(-1).content})},RESULTS:{get:async()=>null},ENVIRONMENT:"staging",GUEST_CHAT_LIMITER:{limit:async()=>({success:true})}});
 const request = (path, method="GET", body, token="") => new Request("https://mosaic-api-staging.ecooorg.workers.dev"+path,{method,headers:{...(token?{Authorization:"Bearer "+token}:{}),...(body?{"content-type":"application/json"}:{})},body:body?JSON.stringify(body):undefined});
 
+test("Cloudflare CORS preflight allows the guest-chat header", async () => {
+  const response = await worker.fetch(new Request("https://mosaic-api-staging.ecooorg.workers.dev/api/agent/conversational", {
+    method: "OPTIONS",
+    headers: {
+      Origin: "https://ecooorg.github.io",
+      "Access-Control-Request-Method": "POST",
+      "Access-Control-Request-Headers": "content-type,x-mosaic-guest,x-request-id"
+    }
+  }), env());
+  assert.equal(response.status, 204);
+  const allowed = String(response.headers.get("Access-Control-Allow-Headers") || "").toLowerCase();
+  assert.match(allowed, /x-mosaic-guest/);
+  assert.match(allowed, /x-request-id/);
+});
+
 test("Cloudflare Worker authenticates GitHub OAuth into an opaque D1 session", async () => {
   const originalFetch=globalThis.fetch;
   globalThis.fetch=async url=>String(url).endsWith("/user")
