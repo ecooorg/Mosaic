@@ -59,9 +59,9 @@ async function currentUser(request, env) {
 async function weatherEvidence(text) {
   const match = text.match(/(?:weather|forecast|\u043f\u043e\u0433\u043e\u0434[\u0430\u044b\u0443\u0435]|\u0442\u0435\u043c\u043f\u0435\u0440\u0430\u0442\u0443\u0440[\u0430\u044b\u0443\u0435])(?:\s+(?:in|for|\u0432|\u043d\u0430))?\s+([\p{L}][\p{L}\s.'-]{1,50})/iu);
   if (!match) return "";
-  const place = match[1].trim().split(/\\s+(?:today|tomorrow|tonight|\\u0441\\u0435\\u0433\\u043e\\u0434\\u043d\\u044f|\\u0437\\u0430\\u0432\\u0442\\u0440\\u0430)\\b/iu)[0].replace(/[?.!,;:]+$/, "").trim();
+  const place = match[1].trim().split(/\s+(?:today|tomorrow|tonight|\u0441\u0435\u0433\u043e\u0434\u043d\u044f|\u0437\u0430\u0432\u0442\u0440\u0430)\b/iu)[0].replace(/[?.!,;:]+$/, "").trim();
   try {
-    const candidates = [place, place.replace(/\\u0435$/iu, "")].filter((value,index,all)=>value&&all.indexOf(value)===index);
+    const candidates = [place, place.replace(/\u0435$/iu, "")].filter((value,index,all)=>value&&all.indexOf(value)===index);
     let hit = null;
     for (const candidate of candidates) {
       const geo = await fetch("https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(candidate) + "&count=1&language=ru&format=json");
