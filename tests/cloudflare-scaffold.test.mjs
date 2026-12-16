@@ -6,9 +6,12 @@ const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
 test('Cloudflare staging worker exposes health only and never pretends product routes work', () => {
   const worker = read('../cloudflare/worker/src/index.ts');
+  const deployed = read('../cloudflare/worker/worker.js');
   assert.match(worker, /url\.pathname === "\/health"/);
   assert.match(worker, /not_implemented/);
   assert.match(worker, /message\.retry/);
+  assert.ok(deployed.includes('/health'));
+  assert.ok(deployed.includes('not_implemented'));
   assert.doesNotMatch(worker, /message\.ack\(\).*task_completed/s);
   for (const workspace of ['simple', 'expert', 'architect', 'immogr']) assert.ok(worker.includes(workspace));
 });
