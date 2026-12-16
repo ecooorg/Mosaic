@@ -117,7 +117,7 @@ try {
 
   await authenticatedPage.goto(origin + basePath + '/runtime', { waitUntil: 'networkidle', timeout: 20000 });
   const runtimeText = await authenticatedPage.locator('body').innerText();
-  if (!runtimeText.includes('initial GitHub-only runtime preview')) throw new Error('The isolated /runtime preview route did not render.');
+  if (!runtimeText.includes('MOSAIC · GITHUB-ONLY RUNTIME PREVIEW') || !runtimeText.includes('Mosaic Workspace')) throw new Error('The isolated /runtime preview route did not render the expected GitHub-only workspace.');
 
   if (errors.length || failedRequests.length) {
     throw new Error('Browser errors: ' + JSON.stringify({ errors, failedRequests }));
