@@ -201,3 +201,34 @@ test('P133.92 reads the result committed next to the task state when Release ass
   assert.equal(result.data.status, 200);
   assert.ok(!calls.some((u) => u.includes('/releases/assets/')), 'no Release asset download is attempted when the committed result verifies');
 });
+
+
+test('P133.93 reports a completed task result-download failure distinctly from worker unavailability', async () => {
+  const { createGitHubApiAdapter } = await import('../src/platform/githubApiAdapter.ts');
+  const fetchImpl = async (url) => String(url).endsWith('/user')
+    ? new Response(JSON.stringify({ id: 42, login: 'owner' }), { status: 200 })
+    : new Response(JSON.stringify({ id: 1497525425, private: true, permissions: { push: true } }), { status: 200 });
+  const runtime = { submit: async () => ({ taskId: 'task-result-error', accepted: true }), getTask: async () => ({ status: 'succeeded' }), getResult: async () => { throw new Error('chunk download failed'); } };
+  const adapter = createGitHubApiAdapter({ fetchImpl, pollMs: 1, createRuntime: () => runtime });
+  const call = (path, init) => adapter.handle(new URL(path, 'https://x.test'), init);
+  await call('/api/login', { method: 'POST', body: JSON.stringify({ password: 'github_pat_' + 'z'.repeat(30) }) });
+  const response = await call('/api/agent/expert', { method: 'POST', body: '{}' });
+  assert.equal(response.status, 502);
+  assert.equal((await response.json()).code, 'GITHUB_RESULT_UNAVAILABLE');
+});
+
+test('P133.93 stops polling after repeated task-state read failures', async () => {
+  const { createGitHubApiAdapter } = await import('../src/platform/githubApiAdapter.ts');
+  const fetchImpl = async (url) => String(url).endsWith('/user')
+    ? new Response(JSON.stringify({ id: 42, login: 'owner' }), { status: 200 })
+    : new Response(JSON.stringify({ id: 1497525425, private: true, permissions: { push: true } }), { status: 200 });
+  let reads = 0;
+  const runtime = { submit: async () => ({ taskId: 'task-state-error', accepted: true }), getTask: async () => { reads++; throw new Error('status read failed'); }, getResult: async () => null };
+  const adapter = createGitHubApiAdapter({ fetchImpl, pollMs: 1, createRuntime: () => runtime });
+  const call = (path, init) => adapter.handle(new URL(path, 'https://x.test'), init);
+  await call('/api/login', { method: 'POST', body: JSON.stringify({ password: 'github_pat_' + 'y'.repeat(30) }) });
+  const response = await call('/api/agent/expert', { method: 'POST', body: '{}' });
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).code, 'GITHUB_TASK_STATUS_UNAVAILABLE');
+  assert.equal(reads, 3);
+});
