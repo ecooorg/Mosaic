@@ -34,6 +34,12 @@ Staging API for the Mosaic Pages application. This Worker is isolated from BiFor
 The immutable `ecooorg/bf` repository, the production `biforge` Worker, and the existing `aether-chat-api` Worker are not modified.
 \n\n## Optional search secrets\n\nConfigure one provider in the `mosaic-api-staging` Worker environment: `TAVILY_API_KEY` (preferred by default) or `BRAVE_SEARCH_API_KEY`. Optionally set `WEB_SEARCH_PROVIDER=brave` to force Brave. Without a configured key, explicit live-search requests still receive a normal AI response, but the model is instructed to disclose that live sources could not be verified. Never place provider keys in frontend variables or source control.\n
 
+## Guest access in staging
+
+When the browser is in explicit guest mode, the adapter forwards the guest header for the conversational, Expert and Architect chat routes, the stateless Expert analysis routes, and the read-only ImmoGR registry routes. The Worker rate-limits these requests with the existing guest limiter. Project CRUD, project artifacts and other state-changing operations still require a signed-in session.
+
+The bounded web-search provider timeout is 12 seconds. If the model cannot produce citations that exactly match retrieved sources after one repair attempt, the Worker returns a deterministic list of the retrieved source titles, exact URLs, available dates and snippets rather than unsupported links.
+
 ## Search diagnostics
 
 - Every requested live search writes a bounded record to D1 `search_diagnostics` (14-day retention). It includes request ID, provider/status/latency, source title/URL/publication date/snippet, a one-way prompt hash and query length, citation/date-claim quality counters, and whether the citation-repair pass was attempted and succeeded.
