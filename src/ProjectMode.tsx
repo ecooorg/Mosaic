@@ -127,7 +127,7 @@ export default function ProjectMode() {
       if (!response.ok) throw new Error(`Diagnostic export failed (${response.status})`);
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
-      const link = document.createElement('a'); link.href = url; link.download = 'biforge-diagnostics.zip'; document.body.appendChild(link); link.click(); link.remove();
+      const link = document.createElement('a'); link.href = url; link.download = 'mosaic-diagnostics.zip'; document.body.appendChild(link); link.click(); link.remove();
       setTimeout(() => URL.revokeObjectURL(url), 30_000);
     } catch (e) { setError(String((e as Error).message || e)); }
   };
@@ -519,7 +519,7 @@ export default function ProjectMode() {
   const driveBar = !isDriveConfigured()
     ? <StateNotice kind="unavailable">Google Drive is not set up on this server, so files stay on this device.</StateNotice>
     : <div data-testid="project-drive" style={{ margin: '8px 0', padding: 8, border: '1px solid #25405e', borderRadius: 8 }}>
-        <strong style={{ fontSize: 13 }}>Google Drive</strong> <small style={{ color: '#8fa6c2' }}>{driveConnected ? 'connected · this tab only · files go to BiForge / Project / ' + (selected?.name ?? '') : 'not connected'}</small>
+        <strong style={{ fontSize: 13 }}>Google Drive</strong> <small style={{ color: '#8fa6c2' }}>{driveConnected ? 'connected · this tab only · files go to Mosaic / Project / ' + (selected?.name ?? '') : 'not connected'}</small>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, marginTop: 6 }}>
           {!driveConnected && <button type="button" style={styles.button} disabled={driveBusy} onClick={() => void connectDrive()}>Connect Google Drive</button>}
           <button type="button" style={styles.button} disabled={driveBusy || artifacts.length === 0} onClick={() => void saveAllToDrive()}>Save all files to Google Drive</button>
@@ -745,7 +745,7 @@ export default function ProjectMode() {
             <details aria-label="Create a program" style={{ margin: '16px 0', padding: 12, border: '1px solid #1f4f86', borderRadius: 8 }}>
               <summary style={{ cursor: 'pointer', fontWeight: 600, color: '#9fd8ff', minHeight: 44, display: 'flex', alignItems: 'center' }}>Create a new program</summary>
               <div style={{ marginTop: 10 }}>
-              <p style={{ fontSize: 13, color: '#8fa6c2' }}>Describe a game, browser tool, or small program. First you will see a short plan to confirm; only then BiForge builds the source ZIP. Generated code is not executed on the BiForge server; review it before running.</p>
+              <p style={{ fontSize: 13, color: '#8fa6c2' }}>Describe a game, browser tool, or small program. First you will see a short plan to confirm; only then Mosaic builds the source ZIP. Generated code is not executed on the Mosaic server; review it before running.</p>
               <textarea aria-label="Program description" value={programGoal} onChange={e => setProgramGoal(e.target.value)} rows={3} maxLength={4000} placeholder="Example: Create a playable Tetris game with keyboard controls, score, restart, and responsive layout." style={{ ...styles.input, minHeight: 0, fontSize: 14 }} disabled={!!briefPreview} />
               {!briefPreview && (
                 <button type="button" style={{ ...styles.button, marginTop: 8 }} disabled={busy || !programGoal.trim() || (capabilities !== null && !capabilities.programZip)} onClick={() => void prepareProgramBrief()} data-testid="project-prepare-program">
@@ -784,7 +784,7 @@ export default function ProjectMode() {
                 </div>
               )}
               {!programGoal.trim() && !briefPreview && <p style={{ fontSize: 12, color: '#8fa6c2' }}>Describe the program, then prepare a short plan to confirm before the build starts.</p>}
-              <p style={{ fontSize: 12, color: '#8fa6c2' }}>Generated source is checked for safety but is never run on BiForge servers — download and review it yourself.</p>
+              <p style={{ fontSize: 12, color: '#8fa6c2' }}>Generated source is checked for safety but is never run on Mosaic servers — download and review it yourself.</p>
               {programResult && <div style={{ marginTop: 12, borderTop: '1px solid #1f4f86', paddingTop: 10 }} data-testid="project-program-result">
                 <strong>{programResult.downloadUrl ? 'Source ready' : 'Latest build'}</strong>
                 {programResult.downloadUrl && <p style={{ display: 'flex', flexWrap: 'wrap', gap: 8, alignItems: 'center' }}>
@@ -797,7 +797,7 @@ export default function ProjectMode() {
             </div></details>
             <div style={{ marginTop: 14, paddingTop: 12, borderTop: '1px solid #1f4f86' }} data-testid="project-continue-panel">
                 <strong style={{ color: '#9fd8ff' }}>Improve this program</strong>
-                <p style={{ fontSize: 13, color: '#8fa6c2', margin: '6px 0' }}>Describe a change to an existing source ZIP (generated or uploaded). BiForge starts a continuation build; previous versions stay downloadable.</p>
+                <p style={{ fontSize: 13, color: '#8fa6c2', margin: '6px 0' }}>Describe a change to an existing source ZIP (generated or uploaded). Mosaic starts a continuation build; previous versions stay downloadable.</p>
                 <label style={{ display: 'grid', gap: 4, fontSize: 12, color: '#a9bfd8' }}>Base ZIP
                   <select aria-label="Base source ZIP for continue" value={continueArtifactId || zipArtifacts[0]?.artifact_id || ''} onChange={(e) => setContinueArtifactId(e.target.value)} style={{ ...styles.input, minHeight: 40 }} disabled={!zipArtifacts.length || busy}>
                     {!zipArtifacts.length && <option value="">No ZIP in this project yet</option>}
