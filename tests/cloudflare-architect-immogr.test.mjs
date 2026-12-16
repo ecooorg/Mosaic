@@ -174,7 +174,11 @@ test('ImmoGR scheduled discovery rotates localities, stores deduplicated leads a
       return new Response(line,{status:200,headers:{etag:'"registry-v1"'}});
     }
     if(target==='https://api.tavily.com/search'){
-      return new Response(JSON.stringify({results:[{title:'2.5 Zimmer Wohnung in Chur',url:'https://www.homegate.ch/mieten/wohnung/ort-chur/123456',content:'2.5 Zimmer Wohnung in Chur, CHF 1,400 per month',published_date:'2026-12-15'}]}),{status:200,headers:{'content-type':'application/json'}});
+      return new Response(JSON.stringify({results:[
+        {title:'2.5 Zimmer Wohnung in Chur',url:'https://www.homegate.ch/mieten/wohnung/ort-chur/123456',content:'2.5 Zimmer Wohnung in Chur, CHF 1,400 per month',published_date:'2026-12-15'},
+        {title:'Immobilien mieten und kaufen | newhome.ch',url:'https://www.newhome.ch/de/mieten/suchen/wohnung/wohnung/ort-churwalden/liste?skipCount=0&rowCount=20&immocode=6115916',content:'Wohnung in Churwalden'},
+        {title:'DEFLORIN AG',url:'https://www.homegate.ch/agency/h413/deflorin-ag',content:'Immobilien in Cazis'}
+      ]}),{status:200,headers:{'content-type':'application/json'}});
     }
     if(target.includes('homegate.ch')){
       const data={"@type":"Apartment",name:"2.5 Zimmer Wohnung",numberOfRooms:2.5,floorSize:{value:65,unitCode:"MTK"},address:{streetAddress:"Bahnhofstrasse 1",postalCode:"7000",addressLocality:"Chur"},offers:{price:1450,priceCurrency:"CHF"}};
