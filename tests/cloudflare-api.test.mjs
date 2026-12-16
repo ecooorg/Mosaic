@@ -12,7 +12,7 @@ class FakeDB {
           const [tokenHash, expires] = values;
           const s = [...this.sessions.values()].find(x => x.token_hash === tokenHash && x.expires_at > expires);
           if (!s) return null;
-          const u = this.users.get(s.user_id);
+          const u = [...this.users.values()].find(x => x.id === s.user_id);
           return u ? {id:u.id,github_user_id:u.github_user_id,github_login:u.github_login,session_id:s.id} : null;
         }
         if (sql.includes('FROM projects WHERE id=')) {
