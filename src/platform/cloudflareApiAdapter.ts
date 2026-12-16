@@ -61,7 +61,7 @@ export function createCloudflareApiAdapter(fetchImpl: FetchLike = globalThis.fet
     }
     if (!token) return json({success:false,error:"Sign in with your GitHub token first.",code:"UNAUTHORIZED"},401);
     headers.set("Authorization","Bearer "+token);
-    const body = init?.body ?? (input instanceof Request ? await input.clone().arrayBuffer() : undefined);
+    const body = method === "GET" || method === "HEAD" ? undefined : (init?.body ?? (input instanceof Request ? await input.clone().arrayBuffer() : undefined));
     return fetchImpl(API_BASE + url.pathname + url.search,{method,headers,body,signal:init?.signal,redirect:init?.redirect,cache:"no-store"});
   }
   return {
