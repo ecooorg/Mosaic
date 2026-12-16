@@ -565,7 +565,7 @@ async function handleProject(request, env, user, url, requestId = "") {
     let planSource=String(body.source||"");
     if(!nodes?.length&&body.source!=="template"){
       try{
-        const draft=await generate(env,{workspace:"architect",prompt:"Decompose the following project goal into 5-10 concrete, ordered, independently reviewable tasks. Return ONLY JSON: {tasks:[{title,description,priority}]}. Each description must define a tangible deliverable and acceptance evidence. Do not invent external facts or claim work has already happened. Project: "+row.name+"\\nGoal: "+goal+"\\nCurrent state: "+row.project_json,requestId:requestId||crypto.randomUUID()});
+        const draft=await generate(env,{workspace:"architect",prompt:"Decompose the following project goal into 5-10 concrete, ordered, independently reviewable tasks. Return ONLY JSON: {tasks:[{title,description,priority}]}. Each description must define a tangible deliverable and acceptance evidence. Do not invent external facts or claim work has already happened. Project: "+row.name+" | Goal: "+goal,requestId:requestId||crypto.randomUUID()});
         nodes=normalizePlanNodes(draft.reply);
         if(nodes.length)planSource="model";
       }catch(error){logEvent("architect_plan_draft_failed",{projectId:id,code:String(error?.message||"PLAN_DRAFT_FAILED").slice(0,80)});}
