@@ -81,17 +81,18 @@ try {
   authenticatedPage.on('response', (response) => {
     if (response.url().startsWith(origin) && response.status() >= 400) failedRequests.push({ url: response.url().replace(origin, ''), status: response.status() });
   });
-  const sessionRequests = [];
-  authenticatedPage.on('request', (request) => { if (request.url().includes('/api/session')) sessionRequests.push(request.url()); });
-  await authenticatedPage.route(new RegExp('/api/session'), (route) => route.fulfill({
-    status: 200, contentType: 'application/json',
-    body: JSON.stringify({ success: true, authenticated: true, required: false, projectModeEnabled: false }),
-  }));
   await authenticatedPage.goto(origin + basePath + '/', { waitUntil: 'networkidle', timeout: 20000 });
+  await authenticatedPage.getByRole('heading', { name: 'Sign in' }).waitFor({ state: 'visible', timeout: 10000 });
+  await authenticatedPage.route(new RegExp('/api/login'), (route) => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ success: true }),
+  }));
+  await authenticatedPage.getByLabel('Sign in').fill('github_pat_' + 'a'.repeat(30));
+  await authenticatedPage.getByRole('button', { name: 'Sign in' }).click();
   const workspaceIds = ['start-mode-simple', 'start-mode-expert', 'start-mode-project', 'start-immogr'];
   await authenticatedPage.waitForTimeout(250);
   const firstWorkspaceVisible = await authenticatedPage.getByTestId('start-mode-simple').isVisible().catch(() => false);
-  if (!firstWorkspaceVisible) throw new Error('Authenticated workspace did not render: ' + JSON.stringify({ sessionRequests, body: (await authenticatedPage.locator('body').innerText()).slice(0, 900) }));
+  if (!firstWorkspaceVisible) throw new Error('Authenticated workspace did not render: ' + JSON.stringify({ body: (await authenticatedPage.locator('body').innerText()).slice(0, 900) }));
   for (const id of workspaceIds.slice(1)) await authenticatedPage.getByTestId(id).waitFor({ state: 'visible', timeout: 10000 });
   const projectDisabled = await authenticatedPage.getByTestId('start-mode-project').isDisabled();
   if (!projectDisabled) throw new Error('Project Mode was exposed without its persistent backend capability.');
