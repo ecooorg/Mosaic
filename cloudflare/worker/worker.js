@@ -150,16 +150,20 @@ async function weatherEvidence(text) {
 async function generate(env, { workspace, prompt, history = [], modelPreference = "" }) {
   if (!env.AI?.run) throw new Error("AI_BINDING_UNAVAILABLE");
   const start = Date.now();
-  const weather = await weatherEvidence(prompt);
+  const weatherRequested = /(?:\b(?:what(?:'s| is)?\s+(?:the\s+)?weather|current\s+weather|weather\s+(?:in|for)|forecast\s+(?:in|for)|temperature\s+(?:in|for|now)|is\s+it\s+raining|will\s+it\s+(?:rain|snow))\b|(?:\u043a\u0430\u043a\u0430\u044f(?:\s+\u0441\u0435\u0439\u0447\u0430\u0441)?\s+\u043f\u043e\u0433\u043e\u0434\u0430|\u043f\u043e\u0433\u043e\u0434\u0430\s+(?:\u0441\u0435\u0439\u0447\u0430\u0441|\u0432|\u043d\u0430)|\u043f\u0440\u043e\u0433\u043d\u043e\u0437\s+\u043f\u043e\u0433\u043e\u0434\u044b|\u0442\u0435\u043c\u043f\u0435\u0440\u0430\u0442\u0443\u0440[\u0430\u044b\u0443\u0435]\s+(?:\u0441\u0435\u0439\u0447\u0430\u0441|\u0432|\u043d\u0430)))/iu.test(prompt);
+  const weather = weatherRequested ? await weatherEvidence(prompt) : "";
   const system = workspace === "expert"
     ? "You are Mosaic Expert, a rigorous decision-support agent. Help with questions across domains. Distinguish facts, assumptions, uncertainty and recommendations. Ask a focused clarifying question only when essential. Do not invent sources or evidence. If tools are unavailable, still provide the useful analysis possible from your knowledge and state limitations."
     : workspace === "architect"
       ? "You are Mosaic Architect, a senior software/product architect and general problem-solving assistant. Help with questions across domains; for software work produce actionable plans, architecture, acceptance criteria, risks and implementation steps. Never claim code was deployed unless verified. If tools are unavailable, continue with useful guidance and state limitations."
       : "You are Mosaic Simple, a concise, helpful general assistant. Accept questions across all ordinary topics and answer directly, accurately and naturally. Do not refuse a benign question merely because an optional tool is unavailable. For time-sensitive claims use supplied verified evidence or state the limitation. When verified weather evidence is supplied, answer the weather question directly from its current values and name the source.";
-  const weatherUnavailable = weather.startsWith("WEATHER_LOOKUP_FAILED:");
-  const weatherGuard = weatherUnavailable
+  const weatherLookupFailed = weather.startsWith("WEATHER_LOOKUP_FAILED:");
+  const weatherUnavailable = weatherRequested && !weather;
+  const weatherGuard = weatherLookupFailed
     ? "\n\nThe live weather lookup did not produce verified current data. Continue answering the user's request normally. If the user is asking for current weather, say clearly that you cannot verify current conditions and do not guess. Do not let a failed weather lookup prevent you from answering unrelated parts of the request."
-    : "";
+    : weatherUnavailable
+      ? "\n\nNo verified current weather data is available for this request. If the user has not specified a location, ask which location they mean. If a location is present but could not be resolved, explain that current conditions cannot be verified. Never guess current weather. Continue answering unrelated parts of the request normally."
+      : "";
   const messages = [{ role: "system", content: system + (weather ? "\n\n" + weather : "") + weatherGuard }];
   for (const item of Array.isArray(history) ? history.slice(-12) : []) {
     if ((item?.role === "user" || item?.role === "assistant") && typeof item.content === "string") {
