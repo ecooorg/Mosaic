@@ -1,5 +1,5 @@
 /**
- * GitHub-only sign-in for the single-owner deployment. The fine-grained PAT is validated against the
+ * GitHub-only sign-in for the single-owner deployment. The PAT is validated against the
  * immutable private Mosaic-data repository before it is held in memory.
  */
 export const MOSAIC_DATA_REPOSITORY_ID = 1497525425;
@@ -43,34 +43,28 @@ export function createGitHubPatAuth(options: { fetchImpl?: typeof fetch } = {}) 
     const reset = response.headers.get('x-ratelimit-reset');
     if (response.status === 429 || (response.status === 403 && (remaining === '0' || Boolean(retryAfter)))) {
       const until = reset && Number.isFinite(Number(reset)) ? new Date(Number(reset) * 1000).toLocaleTimeString() : '';
-      throw new GitHubPatAuthError(
-        'GITHUB_RATE_LIMITED',
+      throw new GitHubPatAuthError('GITHUB_RATE_LIMITED',
         'GitHub temporarily rate-limited sign-in while ' + operation + '. This does not mean the token is invalid.' +
-          (until ? ' Try again after ' + until + '.' : retryAfter ? ' Retry after ' + retryAfter + ' seconds.' : ' Wait a few minutes before retrying.'),
-      );
+        (until ? ' Try again after ' + until + '.' : retryAfter ? ' Retry after ' + retryAfter + ' seconds.' : ' Wait a few minutes before retrying.'));
     }
     if (response.status === 403) {
-      throw new GitHubPatAuthError(
-        'GITHUB_POLICY_BLOCK',
-        'GitHub blocked the ' + operation + ' request (HTTP 403). Check organization token policy or SSO authorization; the token may still be valid.',
-      );
+      throw new GitHubPatAuthError('GITHUB_POLICY_BLOCK',
+        'GitHub blocked the ' + operation + ' request (HTTP 403). Check organization token policy or SSO authorization; the token may still be valid.');
     }
     if (response.status === 401) {
-      throw new GitHubPatAuthError(
-        'TOKEN_REJECTED',
-        'GitHub returned HTTP 401 for the token identity check. GitHub is not accepting this credential; verify that it is active and copied in full.',
-      );
+      throw new GitHubPatAuthError('TOKEN_REJECTED',
+        'GitHub returned HTTP 401 for the token identity check. GitHub is not accepting this credential; verify that it is active and copied in full.');
     }
-    throw new GitHubPatAuthError(
-      'TOKEN_REJECTED',
-      'GitHub returned HTTP ' + response.status + ' while ' + operation + '. This is not enough to conclude that the token is expired.',
-    );
+    throw new GitHubPatAuthError('TOKEN_REJECTED',
+      'GitHub returned HTTP ' + response.status + ' while ' + operation + '. This is not enough to conclude that the token is expired.');
   }
 
   async function signIn(rawToken: string): Promise<GitHubPatSession> {
     const candidate = String(rawToken ?? '').trim();
-    if (!/^github_pat_[A-Za-z0-9_]{20,250}$/.test(candidate)) {
-      throw new GitHubPatAuthError('TOKEN_FORMAT', 'Use a fine-grained personal access token (github_pat_…) limited to the Mosaic-data repository.');
+    const fineGrained = /^github_pat_[A-Za-z0-9_]{20,250}$/.test(candidate);
+    const classic = /^ghp_[A-Za-z0-9]{20,250}$/.test(candidate);
+    if (!fineGrained && !classic) {
+      throw new GitHubPatAuthError('TOKEN_FORMAT', 'Paste the complete GitHub token value. Supported formats: fine-grained github_pat_… and classic ghp_….');
     }
     const userResponse = await get('/user', candidate);
     if (!userResponse.ok) explainGitHubFailure(userResponse, 'checking the token identity');
