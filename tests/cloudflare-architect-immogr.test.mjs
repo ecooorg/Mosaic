@@ -176,6 +176,11 @@ test('ImmoGR scheduled discovery rotates localities, stores deduplicated leads a
     if(target==='https://api.tavily.com/search'){
       return new Response(JSON.stringify({results:[{title:'2.5 Zimmer Wohnung in Chur',url:'https://www.homegate.ch/mieten/wohnung/ort-chur/123456',content:'2.5 Zimmer Wohnung in Chur, CHF 1,400 per month',published_date:'2026-12-15'}]}),{status:200,headers:{'content-type':'application/json'}});
     }
+    if(target.includes('homegate.ch')){
+      const data={"@type":"Apartment",name:"2.5 Zimmer Wohnung",numberOfRooms:2.5,floorSize:{value:65,unitCode:"MTK"},address:{streetAddress:"Bahnhofstrasse 1",postalCode:"7000",addressLocality:"Chur"},offers:{price:1450,priceCurrency:"CHF"}};
+      const html='<html><head><meta property="og:title" content="2.5 Zimmer Wohnung in Chur"><script type="application/ld+json">'+JSON.stringify(data)+'</script></head></html>';
+      return new Response(html,{status:200,headers:{"content-type":"text/html"}});
+    }
     throw new Error('Unexpected fetch '+target);
   };
   try{
