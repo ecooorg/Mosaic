@@ -28,8 +28,8 @@ export function createCloudflareApiAdapter(fetchImpl: FetchLike = globalThis.fet
     const token = readToken();
     let guestMode = false;
     try { guestMode = sessionStorage.getItem("mosaic-guest-mode") === "1"; } catch {}
-    const guestRoutes = new Set(["agent/conversational","agent/expert","agent/architect","immogr/search-all","immogr/process","understand","neutralize","radar","knowledge-map","expand","redteam-pair","redteam","premortem","experiment-draft","forecast-wording","synthesis","review","revise-document"]);
-    if (!token && guestMode && guestRoutes.has(route) && method === "POST") {
+    const guestRoutes = new Set(["agent/conversational","agent/expert","agent/architect","immogr/search-all","immogr/process","immogr/status","understand","neutralize","radar","knowledge-map","expand","redteam-pair","redteam","premortem","experiment-draft","forecast-wording","synthesis","review","revise-document"]);
+    if (!token && guestMode && guestRoutes.has(route) && (method === "POST" || (route === "immogr/status" && method === "GET"))) {
       headers.set("X-Mosaic-Guest", "1");
       const body = init?.body ?? (input instanceof Request ? await input.clone().arrayBuffer() : undefined);
       return fetchImpl(API_BASE + url.pathname + url.search,{method,headers,body,signal:init?.signal,redirect:init?.redirect,cache:"no-store"});
