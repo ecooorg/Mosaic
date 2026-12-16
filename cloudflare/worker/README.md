@@ -1,11 +1,33 @@
 # Mosaic Cloudflare Worker
 
-This is the isolated Cloudflare API staging scaffold. It is deliberately not wired to production traffic.
+Staging API for the Mosaic Pages application. This Worker is isolated from BiForge and is not a production cutover.
 
-- `GET /health` is the only implemented HTTP route.
-- All product API routes return 501 until authentication, authorization, repositories and workspace handlers are implemented.
-- Queue messages are validated and retried; they are not marked successful without a real handler.
-- No secrets, OAuth credentials, provider keys or user data belong in this directory.
-- The production BiForge Worker named `biforge` and the existing `aether-chat-api` Worker are not modified by this scaffold.
+## Implemented
 
-The authoritative infrastructure resource IDs and owner setup steps are in `docs/CLOUDFLARE_GITHUB_ARCHITECTURE.md`.
+- `GET /health`: reports runtime bindings.
+- `POST /api/login`: validates a GitHub fine-grained PAT against the private `ecooorg/Mosaic-data` repository and creates an opaque D1 session. The PAT is not stored in D1.
+- `GET /api/session` and `POST /api/logout`: session lifecycle.
+- `POST /api/conversation`, `/api/agent/conversational`, `/api/agent/expert`: Workers AI chat.
+- `/api/projects`: D1 project list/create/read/update/delete and optimistic state versioning.
+- `POST /api/immogr/search-all`: lazily copies the canonical JSONL registry read-only from `ecooorg/bf` to private R2 and streams cards in bounded pages.
+- Weather questions: obtains current evidence from Open-Meteo before generating the answer.
+- CORS is restricted to the Mosaic GitHub Pages origin and localhost development.
+- Structured, content-minimized request logs; no prompts, credentials or property contact records are logged.
+
+## Not yet implemented
+
+- Queue consumer and durable asynchronous task lifecycle.
+- Full Architect plans, approvals, tasks, code generation/review and artifact workflows.
+- ImmoGR new source acquisition, extraction, enrichment and scheduled maintenance.
+- Full web search/provider routing and full BiForge model/provider parity.
+- Full end-to-end runtime acceptance against the deployed public Pages site.
+
+## Resources
+
+- D1: `mosaic-staging-db`
+- R2: `mosaic-staging-objects`
+- Queues: `mosaic-tasks-staging` and `mosaic-dlq-staging`
+- Workers AI binding: `AI`
+- Worker: `mosaic-api-staging`
+
+The immutable `ecooorg/bf` repository and BiForge production service are not modified.
