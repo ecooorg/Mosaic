@@ -153,36 +153,44 @@ async function handleApi(request, env, user, url, requestId) {
     }
   }
   if (path === "immogr/search-all" || path === "immogr/process") {
+    if (path === "immogr/process") {
+      const body = await request.clone().json().catch(()=>({}));
+      return json({success:true,localityId:String(body.localityId||""),status:"archive_ready",processed:0,source:"canonical-registry"});
+    }
     const key = "immogr/properties.jsonl";
     let object = await env.RESULTS.get(key);
     if (!object) {
-      // Read-only import from the immutable BiForge reference repository. No source file is modified.
-      const sourceUrl = "https://raw.githubusercontent.com/ecooorg/bf/main/data/immogr/registry/properties.jsonl";
-      const source = await fetch(sourceUrl, { headers: { Accept: "text/plain" } });
+      // Read-only import from the immutable BiForge reference repository; no source file is modified.
+      const source = await fetch("https://raw.githubusercontent.com/ecooorg/bf/main/data/immogr/registry/properties.jsonl", {headers:{Accept:"text/plain"}});
       if (!source.ok) return json({success:false,error:"The canonical ImmoGR registry could not be fetched from the read-only BiForge source.",code:"IMMOGR_SOURCE_UNAVAILABLE"},503);
       const bytes = await source.arrayBuffer();
-      if (bytes.byteLength < 1000 || bytes.byteLength > 12 * 1024 * 1024) return json({success:false,error:"The canonical ImmoGR registry size failed validation.",code:"IMMOGR_SOURCE_SIZE_INVALID"},502);
-      const digest = await crypto.subtle.digest("SHA-256", bytes);
-      const sourceSha = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2,"0")).join("");
-      await env.RESULTS.put(key, bytes, {httpMetadata:{contentType:"application/x-ndjson; charset=utf-8"},customMetadata:{sourceRepository:"ecooorg/bf",sourcePath:"data/immogr/registry/properties.jsonl",sourceSha256:sourceSha,readOnlySource:"true"}});
+      if (bytes.byteLength < 1000 || bytes.byteLength > 12*1024*1024) return json({success:false,error:"The canonical ImmoGR registry size failed validation.",code:"IMMOGR_SOURCE_SIZE_INVALID"},502);
+      await env.RESULTS.put(key,bytes,{httpMetadata:{contentType:"application/x-ndjson; charset=utf-8"},customMetadata:{sourceRepository:"ecooorg/bf",sourcePath:"data/immogr/registry/properties.jsonl",sourceEtag:source.headers.get("etag")||"",readOnlySource:"true"}});
       object = await env.RESULTS.get(key);
-      console.info(JSON.stringify({event:"immogr_registry_imported",sourceRepository:"ecooorg/bf",bytes:bytes.byteLength,sourceSha256:sourceSha}));
+      console.info(JSON.stringify({event:"immogr_registry_imported",sourceRepository:"ecooorg/bf",bytes:bytes.byteLength}));
     }
     if (!object) return json({success:false,error:"The ImmoGR registry could not be read from staging R2.",code:"IMMOGR_R2_READ_FAILED"},503);
-    const raw = await object.text();
+    const offset = Math.max(0,Math.floor(Number(url.searchParams.get("offset")||0)));
+    if (offset >= object.size) return json({success:true,localityId:"all",mode:"canonical-registry",cards:[],page:{offset,nextOffset:null,totalBytes:object.size}});
+    const chunkLength = 256*1024;
+    const length = Math.min(chunkLength,object.size-offset);
+    const chunk = await env.RESULTS.get(key,{range:{offset,length}});
+    if (!chunk) return json({success:false,error:"The ImmoGR registry page could not be read from R2.",code:"IMMOGR_R2_RANGE_FAILED"},503);
+    const raw = await chunk.text();
+    const isLast = offset+length >= object.size;
+    const lastNewline = raw.lastIndexOf("\n");
+    const completeText = isLast ? raw : (lastNewline >= 0 ? raw.slice(0,lastNewline) : "");
+    const consumedBytes = isLast ? length : new TextEncoder().encode(raw.slice(0,lastNewline+1)).byteLength;
+    const nextOffset = offset+consumedBytes;
     const localityNames = {"araschgen":"Araschgen","bonaduz":"Bonaduz","cazis":"Cazis","chur":"Chur","churwalden":"Churwalden","domat-ems":"Domat/Ems","domleschg":"Domleschg","felsberg":"Felsberg","flasch":"Fläsch","flims":"Flims","grusch":"Grüsch","haldenstein":"Haldenstein","igis":"Igis","jenins":"Jenins","laax":"Laax","landquart":"Landquart","lenzerheide":"Lenzerheide","maienfeld":"Maienfeld","maladers":"Maladers","malans":"Malans","malix":"Malix","mastrils":"Mastrils","parpan":"Parpan","passugg":"Passugg","praden":"Praden","pratval":"Pratval","reichenau":"Reichenau","rhazuns":"Rhäzüns","rodels":"Rodels","rothenbrunnen":"Rothenbrunnen","says":"Says","scharans":"Scharans","sils-im-domleschg":"Sils im Domleschg","st-peter":"St. Peter","summaprada":"Summaprada","tamins":"Tamins","thusis":"Thusis","trimmis":"Trimmis","trin":"Trin","trin-digg":"Trin Digg","trin-mulin":"Trin Mulin","tschiertschen":"Tschiertschen","untervaz":"Untervaz","valbella":"Valbella","zizers":"Zizers"};
-    const records = raw.split("\n").filter(Boolean).map(line => JSON.parse(line));
-    const cards = records.map(record => {
-      const evidence = Array.isArray(record.evidence) ? record.evidence : [];
-      const firstSource = evidence.find(item => typeof item?.url === "string") || {};
-      let host = "";
-      try { host = firstSource.url ? new URL(firstSource.url).hostname : ""; } catch {}
+    const cards = completeText.split("\n").filter(Boolean).map(line=>{
+      const record=JSON.parse(line);
+      const evidence=Array.isArray(record.evidence)?record.evidence:[];
+      const firstSource=evidence.find(item=>typeof item?.url==="string")||{};
+      let host=""; try{host=firstSource.url?new URL(firstSource.url).hostname:"";}catch{}
       return {...record,id:String(record.propertyId),propertyId:String(record.propertyId),title:String(record.displayName||record.propertyId),localityId:String(record.localityId||""),locality:localityNames[record.localityId]||String(record.localityId||""),url:String(firstSource.url||""),host,sourceId:String(firstSource.sourceId||""),excerpt:String(record.description||"")};
     });
-    const localityCounts = {};
-    for (const card of cards) localityCounts[card.localityId] = (localityCounts[card.localityId]||0)+1;
-    if (path === "immogr/process") return json({success:true,localityId:String((await request.clone().json().catch(()=>({}))).localityId||""),status:"archive_ready",processed:0,registryCards:cards.length,byLocality:localityCounts});
-    return json({success:true,mode:"canonical-registry",localityId:"all",localityName:"All localities",summary:{total:cards.length,...localityCounts},cards,documentMatches:[],coverage:[],completeness:{source:"immutable BiForge canonical registry",cards:cards.length,localities:Object.keys(localityCounts).length},disclaimer:"Cards are read from the canonical residential registry. BiForge source is read-only; a verified copy is cached in private staging R2."});
+    return json({success:true,mode:"canonical-registry",localityId:"all",localityName:"All localities",cards,summary:{pageCards:cards.length},documentMatches:[],coverage:[],completeness:{source:"immutable BiForge canonical registry",totalBytes:object.size},disclaimer:"Cards are read-only copies of the canonical residential registry from ecooorg/bf. The original BiForge repository is not modified.",page:{offset,nextOffset:nextOffset>=object.size?null:nextOffset,totalBytes:object.size}});
   }
   if (path.startsWith("diagnostics/")) return json(apiOk({events:[],backend:"cloudflare",requestId}));
   if (["understand","neutralize","radar","knowledge-map","expand","redteam-pair","redteam","premortem","experiment-draft","forecast-wording","synthesis","review","revise-document"].includes(path) && method === "POST") {
