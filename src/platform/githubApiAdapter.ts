@@ -70,7 +70,7 @@ export function isGitHubOnlyMode(): boolean {
 
 export function createGitHubApiAdapter(options: AdapterOptions = {}) {
   const realFetch = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
-  const pollMs = options.pollMs ?? 4000;
+  const pollMs = options.pollMs ?? 1500;
   const timeoutMs = options.timeoutMs ?? 25 * 60_000;
   const auth = createGitHubPatAuth({ fetchImpl: realFetch });
   const storage = options.storage === undefined ? defaultStorage() : options.storage;
