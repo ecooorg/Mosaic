@@ -563,7 +563,7 @@ async function handleProject(request, env, user, url, requestId = "") {
     if(!goal)return json({success:false,error:"A project goal is required.",code:"GOAL_REQUIRED"},400);
     let nodes=Array.isArray(body.nodes)?body.nodes.slice(0,20).map((n,i)=>({title:String(n.title||n.name||("Task "+(i+1))).slice(0,180),description:String(n.description||n.goal||"").slice(0,2000),priority:Math.max(1,Math.min(5,Number(n.priority)||3))})):null;
     let planSource=String(body.source||"");
-    if(!nodes?.length){
+    if(!nodes?.length&&body.source!=="template"){
       try{
         const draft=await generate(env,{workspace:"architect",prompt:"Decompose the following project goal into 5-10 concrete, ordered, independently reviewable tasks. Return ONLY JSON: {tasks:[{title,description,priority}]}. Each description must define a tangible deliverable and acceptance evidence. Do not invent external facts or claim work has already happened. Project: "+row.name+"\\nGoal: "+goal+"\\nCurrent state: "+row.project_json,requestId:requestId||crypto.randomUUID()});
         nodes=normalizePlanNodes(draft.reply);
