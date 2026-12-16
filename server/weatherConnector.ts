@@ -106,6 +106,21 @@ export async function geocodePlace(place: string, country: string | undefined, f
   return cands ? pickGeoCandidate(cands, country) : null;
 }
 
+
+/** Resolve the place's current UTC offset so MET Norway can run concurrently with Open-Meteo. */
+export function timezoneOffsetSeconds(timeZone: string | undefined, at: number): number {
+  if (!timeZone) return 0;
+  try {
+    const parts = new Intl.DateTimeFormat('en-GB', {
+      timeZone, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+    }).formatToParts(new Date(at));
+    const value = Object.fromEntries(parts.filter((part) => part.type !== 'literal').map((part) => [part.type, Number(part.value)]));
+    const localAsUtc = Date.UTC(value.year, value.month - 1, value.day, value.hour, value.minute, value.second);
+    return Math.round((localAsUtc - Math.floor(at / 1000) * 1000) / 1000);
+  } catch { return 0; }
+}
+
 // ---- providers (always fetched in metric units; converted for display) ----
 const q2 = (n: number) => (Math.round(n * 100) / 100).toFixed(2);
 
@@ -241,8 +256,12 @@ export async function fetchWeatherEvidence(opts: {
     const geo = await geocodePlace(opts.place, opts.country, f, now, ctrl.signal);
     if (!geo) return null;
     const contact = (opts.contact || process.env.WEATHER_CONNECTOR_CONTACT || 'https://github.com/ecooorg/bf').trim();
-    const om = await fetchOpenMeteo(geo.best, f, now, ctrl.signal).catch(() => null);
-    const met = await fetchMetNo(geo.best, f, now, om?.utcOffsetSeconds ?? 0, contact, ctrl.signal).catch(() => null);
+    const offset = timezoneOffsetSeconds(geo.best.timezone, now);
+    // The two forecast providers are independent after geocoding; do not serialize their network latency.
+    const [om, met] = await Promise.all([
+      fetchOpenMeteo(geo.best, f, now, ctrl.signal).catch(() => null),
+      fetchMetNo(geo.best, f, now, offset, contact, ctrl.signal).catch(() => null),
+    ]);
     const fs = [om?.forecast, met].filter((x): x is ProviderForecast => Boolean(x));
     if (!fs.length) return null;
     const discrepancies = findDiscrepancies(fs, opts.units);
