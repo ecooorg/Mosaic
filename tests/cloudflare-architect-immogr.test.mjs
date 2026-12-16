@@ -9,7 +9,7 @@ const digest = async value => {
 
 class ProjectDB {
   users = new Map(); sessions = new Map(); projects = new Map();
-  plans = new Map(); tasks = new Map(); approvals = new Map(); events = [];
+  plans = new Map(); tasks = new Map(); approvals = new Map(); events = []; buildJobs = new Map(); artifacts = new Map();
   prepare(sql) {
     let v=[];
     const stmt={
@@ -24,7 +24,7 @@ class ProjectDB {
         if(sql.includes('FROM projects WHERE id=? AND owner_id=?')){
           const p=this.projects.get(v[0]);return p?.owner_id===v[1]?{...p}:null;
         }
-        if(sql.includes('FROM project_approvals WHERE id=?')){
+        if(sql.includes('FROM project_build_jobs WHERE id=?')){const j=this.buildJobs.get(v[0]);return j?.project_id===v[1]&&j.owner_id===v[2]?{...j}:null;}\n        if(sql.includes('FROM project_approvals WHERE id=?')){
           const a=this.approvals.get(v[0]);return a?.project_id===v[1]&&a.owner_id===v[2]?{...a}:null;
         }
         if(sql.includes('FROM project_tasks t JOIN project_plans p')){
@@ -40,14 +40,14 @@ class ProjectDB {
         if(sql.includes('FROM projects WHERE owner_id='))return{results:[...this.projects.values()].filter(p=>p.owner_id===v[0])};
         if(sql.includes('FROM project_plans WHERE project_id='))return{results:[...this.plans.values()].filter(p=>p.project_id===v[0]&&p.owner_id===v[1])};
         if(sql.includes('FROM project_approvals WHERE project_id='))return{results:[...this.approvals.values()].filter(a=>a.project_id===v[0]&&a.owner_id===v[1])};
-        if(sql.includes('FROM project_tasks WHERE project_id='))return{results:[...this.tasks.values()].filter(t=>t.project_id===v[0]&&t.owner_id===v[1])};
+        if(sql.includes('FROM project_tasks WHERE project_id='))return{results:[...this.tasks.values()].filter(t=>t.project_id===v[0]&&t.owner_id===v[1])};\n        if(sql.includes('FROM project_build_jobs WHERE project_id='))return{results:[...this.buildJobs.values()].filter(j=>j.project_id===v[0]&&j.owner_id===v[1])};
         return{results:[]};
       },
       run:async()=>{
         if(sql.includes('UPDATE sessions SET last_seen_at')){const s=this.sessions.get(v[1]);if(s)s.last_seen_at=v[0];}
         else if(sql.includes('INSERT INTO projects')){const [id,owner_id,name,project_json,created_at,updated_at]=v;this.projects.set(id,{id,owner_id,name,project_json,version:1,updated_at,created_at});}
         else if(sql.includes('INSERT INTO project_settings')){}
-        else if(sql.includes('INSERT INTO project_events'))this.events.push(v);
+        else if(sql.includes('INSERT INTO project_events'))this.events.push(v);\n        else if(sql.includes('INSERT INTO project_build_jobs')){const [id,project_id,owner_id,goal,constraints_text,approved_brief,user_notes,base_job_id,created_at,updated_at]=v;this.buildJobs.set(id,{id,project_id,owner_id,goal,constraints_text,approved_brief,user_notes,base_job_id,status:'queued',attempt:0,files_json:'[]',report_json:'{}',created_at,updated_at});}\n        else if(sql.includes("UPDATE project_build_jobs SET status='running'")){const [attempt,updated_at,id,owner]=v;const j=this.buildJobs.get(id);if(j?.owner_id===owner)Object.assign(j,{status:'running',attempt,updated_at});}\n        else if(sql.includes("UPDATE project_build_jobs SET status='done'")){const [stack,files_json,artifact_id,report_json,result_json,note,updated_at,completed_at,id,owner]=v;const j=this.buildJobs.get(id);if(j?.owner_id===owner)Object.assign(j,{status:'done',outcome:'PARTIAL',goal_implemented:0,stack,files_json,artifact_id,report_json,result_json,note,updated_at,completed_at});}\n        else if(sql.includes('INSERT INTO project_artifacts')){const [id,project_id,owner_id,artifact_id,filename,mime,size,sha256,object_key,created_at]=v;this.artifacts.set(artifact_id,{id,project_id,owner_id,artifact_id,version:1,filename,mime,size,sha256,object_key,created_at});}
         else if(sql.includes('INSERT INTO project_plans')){const [id,project_id,owner_id,source,template,goal,nodes_json,created_at,updated_at]=v;this.plans.set(id,{id,project_id,owner_id,version:1,status:'PENDING_APPROVAL',source,template,goal,nodes_json,created_at,updated_at});}
         else if(sql.includes('INSERT INTO project_tasks')){const [id,plan_id,project_id,owner_id,title,description,priority,idempotency_key,created_at,updated_at,blocked_reason]=v;this.tasks.set(id,{id,plan_id,project_id,owner_id,title,description,priority,idempotency_key,created_at,updated_at,blocked_reason,state:'BLOCKED',version:1,attempt:0,result_json:'{}'});}
         else if(sql.includes('INSERT INTO project_approvals')){const [id,project_id,owner_id,details_json,created_at]=v;this.approvals.set(id,{id,project_id,owner_id,kind:'plan',status:'PENDING',details_json,decision_json:'{}',created_at,decided_at:null});}
@@ -74,7 +74,7 @@ const request=(path,method='GET',body,token='architect-session')=>new Request('h
 test('Architect persists plans, requires approval, queues tasks and preserves project ownership',async()=>{
   const DB=new ProjectDB(),token=await auth(DB);
   const sent=[];
-  const env={DB,AI:{run:async()=>({response:'Architect response'})},RESULTS:{put:async()=>{}},TASKS:{send:async message=>sent.push(message)}};
+  const objects=new Map();\n  const RESULTS={put:async(key,body,options={})=>objects.set(key,{bytes:new Uint8Array(body),metadata:options.customMetadata||{}}),get:async key=>{const item=objects.get(key);return item?{size:item.bytes.byteLength,customMetadata:item.metadata,text:async()=>new TextDecoder().decode(item.bytes),body:new Blob([item.bytes]).stream()}:null;},delete:async key=>objects.delete(key)};\n  const env={DB,AI:{run:async()=>({response:'Architect response'})},RESULTS,TASKS:{send:async message=>sent.push(message)}};
   const created=await worker.fetch(request('/api/projects','POST',{name:'Mosaic launch',goal:'Deliver a stable product'},token),env);
   assert.equal(created.status,201);
   const project=(await created.json()).data;
@@ -97,6 +97,33 @@ test('Architect persists plans, requires approval, queues tasks and preserves pr
   assert.equal(sent.length,1);
   assert.equal(sent[0].type,'architect_task');
   assert.equal(sent[0].taskId,tasks[0].id);
+});
+
+test('Architect code build produces a downloadable source ZIP and a truthful partial validation report',async()=>{
+  const DB=new ProjectDB(),token=await auth(DB),sent=[],objects=new Map();
+  const RESULTS={put:async(key,body,options={})=>objects.set(key,{bytes:new Uint8Array(body),metadata:options.customMetadata||{}}),get:async key=>{const item=objects.get(key);return item?{size:item.bytes.byteLength,customMetadata:item.metadata,text:async()=>new TextDecoder().decode(item.bytes),body:new Blob([item.bytes]).stream()}:null;}};
+  const env={DB,RESULTS,AI:{run:async()=>({response:'Architect response'})},TASKS:{send:async message=>sent.push(message)}};
+  const created=await worker.fetch(request('/api/projects','POST',{name:'Buildable project',goal:'Create a simple personal budget tracker'},token),env);
+  const project=(await created.json()).data;
+  assert.equal(project.state.passport.status,'confirmed');
+  const started=await worker.fetch(request('/api/projects/'+project.id+'/code/build','POST',{goal:'Create a simple personal budget tracker'},token),env);
+  assert.equal(started.status,202);
+  const job=(await started.json()).data;
+  assert.equal(job.status,'queued');
+  assert.equal(sent[0].type,'architect_code_build');
+  const message={id:'build-message',body:sent[0],ack(){this.acked=true;},retry(){this.retried=true;}};
+  await worker.queue({queue:'mosaic-tasks-staging',messages:[message]},env);
+  assert.equal(message.acked,true);
+  const status=await worker.fetch(request('/api/projects/'+project.id+'/code/build/'+job.jobId,'GET',undefined,token),env);
+  const result=(await status.json()).data;
+  assert.equal(result.status,'done');
+  assert.equal(result.outcome,'PARTIAL');
+  assert.equal(result.goalImplemented,false);
+  assert.ok(result.downloadUrl);
+  assert.ok(result.files.length>=3);
+  const artifact=DB.artifacts.get(DB.buildJobs.get(job.jobId).artifact_id);
+  const zip=objects.get(artifact.object_key).bytes;
+  assert.deepEqual([...zip.slice(0,4)],[0x50,0x4b,0x03,0x04]);
 });
 
 test('ImmoGR scheduled discovery rotates localities, stores deduplicated leads and reports unverified provenance',async()=>{
