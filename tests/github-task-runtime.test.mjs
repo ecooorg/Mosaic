@@ -29,12 +29,7 @@ test('reads private task metadata and verifies result asset checksum before pars
 
 
 test('reassembles large private results from bounded GitHub Contents chunks and verifies the full digest', async () => {
-  const bytes = Buffer.alloc(5 * 1024 * 1024 + 123, 11);
-  const digest = 'sha256:' + createHash('sha256').update(bytes).digest('hex');
   const chunkSize = 700 * 1024;
-  const chunks = [];
-  for (let offset = 0; offset < bytes.length; offset += chunkSize) chunks.push(bytes.subarray(offset, Math.min(bytes.length, offset + chunkSize)));
-  const payload = Buffer.from(JSON.stringify({ schemaVersion: 1, taskId: 'task_big_1', taskType: 'api.proxy', createdAt: '2026-12-16T06:00:00.000Z', output: 'large' }));
   // Keep a valid JSON payload while exercising the same multi-chunk transport using a large padding field.
   const resultObject = { schemaVersion: 1, taskId: 'task_big_1', taskType: 'api.proxy', createdAt: '2026-12-16T06:00:00.000Z', output: 'large', padding: 'x'.repeat(5 * 1024 * 1024) };
   const resultBytes = Buffer.from(JSON.stringify(resultObject));
@@ -58,7 +53,7 @@ test('reassembles large private results from bounded GitHub Contents chunks and 
   const result = await client.getResult('task_big_1');
   assert.equal(result.output, 'large');
   assert.equal(result.padding.length, 5 * 1024 * 1024);
-  assert.equal(payload.length > 0 && chunks.length > 1, true);
+  assert.ok(resultChunks.length > 1);
 });
 
 test('rejects a result asset whose digest differs from task metadata', async () => {
