@@ -522,7 +522,9 @@ async function handleProject(request, env, user, url, requestId = "") {
   if(parts.length===1&&method==="GET")return json(apiOk({id:row.id,name:row.name,status:"active",state:parseJson(row.project_json,{}),state_version:Number(row.version),updated_at:row.updated_at}));
   if(parts.length===1&&method==="DELETE"){
     const objects=await env.DB.prepare("SELECT object_key FROM project_artifacts WHERE project_id=? AND owner_id=?").bind(id,user.id).all();
+    const builds=await env.DB.prepare("SELECT files_json FROM project_build_jobs WHERE project_id=? AND owner_id=?").bind(id,user.id).all();
     for(const item of objects.results||[])if(env.RESULTS)await env.RESULTS.delete(item.object_key).catch(()=>{});
+    for(const build of builds.results||[])for(const file of parseJson(build.files_json,[]))if(file.objectKey&&env.RESULTS)await env.RESULTS.delete(file.objectKey).catch(()=>{});
     await env.DB.prepare("DELETE FROM projects WHERE id=? AND owner_id=?").bind(id,user.id).run();
     return json(apiOk({deleted:true}));
   }
