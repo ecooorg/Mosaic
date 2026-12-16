@@ -99,6 +99,44 @@ try {
   if (liveChat.status !== 200 || typeof liveChat.reply !== 'string' || liveChat.reply.trim().length < 8 || liveChat.searchStatus !== 'skipped') {
     throw new Error('Live browser-to-Worker AI chat failed: ' + JSON.stringify({ status: liveChat.status, error: liveChat.error, model: liveChat.model, replyLength: liveChat.reply?.length || 0 }));
   }
+
+  // One-shot real Tavily integration smoke, opt-in via a commit marker. It logs
+  // only request/source metadata, never the prompt, model reply or API secret.
+  const liveSearch = process.env.MOSAIC_LIVE_SEARCH_SMOKE === '1'
+    ? await page.evaluate(async (url) => {
+      const response = await fetch(url.replace(/\\/+$/, '') + '/api/agent/conversational', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'X-Mosaic-Guest': '1' },
+        body: JSON.stringify({
+          productMode: 'simple',
+          brief: { decision: 'Search the web for the latest AI news published today. Give direct article links and publication dates when available.' },
+          history: [],
+        }),
+        signal: AbortSignal.timeout(60000),
+        cache: 'no-store',
+      });
+      const body = await response.json().catch(() => ({}));
+      return {
+        status: response.status,
+        requestId: body?.meta?.requestId || response.headers.get('x-request-id') || null,
+        searchStatus: body?.meta?.searchStatus || null,
+        searchProvider: body?.meta?.searchProvider || null,
+        searchDurationMs: body?.meta?.searchDurationMs || 0,
+        sources: Array.isArray(body?.meta?.searchSources) ? body.meta.searchSources : [],
+        replyLength: typeof body?.data?.reply === 'string' ? body.data.reply.length : 0,
+      };
+    }, apiBase)
+    : null;
+  if (process.env.MOSAIC_LIVE_SEARCH_SMOKE === '1' && (
+    liveSearch.status !== 200 || liveSearch.searchStatus !== 'used' ||
+    liveSearch.searchProvider !== 'tavily' || liveSearch.sources.length === 0
+  )) {
+    throw new Error('Live Tavily search smoke failed: ' + JSON.stringify({
+      status: liveSearch.status, searchStatus: liveSearch.searchStatus,
+      provider: liveSearch.searchProvider, sourceCount: liveSearch.sources.length,
+      requestId: liveSearch.requestId,
+    }));
+  }
   await page.getByRole('heading', { name: 'Welcome to Mosaic' }).waitFor({ state: 'visible', timeout: 10000 });
   const root = await page.locator('#root').evaluate((element) => ({ children: element.childElementCount, text: element.innerText.slice(0, 500) }));
   if (root.children < 1 || !root.text.includes('Sign in')) throw new Error('Mosaic root did not render the main application sign-in screen.');
@@ -156,6 +194,14 @@ try {
     liveBrowserToWorkerChat: 'PASS',
     liveChatModel: liveChat.model,
     workerSearchContract: liveChat.searchStatus,
+    ...(liveSearch ? {
+      liveWebSearchSmoke: 'PASS',
+      liveSearchRequestId: liveSearch.requestId,
+      liveSearchProvider: liveSearch.searchProvider,
+      liveSearchDurationMs: liveSearch.searchDurationMs,
+      liveSearchSourceCount: liveSearch.sources.length,
+      liveSearchDatedSourceCount: liveSearch.sources.filter(source => source.publishedDate).length,
+    } : {}),
     browserErrors: errors.length,
     failedRequests: failedRequests.length,
   }) + '\n');
