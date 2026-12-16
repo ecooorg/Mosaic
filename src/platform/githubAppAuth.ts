@@ -44,7 +44,11 @@ export function createGitHubAuthBrokerExchange(options: { brokerUrl: string; fet
       headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
       body: JSON.stringify({ code: input.code, redirectUri: input.redirectUri, codeVerifier: input.codeVerifier }),
     });
-    if (!response.ok) throw new Error('GitHub auth broker request failed.');
+    if (!response.ok) {
+      const failure = await response.json().catch(() => ({})) as Record<string, unknown>;
+      const code = String(failure.code || 'BROKER_HTTP_ERROR');
+      throw new Error('GitHub authorization broker returned ' + response.status + ' (' + code + '). ' + String(failure.error || 'Check the broker deployment and GitHub App configuration.'));
+    }
     const payload = await response.json() as Record<string, unknown>;
     if (typeof payload.access_token !== 'string' || payload.token_type !== 'bearer') {
       throw new Error('GitHub auth broker returned an invalid token response.');
