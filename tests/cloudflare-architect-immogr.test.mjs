@@ -24,7 +24,8 @@ class ProjectDB {
         if(sql.includes('FROM projects WHERE id=? AND owner_id=?')){
           const p=this.projects.get(v[0]);return p?.owner_id===v[1]?{...p}:null;
         }
-        if(sql.includes('FROM project_build_jobs WHERE id=?')){const j=this.buildJobs.get(v[0]);return j?.project_id===v[1]&&j.owner_id===v[2]?{...j}:null;}\n        if(sql.includes('FROM project_approvals WHERE id=?')){
+        if(sql.includes('FROM project_build_jobs WHERE id=?')){const j=this.buildJobs.get(v[0]);return j?.project_id===v[1]&&j.owner_id===v[2]?{...j}:null;}
+        if(sql.includes('FROM project_approvals WHERE id=?')){
           const a=this.approvals.get(v[0]);return a?.project_id===v[1]&&a.owner_id===v[2]?{...a}:null;
         }
         if(sql.includes('FROM project_tasks t JOIN project_plans p')){
@@ -40,14 +41,19 @@ class ProjectDB {
         if(sql.includes('FROM projects WHERE owner_id='))return{results:[...this.projects.values()].filter(p=>p.owner_id===v[0])};
         if(sql.includes('FROM project_plans WHERE project_id='))return{results:[...this.plans.values()].filter(p=>p.project_id===v[0]&&p.owner_id===v[1])};
         if(sql.includes('FROM project_approvals WHERE project_id='))return{results:[...this.approvals.values()].filter(a=>a.project_id===v[0]&&a.owner_id===v[1])};
-        if(sql.includes('FROM project_tasks WHERE project_id='))return{results:[...this.tasks.values()].filter(t=>t.project_id===v[0]&&t.owner_id===v[1])};\n        if(sql.includes('FROM project_build_jobs WHERE project_id='))return{results:[...this.buildJobs.values()].filter(j=>j.project_id===v[0]&&j.owner_id===v[1])};
+        if(sql.includes('FROM project_tasks WHERE project_id='))return{results:[...this.tasks.values()].filter(t=>t.project_id===v[0]&&t.owner_id===v[1])};
+        if(sql.includes('FROM project_build_jobs WHERE project_id='))return{results:[...this.buildJobs.values()].filter(j=>j.project_id===v[0]&&j.owner_id===v[1])};
         return{results:[]};
       },
       run:async()=>{
         if(sql.includes('UPDATE sessions SET last_seen_at')){const s=this.sessions.get(v[1]);if(s)s.last_seen_at=v[0];}
         else if(sql.includes('INSERT INTO projects')){const [id,owner_id,name,project_json,created_at,updated_at]=v;this.projects.set(id,{id,owner_id,name,project_json,version:1,updated_at,created_at});}
         else if(sql.includes('INSERT INTO project_settings')){}
-        else if(sql.includes('INSERT INTO project_events'))this.events.push(v);\n        else if(sql.includes('INSERT INTO project_build_jobs')){const [id,project_id,owner_id,goal,constraints_text,approved_brief,user_notes,base_job_id,created_at,updated_at]=v;this.buildJobs.set(id,{id,project_id,owner_id,goal,constraints_text,approved_brief,user_notes,base_job_id,status:'queued',attempt:0,files_json:'[]',report_json:'{}',created_at,updated_at});}\n        else if(sql.includes("UPDATE project_build_jobs SET status='running'")){const [attempt,updated_at,id,owner]=v;const j=this.buildJobs.get(id);if(j?.owner_id===owner)Object.assign(j,{status:'running',attempt,updated_at});}\n        else if(sql.includes("UPDATE project_build_jobs SET status='done'")){const [stack,files_json,artifact_id,report_json,result_json,note,updated_at,completed_at,id,owner]=v;const j=this.buildJobs.get(id);if(j?.owner_id===owner)Object.assign(j,{status:'done',outcome:'PARTIAL',goal_implemented:0,stack,files_json,artifact_id,report_json,result_json,note,updated_at,completed_at});}\n        else if(sql.includes('INSERT INTO project_artifacts')){const [id,project_id,owner_id,artifact_id,filename,mime,size,sha256,object_key,created_at]=v;this.artifacts.set(artifact_id,{id,project_id,owner_id,artifact_id,version:1,filename,mime,size,sha256,object_key,created_at});}
+        else if(sql.includes('INSERT INTO project_events'))this.events.push(v);
+        else if(sql.includes('INSERT INTO project_build_jobs')){const [id,project_id,owner_id,goal,constraints_text,approved_brief,user_notes,base_job_id,created_at,updated_at]=v;this.buildJobs.set(id,{id,project_id,owner_id,goal,constraints_text,approved_brief,user_notes,base_job_id,status:'queued',attempt:0,files_json:'[]',report_json:'{}',created_at,updated_at});}
+        else if(sql.includes("UPDATE project_build_jobs SET status='running'")){const [attempt,updated_at,id,owner]=v;const j=this.buildJobs.get(id);if(j?.owner_id===owner)Object.assign(j,{status:'running',attempt,updated_at});}
+        else if(sql.includes("UPDATE project_build_jobs SET status='done'")){const [stack,files_json,artifact_id,report_json,result_json,note,updated_at,completed_at,id,owner]=v;const j=this.buildJobs.get(id);if(j?.owner_id===owner)Object.assign(j,{status:'done',outcome:'PARTIAL',goal_implemented:0,stack,files_json,artifact_id,report_json,result_json,note,updated_at,completed_at});}
+        else if(sql.includes('INSERT INTO project_artifacts')){const [id,project_id,owner_id,artifact_id,filename,mime,size,sha256,object_key,created_at]=v;this.artifacts.set(artifact_id,{id,project_id,owner_id,artifact_id,version:1,filename,mime,size,sha256,object_key,created_at});}
         else if(sql.includes('INSERT INTO project_plans')){const [id,project_id,owner_id,source,template,goal,nodes_json,created_at,updated_at]=v;this.plans.set(id,{id,project_id,owner_id,version:1,status:'PENDING_APPROVAL',source,template,goal,nodes_json,created_at,updated_at});}
         else if(sql.includes('INSERT INTO project_tasks')){const [id,plan_id,project_id,owner_id,title,description,priority,idempotency_key,created_at,updated_at,blocked_reason]=v;this.tasks.set(id,{id,plan_id,project_id,owner_id,title,description,priority,idempotency_key,created_at,updated_at,blocked_reason,state:'BLOCKED',version:1,attempt:0,result_json:'{}'});}
         else if(sql.includes('INSERT INTO project_approvals')){const [id,project_id,owner_id,details_json,created_at]=v;this.approvals.set(id,{id,project_id,owner_id,kind:'plan',status:'PENDING',details_json,decision_json:'{}',created_at,decided_at:null});}
@@ -74,7 +80,9 @@ const request=(path,method='GET',body,token='architect-session')=>new Request('h
 test('Architect persists plans, requires approval, queues tasks and preserves project ownership',async()=>{
   const DB=new ProjectDB(),token=await auth(DB);
   const sent=[];
-  const objects=new Map();\n  const RESULTS={put:async(key,body,options={})=>objects.set(key,{bytes:new Uint8Array(body),metadata:options.customMetadata||{}}),get:async key=>{const item=objects.get(key);return item?{size:item.bytes.byteLength,customMetadata:item.metadata,text:async()=>new TextDecoder().decode(item.bytes),body:new Blob([item.bytes]).stream()}:null;},delete:async key=>objects.delete(key)};\n  const env={DB,AI:{run:async()=>({response:'Architect response'})},RESULTS,TASKS:{send:async message=>sent.push(message)}};
+  const objects=new Map();
+  const RESULTS={put:async(key,body,options={})=>objects.set(key,{bytes:new Uint8Array(body),metadata:options.customMetadata||{}}),get:async key=>{const item=objects.get(key);return item?{size:item.bytes.byteLength,customMetadata:item.metadata,text:async()=>new TextDecoder().decode(item.bytes),body:new Blob([item.bytes]).stream()}:null;},delete:async key=>objects.delete(key)};
+  const env={DB,AI:{run:async()=>({response:'Architect response'})},RESULTS,TASKS:{send:async message=>sent.push(message)}};
   const created=await worker.fetch(request('/api/projects','POST',{name:'Mosaic launch',goal:'Deliver a stable product'},token),env);
   assert.equal(created.status,201);
   const project=(await created.json()).data;
