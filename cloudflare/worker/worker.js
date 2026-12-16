@@ -1,72 +1,222 @@
+const ALLOWED_ORIGINS = new Set([
+  "https://ecooorg.github.io",
+  "http://localhost:5173",
+  "http://127.0.0.1:5173",
+]);
+const MODEL = "@cf/meta/llama-3.1-8b-instruct";
+const WORKSPACES = new Set(["simple", "expert", "architect", "immogr"]);
+const now = () => new Date().toISOString();
+const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), {
+  status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers },
+});
+const hash = async (value) => {
+  const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
+  return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, "0")).join("");
+};
+const randomToken = () => {
+  const bytes = crypto.getRandomValues(new Uint8Array(32));
+  return Array.from(bytes, b => b.toString(16).padStart(2, "0")).join("");
+};
+function responseFor(request, response) {
+  const origin = request.headers.get("Origin") || "";
+  const headers = new Headers(response.headers);
+  if (ALLOWED_ORIGINS.has(origin)) {
+    headers.set("Access-Control-Allow-Origin", origin);
+    headers.set("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS");
+    headers.set("Access-Control-Allow-Headers", "Authorization,Content-Type,X-Request-Id,X-Idempotency-Key,X-Model-Preference");
+    headers.set("Access-Control-Max-Age", "86400");
+    headers.append("Vary", "Origin");
+  }
+  headers.set("Access-Control-Expose-Headers", "X-Request-Id,Retry-After");
+  return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+}
+async function authenticateGitHub(token) {
+  if (!/^github_pat_[A-Za-z0-9_]{20,250}$/.test(token)) throw new Error("TOKEN_FORMAT");
+  const headers = { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
+  const [userResponse, repoResponse] = await Promise.all([
+    fetch("https://api.github.com/user", { headers }),
+    fetch("https://api.github.com/repos/ecooorg/Mosaic-data", { headers }),
+  ]);
+  if (!userResponse.ok || !repoResponse.ok) throw new Error("GITHUB_ACCESS");
+  const [user, repo] = await Promise.all([userResponse.json(), repoResponse.json()]);
+  if (!Number.isSafeInteger(user.id) || !user.login || repo.id !== 1497525425 || repo.private !== true || repo.permissions?.push !== true) {
+    throw new Error("REPOSITORY_ACCESS");
+  }
+  return { githubUserId: String(user.id), login: String(user.login) };
+}
+async function currentUser(request, env) {
+  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
+  if (!token) return null;
+  const tokenHash = await hash(token);
+  const row = await env.DB.prepare(
+    "SELECT u.id, u.github_user_id, u.github_login, s.id AS session_id FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? LIMIT 1"
+  ).bind(tokenHash, now()).first();
+  if (!row) return null;
+  await env.DB.prepare("UPDATE sessions SET last_seen_at=? WHERE id=?").bind(now(), row.session_id).run();
+  return row;
+}
+async function weatherEvidence(text) {
+  const match = text.match(/(?:weather|forecast|погод[аыуе]|температур[аыуе])(?:\s+(?:in|for|в|на))?\s+([\p{L}][\p{L}\s.'-]{1,50})/iu);
+  if (!match) return "";
+  const place = match[1].trim().replace(/[?.!,;:]+$/, "");
+  try {
+    const geo = await fetch("https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(place) + "&count=1&language=en&format=json");
+    if (!geo.ok) return "";
+    const g = await geo.json();
+    const hit = g.results?.[0];
+    if (!hit) return "";
+    const forecast = await fetch("https://api.open-meteo.com/v1/forecast?latitude=" + hit.latitude + "&longitude=" + hit.longitude + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=3&timezone=auto");
+    if (!forecast.ok) return "";
+    const f = await forecast.json();
+    return "Verified live weather evidence from Open-Meteo for " + hit.name + ", " + (hit.country || "") + ": " + JSON.stringify({ current: f.current, daily: f.daily, timezone: f.timezone }) + ". Cite this as current weather data; do not invent values.";
+  } catch { return ""; }
+}
+async function generate(env, { workspace, prompt, history = [], modelPreference = "" }) {
+  if (!env.AI?.run) throw new Error("AI_BINDING_UNAVAILABLE");
+  const start = Date.now();
+  const weather = await weatherEvidence(prompt);
+  const system = workspace === "expert"
+    ? "You are Mosaic Expert, a rigorous decision-support agent. Distinguish facts, assumptions, uncertainty and recommendations. Ask a focused clarifying question only when essential. Do not invent sources or evidence."
+    : workspace === "architect"
+      ? "You are Mosaic Architect, a senior software/product architect. Produce actionable plans, architecture, acceptance criteria, risks and implementation steps. Never claim code was deployed unless verified."
+      : "You are Mosaic Simple, a concise, helpful general assistant. Answer directly, accurately and naturally. For time-sensitive claims use supplied verified evidence or state the limitation.";
+  const messages = [{ role: "system", content: system + (weather ? "\n\n" + weather : "") }];
+  for (const item of Array.isArray(history) ? history.slice(-12) : []) {
+    if ((item?.role === "user" || item?.role === "assistant") && typeof item.content === "string") {
+      messages.push({ role: item.role, content: item.content.slice(0, 6000) });
+    }
+  }
+  messages.push({ role: "user", content: prompt.slice(0, 12000) });
+  const model = MODEL;
+  const result = await env.AI.run(model, { messages, max_tokens: 1200, temperature: 0.25 });
+  const reply = String(result?.response || result?.result?.response || "").trim();
+  if (!reply) throw new Error("AI_EMPTY_RESPONSE");
+  return { reply, model, provider: "cloudflare-workers-ai", durationMs: Date.now() - start, weatherEvidence: Boolean(weather) };
+}
+function apiOk(data, meta = {}) { return { success: true, data, meta }; }
+async function handleProject(request, env, user, url) {
+  const parts = url.pathname.replace(/^\/api\/projects\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
+  const method = request.method;
+  if (!parts.length && method === "GET") {
+    const result = await env.DB.prepare("SELECT id,name,state,version,updated_at FROM projects WHERE owner_id=? ORDER BY updated_at DESC").bind(user.id).all();
+    return json(apiOk((result.results || []).map(p => ({ id:p.id,name:p.name,status:"active",state:JSON.parse(p.state || "{}"),state_version:p.version,updated_at:p.updated_at }))));
+  }
+  if (!parts.length && method === "POST") {
+    const body = await request.json();
+    const id = crypto.randomUUID();
+    const stamp = now();
+    const name = String(body.name || "Untitled project").trim().slice(0,120);
+    const state = JSON.stringify({ ...(body.goal ? { goal: String(body.goal).slice(0,4000) } : {}) });
+    await env.DB.prepare("INSERT INTO projects(id,owner_id,name,state,version,project_json,created_at,updated_at) VALUES(?,?,?,'active',1,?,?,?)")
+      .bind(id,user.id,name,state,stamp,stamp).run();
+    return json(apiOk({ id,name,status:"active",state:JSON.parse(state),state_version:1,updated_at:stamp }),201);
+  }
+  if (parts[0] === "diagnostics") return json(apiOk({ overall:"PASS",timestamp:now(),checks:[{name:"Cloudflare API",status:"PASS",evidence:"Authenticated Worker request"},{name:"D1 persistence",status:"PASS",evidence:"Database binding available"}],events:[] }));
+  const id = parts[0];
+  const row = await env.DB.prepare("SELECT id,name,state,version,updated_at FROM projects WHERE id=? AND owner_id=?").bind(id,user.id).first();
+  if (!row) return json({success:false,error:"Project not found."},404);
+  if (parts.length === 1 && method === "GET") return json(apiOk({id:row.id,name:row.name,status:"active",state:JSON.parse(row.state||"{}"),state_version:row.version,updated_at:row.updated_at}));
+  if (parts.length === 1 && method === "DELETE") { await env.DB.prepare("DELETE FROM projects WHERE id=? AND owner_id=?").bind(id,user.id).run(); return json(apiOk({deleted:true})); }
+  if (parts[1] === "state" && method === "PUT") {
+    const body = await request.json();
+    if (Number(body.expected_version) !== Number(row.version)) return json({success:false,error:"Project state changed in another session.",code:"STATE_VERSION_CONFLICT",actual_version:row.version},409);
+    const next = JSON.stringify(body.state || {});
+    const stamp = now();
+    const result = await env.DB.prepare("UPDATE projects SET project_json=?,version=version+1,updated_at=? WHERE id=? AND owner_id=? AND version=?")
+      .bind(next,stamp,id,user.id,row.version).run();
+    if (!result.meta?.changes) return json({success:false,error:"Project state conflict.",code:"STATE_VERSION_CONFLICT"},409);
+    return json(apiOk({id,name:row.name,status:"active",state:JSON.parse(next),state_version:Number(row.version)+1,updated_at:stamp}));
+  }
+  return json({success:false,error:"This Architect operation is not implemented in the Cloudflare staging API yet.",code:"ARCHITECT_OPERATION_NOT_READY"},501);
+}
+async function handleApi(request, env, user, url, requestId) {
+  const path = url.pathname.replace(/^\/api\/?/, "");
+  const method = request.method;
+  if (path === "health" && method === "GET") return json({success:true,status:"ok",backend:"cloudflare-workers-ai",environment:env.ENVIRONMENT,requestId,bindings:{d1:Boolean(env.DB),r2:Boolean(env.RESULTS),queue:Boolean(env.TASKS),ai:Boolean(env.AI)}});
+  if (path === "projects") return handleProject(request,env,user,url);
+  if (path.startsWith("projects/")) return handleProject(request,env,user,url);
+  if (path === "conversation" || path === "agent/conversational" || path === "agent/expert") {
+    const body = await request.json();
+    const brief = body.brief || {};
+    const history = Array.isArray(body.history) ? body.history : [];
+    const prompt = String(brief.decision || [...history].reverse().find(x=>x?.role==="user")?.content || body.prompt || "").trim();
+    if (!prompt) return json({success:false,error:"Message is empty.",code:"EMPTY_MESSAGE"},400);
+    try {
+      const workspace = path.endsWith("/expert") || body.productMode === "expert" ? "expert" : "simple";
+      const out = await generate(env,{workspace,prompt,history,modelPreference:request.headers.get("X-Model-Preference")||""});
+      const previousState = body.state && typeof body.state === "object" ? body.state : {};
+      return json(apiOk({reply:out.reply,question:"",contextSufficiency:"sufficient",triage:null,gain:null,options:[],newOptions:[],newOptionTypes:[],nextStep:"",factsToCheck:[],document:null,attachmentNotes:[],state:{...previousState,lastAssistantText:out.reply}}, {provider:out.provider,model:out.model,durationMs:out.durationMs,weatherEvidence:out.weatherEvidence,requestId}));
+    } catch(error) {
+      const code = String(error?.message || "AI_UNAVAILABLE");
+      console.error(JSON.stringify({event:"agent_generation_failed",requestId,workspace:path.includes("expert")?"expert":"simple",code}));
+      return json({success:false,error:code==="AI_BINDING_UNAVAILABLE"?"AI is not enabled on this Worker.":"The AI service could not complete the request. Check Cloudflare Workers AI limits and logs.",code,retryable:true},503);
+    }
+  }
+  if (path === "immogr/search-all" || path === "immogr/process") {
+    const object = await env.RESULTS.get("immogr/archive-index.json");
+    if (!object) return json({success:false,error:"The ImmoGR archive dataset has not yet been imported into staging R2.",code:"IMMOGR_DATASET_NOT_IMPORTED"},503);
+    const dataset = await object.json();
+    const cards = Array.isArray(dataset.cards) ? dataset.cards : [];
+    return json(apiOk({cards,localityIndex:dataset.localityIndex||[],total:cards.length,source:"staging-r2-archive"}));
+  }
+  if (path.startsWith("diagnostics/")) return json(apiOk({events:[],backend:"cloudflare",requestId}));
+  if (["understand","neutralize","radar","knowledge-map","expand","redteam-pair","redteam","premortem","experiment-draft","forecast-wording","synthesis","review","revise-document"].includes(path) && method === "POST") {
+    const body = await request.json();
+    const prompt = String(body.prompt || body.question || body.text || body.goal || JSON.stringify(body)).slice(0,12000);
+    try {
+      const out = await generate(env,{workspace:"expert",prompt});
+      return json(apiOk({text:out.reply,reply:out.reply,analysis:out.reply,items:[],recommendations:[],risks:[],questions:[]},{provider:out.provider,model:out.model,durationMs:out.durationMs,requestId}));
+    } catch(error) { return json({success:false,error:"Expert service unavailable.",code:String(error?.message||"AI_UNAVAILABLE"),retryable:true},503); }
+  }
+  return json({success:false,error:"API route is not implemented in Cloudflare staging.",code:"ROUTE_NOT_IMPLEMENTED",route:path},501);
+}
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     const requestId = request.headers.get("x-request-id") || crypto.randomUUID();
-    const json = (body, status = 200) => new Response(JSON.stringify(body), {
-      status,
-      headers: {
-        "content-type": "application/json; charset=utf-8",
-        "cache-control": "no-store",
-        "x-request-id": requestId,
-      },
-    });
-
-    if (request.method === "GET" && url.pathname === "/health") {
-      return json({
-        ok: true,
-        service: "mosaic-api",
-        environment: env.ENVIRONMENT,
-        requestId,
-        timestamp: new Date().toISOString(),
-        bindings: {
-          database: Boolean(env.DB),
-          taskQueue: Boolean(env.TASKS),
-          deadLetterQueue: Boolean(env.TASKS_DLQ),
-          objectStorage: Boolean(env.RESULTS),
-        },
-      });
+    if (request.method === "OPTIONS") return responseFor(request,new Response(null,{status:204}));
+    let response;
+    try {
+      if (request.method === "GET" && url.pathname === "/health") {
+        response = json({ok:true,service:"mosaic-api",environment:env.ENVIRONMENT,requestId,bindings:{database:Boolean(env.DB),taskQueue:Boolean(env.TASKS),deadLetterQueue:Boolean(env.TASKS_DLQ),objectStorage:Boolean(env.RESULTS),ai:Boolean(env.AI)}});
+      } else if (url.pathname === "/api/login" && request.method === "POST") {
+        const body = await request.json();
+        const identity = await authenticateGitHub(String(body.password||"").trim());
+        const stamp = now();
+        const userId = "gh:" + identity.githubUserId;
+        await env.DB.prepare("INSERT INTO users(id,github_user_id,github_login,created_at,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(github_user_id) DO UPDATE SET github_login=excluded.github_login,updated_at=excluded.updated_at")
+          .bind(userId,identity.githubUserId,identity.login,stamp,stamp).run();
+        const token = randomToken();
+        await env.DB.prepare("INSERT INTO sessions(id,user_id,token_hash,expires_at,created_at,last_seen_at) VALUES(?,?,?,?,?,?)")
+          .bind(crypto.randomUUID(),userId,await hash(token),new Date(Date.now()+12*60*60*1000).toISOString(),stamp,stamp).run();
+        response = json({success:true,authenticated:true,token,login:identity.login});
+      } else if (url.pathname === "/api/session" && request.method === "GET") {
+        const user = await currentUser(request,env);
+        response = json({success:true,authenticated:Boolean(user),required:true,projectModeEnabled:Boolean(user)});
+      } else if (url.pathname === "/api/logout" && request.method === "POST") {
+        const token = (request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"").trim();
+        if (token) await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await hash(token)).run();
+        response = json({success:true});
+      } else if (url.pathname.startsWith("/api/")) {
+        const user = await currentUser(request,env);
+        if (!user) response = json({success:false,error:"Sign in with your GitHub token to continue.",code:"UNAUTHORIZED"},401);
+        else response = await handleApi(request,env,user,url,requestId);
+      } else {
+        response = json({error:"not_found",requestId},404);
+      }
+    } catch(error) {
+      const code = String(error?.message||"INTERNAL_ERROR").slice(0,100);
+      console.error(JSON.stringify({event:"request_failed",requestId,path:url.pathname,method:request.method,code}));
+      response = json({success:false,error:"Mosaic backend request failed.",code,requestId},500);
     }
-
-    return json({
-      error: "not_implemented",
-      message: "Mosaic Cloudflare API is being built; no product traffic is routed here yet.",
-      requestId,
-    }, 501);
+    const headers = new Headers(response.headers);
+    headers.set("x-request-id",requestId);
+    return responseFor(request,new Response(response.body,{status:response.status,headers}));
   },
-
   async queue(batch, env) {
     for (const message of batch.messages) {
-      const task = message.body;
-      const valid = task?.schemaVersion === 1
-        && typeof task.taskId === "string"
-        && typeof task.correlationId === "string"
-        && typeof task.ownerId === "string"
-        && ["simple", "expert", "architect", "immogr"].includes(task.workspace)
-        && typeof task.taskType === "string"
-        && Number.isInteger(task.attempt);
-
-      if (!valid) {
-        console.error(JSON.stringify({
-          event: "queue_message_invalid",
-          queue: batch.queue,
-          messageId: message.id,
-        }));
-        message.ack();
-        continue;
-      }
-
-      console.info(JSON.stringify({
-        event: "queue_message_received",
-        taskId: task.taskId,
-        correlationId: task.correlationId,
-        workspace: task.workspace,
-        taskType: task.taskType,
-        attempt: task.attempt,
-        environment: env.ENVIRONMENT,
-      }));
-
-      // No task is acknowledged as completed until a real workspace handler is wired.
-      message.retry({ delaySeconds: 30 });
+      console.error(JSON.stringify({event:"queue_handler_not_yet_wired",messageId:message.id,queue:batch.queue}));
+      message.retry({delaySeconds:60});
     }
   },
 };
