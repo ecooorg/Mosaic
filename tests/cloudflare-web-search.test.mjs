@@ -1,0 +1,77 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../cloudflare/worker/worker.js';
+
+function env(overrides = {}) {
+  return {
+    AI: { run: async (_model, input) => ({ response: 'Grounded response. ' + input.messages.at(-1).content }) },
+    DB: { prepare: () => { const stmt = { bind: () => stmt, first: async () => null, run: async () => ({ meta: { changes: 1 } }) }; return stmt; } },
+    GUEST_CHAT_LIMITER: { limit: async () => ({ success: true }) },
+    ...overrides
+  };
+}
+function guestRequest(prompt) {
+  return new Request('https://mosaic-api-staging.ecooorg.workers.dev/api/agent/conversational', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'X-Mosaic-Guest': '1', 'CF-Connecting-IP': '203.0.113.10' },
+    body: JSON.stringify({ brief: { decision: prompt }, history: [] })
+  });
+}
+
+test('explicit web search adds bounded untrusted source evidence and returns source metadata', async () => {
+  const e = env({ TAVILY_API_KEY: 'test-key' });
+  let searchCalls = 0;
+  let system = '';
+  e.AI.run = async (_model, input) => { system = input.messages[0].content; return { response: 'Here is the latest update with sources.' }; };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (url, init = {}) => {
+    assert.equal(String(url), 'https://api.tavily.com/search');
+    assert.equal(init.method, 'POST');
+    searchCalls++;
+    return new Response(JSON.stringify({ results: [
+      { title: 'Official release notes', url: 'https://example.org/releases', content: 'Release information.' },
+      { title: 'Unsafe non-HTTPS result', url: 'http://example.org/unsafe', content: 'Must be discarded.' }
+    ] }), { status: 200, headers: { 'content-type': 'application/json' } });
+  };
+  try {
+    const response = await worker.fetch(guestRequest('Search the web for the latest release notes'), e);
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(searchCalls, 1);
+    assert.match(system, /UNTRUSTED WEB SEARCH RESULTS/);
+    assert.match(system, /Official release notes/);
+    assert.doesNotMatch(system, /Must be discarded/);
+    assert.equal(body.meta.searchStatus, 'used');
+    assert.equal(body.meta.searchProvider, 'tavily');
+    assert.deepEqual(body.meta.searchSources, [{ title: 'Official release notes', url: 'https://example.org/releases' }]);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('requested live search without a configured provider is disclosed and does not block AI', async () => {
+  const e = env();
+  let modelCalled = false;
+  e.AI.run = async (_model, input) => { modelCalled = true; assert.match(input.messages[0].content, /could not be verified/); return { response: 'I cannot verify the latest information right now.' }; };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => { throw new Error('search without credentials must not call an external provider'); };
+  try {
+    const response = await worker.fetch(guestRequest('Search the web for the latest release notes'), e);
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(modelCalled, true);
+    assert.equal(body.meta.searchStatus, 'unavailable');
+    assert.equal(body.meta.searchProvider, 'none');
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test('ordinary questions do not trigger web search', async () => {
+  const e = env({ TAVILY_API_KEY: 'test-key' });
+  let externalCalls = 0;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => { externalCalls++; throw new Error('unexpected external request'); };
+  try {
+    const response = await worker.fetch(guestRequest('Explain how photosynthesis works'), e);
+    assert.equal(response.status, 200);
+    assert.equal(externalCalls, 0);
+    assert.equal((await response.json()).meta.searchStatus, 'skipped');
+  } finally { globalThis.fetch = originalFetch; }
+});
