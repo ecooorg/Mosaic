@@ -34,6 +34,7 @@ test('AI Core uses the alternate configured model when the primary model fails',
     assert.match(calls[0].system, /Mosaic Architect/);
     assert.equal(body.data.reply, 'Architect guidance from fallback.');
     assert.equal(body.meta.model, '@cf/ibm-granite/granite-4.0-h-micro');
+    assert.equal(body.meta.fallbackUsed, true);
   } finally {
     globalThis.fetch = originalFetch;
   }
