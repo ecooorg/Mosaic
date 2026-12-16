@@ -1,8 +1,8 @@
 {
   "id": "/",
-  "name": "BiForge",
-  "short_name": "BiForge",
-  "description": "BiForge decision workspace",
+  "name": "Mosaic",
+  "short_name": "Mosaic",
+  "description": "Mosaic decision workspace",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
