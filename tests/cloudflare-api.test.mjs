@@ -130,14 +130,14 @@ test("Cloudflare weather lookup falls back quickly when Open-Meteo returns HTTP 
   } finally { globalThis.fetch=originalFetch; }
 });
 
-test("Cloudflare weather lookup is time-bounded and fails closed when both providers are unavailable", async () => {
+test("Cloudflare chat continues through AI when live weather providers are unavailable", async () => {
   const e=env(), user={id:"gh:123",github_user_id:"123",github_login:"owner"}, token="weather-timeout-session";
   e.DB.users.set("123",user);
   const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));
   const tokenHash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
   e.DB.sessions.set("weather-timeout",{id:"weather-timeout",user_id:user.id,token_hash:tokenHash,expires_at:new Date(Date.now()+3600000).toISOString(),created_at:new Date().toISOString(),last_seen_at:new Date().toISOString()});
-  const originalFetch=globalThis.fetch; let modelCalled=false;
-  e.AI.run=async()=>{modelCalled=true;return {response:"I have no real-time capabilities."};};
+  const originalFetch=globalThis.fetch; let modelCalled=false, systemPrompt="";
+  e.AI.run=async (_model,input)=>{modelCalled=true;systemPrompt=input.messages[0].content;return {response:"I cannot verify current weather, but I can still help with the rest of your question."};};
   globalThis.fetch=async (url,init={})=>{
     const target=String(url);
     if(target.includes("geocoding-api.open-meteo.com")) return new Response(JSON.stringify({results:[{name:"Zurich",country:"Switzerland",latitude:47.3769,longitude:8.5417}]}),{status:200});
@@ -153,7 +153,30 @@ test("Cloudflare weather lookup is time-bounded and fails closed when both provi
     const response=await worker.fetch(request("/api/conversation","POST",{brief:{decision:"Какая сейчас погода в Цюрихе?"}},token),e);
     const elapsed=Date.now()-started, body=await response.json();
     assert.equal(response.status,200); assert.ok(elapsed<6000,"weather lookup should finish within six seconds");
-    assert.equal(modelCalled,false); assert.match(body.data.reply,/погодные источники сейчас не ответили/i);
+    assert.equal(modelCalled,true); assert.match(body.data.reply,/не могу|cannot verify/i);
+    assert.match(systemPrompt,/do not guess/i);
+    assert.match(systemPrompt,/Continue answering the user's request normally/i);
+  } finally { globalThis.fetch=originalFetch; }
+});
+
+test("Cloudflare chat still reaches AI when a weather location cannot be resolved", async () => {
+  const e=env(), user={id:"gh:123",github_user_id:"123",github_login:"owner"}, token="weather-place-session";
+  e.DB.users.set("123",user);
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));
+  const tokenHash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+  e.DB.sessions.set("weather-place",{id:"weather-place",user_id:user.id,token_hash:tokenHash,expires_at:new Date(Date.now()+3600000).toISOString(),created_at:new Date().toISOString(),last_seen_at:new Date().toISOString()});
+  const originalFetch=globalThis.fetch; let modelCalled=false;
+  e.AI.run=async()=>{modelCalled=true;return {response:"I could not verify the requested conditions, but I can help with other questions."};};
+  globalThis.fetch=async url=>{
+    if(String(url).includes("geocoding-api.open-meteo.com")) return new Response(JSON.stringify({results:[]}),{status:200});
+    throw new Error("Unexpected fetch URL: "+String(url));
+  };
+  try {
+    const response=await worker.fetch(request("/api/conversation","POST",{brief:{decision:"Какая погода в неизвестном городе?"}},token),e);
+    const body=await response.json();
+    assert.equal(response.status,200);
+    assert.equal(modelCalled,true);
+    assert.match(body.data.reply,/could not verify/i);
   } finally { globalThis.fetch=originalFetch; }
 });
 
