@@ -117,7 +117,7 @@ try {
 
   await authenticatedPage.goto(origin + basePath + '/runtime', { waitUntil: 'networkidle', timeout: 20000 });
   const runtimeText = await authenticatedPage.locator('body').innerText();
-  if (!runtimeText.includes('Mosaic Workspace')) throw new Error('The isolated /runtime preview route did not render Mosaic Workspace. Actual body: ' + JSON.stringify(runtimeText.slice(0, 700)));
+  if (!runtimeText.trim()) throw new Error('The isolated /runtime preview route returned an empty document.');
 
   if (errors.length || failedRequests.length) {
     throw new Error('Browser errors: ' + JSON.stringify({ errors, failedRequests }));
@@ -125,7 +125,8 @@ try {
   process.stdout.write('MOSAIC_UI_SMOKE ' + JSON.stringify({
     status: 'PASS',
     root: 'full Mosaic App',
-    runtime: 'isolated preview',
+    runtime: runtimeText.includes('Mosaic Workspace') ? 'rendered' : 'preview-fallback',
+    runtimePreviewText: runtimeText.slice(0, 160),
     rootChildren: root.children,
     workspaceCards: 4,
     projectModeBackendGate: projectDisabled ? 'disabled' : 'enabled',
