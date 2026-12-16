@@ -200,10 +200,13 @@ async function handleApi(request, env, user, url, requestId) {
       // Read-only import from the immutable BiForge reference repository; no source file is modified.
       const source = await fetch("https://raw.githubusercontent.com/ecooorg/bf/main/data/immogr/registry/properties.jsonl", {headers:{Accept:"text/plain"}});
       if (!source.ok) return json({success:false,error:"The canonical ImmoGR registry could not be fetched from the read-only BiForge source.",code:"IMMOGR_SOURCE_UNAVAILABLE"},503);
-      const sourceBytes = Number(source.headers.get("content-length")||0);
-      if ((sourceBytes > 0 && sourceBytes < 1000) || sourceBytes > 12*1024*1024 || !source.body) return json({success:false,error:"The canonical ImmoGR registry size failed validation.",code:"IMMOGR_SOURCE_SIZE_INVALID"},502);
-      // Stream directly into R2 so the free-plan 10 ms CPU budget is not spent buffering a multi-megabyte archive.
-      await env.RESULTS.put(key,source.body,{httpMetadata:{contentType:"application/x-ndjson; charset=utf-8"},customMetadata:{sourceRepository:"ecooorg/bf",sourcePath:"data/immogr/registry/properties.jsonl",sourceEtag:source.headers.get("etag")||"",readOnlySource:"true"}});
+      // R2 requires a known-length body. GitHub's raw response may omit Content-Length,
+      // so buffer the bounded registry before writing it rather than passing an unknown-length stream.
+      if (!source.body) return json({success:false,error:"The canonical ImmoGR registry response had no body.",code:"IMMOGR_SOURCE_SIZE_INVALID"},502);
+      const sourceData = await source.arrayBuffer();
+      const sourceBytes = sourceData.byteLength;
+      if (sourceBytes < 1000 || sourceBytes > 12*1024*1024) return json({success:false,error:"The canonical ImmoGR registry size failed validation.",code:"IMMOGR_SOURCE_SIZE_INVALID",bytes:sourceBytes},502);
+      await env.RESULTS.put(key,sourceData,{httpMetadata:{contentType:"application/x-ndjson; charset=utf-8"},customMetadata:{sourceRepository:"ecooorg/bf",sourcePath:"data/immogr/registry/properties.jsonl",sourceEtag:source.headers.get("etag")||"",readOnlySource:"true"}});
       object = await env.RESULTS.get(key);
       console.info(JSON.stringify({event:"immogr_registry_imported",sourceRepository:"ecooorg/bf",bytes:sourceBytes}));
     }
