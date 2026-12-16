@@ -68,7 +68,7 @@ try {
   await page.goto(origin + basePath + '/', { waitUntil: 'networkidle', timeout: 20000 });
   const apiBase = process.env.VITE_CLOUDFLARE_API_URL || 'https://mosaic-api-staging.ecooorg.workers.dev';
   const workerHealth = await page.evaluate(async (url) => {
-    const response = await fetch(url.replace(/\\/+$/, '') + '/health', { cache: 'no-store' });
+    const response = await fetch(url.replace(/\/+$/, '') + '/health', { cache: 'no-store' });
     return { status: response.status, body: await response.json() };
   }, apiBase);
   if (workerHealth.status !== 200 || !workerHealth.body?.bindings?.ai || !workerHealth.body?.bindings?.database || !workerHealth.body?.bindings?.objectStorage) {
