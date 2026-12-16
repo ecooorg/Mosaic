@@ -16,7 +16,7 @@ export class ErrorBoundary extends Component<
     if (this.state.error) {
       return (
         <main role="alert" style={{ minHeight: '100vh', padding: 24, background: '#101820', color: '#fff', fontFamily: 'system-ui,sans-serif' }}>
-          <h1><AlertCircle size={20} /> BiForge encountered a critical error</h1>
+          <h1><AlertCircle size={20} /> Mosaic encountered a critical error</h1>
           <p>{this.props.label || 'The screen'} could not be displayed. Your saved data was not intentionally changed.</p>
           <button className="primary" onClick={downloadEmergencyLog}>Download emergency logs</button>
           <pre style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', maxHeight: '45vh', overflow: 'auto', padding: 12, background: '#080d12' }}>{emergencyLogText()}</pre>
