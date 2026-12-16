@@ -213,15 +213,26 @@ async function handleApi(request, env, user, url, requestId) {
     if (!object) return json({success:false,error:"The ImmoGR registry could not be read from staging R2.",code:"IMMOGR_R2_READ_FAILED"},503);
     const offset = Math.max(0,Math.floor(Number(url.searchParams.get("offset")||0)));
     if (offset >= object.size) return json({success:true,localityId:"all",mode:"canonical-registry",cards:[],page:{offset,nextOffset:null,totalBytes:object.size}});
-    const chunkLength = 256*1024;
-    const length = Math.min(chunkLength,object.size-offset);
-    const chunk = await env.RESULTS.get(key,{range:{offset,length}});
-    if (!chunk) return json({success:false,error:"The ImmoGR registry page could not be read from R2.",code:"IMMOGR_R2_RANGE_FAILED"},503);
-    const raw = await chunk.text();
-    const isLast = offset+length >= object.size;
-    const lastNewline = raw.lastIndexOf("\n");
-    const completeText = isLast ? raw : (lastNewline >= 0 ? raw.slice(0,lastNewline) : "");
+    // Keep each page bounded, but grow the range when a single JSONL record is
+    // longer than the initial chunk. Never return a non-advancing page cursor.
+    let length = Math.min(256*1024,object.size-offset);
+    let raw = "";
+    let isLast = false;
+    let lastNewline = -1;
+    let chunk = null;
+    while (true) {
+      chunk = await env.RESULTS.get(key,{range:{offset,length}});
+      if (!chunk) return json({success:false,error:"The ImmoGR registry page could not be read from R2.",code:"IMMOGR_R2_RANGE_FAILED"},503);
+      raw = await chunk.text();
+      isLast = offset+length >= object.size;
+      lastNewline = raw.lastIndexOf("\n");
+      if (isLast || lastNewline >= 0) break;
+      if (length >= object.size-offset) break;
+      length = Math.min(length*2,object.size-offset);
+    }
+    const completeText = isLast ? raw : raw.slice(0,lastNewline);
     const consumedBytes = isLast ? length : new TextEncoder().encode(raw.slice(0,lastNewline+1)).byteLength;
+    if (!Number.isSafeInteger(consumedBytes) || consumedBytes <= 0) return json({success:false,error:"The ImmoGR registry contains a record that cannot be paged safely.",code:"IMMOGR_R2_RECORD_INVALID"},502);
     const nextOffset = offset+consumedBytes;
     const cards = completeText.split("\n").filter(Boolean).map(line=>{
       const record=JSON.parse(line);
