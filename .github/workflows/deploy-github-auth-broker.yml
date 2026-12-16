@@ -60,5 +60,5 @@ jobs:
         run: |
           set -euo pipefail
           set +x
-          printf '%s' "$APP_CLIENT_ID" | npx --yes wrangler@4.68.0 secret put GITHUB_APP_CLIENT_ID --config src/platform/github-auth-broker.wrangler.toml
-          printf '%s' "$APP_CLIENT_SECRET" | npx --yes wrangler@4.68.0 secret put GITHUB_APP_CLIENT_SECRET --config src/platform/github-auth-broker.wrangler.toml
+          printf '%s' "$APP_CLIENT_ID" | npx --yes wrangler@4.68.0 secret put APP_CLIENT_ID --config src/platform/github-auth-broker.wrangler.toml
+          printf '%s' "$APP_CLIENT_SECRET" | npx --yes wrangler@4.68.0 secret put APP_CLIENT_SECRET --config src/platform/github-auth-broker.wrangler.toml
