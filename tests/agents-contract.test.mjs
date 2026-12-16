@@ -40,7 +40,7 @@ test('Pages root opens the full Mosaic app; runtime preview is isolated to /runt
   assert.doesNotMatch(main, /path === '\\/' \\|\\| path === '\\/runtime'/);
   assert.match(main, /const Root = isRuntime \\? RuntimeRoot : isImmoGR \\? ImmoGRRoot : isProject \\? ProjectRoot : App/);
   const app = read('src/App.tsx');
-  for (const id of ['start-simple','start-expert','start-project','start-immogr']) assert.ok(app.includes(id), id + ' workspace entry must exist');
+  for (const id of ['start-mode-simple','start-mode-expert','start-mode-project','start-immogr']) assert.ok(app.includes(id), id + ' workspace entry must exist');
 });
 
 test('Project opens on dedicated routes; main entry has no Architectural Test Lab', () => {
