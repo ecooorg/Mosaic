@@ -336,7 +336,7 @@ export default {
       const code = rawError.split(":")[0].slice(0,100);
       console.error(JSON.stringify({event:"request_failed",at:now(),requestId,path:url.pathname,method:request.method,stage,code,errorName:String(error?.name||"Error")}));
       const loginErrors = {
-        TOKEN_FORMAT: {status:400,error:"Paste the actual GitHub token value, not the Actions secret name. Supported: fine-grained github_pat_… or classic ghp_… ."},
+        TOKEN_FORMAT: {status:400,error:"GitHub did not provide a valid OAuth access token."},
         GITHUB_ACCESS: {status:401,error:"GitHub rejected the token during authentication."},
         GITHUB_IDENTITY_401: {status:401,error:"GitHub returned 401 while checking the token identity. The token is invalid, expired, revoked, or was copied incompletely."},
         GITHUB_IDENTITY_403: {status:403,error:"GitHub blocked the token identity check (403). Check organization SSO, organization token policy, or an organization IP allow list."},
