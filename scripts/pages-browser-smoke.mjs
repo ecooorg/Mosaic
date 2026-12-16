@@ -66,6 +66,14 @@ try {
   });
 
   await page.goto(origin + basePath + '/', { waitUntil: 'networkidle', timeout: 20000 });
+  const apiBase = process.env.VITE_CLOUDFLARE_API_URL || 'https://mosaic-api-staging.ecooorg.workers.dev';
+  const workerHealth = await page.evaluate(async (url) => {
+    const response = await fetch(url.replace(/\\/+$/, '') + '/health', { cache: 'no-store' });
+    return { status: response.status, body: await response.json() };
+  }, apiBase);
+  if (workerHealth.status !== 200 || !workerHealth.body?.bindings?.ai || !workerHealth.body?.bindings?.database || !workerHealth.body?.bindings?.objectStorage) {
+    throw new Error('Live Cloudflare Worker health/CORS check failed: ' + JSON.stringify(workerHealth));
+  }
   await page.getByRole('heading', { name: 'Sign in' }).waitFor({ state: 'visible', timeout: 10000 });
   const root = await page.locator('#root').evaluate((element) => ({ children: element.childElementCount, text: element.innerText.slice(0, 500) }));
   if (root.children < 1 || !root.text.includes('Sign in')) throw new Error('Mosaic root did not render the main application sign-in screen.');
@@ -92,7 +100,7 @@ try {
         currentFetch = async (input, init) => {
           const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
           if (url.includes('/api/session')) {
-            return new Response(JSON.stringify({ success: true, authenticated: true, required: false, projectModeEnabled: false }), {
+            return new Response(JSON.stringify({ success: true, authenticated: true, required: false, projectModeEnabled: true }), {
               status: 200, headers: { 'Content-Type': 'application/json' },
             });
           }
@@ -108,7 +116,7 @@ try {
   if (!firstWorkspaceVisible) throw new Error('Authenticated workspace did not render: ' + JSON.stringify({ body: (await authenticatedPage.locator('body').innerText()).slice(0, 900) }));
   for (const id of workspaceIds.slice(1)) await authenticatedPage.getByTestId(id).waitFor({ state: 'visible', timeout: 10000 });
   const projectDisabled = await authenticatedPage.getByTestId('start-mode-project').isDisabled();
-  if (!projectDisabled) throw new Error('Project Mode was exposed without its persistent backend capability.');
+  if (projectDisabled) throw new Error('Project Mode remained disabled despite the Cloudflare D1 backend capability.');
 
   await authenticatedPage.goto(origin + basePath + '/runtime', { waitUntil: 'networkidle', timeout: 20000 });
   const runtimeText = await authenticatedPage.locator('body').innerText();
@@ -123,7 +131,8 @@ try {
     runtime: 'isolated preview',
     rootChildren: root.children,
     workspaceCards: 4,
-    projectModeBackendGate: projectDisabled ? 'correctly gated' : 'unexpectedly enabled',
+    projectModeBackendGate: projectDisabled ? 'disabled' : 'enabled',
+    cloudflareWorkerHealth: workerHealth.status,
     browserErrors: errors.length,
     failedRequests: failedRequests.length,
   }) + '\n');
