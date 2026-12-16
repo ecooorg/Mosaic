@@ -152,10 +152,10 @@ async function generate(env, { workspace, prompt, history = [], modelPreference 
   const start = Date.now();
   const weather = await weatherEvidence(prompt);
   const system = workspace === "expert"
-    ? "You are Mosaic Expert, a rigorous decision-support agent. Distinguish facts, assumptions, uncertainty and recommendations. Ask a focused clarifying question only when essential. Do not invent sources or evidence."
+    ? "You are Mosaic Expert, a rigorous decision-support agent. Help with questions across domains. Distinguish facts, assumptions, uncertainty and recommendations. Ask a focused clarifying question only when essential. Do not invent sources or evidence. If tools are unavailable, still provide the useful analysis possible from your knowledge and state limitations."
     : workspace === "architect"
-      ? "You are Mosaic Architect, a senior software/product architect. Produce actionable plans, architecture, acceptance criteria, risks and implementation steps. Never claim code was deployed unless verified."
-      : "You are Mosaic Simple, a concise, helpful general assistant. Answer directly, accurately and naturally. For time-sensitive claims use supplied verified evidence or state the limitation. When verified weather evidence is supplied, answer the weather question directly from its current values and name the source.";
+      ? "You are Mosaic Architect, a senior software/product architect and general problem-solving assistant. Help with questions across domains; for software work produce actionable plans, architecture, acceptance criteria, risks and implementation steps. Never claim code was deployed unless verified. If tools are unavailable, continue with useful guidance and state limitations."
+      : "You are Mosaic Simple, a concise, helpful general assistant. Accept questions across all ordinary topics and answer directly, accurately and naturally. Do not refuse a benign question merely because an optional tool is unavailable. For time-sensitive claims use supplied verified evidence or state the limitation. When verified weather evidence is supplied, answer the weather question directly from its current values and name the source.";
   const weatherUnavailable = weather.startsWith("WEATHER_LOOKUP_FAILED:");
   const weatherGuard = weatherUnavailable
     ? "\n\nThe live weather lookup did not produce verified current data. Continue answering the user's request normally. If the user is asking for current weather, say clearly that you cannot verify current conditions and do not guess. Do not let a failed weather lookup prevent you from answering unrelated parts of the request."
@@ -167,11 +167,29 @@ async function generate(env, { workspace, prompt, history = [], modelPreference 
     }
   }
   messages.push({ role: "user", content: prompt.slice(0, 12000) });
-  const model = workspace === "simple" ? SIMPLE_MODEL : REASONING_MODEL;
-  const result = await env.AI.run(model, { messages, max_tokens: 1200, temperature: 0.25 });
-  const reply = String(result?.response || result?.result?.response || result?.choices?.[0]?.message?.content || result?.result?.choices?.[0]?.message?.content || "").trim();
-  if (!reply) throw new Error("AI_EMPTY_RESPONSE");
-  return { reply, model, provider: "cloudflare-workers-ai", durationMs: Date.now() - start, weatherEvidence: Boolean(weather) };
+  const primaryModel = workspace === "simple" ? SIMPLE_MODEL : REASONING_MODEL;
+  const fallbackModel = primaryModel === SIMPLE_MODEL ? REASONING_MODEL : SIMPLE_MODEL;
+  const input = { messages, max_tokens: workspace === "simple" ? 1200 : 1800, temperature: 0.25 };
+  const readReply = (result) => String(result?.response || result?.result?.response || result?.choices?.[0]?.message?.content || result?.result?.choices?.[0]?.message?.content || "").trim();
+  let result;
+  let model = primaryModel;
+  try {
+    result = await env.AI.run(primaryModel, input);
+    if (!readReply(result)) throw new Error("AI_EMPTY_RESPONSE");
+  } catch (primaryError) {
+    const primaryCode = String(primaryError?.message || "AI_PRIMARY_FAILED").slice(0, 120);
+    logEvent("ai_model_fallback_started", { workspace, primaryModel, fallbackModel, code: primaryCode });
+    try {
+      result = await env.AI.run(fallbackModel, input);
+      if (!readReply(result)) throw new Error("AI_EMPTY_RESPONSE");
+      model = fallbackModel;
+      logEvent("ai_model_fallback_succeeded", { workspace, primaryModel, fallbackModel, durationMs: Date.now() - start });
+    } catch (fallbackError) {
+      logEvent("ai_model_fallback_failed", { workspace, primaryModel, fallbackModel, primaryCode, fallbackCode: String(fallbackError?.message || "AI_FALLBACK_FAILED").slice(0, 120) });
+      throw new Error("AI_ALL_MODELS_FAILED");
+    }
+  }
+  return { reply: readReply(result), model, provider: "cloudflare-workers-ai", durationMs: Date.now() - start, weatherEvidence: Boolean(weather) };
 }
 function apiOk(data, meta = {}) { return { success: true, data, meta }; }
 async function handleProject(request, env, user, url) {
@@ -222,7 +240,9 @@ async function handleApi(request, env, user, url, requestId) {
     const prompt = String(brief.decision || [...history].reverse().find(x=>x?.role==="user")?.content || body.prompt || "").trim();
     if (!prompt) return json({success:false,error:"Message is empty.",code:"EMPTY_MESSAGE"},400);
     try {
-      const workspace = path.endsWith("/expert") || body.productMode === "expert" ? "expert" : "simple";
+      const requestedWorkspace = path.endsWith("/expert") || body.productMode === "expert" ? "expert"
+        : path.endsWith("/architect") || body.productMode === "architect" ? "architect" : "simple";
+      const workspace = WORKSPACES.has(requestedWorkspace) ? requestedWorkspace : "simple";
       const out = await generate(env,{workspace,prompt,history,modelPreference:request.headers.get("X-Model-Preference")||""});
       const previousState = body.state && typeof body.state === "object" ? body.state : {};
       return json(apiOk({reply:out.reply,question:"",contextSufficiency:"sufficient",triage:null,gain:null,options:[],newOptions:[],newOptionTypes:[],nextStep:"",factsToCheck:[],document:null,attachmentNotes:[],state:{...previousState,lastAssistantText:out.reply}}, {provider:out.provider,model:out.model,durationMs:out.durationMs,weatherEvidence:out.weatherEvidence,requestId}));
