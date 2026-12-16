@@ -274,7 +274,8 @@ export default {
         response = json({error:"not_found",requestId},404);
       }
     } catch(error) {
-      const code = String(error?.message||"INTERNAL_ERROR").slice(0,100);
+      const rawError = String(error?.message||"INTERNAL_ERROR");
+      const code = rawError.split(":")[0].slice(0,100);
       console.error(JSON.stringify({event:"request_failed",at:now(),requestId,path:url.pathname,method:request.method,stage,code,errorName:String(error?.name||"Error")}));
       const loginErrors = {
         TOKEN_FORMAT: {status:400,error:"Paste the actual GitHub token value, not the Actions secret name. Supported: fine-grained github_pat_… or classic ghp_… ."},
