@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { createGitHubAppAuth, createGitHubAuthBrokerExchange } from './platform/githubAppAuth';
 import { createGitHubTaskRuntimeClient } from './platform/githubTaskRuntime';
-import { createGitHubPatAuth, GitHubPatAuthError } from './platform/githubPatAuth';
 import { createGitHubDatasetClient } from './platform/githubDatasetClient';
 import { appPath } from './platform/appPaths';
 import { IMMOGR_LOCALITIES } from '../server/immogr/localities.ts';
@@ -25,10 +24,8 @@ const taskType = {
 export default function GitHubRuntimePage() {
   const clientId = String(import.meta.env.VITE_GITHUB_APP_CLIENT_ID || '');
   const brokerUrl = String(import.meta.env.VITE_GITHUB_AUTH_BROKER_URL || '');
-  const redirectUri = new URL(appPath('/auth/callback'), window.location.origin).toString();
+  const redirectUri = new URL(appPath('/runtime'), window.location.origin).toString();
   const appMode = Boolean(clientId && brokerUrl);
-  const patAuth = useMemo(() => createGitHubPatAuth(), []);
-  const [patInput, setPatInput] = useState('');
   const auth = useMemo(() => {
     if (!appMode) return null;
     return createGitHubAppAuth({
@@ -56,26 +53,13 @@ export default function GitHubRuntimePage() {
   const [localityFilter, setLocalityFilter] = useState('');
 
   const acceptSession = useCallback((value: { userId: string; login: string }) => {
-    const token = (appMode ? auth?.getAccessToken() : patAuth.getAccessToken()) || '';
+    const token = auth?.getAccessToken() || '';
     if (!token) throw new Error('GitHub session token is not available in memory.');
     runtimeRef.current = createGitHubTaskRuntimeClient({ token, ownerGitHubId: value.userId, brokerUrl: appMode ? brokerUrl : undefined });
     datasetRef.current = createGitHubDatasetClient({ token, ownerGitHubId: value.userId });
     setSession(value);
     setError('');
-  }, [appMode, auth, patAuth, brokerUrl]);
-
-  async function signInWithToken(event: React.FormEvent) {
-    event.preventDefault();
-    setError('');
-    try {
-      const value = await patAuth.signIn(patInput);
-      setPatInput('');
-      acceptSession(value);
-    } catch (cause) {
-      setPatInput('');
-      setError(cause instanceof GitHubPatAuthError || cause instanceof Error ? cause.message : 'GitHub sign-in failed.');
-    }
-  }
+  }, [auth, brokerUrl]);
 
   useEffect(() => {
     if (!auth) return;
@@ -184,7 +168,6 @@ export default function GitHubRuntimePage() {
 
   function signOut() {
     auth?.clearSession();
-    patAuth.clearSession();
     runtimeRef.current = null;
     datasetRef.current = null;
     setDatasetSummary(null);
@@ -211,18 +194,7 @@ export default function GitHubRuntimePage() {
         ) : null}
       </header>
 
-      {!session && !appMode ? (
-        <section className="panel" style={{ marginTop: 24 }}>
-          <h2>Connect your GitHub account</h2>
-          <p>Paste a fine-grained token for the private <strong>Mosaic-data</strong> repository (Contents and Actions read/write).</p>
-          <p>It stays in memory only and is discarded when you sign out.</p>
-          <form onSubmit={signInWithToken} style={{ display: 'grid', gap: 12 }}>
-            <input type="password" autoComplete="off" spellCheck={false} value={patInput} onChange={(event) => setPatInput(event.target.value)} placeholder="github_pat_…" aria-label="Fine-grained GitHub token" style={{ width: '100%' }} />
-            {error ? <p role="alert">{error}</p> : null}
-            <button className="primary" type="submit" disabled={!patInput.trim()}>Sign in</button>
-          </form>
-        </section>
-      ) : !session ? (
+      {!session ? (
         <section className="panel" style={{ marginTop: 24 }}>
           <h2>Connect your GitHub account</h2>
           <p>Sign-in grants access only to the private Mosaic-data repository. Your short-lived user token stays in memory and is not written to browser storage.</p>
