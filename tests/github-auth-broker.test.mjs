@@ -8,7 +8,7 @@ const env = {
   CALLBACK_URL: origin + '/Mosaic/auth/callback',
   APP_CLIENT_ID: 'app-client-id',
   APP_CLIENT_SECRET: 'app-client-secret',
-  AUTH_CODE_RATE_LIMITER: { limit: async () => ({ success: true }) },
+  AUTH_IP_RATE_LIMITER: { limit: async () => ({ success: true }) },
   AUTH_USER_RATE_LIMITER: { limit: async () => ({ success: true }) },
 };
 function request(body, options = {}) {
@@ -16,7 +16,7 @@ function request(body, options = {}) {
   const payload = body && typeof body === 'object' ? { redirectUri: env.CALLBACK_URL, ...body } : body;
   return new Request('https://broker.example/auth', {
     method,
-    headers: { Origin: options.origin || origin, 'Content-Type': options.contentType || 'application/json', ...(options.headers || {}) },
+    headers: { Origin: options.origin || origin, 'CF-Connecting-IP': options.ip || '203.0.113.10', 'Content-Type': options.contentType || 'application/json', ...(options.headers || {}) },
     ...(payload === undefined || method === 'GET' || method === 'HEAD' ? {} : { body: JSON.stringify(payload) }),
   });
 }
@@ -57,24 +57,24 @@ test('token exchange keeps the App secret server-side, passes PKCE and repositor
 
 test('fails closed when either rate-limit binding is missing, unavailable, or exceeded', async () => {
   const noBinding = { ...env };
-  delete noBinding.AUTH_CODE_RATE_LIMITER;
+  delete noBinding.AUTH_IP_RATE_LIMITER;
   const missing = await handleGitHubAuthRequest(request({ code: 'one-time-code', codeVerifier: 'A'.repeat(43) }), noBinding);
   assert.equal(missing.status, 503);
   assert.equal((await missing.json()).code, 'RATE_LIMITER_NOT_CONFIGURED');
 
   const unavailable = await handleGitHubAuthRequest(request({ code: 'one-time-code', codeVerifier: 'A'.repeat(43) }), {
-    ...env, AUTH_CODE_RATE_LIMITER: { limit: async () => { throw new Error('internal'); } },
+    ...env, AUTH_IP_RATE_LIMITER: { limit: async () => { throw new Error('internal'); } },
   });
   assert.equal(unavailable.status, 503);
   assert.equal((await unavailable.json()).code, 'RATE_LIMITER_UNAVAILABLE');
 
-  let codeKey = '';
-  const codeLimited = await handleGitHubAuthRequest(request({ code: 'one-time-code', codeVerifier: 'A'.repeat(43) }), {
-    ...env, AUTH_CODE_RATE_LIMITER: { limit: async ({ key }) => { codeKey = key; return { success: false }; } },
+  let ipKey = '';
+  const ipLimited = await handleGitHubAuthRequest(request({ code: 'one-time-code', codeVerifier: 'A'.repeat(43) }), {
+    ...env, AUTH_IP_RATE_LIMITER: { limit: async ({ key }) => { ipKey = key; return { success: false }; } },
   });
-  assert.equal(codeLimited.status, 429);
-  assert.equal(codeLimited.headers.get('Retry-After'), '60');
-  assert.match(codeKey, /^github-oauth-code:[a-f0-9]{64}$/);
+  assert.equal(ipLimited.status, 429);
+  assert.equal(ipLimited.headers.get('Retry-After'), '60');
+  assert.equal(ipKey, 'github-auth-ip:203.0.113.10');
 
   let userKey = '';
   const userLimited = await handleGitHubAuthRequest(request({ code: 'one-time-code', codeVerifier: 'A'.repeat(43) }), {
@@ -97,6 +97,17 @@ test('rejects wrong origin, method, media type, malformed code and oversized pay
   assert.equal((await handleGitHubAuthRequest(request({ code: 'x', codeVerifier: 'short' }), env)).status, 400);
   const oversized = new Request('https://broker.example/auth', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ code: 'x'.repeat(5000), codeVerifier: 'A'.repeat(43) }) });
   assert.equal((await handleGitHubAuthRequest(oversized, env)).status, 413);
+});
+
+test('rejects a missing edge client IP before contacting GitHub', async () => {
+  let calls = 0;
+  const response = await handleGitHubAuthRequest(request({ code: 'one-time-code', codeVerifier: 'A'.repeat(43) }, { ip: '' }), env, async () => {
+    calls++;
+    return jsonResponse({});
+  });
+  assert.equal(response.status, 503);
+  assert.equal((await response.json()).code, 'RATE_LIMITER_UNAVAILABLE');
+  assert.equal(calls, 0);
 });
 
 test('rejects callback URL mismatch before exchanging the authorization code', async () => {
