@@ -233,22 +233,22 @@ async function handleApi(request, env, user, url, requestId) {
   if (path === "health" && method === "GET") return json({success:true,status:"ok",backend:"cloudflare-workers-ai",environment:env.ENVIRONMENT,requestId,bindings:{d1:Boolean(env.DB),r2:Boolean(env.RESULTS),queue:Boolean(env.TASKS),ai:Boolean(env.AI)}});
   if (path === "projects") return handleProject(request,env,user,url);
   if (path.startsWith("projects/")) return handleProject(request,env,user,url);
-  if (path === "conversation" || path === "agent/conversational" || path === "agent/expert") {
+  if (path === "conversation" || path === "agent/conversational" || path === "agent/expert" || path === "agent/architect") {
     const body = await request.json();
     const brief = body.brief || {};
     const history = Array.isArray(body.history) ? body.history : [];
     const prompt = String(brief.decision || [...history].reverse().find(x=>x?.role==="user")?.content || body.prompt || "").trim();
     if (!prompt) return json({success:false,error:"Message is empty.",code:"EMPTY_MESSAGE"},400);
+    let workspace = path.endsWith("/expert") || body.productMode === "expert" ? "expert"
+      : path.endsWith("/architect") || body.productMode === "architect" ? "architect" : "simple";
+    if (!WORKSPACES.has(workspace)) workspace = "simple";
     try {
-      const requestedWorkspace = path.endsWith("/expert") || body.productMode === "expert" ? "expert"
-        : path.endsWith("/architect") || body.productMode === "architect" ? "architect" : "simple";
-      const workspace = WORKSPACES.has(requestedWorkspace) ? requestedWorkspace : "simple";
       const out = await generate(env,{workspace,prompt,history,modelPreference:request.headers.get("X-Model-Preference")||""});
       const previousState = body.state && typeof body.state === "object" ? body.state : {};
       return json(apiOk({reply:out.reply,question:"",contextSufficiency:"sufficient",triage:null,gain:null,options:[],newOptions:[],newOptionTypes:[],nextStep:"",factsToCheck:[],document:null,attachmentNotes:[],state:{...previousState,lastAssistantText:out.reply}}, {provider:out.provider,model:out.model,durationMs:out.durationMs,weatherEvidence:out.weatherEvidence,requestId}));
     } catch(error) {
       const code = String(error?.message || "AI_UNAVAILABLE");
-      console.error(JSON.stringify({event:"agent_generation_failed",requestId,workspace:path.includes("expert")?"expert":"simple",code}));
+      console.error(JSON.stringify({event:"agent_generation_failed",requestId,workspace,code}));
       return json({success:false,error:code==="AI_BINDING_UNAVAILABLE"?"AI is not enabled on this Worker.":"The AI service could not complete the request. Check Cloudflare Workers AI limits and logs.",code,retryable:true},503);
     }
   }
