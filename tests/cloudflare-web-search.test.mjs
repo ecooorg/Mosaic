@@ -82,6 +82,37 @@ test('guest Expert and Architect routes are available through the staging API', 
   }
 });
 
+test('guest Expert and Architect routes are available through the staging API', async () => {
+  const e = env();
+  for (const [path, productMode] of [['/api/agent/expert','expert'],['/api/agent/architect','architect']]) {
+    const request = new Request('https://mosaic-api-staging.ecooorg.workers.dev' + path, {
+      method:'POST', headers:{'content-type':'application/json','X-Mosaic-Guest':'1','CF-Connecting-IP':'203.0.113.11'},
+      body:JSON.stringify({brief:{decision:'Explain a testable plan'},productMode,history:[]})
+    });
+    const response = await worker.fetch(request,e);
+    assert.equal(response.status,200);
+    const body=await response.json();
+    assert.equal(body.success,true);
+    assert.equal(typeof body.meta.requestId,'string');
+    assert.ok(body.meta.requestId.length>0);
+  }
+});
+
+test('guest ImmoGR archive route returns the read-only canonical registry', async () => {
+  const row = JSON.stringify({propertyId:'test:1',displayName:'Test property',localityId:'chur',evidence:[]}) + '\n';
+  const e = env({RESULTS:{
+    get: async (_key, options) => options?.range ? {text:async()=>row} : {size:new TextEncoder().encode(row).byteLength}
+  }});
+  const request = new Request('https://mosaic-api-staging.ecooorg.workers.dev/api/immogr/search-all?offset=0', {
+    method:'POST',headers:{'content-type':'application/json','X-Mosaic-Guest':'1','CF-Connecting-IP':'203.0.113.12'},body:'{}'
+  });
+  const response = await worker.fetch(request,e);
+  const body = await response.json();
+  assert.equal(response.status,200);
+  assert.equal(body.success,true);
+  assert.equal(body.cards[0].propertyId,'test:1');
+});
+
 test('ordinary questions do not trigger web search', async () => {
   const e = env({ TAVILY_API_KEY: 'test-key' });
   let externalCalls = 0;
