@@ -119,7 +119,6 @@ test('ImmoGR loads cards exclusively from the canonical registry before manual s
  assert.match(ui,/sessionStorage\.getItem/);
  assert.match(ui,/const cards=allCards\.filter\(card=>selectedLocalities\.includes/);
  assert.match(ui,/async function loadCanonicalArchive\(\)/);
- assert.match(ui,/async function loadCanonicalArchive\(\)/);
  assert.match(ui,/fetch\('\/api\/immogr\/search-all\?offset='/);
  assert.match(ui,/data-testid="immogr-locality-picker"/);
   assert.match(ui,/data-testid="immogr-locality-checkbox"/);
@@ -273,7 +272,6 @@ test('GitHub Actions independently schedules five-minute collection and ten-minu
 test('ImmoGR screen loads one all-localities registry snapshot per app mount and filters locally',async()=>{
  const {readFile}=await import('node:fs/promises');
  const ui=await readFile(new URL('../src/ImmoGR.tsx',import.meta.url),'utf8');
- assert.match(ui,/async function loadCanonicalArchive\(\)/);
  assert.match(ui,/fetch\('\/api\/immogr\/search-all\?offset='/);
  assert.match(ui,/\},\[\]\);/);
  assert.match(ui,/REGISTRY_SNAPSHOT_KEY/);
