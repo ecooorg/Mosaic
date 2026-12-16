@@ -125,7 +125,7 @@ test('search answer retries once with the reasoning model when citations are mis
     assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
     if (modelCalls === 1) return { response: 'A current update without any citation.' };
     assert.match(input.messages.at(-1).content, /exact URLs/);
-    assert.match(input.messages.at(-1).content, /https:\\/\\/example.org\\/article/);
+    assert.equal(input.messages.at(-1).content.includes('https://example.org/article'), true);
     return { response: 'A verified update: [Official article](https://example.org/article).' };
   };
   const originalFetch = globalThis.fetch;
@@ -140,6 +140,6 @@ test('search answer retries once with the reasoning model when citations are mis
     assert.equal(body.meta.searchStatus, 'used');
     assert.equal(body.meta.citationRepairAttempted, true);
     assert.equal(body.meta.citationRepairSucceeded, true);
-    assert.match(body.data.reply, /https:\\/\\/example.org\\/article/);
+    assert.equal(body.data.reply.includes('https://example.org/article'), true);
   } finally { globalThis.fetch = originalFetch; }
 });
