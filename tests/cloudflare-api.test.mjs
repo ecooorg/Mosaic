@@ -1,0 +1,92 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import worker from '../cloudflare/worker/worker.js';
+
+class FakeDB {
+  users = new Map(); sessions = new Map(); projects = new Map();
+  prepare(sql) {
+    let values = [];
+    const stmt = { bind: (...args) => { values = args; return stmt; },
+      first: async () => {
+        if (sql.includes('FROM sessions s JOIN users u')) {
+          const [tokenHash, expires] = values;
+          const s = [...this.sessions.values()].find(x => x.token_hash === tokenHash && x.expires_at > expires);
+          if (!s) return null;
+          const u = this.users.get(s.user_id);
+          return u ? {id:u.id,github_user_id:u.github_user_id,github_login:u.github_login,session_id:s.id} : null;
+        }
+        if (sql.includes('FROM projects WHERE id=')) {
+          const [id, owner] = values; const p = this.projects.get(id);
+          return p?.owner_id === owner ? {...p} : null;
+        }
+        return null;
+      },
+      all: async () => {
+        if (sql.includes('FROM projects WHERE owner_id=')) return {results:[...this.projects.values()].filter(p=>p.owner_id===values[0]).map(p=>({...p}))};
+        return {results:[]};
+      },
+      run: async () => {
+        if (sql.includes('INSERT INTO users')) {
+          const [id,github_user_id,github_login,created_at,updated_at]=values;
+          this.users.set(github_user_id,{id,github_user_id,github_login,created_at,updated_at});
+        } else if (sql.includes('INSERT INTO sessions')) {
+          const [id,user_id,token_hash,expires_at,created_at,last_seen_at]=values;
+          this.sessions.set(id,{id,user_id,token_hash,expires_at,created_at,last_seen_at});
+        } else if (sql.includes('UPDATE sessions SET last_seen_at')) {
+          const [last_seen_at,id]=values; const s=this.sessions.get(id); if(s)s.last_seen_at=last_seen_at;
+        } else if (sql.includes('DELETE FROM sessions')) {
+          for(const [id,s] of this.sessions) if(s.token_hash===values[0]) this.sessions.delete(id);
+        } else if (sql.includes('INSERT INTO projects')) {
+          const [id,owner_id,name,project_json,created_at,updated_at]=values;
+          this.projects.set(id,{id,owner_id,name,state:project_json,version:1,updated_at,created_at});
+        } else if (sql.includes('UPDATE projects SET project_json')) {
+          const [state,updated_at,id,owner_id,version]=values; const p=this.projects.get(id);
+          if(p?.owner_id===owner_id && p.version===version){p.state=state;p.version++;p.updated_at=updated_at;}
+        } else if (sql.includes('DELETE FROM projects')) this.projects.delete(values[0]);
+        return {meta:{changes:1}};
+      }
+    };
+    return stmt;
+  }
+}
+const env = () => ({DB:new FakeDB(),AI:{run:async (_model,input)=>({response:"Cloudflare test answer. " + input.messages.at(-1).content})},RESULTS:{get:async()=>null},ENVIRONMENT:"staging"});
+const request = (path, method="GET", body, token="") => new Request("https://mosaic-api-staging.ecooorg.workers.dev"+path,{method,headers:{...(token?{Authorization:"Bearer "+token}:{}),...(body?{"content-type":"application/json"}:{})},body:body?JSON.stringify(body):undefined});
+
+test("Cloudflare Worker authenticates GitHub PAT into an opaque D1 session", async () => {
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async url=>String(url).endsWith("/user")
+    ? new Response(JSON.stringify({id:12345,login:"test-owner"}),{status:200})
+    : new Response(JSON.stringify({id:1497525425,private:true,permissions:{push:true}}),{status:200});
+  try {
+    const e=env();
+    const response=await worker.fetch(request("/api/login","POST",{password:"github_pat_abcdefghijklmnopqrstuvwxyz1234567890"}),e);
+    const body=await response.json();
+    assert.equal(response.status,200); assert.equal(body.success,true); assert.equal(typeof body.token,"string");
+    const session=await worker.fetch(request("/api/session","GET",undefined,body.token),e);
+    assert.equal((await session.json()).authenticated,true);
+  } finally { globalThis.fetch=originalFetch; }
+});
+
+test("Cloudflare Worker serves AI chat and persists Architect projects", async () => {
+  const e=env();
+  const user={id:"gh:123",github_user_id:"123",github_login:"owner"};
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async()=>new Response("{}",{status:200});
+  try {
+    const token="session-token";
+    e.DB.users.set("123",user);
+    const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));
+    const tokenHash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+    e.DB.sessions.set("s1",{id:"s1",user_id:user.id,token_hash:tokenHash,expires_at:new Date(Date.now()+3600000).toISOString(),created_at:new Date().toISOString(),last_seen_at:new Date().toISOString()});
+    const chat=await worker.fetch(request("/api/conversation","POST",{brief:{decision:"Explain photosynthesis"}},token),e);
+    const chatBody=await chat.json();
+    assert.equal(chat.status,200); assert.match(chatBody.data.reply,/Cloudflare test answer/);
+    const create=await worker.fetch(request("/api/projects","POST",{name:"Test project",goal:"Build an app"},token),e);
+    const project=(await create.json()).data;
+    assert.equal(create.status,201); assert.equal(project.state_version,1);
+    const update=await worker.fetch(request("/api/projects/"+project.id+"/state","PUT",{expected_version:1,state:{goal:"Updated"}},token),e);
+    assert.equal(update.status,200); assert.equal((await update.json()).data.state_version,2);
+    const list=await worker.fetch(request("/api/projects","GET",undefined,token),e);
+    assert.equal((await list.json()).data.length,1);
+  } finally { globalThis.fetch=originalFetch; }
+});
