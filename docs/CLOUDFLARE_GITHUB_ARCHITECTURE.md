@@ -151,7 +151,7 @@ The connected Cloudflare account was inspected using its authenticated account c
 - `cloudflare/worker/src/index.ts`: isolated health-only API scaffold; all product routes return 501 and queue messages are never marked successful without a real handler.
 - `cloudflare/worker/tsconfig.json`: isolated Worker TypeScript settings.
 - `cloudflare/worker/README.md`: staging and safety boundaries.
-- `cloudflare/migrations/0001_initial.sql`: initial D1 identity/session/task/event/project/approval schema draft. It has not yet been applied to D1.
+- `cloudflare/migrations/0001_initial.sql`: initial D1 identity/session/task/event/project/approval schema. Applied successfully to the empty staging D1 database; table inventory and runtime binding tests remain.
 
 **Important:** no Worker was deployed and no production URL, DNS, GitHub Pages routing, GitHub Actions workflow, OAuth app, provider secret, or BiForge resource was changed. The created D1/Queues are empty staging resources only. Do not send production user traffic to them.
 
