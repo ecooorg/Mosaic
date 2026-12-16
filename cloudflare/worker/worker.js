@@ -161,7 +161,7 @@ async function webSearchEvidence(env, prompt) {
   const startedAt = Date.now();
   try {
     const query = String(prompt).slice(0, 400);
-    const newsIntent = /(?:\b(?:news|headlines|breaking|latest updates)\b|последн\p{L}*\s+новост\p{L}*|новост\p{L}*\s+за\s+сегодня|сегодняшн\p{L}*\s+новост\p{L}*)/iu.test(prompt);
+    const newsIntent = /(?:\b(?:news|headlines|breaking|latest updates)\b|\u{43f}\u{43e}\u{441}\u{43b}\u{435}\u{434}\u{43d}\p{L}*\s+\u{43d}\u{43e}\u{432}\u{43e}\u{441}\u{442}\p{L}*|\u{43d}\u{43e}\u{432}\u{43e}\u{441}\u{442}\p{L}*\s+\u{437}\u{430}\s+\u{441}\u{435}\u{433}\u{43e}\u{434}\u{43d}\u{44f}|\u{441}\u{435}\u{433}\u{43e}\u{434}\u{43d}\u{44f}\u{448}\u{43d}\p{L}*\s+\u{43d}\u{43e}\u{432}\u{43e}\u{441}\u{442}\p{L}*)/iu.test(prompt);
     const response = selected === "brave"
       ? await fetch("https://api.search.brave.com/res/v1/web/search?q=" + encodeURIComponent(query) + "&count=5&freshness=pd", { headers: { Accept: "application/json", "X-Subscription-Token": key }, signal: controller.signal })
       : await fetch("https://api.tavily.com/search", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ api_key: key, query, search_depth: newsIntent ? "advanced" : "basic", topic: newsIntent ? "news" : "general", ...(newsIntent ? { time_range: "day" } : {}), max_results: 5, include_answer: false }), signal: controller.signal });
