@@ -224,9 +224,9 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
     } else if (name === 'ci.yml') {
       assert.deepEqual(events, ['push', 'schedule', 'workflow_dispatch']);
       assert.ok(source.includes('branches: [main]'));
-      assert.match(source, /cron: '23 3 \\* \\* \\*'/);
+      assert.ok(source.includes("cron: '23 3 * * *'"));
       assert.match(source, /Verification DAG/);
-      assert.match(source, /Evidence gate \\(fail closed\\)/);
+      assert.ok(source.includes('Evidence gate (fail closed)'));
     } else assert.deepEqual(events, ['workflow_dispatch'], name + ' must remain manual-only');
   }
 });
