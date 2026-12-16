@@ -49,7 +49,7 @@ class FakeDB {
     return stmt;
   }
 }
-const env = () => ({DB:new FakeDB(),AI:{run:async (_model,input)=>({response:"Cloudflare test answer. " + input.messages.at(-1).content})},RESULTS:{get:async()=>null},ENVIRONMENT:"staging"});
+const env = () => ({DB:new FakeDB(),AI:{run:async (_model,input)=>({response:"Cloudflare test answer. " + input.messages.at(-1).content})},RESULTS:{get:async()=>null},ENVIRONMENT:"staging",GUEST_CHAT_LIMITER:{limit:async()=>({success:true})}});
 const request = (path, method="GET", body, token="") => new Request("https://mosaic-api-staging.ecooorg.workers.dev"+path,{method,headers:{...(token?{Authorization:"Bearer "+token}:{}),...(body?{"content-type":"application/json"}:{})},body:body?JSON.stringify(body):undefined});
 
 test("Cloudflare Worker authenticates GitHub OAuth into an opaque D1 session", async () => {
@@ -139,5 +139,28 @@ test("Cloudflare weather lookup is time-bounded and fails closed when both provi
     const elapsed=Date.now()-started, body=await response.json();
     assert.equal(response.status,200); assert.ok(elapsed<6000,"weather lookup should finish within six seconds");
     assert.equal(modelCalled,false); assert.match(body.data.reply,/погодные источники сейчас не ответили/i);
+  } finally { globalThis.fetch=originalFetch; }
+});
+
+
+test("Guest mode can use rate-limited conversational AI but cannot access projects", async () => {
+  const e=env();
+  const originalFetch=globalThis.fetch;
+  globalThis.fetch=async()=>new Response("{}",{status:200});
+  try {
+    const makeGuest=()=>new Request("https://mosaic-api-staging.ecooorg.workers.dev/api/agent/conversational",{
+      method:"POST",
+      headers:{"content-type":"application/json","X-Mosaic-Guest":"1","CF-Connecting-IP":"203.0.113.5"},
+      body:JSON.stringify({brief:{decision:"Explain photosynthesis"},history:[]})
+    });
+    const chat=await worker.fetch(makeGuest(),e);
+    const chatBody=await chat.json();
+    assert.equal(chat.status,200);
+    assert.match(chatBody.data.reply,/Cloudflare test answer/);
+    const projects=await worker.fetch(new Request("https://mosaic-api-staging.ecooorg.workers.dev/api/projects",{headers:{"X-Mosaic-Guest":"1"}}),e);
+    assert.equal(projects.status,401);
+    e.GUEST_CHAT_LIMITER.limit=async()=>({success:false});
+    const limited=await worker.fetch(makeGuest(),e);
+    assert.equal(limited.status,429);
   } finally { globalThis.fetch=originalFetch; }
 });
