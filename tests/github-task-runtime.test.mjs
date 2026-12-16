@@ -27,6 +27,40 @@ test('reads private task metadata and verifies result asset checksum before pars
   assert.equal(calls.length, 4, 'state read twice, the committed result attempt, then the Release asset fallback');
 });
 
+
+test('reassembles large private results from bounded GitHub Contents chunks and verifies the full digest', async () => {
+  const bytes = Buffer.alloc(5 * 1024 * 1024 + 123, 11);
+  const digest = 'sha256:' + createHash('sha256').update(bytes).digest('hex');
+  const chunkSize = 700 * 1024;
+  const chunks = [];
+  for (let offset = 0; offset < bytes.length; offset += chunkSize) chunks.push(bytes.subarray(offset, Math.min(bytes.length, offset + chunkSize)));
+  const payload = Buffer.from(JSON.stringify({ schemaVersion: 1, taskId: 'task_big_1', taskType: 'api.proxy', createdAt: '2026-12-16T06:00:00.000Z', output: 'large' }));
+  // Keep a valid JSON payload while exercising the same multi-chunk transport using a large padding field.
+  const resultObject = { schemaVersion: 1, taskId: 'task_big_1', taskType: 'api.proxy', createdAt: '2026-12-16T06:00:00.000Z', output: 'large', padding: 'x'.repeat(5 * 1024 * 1024) };
+  const resultBytes = Buffer.from(JSON.stringify(resultObject));
+  const resultDigest = 'sha256:' + createHash('sha256').update(resultBytes).digest('hex');
+  const resultChunks = [];
+  for (let offset = 0; offset < resultBytes.length; offset += chunkSize) resultChunks.push(resultBytes.subarray(offset, Math.min(resultBytes.length, offset + chunkSize)));
+  const fetchImpl = async (url, init = {}) => {
+    const value = String(url);
+    if (value.includes('/contents/users/42/tasks/task_big_1.json')) {
+      const state = { status: 'succeeded', resultAssetId: 999, resultSha256: resultDigest, resultChunkCount: resultChunks.length, resultBytes: resultBytes.length };
+      return new Response(JSON.stringify({ type: 'file', encoding: 'base64', content: Buffer.from(JSON.stringify(state)).toString('base64') }), { status: 200 });
+    }
+    const match = value.match(/results\/task_big_1\/(\d{4})\.part/);
+    if (match) {
+      assert.equal(init.headers.Accept, 'application/vnd.github.raw');
+      return new Response(resultChunks[Number(match[1])], { status: 200 });
+    }
+    throw new Error('Unexpected network request');
+  };
+  const client = createGitHubTaskRuntimeClient({ token: 'tok', ownerGitHubId: '42', fetchImpl });
+  const result = await client.getResult('task_big_1');
+  assert.equal(result.output, 'large');
+  assert.equal(result.padding.length, 5 * 1024 * 1024);
+  assert.equal(payload.length > 0 && chunks.length > 1, true);
+});
+
 test('rejects a result asset whose digest differs from task metadata', async () => {
   const bytes = Buffer.from('tampered');
   const fetchImpl = async (url) => {
