@@ -94,9 +94,9 @@ try {
       cache: 'no-store',
     });
     const body = await response.json().catch(() => ({}));
-    return { status: response.status, reply: body?.data?.reply, error: body?.error || body?.message || null, model: body?.meta?.model || null };
+    return { status: response.status, reply: body?.data?.reply, error: body?.error || body?.message || null, model: body?.meta?.model || null, searchStatus: body?.meta?.searchStatus || null };
   }, apiBase);
-  if (liveChat.status !== 200 || typeof liveChat.reply !== 'string' || liveChat.reply.trim().length < 8) {
+  if (liveChat.status !== 200 || typeof liveChat.reply !== 'string' || liveChat.reply.trim().length < 8 || liveChat.searchStatus !== 'skipped') {
     throw new Error('Live browser-to-Worker AI chat failed: ' + JSON.stringify({ status: liveChat.status, error: liveChat.error, model: liveChat.model, replyLength: liveChat.reply?.length || 0 }));
   }
   await page.getByRole('heading', { name: 'Welcome to Mosaic' }).waitFor({ state: 'visible', timeout: 10000 });
@@ -154,7 +154,7 @@ try {
     projectModeBackendGate: projectDisabled ? 'disabled' : 'enabled',
     cloudflareWorkerHealth: workerHealth.status,
     liveBrowserToWorkerChat: 'PASS',
-    liveChatModel: liveChat.model,
+    liveChatModel: liveChat.model,\n    workerSearchContract: liveChat.searchStatus,
     browserErrors: errors.length,
     failedRequests: failedRequests.length,
   }) + '\n');
