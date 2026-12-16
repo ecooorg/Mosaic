@@ -182,13 +182,12 @@ async function handleApi(request, env, user, url, requestId) {
     const completeText = isLast ? raw : (lastNewline >= 0 ? raw.slice(0,lastNewline) : "");
     const consumedBytes = isLast ? length : new TextEncoder().encode(raw.slice(0,lastNewline+1)).byteLength;
     const nextOffset = offset+consumedBytes;
-    const localityNames = {"araschgen":"Araschgen","bonaduz":"Bonaduz","cazis":"Cazis","chur":"Chur","churwalden":"Churwalden","domat-ems":"Domat/Ems","domleschg":"Domleschg","felsberg":"Felsberg","flasch":"Fläsch","flims":"Flims","grusch":"Grüsch","haldenstein":"Haldenstein","igis":"Igis","jenins":"Jenins","laax":"Laax","landquart":"Landquart","lenzerheide":"Lenzerheide","maienfeld":"Maienfeld","maladers":"Maladers","malans":"Malans","malix":"Malix","mastrils":"Mastrils","parpan":"Parpan","passugg":"Passugg","praden":"Praden","pratval":"Pratval","reichenau":"Reichenau","rhazuns":"Rhäzüns","rodels":"Rodels","rothenbrunnen":"Rothenbrunnen","says":"Says","scharans":"Scharans","sils-im-domleschg":"Sils im Domleschg","st-peter":"St. Peter","summaprada":"Summaprada","tamins":"Tamins","thusis":"Thusis","trimmis":"Trimmis","trin":"Trin","trin-digg":"Trin Digg","trin-mulin":"Trin Mulin","tschiertschen":"Tschiertschen","untervaz":"Untervaz","valbella":"Valbella","zizers":"Zizers"};
     const cards = completeText.split("\n").filter(Boolean).map(line=>{
       const record=JSON.parse(line);
       const evidence=Array.isArray(record.evidence)?record.evidence:[];
       const firstSource=evidence.find(item=>typeof item?.url==="string")||{};
       let host=""; try{host=firstSource.url?new URL(firstSource.url).hostname:"";}catch{}
-      return {...record,id:String(record.propertyId),propertyId:String(record.propertyId),title:String(record.displayName||record.propertyId),localityId:String(record.localityId||""),locality:localityNames[record.localityId]||String(record.localityId||""),url:String(firstSource.url||""),host,sourceId:String(firstSource.sourceId||""),excerpt:String(record.description||"")};
+      return {...record,id:String(record.propertyId),propertyId:String(record.propertyId),title:String(record.displayName||record.propertyId),localityId:String(record.localityId||""),locality:String(record.localityId||""),url:String(firstSource.url||""),host,sourceId:String(firstSource.sourceId||""),excerpt:String(record.description||"")};
     });
     return json({success:true,mode:"canonical-registry",localityId:"all",localityName:"All localities",cards,summary:{pageCards:cards.length},documentMatches:[],coverage:[],completeness:{source:"immutable BiForge canonical registry",totalBytes:object.size},disclaimer:"Cards are read-only copies of the canonical residential registry from ecooorg/bf. The original BiForge repository is not modified.",page:{offset,nextOffset:nextOffset>=object.size?null:nextOffset,totalBytes:object.size}});
   }
