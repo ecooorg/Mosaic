@@ -7,7 +7,7 @@ Mosaic is the umbrella platform for four connected workspaces:
 - **Mosaic Architect (Project)** — planning, building, validating, and delivering software artifacts.
 - **Mosaic ImmoGR** — property research and rental prospecting.
 
-The three core assistant agents remain Chat, Expert, and Architect. ImmoGR is a product module, not a fourth agent. ImmoGR's mission and method are documented in [IMMOGR_MISSION_AND_METHOD.md](docs/IMMOGR_MISSION_AND_METHOD.md).
+The three core assistant agents remain Chat, Expert, and Architect. ImmoGR is a product module, not a fourth agent. ImmoGR is the direct-to-owner rental prospecting research system; see [IMMOGR_MISSION_AND_METHOD.md](docs/IMMOGR_MISSION_AND_METHOD.md) for its mission and method.
 
 ## Target architecture
 
