@@ -1,3 +1,18 @@
+## 2026-12-16 — P133.96 — Shared AI Core fallback and workspace-aware chat routing
+
+### Change record
+- Chat generation now treats weather evidence as optional: only explicit weather/location requests trigger the live weather lookup; general questions about weather concepts do not call a weather provider.
+- The shared Cloudflare AI Core retries with the alternate model already configured on the Workers AI binding when the primary model errors or returns an empty response.
+- The staging Worker accepts the Architect agent route and applies Architect-specific instructions through the same generation path as Simple and Expert.
+- Ordinary questions remain answerable when optional weather/search/GitHub integrations are unavailable. ImmoGR remains its own product workflow, not a fourth conversational agent.
+
+### Technical record
+- CHANGE: cloudflare/worker/worker.js adds model fallback, Architect route handling, and stricter weather-intent matching.
+- CHANGE: tests/cloudflare-ai-fallback.test.mjs covers model fallback, Architect routing and non-weather requests.
+- CHANGE: package.json includes the new regression tests in core CI.
+- LIMITATION: fallback is currently between the two configured Cloudflare Workers AI models; external provider fallback is not enabled on the staging Worker because no external model credentials/provider configuration are wired into that runtime.
+- NOT_RUN: CI for the final follow-up commits and deployed staging smoke test.
+
 ## 2026-12-16 — P133.95 — Keep weather fallback cancellation inside its guarded block
 
 ### Change record
