@@ -720,7 +720,7 @@ async function handleApi(request, env, user, url, requestId) {
   const method = request.method;
   if (path === "health" && method === "GET") return json({success:true,status:"ok",backend:"cloudflare-workers-ai",environment:env.ENVIRONMENT,requestId,bindings:{d1:Boolean(env.DB),r2:Boolean(env.RESULTS),queue:Boolean(env.TASKS),ai:Boolean(env.AI)}});
   if (path === "projects") return handleProject(request,env,user,url,requestId);
-  if (path.startsWith("projects/")) return handleProject(request,env,user,url);
+  if (path.startsWith("projects/")) return handleProject(request,env,user,url,requestId);
   if (path === "conversation" || path === "agent/conversational" || path === "agent/expert" || path === "agent/architect") {
     const body = await request.json();
     const brief = body.brief || {};
@@ -740,59 +740,43 @@ async function handleApi(request, env, user, url, requestId) {
       return json({success:false,error:code==="AI_BINDING_UNAVAILABLE"?"AI is not enabled on this Worker.":"The AI service could not complete the request. Check Cloudflare Workers AI limits and logs.",code,retryable:true},503);
     }
   }
-  if (path === "immogr/search-all" || path === "immogr/process") {
-    if (path === "immogr/process") {
-      const body = await request.clone().json().catch(()=>({}));
-      return json({success:true,localityId:String(body.localityId||""),status:"archive_ready",processed:0,source:"canonical-registry"});
+  if (path === "immogr/status" && method === "GET") {
+    return json(apiOk(await getImmoGRStatus(env)));
+  }
+  if (path === "immogr/process" && method === "POST") {
+    const body=await request.clone().json().catch(()=>({}));
+    const result=await runImmoGRDiscoveryCycle(env,{localityId:body.localityId||undefined});
+    return json(apiOk(result),result.status==="failed"?503:200);
+  }
+  if (path === "immogr/search-all" && method === "POST") {
+    let object;
+    try { object=await refreshImmoGRRegistry(env); }
+    catch(error) { logEvent("immogr_registry_refresh_failed",{requestId,code:String(error?.message||"REGISTRY_REFRESH_FAILED").slice(0,100)}); }
+    if(!object)return json({success:false,error:"The canonical ImmoGR registry could not be read from the public Mosaic registry or the read-only legacy source.",code:"IMMOGR_SOURCE_UNAVAILABLE"},503);
+    const offset=Math.max(0,Math.floor(Number(url.searchParams.get("offset")||0)));
+    if(offset>=object.size)return json({success:true,localityId:"all",mode:"canonical-registry",cards:[],page:{offset,nextOffset:null,totalBytes:object.size}});
+    let length=Math.min(256*1024,object.size-offset),raw="",isLast=false,lastNewline=-1,chunk=null;
+    while(true){
+      chunk=await env.RESULTS.get("immogr/properties.jsonl",{range:{offset,length}});
+      if(!chunk)return json({success:false,error:"The ImmoGR registry page could not be read from R2.",code:"IMMOGR_R2_RANGE_FAILED"},503);
+      raw=await chunk.text();isLast=offset+length>=object.size;lastNewline=raw.lastIndexOf("\n");
+      if(isLast||lastNewline>=0)break;
+      if(length>=object.size-offset)break;
+      length=Math.min(length*2,object.size-offset);
     }
-    const key = "immogr/properties.jsonl";
-    let object = await env.RESULTS.get(key);
-    if (!object) {
-      // Read-only import from the immutable BiForge reference repository; no source file is modified.
-      const source = await fetch("https://raw.githubusercontent.com/ecooorg/bf/main/data/immogr/registry/properties.jsonl", {headers:{Accept:"text/plain"}});
-      if (!source.ok) return json({success:false,error:"The canonical ImmoGR registry could not be fetched from the read-only legacy registry source.",code:"IMMOGR_SOURCE_UNAVAILABLE"},503);
-      // R2 requires a known-length body. GitHub's raw response may omit Content-Length,
-      // so buffer the bounded registry before writing it rather than passing an unknown-length stream.
-      if (!source.body) return json({success:false,error:"The canonical ImmoGR registry response had no body.",code:"IMMOGR_SOURCE_SIZE_INVALID"},502);
-      const sourceData = await source.arrayBuffer();
-      const sourceBytes = sourceData.byteLength;
-      if (sourceBytes < 1000 || sourceBytes > 12*1024*1024) return json({success:false,error:"The canonical ImmoGR registry size failed validation.",code:"IMMOGR_SOURCE_SIZE_INVALID",bytes:sourceBytes},502);
-      await env.RESULTS.put(key,sourceData,{httpMetadata:{contentType:"application/x-ndjson; charset=utf-8"},customMetadata:{sourceRepository:"ecooorg/bf",sourcePath:"data/immogr/registry/properties.jsonl",sourceEtag:source.headers.get("etag")||"",readOnlySource:"true"}});
-      object = await env.RESULTS.get(key);
-      console.info(JSON.stringify({event:"immogr_registry_imported",sourceRepository:"ecooorg/bf",bytes:sourceBytes}));
-    }
-    if (!object) return json({success:false,error:"The ImmoGR registry could not be read from staging R2.",code:"IMMOGR_R2_READ_FAILED"},503);
-    const offset = Math.max(0,Math.floor(Number(url.searchParams.get("offset")||0)));
-    if (offset >= object.size) return json({success:true,localityId:"all",mode:"canonical-registry",cards:[],page:{offset,nextOffset:null,totalBytes:object.size}});
-    // Keep each page bounded, but grow the range when a single JSONL record is
-    // longer than the initial chunk. Never return a non-advancing page cursor.
-    let length = Math.min(256*1024,object.size-offset);
-    let raw = "";
-    let isLast = false;
-    let lastNewline = -1;
-    let chunk = null;
-    while (true) {
-      chunk = await env.RESULTS.get(key,{range:{offset,length}});
-      if (!chunk) return json({success:false,error:"The ImmoGR registry page could not be read from R2.",code:"IMMOGR_R2_RANGE_FAILED"},503);
-      raw = await chunk.text();
-      isLast = offset+length >= object.size;
-      lastNewline = raw.lastIndexOf("\n");
-      if (isLast || lastNewline >= 0) break;
-      if (length >= object.size-offset) break;
-      length = Math.min(length*2,object.size-offset);
-    }
-    const completeText = isLast ? raw : raw.slice(0,lastNewline);
-    const consumedBytes = isLast ? length : new TextEncoder().encode(raw.slice(0,lastNewline+1)).byteLength;
-    if (!Number.isSafeInteger(consumedBytes) || consumedBytes <= 0) return json({success:false,error:"The ImmoGR registry contains a record that cannot be paged safely.",code:"IMMOGR_R2_RECORD_INVALID"},502);
-    const nextOffset = offset+consumedBytes;
-    const cards = completeText.split("\n").filter(Boolean).map(line=>{
-      const record=JSON.parse(line);
-      const evidence=Array.isArray(record.evidence)?record.evidence:[];
-      const firstSource=evidence.find(item=>typeof item?.url==="string")||{};
-      let host=""; try{host=firstSource.url?new URL(firstSource.url).hostname:"";}catch{}
+    const completeText=isLast?raw:raw.slice(0,lastNewline);
+    const consumedBytes=isLast?length:new TextEncoder().encode(raw.slice(0,lastNewline+1)).byteLength;
+    if(!Number.isSafeInteger(consumedBytes)||consumedBytes<=0)return json({success:false,error:"The ImmoGR registry contains a record that cannot be paged safely.",code:"IMMOGR_R2_RECORD_INVALID"},502);
+    const nextOffset=offset+consumedBytes;
+    const cards=completeText.split("\n").filter(Boolean).map(line=>{
+      const record=JSON.parse(line),evidence=Array.isArray(record.evidence)?record.evidence:[],firstSource=evidence.find(item=>typeof item?.url==="string")||{};
+      let host="";try{host=firstSource.url?new URL(firstSource.url).hostname:"";}catch{}
       return {...record,id:String(record.propertyId),propertyId:String(record.propertyId),title:String(record.displayName||record.propertyId),localityId:String(record.localityId||""),locality:String(record.localityId||""),url:String(firstSource.url||""),host,sourceId:String(firstSource.sourceId||""),excerpt:String(record.description||"")};
     });
-    return json({success:true,mode:"canonical-registry",localityId:"all",localityName:"All localities",cards,summary:{pageCards:cards.length},documentMatches:[],coverage:[],completeness:{source:"immutable canonical registry source",totalBytes:object.size},disclaimer:"Cards are read-only copies of the canonical residential registry from ecooorg/bf. The original BiForge repository is not modified.",page:{offset,nextOffset:nextOffset>=object.size?null:nextOffset,totalBytes:object.size}});
+    const leads=offset===0?await listImmoGRLeadCards(env,100):[];
+    cards.push(...leads);
+    const status=await getImmoGRStatus(env);
+    return json({success:true,mode:"canonical-registry+automatic-discovery",localityId:"all",localityName:"All localities",cards,summary:{pageCards:cards.length,canonicalCards:cards.length-leads.length,discoveryLeads:leads.length,totalDiscoveryLeads:status.totalLeads},collection:status,documentMatches:[],coverage:[],completeness:{source:"Mosaic canonical registry, refreshed from main; new discovery leads are separate and unverified",totalBytes:object.size},disclaimer:"Canonical records and automated discovery leads are shown separately. Automated leads are not verified property facts; open the original source and confirm identity, address, availability and terms before relying on them.",page:{offset,nextOffset:nextOffset>=object.size?null:nextOffset,totalBytes:object.size}});
   }
   if (path.startsWith("diagnostics/")) return json(apiOk({events:[],backend:"cloudflare",requestId}));
   if (["understand","neutralize","radar","knowledge-map","expand","redteam-pair","redteam","premortem","experiment-draft","forecast-wording","synthesis","review","revise-document"].includes(path) && method === "POST") {
