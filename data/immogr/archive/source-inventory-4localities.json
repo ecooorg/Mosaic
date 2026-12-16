@@ -23810,14 +23810,132 @@
         }
       ],
       "status": "ready_for_archive_index_probe",
-      "lastProbedAt": "2026-12-11T15:28:15.408Z",
+      "lastProbedAt": "2026-12-16T23:45:34.725Z",
       "leadsAdded": 42,
+      "lastProvider": "wayback_e_periodica_swisscollections_internet_archive_swiss_newspapers_common_crawl_swiss_archive_catalogue",
+      "lastProviderStatuses": {
+        "wayback": "error:The operation was aborted due to timeout",
+        "e_periodica": "no_results",
+        "swisscollections": "no_results",
+        "internet_archive": "no_local_matches",
+        "swiss_newspapers": "archive_home_http_403",
+        "common_crawl": "provider_error",
+        "swiss_archive_catalogue": "provider_error"
+      },
+      "lastStatus": "provider_error",
+      "lastErrorProviders": [
+        [
+          "wayback",
+          "error:The operation was aborted due to timeout"
+        ],
+        [
+          "swiss_newspapers",
+          "archive_home_http_403"
+        ],
+        [
+          "common_crawl",
+          "provider_error"
+        ],
+        [
+          "swiss_archive_catalogue",
+          "provider_error"
+        ]
+      ],
+      "ePeriodicaNextPage": 2,
+      "swissCollectionsNextPage": 3,
+      "internetArchiveNextPage": 2,
+      "openAlexCursor": "*",
+      "openAlexPages": 0,
+      "lastWaybackProbedAt": "2026-12-16T23:45:34.725Z",
+      "leadYieldByProvider": {
+        "wayback": 0,
+        "e_periodica": 0,
+        "swisscollections": 0,
+        "internet_archive": 0,
+        "swiss_newspapers": 0,
+        "common_crawl": 0,
+        "swiss_archive_catalogue": 0
+      }
+    },
+    {
+      "locality": "maladers",
+      "canonicalName": "Maladers",
+      "sourceDomains": [
+        {
+          "domain": "www.chur.ch",
+          "localitySpecific": false,
+          "verification": "parent_domain_candidate_pending",
+          "evidenceUrl": "https://www.gr.ch/DE/institutionen/verwaltung/dfg/afg/gemeinden/UnsereGemeinden/Seiten/InfoSeiteNeu.aspx"
+        }
+      ],
+      "status": "ready_for_archive_index_probe",
+      "lastProbedAt": "2026-12-16T23:45:34.725Z",
+      "leadsAdded": 26,
+      "lastProvider": "wayback_e_periodica_swisscollections_internet_archive_swiss_newspapers_common_crawl_swiss_archive_catalogue",
+      "lastProviderStatuses": {
+        "wayback": "error:The operation was aborted due to timeout",
+        "e_periodica": "no_results",
+        "swisscollections": "no_results",
+        "internet_archive": "no_results",
+        "swiss_newspapers": "archive_home_http_403",
+        "common_crawl": "provider_error",
+        "swiss_archive_catalogue": "provider_error"
+      },
+      "lastStatus": "provider_error",
+      "lastErrorProviders": [
+        [
+          "wayback",
+          "error:The operation was aborted due to timeout"
+        ],
+        [
+          "swiss_newspapers",
+          "archive_home_http_403"
+        ],
+        [
+          "common_crawl",
+          "provider_error"
+        ],
+        [
+          "swiss_archive_catalogue",
+          "provider_error"
+        ]
+      ],
+      "ePeriodicaNextPage": 2,
+      "swissCollectionsNextPage": 3,
+      "internetArchiveNextPage": 1,
+      "openAlexCursor": "*",
+      "openAlexPages": 0,
+      "lastWaybackProbedAt": "2026-12-16T23:45:34.725Z",
+      "leadYieldByProvider": {
+        "wayback": 0,
+        "e_periodica": 0,
+        "swisscollections": 0,
+        "internet_archive": 0,
+        "swiss_newspapers": 0,
+        "common_crawl": 0,
+        "swiss_archive_catalogue": 0
+      }
+    },
+    {
+      "locality": "malix",
+      "canonicalName": "Malix",
+      "sourceDomains": [
+        {
+          "domain": "www.churwalden.ch",
+          "localitySpecific": false,
+          "verification": "parent_domain_candidate_pending",
+          "evidenceUrl": "https://www.gr.ch/DE/institutionen/verwaltung/dfg/afg/gemeinden/UnsereGemeinden/Seiten/InfoSeiteNeu.aspx"
+        }
+      ],
+      "status": "ready_for_archive_index_probe",
+      "lastProbedAt": "2026-12-16T23:45:34.725Z",
+      "leadsAdded": 26,
       "lastProvider": "wayback_e_periodica_swisscollections_internet_archive_swiss_newspapers_common_crawl_swiss_archive_catalogue",
       "lastProviderStatuses": {
         "wayback": "http_503",
         "e_periodica": "no_results",
         "swisscollections": "no_results",
-        "internet_archive": "no_local_matches",
+        "internet_archive": "no_results",
         "swiss_newspapers": "archive_home_http_403",
         "common_crawl": "provider_error",
         "swiss_archive_catalogue": "provider_error"
@@ -23841,130 +23959,12 @@
           "provider_error"
         ]
       ],
-      "ePeriodicaNextPage": 1,
-      "swissCollectionsNextPage": 2,
+      "ePeriodicaNextPage": 2,
+      "swissCollectionsNextPage": 3,
       "internetArchiveNextPage": 1,
       "openAlexCursor": "*",
       "openAlexPages": 0,
-      "lastWaybackProbedAt": "2026-12-11T15:28:15.408Z",
-      "leadYieldByProvider": {
-        "wayback": 0,
-        "e_periodica": 0,
-        "swisscollections": 0,
-        "internet_archive": 0,
-        "swiss_newspapers": 0,
-        "common_crawl": 0,
-        "swiss_archive_catalogue": 0
-      }
-    },
-    {
-      "locality": "maladers",
-      "canonicalName": "Maladers",
-      "sourceDomains": [
-        {
-          "domain": "www.chur.ch",
-          "localitySpecific": false,
-          "verification": "parent_domain_candidate_pending",
-          "evidenceUrl": "https://www.gr.ch/DE/institutionen/verwaltung/dfg/afg/gemeinden/UnsereGemeinden/Seiten/InfoSeiteNeu.aspx"
-        }
-      ],
-      "status": "ready_for_archive_index_probe",
-      "lastProbedAt": "2026-12-11T15:28:15.408Z",
-      "leadsAdded": 26,
-      "lastProvider": "wayback_e_periodica_swisscollections_internet_archive_swiss_newspapers_common_crawl_swiss_archive_catalogue",
-      "lastProviderStatuses": {
-        "wayback": "error:The operation was aborted due to timeout",
-        "e_periodica": "no_results",
-        "swisscollections": "no_results",
-        "internet_archive": "no_results",
-        "swiss_newspapers": "archive_home_http_403",
-        "common_crawl": "provider_error",
-        "swiss_archive_catalogue": "provider_error"
-      },
-      "lastStatus": "provider_error",
-      "lastErrorProviders": [
-        [
-          "wayback",
-          "error:The operation was aborted due to timeout"
-        ],
-        [
-          "swiss_newspapers",
-          "archive_home_http_403"
-        ],
-        [
-          "common_crawl",
-          "provider_error"
-        ],
-        [
-          "swiss_archive_catalogue",
-          "provider_error"
-        ]
-      ],
-      "ePeriodicaNextPage": 1,
-      "swissCollectionsNextPage": 2,
-      "internetArchiveNextPage": 3,
-      "openAlexCursor": "*",
-      "openAlexPages": 0,
-      "lastWaybackProbedAt": "2026-12-11T15:28:15.408Z",
-      "leadYieldByProvider": {
-        "wayback": 0,
-        "e_periodica": 0,
-        "swisscollections": 0,
-        "internet_archive": 0,
-        "swiss_newspapers": 0,
-        "common_crawl": 0,
-        "swiss_archive_catalogue": 0
-      }
-    },
-    {
-      "locality": "malix",
-      "canonicalName": "Malix",
-      "sourceDomains": [
-        {
-          "domain": "www.churwalden.ch",
-          "localitySpecific": false,
-          "verification": "parent_domain_candidate_pending",
-          "evidenceUrl": "https://www.gr.ch/DE/institutionen/verwaltung/dfg/afg/gemeinden/UnsereGemeinden/Seiten/InfoSeiteNeu.aspx"
-        }
-      ],
-      "status": "ready_for_archive_index_probe",
-      "lastProbedAt": "2026-12-11T15:28:15.408Z",
-      "leadsAdded": 26,
-      "lastProvider": "wayback_e_periodica_swisscollections_internet_archive_swiss_newspapers_common_crawl_swiss_archive_catalogue",
-      "lastProviderStatuses": {
-        "wayback": "error:The operation was aborted due to timeout",
-        "e_periodica": "no_results",
-        "swisscollections": "no_results",
-        "internet_archive": "no_results",
-        "swiss_newspapers": "archive_home_http_403",
-        "common_crawl": "provider_error",
-        "swiss_archive_catalogue": "provider_error"
-      },
-      "lastStatus": "provider_error",
-      "lastErrorProviders": [
-        [
-          "wayback",
-          "error:The operation was aborted due to timeout"
-        ],
-        [
-          "swiss_newspapers",
-          "archive_home_http_403"
-        ],
-        [
-          "common_crawl",
-          "provider_error"
-        ],
-        [
-          "swiss_archive_catalogue",
-          "provider_error"
-        ]
-      ],
-      "ePeriodicaNextPage": 1,
-      "swissCollectionsNextPage": 2,
-      "internetArchiveNextPage": 3,
-      "openAlexCursor": "*",
-      "openAlexPages": 0,
-      "lastWaybackProbedAt": "2026-12-11T15:28:15.408Z",
+      "lastWaybackProbedAt": "2026-12-16T23:45:34.725Z",
       "leadYieldByProvider": {
         "wayback": 0,
         "e_periodica": 0,
@@ -24105,11 +24105,11 @@
         }
       ],
       "status": "ready_for_archive_index_probe",
-      "lastProbedAt": "2026-12-11T15:28:15.408Z",
+      "lastProbedAt": "2026-12-16T23:45:34.725Z",
       "leadsAdded": 53,
       "lastProvider": "wayback_e_periodica_swisscollections_internet_archive_swiss_newspapers_common_crawl_swiss_archive_catalogue",
       "lastProviderStatuses": {
-        "wayback": "error:The operation was aborted due to timeout",
+        "wayback": "error:fetch failed",
         "e_periodica": "no_results",
         "swisscollections": "no_results",
         "internet_archive": "no_local_matches",
@@ -24121,7 +24121,7 @@
       "lastErrorProviders": [
         [
           "wayback",
-          "error:The operation was aborted due to timeout"
+          "error:fetch failed"
         ],
         [
           "swiss_newspapers",
@@ -24136,12 +24136,12 @@
           "provider_error"
         ]
       ],
-      "ePeriodicaNextPage": 1,
-      "swissCollectionsNextPage": 2,
-      "internetArchiveNextPage": 3,
+      "ePeriodicaNextPage": 2,
+      "swissCollectionsNextPage": 3,
+      "internetArchiveNextPage": 1,
       "openAlexCursor": "*",
       "openAlexPages": 0,
-      "lastWaybackProbedAt": "2026-12-11T15:28:15.408Z",
+      "lastWaybackProbedAt": "2026-12-16T23:45:34.725Z",
       "leadYieldByProvider": {
         "wayback": 0,
         "e_periodica": 0,
@@ -24164,11 +24164,11 @@
         }
       ],
       "status": "ready_for_archive_index_probe",
-      "lastProbedAt": "2026-12-11T15:28:15.408Z",
+      "lastProbedAt": "2026-12-16T23:45:34.725Z",
       "leadsAdded": 29,
       "lastProvider": "wayback_e_periodica_swisscollections_internet_archive_swiss_newspapers_common_crawl_swiss_archive_catalogue",
       "lastProviderStatuses": {
-        "wayback": "error:The operation was aborted due to timeout",
+        "wayback": "http_503",
         "e_periodica": "no_results",
         "swisscollections": "no_results",
         "internet_archive": "no_local_matches",
@@ -24180,7 +24180,7 @@
       "lastErrorProviders": [
         [
           "wayback",
-          "error:The operation was aborted due to timeout"
+          "http_503"
         ],
         [
           "swiss_newspapers",
@@ -24195,12 +24195,12 @@
           "provider_error"
         ]
       ],
-      "ePeriodicaNextPage": 1,
-      "swissCollectionsNextPage": 2,
-      "internetArchiveNextPage": 1,
+      "ePeriodicaNextPage": 2,
+      "swissCollectionsNextPage": 3,
+      "internetArchiveNextPage": 2,
       "openAlexCursor": "*",
       "openAlexPages": 0,
-      "lastWaybackProbedAt": "2026-12-11T15:28:15.408Z",
+      "lastWaybackProbedAt": "2026-12-16T23:45:34.725Z",
       "leadYieldByProvider": {
         "wayback": 0,
         "e_periodica": 0,
@@ -26034,8 +26034,8 @@
       }
     }
   ],
-  "discoveryCursorLocality": "igis",
-  "lastDiscoveryAt": "2026-12-16T14:13:58.192Z",
+  "discoveryCursorLocality": "rhazuns",
+  "lastDiscoveryAt": "2026-12-16T23:45:34.725Z",
   "propertyProcessingCursorLocality": "malans",
   "newspaperDiscoveryPolicy": {
     "strategy": "Full-text discovery returns individual article permalinks; catalogue/search pages are never manual download tasks.",
