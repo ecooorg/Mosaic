@@ -791,8 +791,9 @@ async function handleProject(request, env, user, url, requestId = "") {
   if(isBuildPost||isContinuePost){
     const body=await request.json(),goal=String(body.goal||"").trim().slice(0,8000);
     if(!goal)return json({success:false,error:"A build goal is required.",code:"GOAL_REQUIRED"},400);
-    const passport=parseJson(row.project_json,{}).passport;
-    if(passport?.status!=="confirmed")return json({success:false,error:"Confirm the project description before creating software.",code:"PASSPORT_NOT_CONFIRMED"},409);
+    const projectState=parseJson(row.project_json,{}),passport=projectState.passport||{};
+    if(passport.status!=="confirmed")return json({success:false,error:"Confirm the project description before creating software.",code:"PASSPORT_NOT_CONFIRMED"},409);
+    const projectConstraints=[body.constraints,passport.constraints,passport.securityData,passport.successCriteria,passport.inputsOutputs].filter(Boolean).join("\\n");
     let baseJobId=null;
     if(isContinuePost){
       const artifactId=String(body.artifact_id||"");
@@ -803,7 +804,7 @@ async function handleProject(request, env, user, url, requestId = "") {
     if(!env.TASKS?.send)return json({success:false,error:"Architect background queue is not configured.",code:"TASK_QUEUE_UNAVAILABLE"},503);
     const jobId=crypto.randomUUID(),stamp=now();
     await env.DB.prepare("INSERT INTO project_build_jobs(id,project_id,owner_id,goal,constraints_text,approved_brief,user_notes,base_job_id,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,'queued',?,?)")
-      .bind(jobId,id,user.id,goal,String(body.constraints||"").slice(0,4000),String(body.approvedBrief||"").slice(0,4000),String(body.userNotes||"").slice(0,2000),baseJobId,stamp,stamp).run();
+      .bind(jobId,id,user.id,goal,projectConstraints.slice(0,4000),String(body.approvedBrief||"").slice(0,4000),String(body.userNotes||"").slice(0,2000),baseJobId,stamp,stamp).run();
     try{await env.TASKS.send({type:"architect_code_build",jobId,projectId:id,ownerId:user.id,requestId});}
     catch(error){
       const code=String(error?.message||"QUEUE_SEND_FAILED").slice(0,100);
