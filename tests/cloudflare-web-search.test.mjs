@@ -75,3 +75,42 @@ test('ordinary questions do not trigger web search', async () => {
     assert.equal((await response.json()).meta.searchStatus, 'skipped');
   } finally { globalThis.fetch = originalFetch; }
 });
+
+test('live search writes privacy-preserving citation diagnostics to D1', async () => {
+  const writes = [];
+  const e = env({
+    TAVILY_API_KEY: 'test-key',
+    DB: { prepare: (sql) => {
+      let params = [];
+      const stmt = {
+        bind: (...values) => { params = values; return stmt; },
+        first: async () => null,
+        run: async () => { writes.push({ sql, params }); return { meta: { changes: 1 } }; },
+      };
+      return stmt;
+    } },
+  });
+  e.AI.run = async () => ({ response: 'Today: [Official article](https://example.org/article) published 2026-12-16.' });
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ results: [
+    { title: 'Official article', url: 'https://example.org/article', content: 'Verified report.', published_date: '2026-12-16' }
+  ] }), { status: 200, headers: { 'content-type': 'application/json' } });
+  try {
+    const response = await worker.fetch(guestRequest('Find the latest AI news today'), e);
+    const body = await response.json();
+    const insert = writes.find(item => item.sql.includes('INSERT INTO search_diagnostics'));
+    assert.equal(response.status, 200);
+    assert.equal(body.meta.searchStatus, 'used');
+    assert.equal(body.meta.searchSources[0].publishedDate, '2026-12-16');
+    assert.ok(insert, 'diagnostic record must be persisted');
+    assert.equal(insert.params[4], 'simple');
+    assert.equal(insert.params[5], 'tavily');
+    assert.equal(insert.params[6], 'citations_verified');
+    assert.equal(insert.params[11], 1);
+    assert.equal(insert.params[14], 1);
+    assert.equal(insert.params[15], 1);
+    assert.match(insert.params[12], /https:\\/\\/example.org\\/article/);
+    assert.doesNotMatch(JSON.stringify(insert.params), /Find the latest AI news today/);
+    assert.doesNotMatch(JSON.stringify(insert.params), /Today: \\[Official article/);
+  } finally { globalThis.fetch = originalFetch; }
+});
