@@ -1,3 +1,9 @@
+interface D1Database { prepare(query: string): unknown; }
+interface R2Bucket { get(key: string): Promise<unknown>; put(key: string, value: unknown): Promise<unknown>; }
+interface Queue<T> { send(message: T): Promise<void>; }
+interface QueueMessage<T> { id: string; body: T; ack(): void; retry(options?: { delaySeconds?: number }): void; }
+interface MessageBatch<T> { queue: string; messages: QueueMessage<T>[]; }
+
 export interface Env {
   DB: D1Database;
   TASKS: Queue<TaskMessage>;
