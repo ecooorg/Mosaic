@@ -3,7 +3,7 @@ import { createGitHubAppAuth, createGitHubAuthBrokerExchange } from './platform/
 import { createGitHubTaskRuntimeClient } from './platform/githubTaskRuntime';
 import { createGitHubDatasetClient } from './platform/githubDatasetClient';
 import { appPath } from './platform/appPaths';
-import { IMMOGR_LOCALITIES } from '../server/immogr/localities.ts';
+import { IMMOGR_LOCALITIES } from './immogr/localities.ts';
 
 type Agent = 'Simple' | 'Expert' | 'Project' | 'ImmoGR';
 type ArchiveCard = { id: string; title: string; address: string | null; priceText: string | null; status?: string; evidence?: unknown[] };
