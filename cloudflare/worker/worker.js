@@ -151,19 +151,16 @@ async function generate(env, { workspace, prompt, history = [], modelPreference 
   if (!env.AI?.run) throw new Error("AI_BINDING_UNAVAILABLE");
   const start = Date.now();
   const weather = await weatherEvidence(prompt);
-  if (weather.startsWith("WEATHER_LOOKUP_FAILED:")) {
-    const russian = /\p{Script=Cyrillic}/u.test(prompt);
-    const reply = russian
-      ? "\u{41d}\u{435}\u{20}\u{443}\u{434}\u{430}\u{43b}\u{43e}\u{441}\u{44c}\u{20}\u{43f}\u{43e}\u{43b}\u{443}\u{447}\u{438}\u{442}\u{44c}\u{20}\u{430}\u{43a}\u{442}\u{443}\u{430}\u{43b}\u{44c}\u{43d}\u{44b}\u{435}\u{20}\u{434}\u{430}\u{43d}\u{43d}\u{44b}\u{435}\u{20}\u{43e}\u{20}\u{43f}\u{43e}\u{433}\u{43e}\u{434}\u{435}\u{3a}\u{20}\u{43f}\u{43e}\u{433}\u{43e}\u{434}\u{43d}\u{44b}\u{435}\u{20}\u{438}\u{441}\u{442}\u{43e}\u{447}\u{43d}\u{438}\u{43a}\u{438}\u{20}\u{441}\u{435}\u{439}\u{447}\u{430}\u{441}\u{20}\u{43d}\u{435}\u{20}\u{43e}\u{442}\u{432}\u{435}\u{442}\u{438}\u{43b}\u{438}\u{2e}\u{20}\u{42f}\u{20}\u{43d}\u{435}\u{20}\u{431}\u{443}\u{434}\u{443}\u{20}\u{43f}\u{43e}\u{434}\u{43c}\u{435}\u{43d}\u{44f}\u{442}\u{44c}\u{20}\u{43f}\u{440}\u{43e}\u{433}\u{43d}\u{43e}\u{437}\u{20}\u{434}\u{43e}\u{433}\u{430}\u{434}\u{43a}\u{43e}\u{439}\u{2e}\u{20}\u{41f}\u{43e}\u{43f}\u{440}\u{43e}\u{431}\u{443}\u{439}\u{442}\u{435}\u{20}\u{43f}\u{43e}\u{432}\u{442}\u{43e}\u{440}\u{438}\u{442}\u{44c}\u{20}\u{437}\u{430}\u{43f}\u{440}\u{43e}\u{441}\u{20}\u{43d}\u{435}\u{43c}\u{43d}\u{43e}\u{433}\u{43e}\u{20}\u{43f}\u{43e}\u{437}\u{436}\u{435}\u{2e}"
-      : "I couldn't retrieve current weather data because the weather providers did not respond. I won't guess at the forecast; please try again shortly.";
-    return { reply, model: workspace === "simple" ? SIMPLE_MODEL : REASONING_MODEL, provider: "weather-provider-fallback", durationMs: Date.now()-start, weatherEvidence: false };
-  }
   const system = workspace === "expert"
     ? "You are Mosaic Expert, a rigorous decision-support agent. Distinguish facts, assumptions, uncertainty and recommendations. Ask a focused clarifying question only when essential. Do not invent sources or evidence."
     : workspace === "architect"
       ? "You are Mosaic Architect, a senior software/product architect. Produce actionable plans, architecture, acceptance criteria, risks and implementation steps. Never claim code was deployed unless verified."
       : "You are Mosaic Simple, a concise, helpful general assistant. Answer directly, accurately and naturally. For time-sensitive claims use supplied verified evidence or state the limitation. When verified weather evidence is supplied, answer the weather question directly from its current values and name the source.";
-  const messages = [{ role: "system", content: system + (weather ? "\n\n" + weather : "") }];
+  const weatherUnavailable = weather.startsWith("WEATHER_LOOKUP_FAILED:");
+  const weatherGuard = weatherUnavailable
+    ? "\n\nThe live weather lookup did not produce verified current data. Continue answering the user's request normally. If the user is asking for current weather, say clearly that you cannot verify current conditions and do not guess. Do not let a failed weather lookup prevent you from answering unrelated parts of the request."
+    : "";
+  const messages = [{ role: "system", content: system + (weather ? "\n\n" + weather : "") + weatherGuard }];
   for (const item of Array.isArray(history) ? history.slice(-12) : []) {
     if ((item?.role === "user" || item?.role === "assistant") && typeof item.content === "string") {
       messages.push({ role: item.role, content: item.content.slice(0, 6000) });
