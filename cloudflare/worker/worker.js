@@ -679,9 +679,11 @@ async function handleProject(request, env, user, url, requestId = "") {
   if(parts[1]==="artifacts"&&parts.length===3&&parts[2]==="upload"&&method==="POST"){
     const body=await request.json(),filename=String(body.filename||"upload.txt").replace(/[^A-Za-z0-9._-]/g,"_").slice(0,180);
     if(!env.RESULTS?.put)return json({success:false,error:"Project artifact storage is unavailable.",code:"ARTIFACT_STORAGE_UNAVAILABLE"},503);
-    if(!/\.zip$/i.test(filename))return json({success:false,error:"Only ZIP source archives can be uploaded.",code:"ARTIFACT_TYPE_INVALID"},400);\n    if(typeof body.content_base64!=="string"||body.content_base64.length>7*1024*1024)return json({success:false,error:"Upload must be a base64 ZIP file of 5 MB or smaller.",code:"ARTIFACT_TOO_LARGE"},413);
+    if(!/\.zip$/i.test(filename))return json({success:false,error:"Only ZIP source archives can be uploaded.",code:"ARTIFACT_TYPE_INVALID"},400);
+    if(typeof body.content_base64!=="string"||body.content_base64.length>7*1024*1024)return json({success:false,error:"Upload must be a base64 ZIP file of 5 MB or smaller.",code:"ARTIFACT_TOO_LARGE"},413);
     let bytes;try{const binary=atob(body.content_base64);bytes=Uint8Array.from(binary,c=>c.charCodeAt(0));}catch{return json({success:false,error:"Invalid base64 upload.",code:"INVALID_UPLOAD"},400);}
-    if(bytes.byteLength>5*1024*1024)return json({success:false,error:"Upload exceeds 5 MB.",code:"ARTIFACT_TOO_LARGE"},413);\n    if(bytes.byteLength<4||bytes[0]!==0x50||bytes[1]!==0x4b||bytes[2]!==0x03||bytes[3]!==0x04)return json({success:false,error:"The uploaded file is not a valid ZIP archive.",code:"INVALID_ZIP"},400);
+    if(bytes.byteLength>5*1024*1024)return json({success:false,error:"Upload exceeds 5 MB.",code:"ARTIFACT_TOO_LARGE"},413);
+    if(bytes.byteLength<4||bytes[0]!==0x50||bytes[1]!==0x4b||bytes[2]!==0x03||bytes[3]!==0x04)return json({success:false,error:"The uploaded file is not a valid ZIP archive.",code:"INVALID_ZIP"},400);
     const artifactId=crypto.randomUUID(),version=1,stamp=now(),objectKey="project-artifacts/"+user.id+"/"+id+"/"+artifactId+"/v1";
     const digest=await crypto.subtle.digest("SHA-256",bytes),sha256=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
     const mime=/\.zip$/i.test(filename)?"application/zip":/\.pdf$/i.test(filename)?"application/pdf":/\.json$/i.test(filename)?"application/json":"application/octet-stream";
