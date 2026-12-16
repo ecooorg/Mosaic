@@ -118,7 +118,7 @@ test('ImmoGR loads cards exclusively from the canonical registry before manual s
  assert.match(ui,/REGISTRY_SNAPSHOT_KEY/);
  assert.match(ui,/sessionStorage\.getItem/);
  assert.match(ui,/const cards=allCards\.filter\(card=>selectedLocalities\.includes/);
- assert.match(ui,/fetch\('\/api\/immogr\/search-all'/);
+ assert.match(ui,/async function loadCanonicalArchive\(\)/);\n assert.match(ui,/fetch\('\/api\/immogr\/search-all\?offset='/);
  assert.match(ui,/data-testid="immogr-locality-picker"/);
   assert.match(ui,/data-testid="immogr-locality-checkbox"/);
   assert.match(ui,/data-testid="immogr-locality-select-all"/);
@@ -149,7 +149,7 @@ test('New search runs selected-locality extraction before refreshing the cards',
  assert.match(routes,/app\.post\('\/api\/immogr\/process'/);
  assert.match(routes,/runArchiveSearchCycle\(localityId\)/);
  assert.match(ui,/fetch\('\/api\/immogr\/process'/);
- assert.ok(ui.indexOf("fetch('/api/immogr/process'")<ui.indexOf("fetch('/api/immogr/search-all'",ui.indexOf('async function runSearch')));
+ assert.ok(ui.indexOf("fetch('/api/immogr/process'")<ui.indexOf('loadCanonicalArchive()',ui.indexOf('async function runSearch')));
  assert.match(ui,/processed\.status===409&&processing\.retryable/);
  assert.match(processor,/selectPropertyProcessingLocalities\(PROPERTY_LOCALITIES,savedPropertyCursor,requestedLocalityId\)/);
  assert.match(processor,/priorExtraction\?\.parserVersion===PROPERTY_EXTRACTION_PARSER_VERSION&&knownTextSha&&priorExtraction\.textSha256===knownTextSha/);
