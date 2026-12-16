@@ -149,7 +149,8 @@ The connected Cloudflare account was inspected using its authenticated account c
 
 **Repository scaffold added:**
 - `cloudflare/worker/src/index.ts`: TypeScript CI shim for the directly uploaded Worker entrypoint.
-- `cloudflare/worker/worker.js`: deployed staging API with GitHub fine-grained PAT authentication, opaque D1 sessions, Workers AI Simple/Expert chat, basic D1 Architect project CRUD, paginated ImmoGR canonical registry reads from R2, weather evidence via Open-Meteo, CORS restricted to Mosaic Pages/local development, and structured request diagnostics. Workers Logs and Traces are enabled at 100% sampling.
+- `cloudflare/worker/worker.js`: deployed staging API with GitHub fine-grained PAT authentication, opaque D1 sessions, Workers AI Simple/Expert chat (`@cf/ibm-granite/granite-4.0-h-micro`), basic D1 Architect project CRUD, paginated ImmoGR canonical registry reads from R2, weather evidence via Open-Meteo, CORS restricted to Mosaic Pages/local development, and structured request diagnostics. Workers Logs and Traces are enabled at 100% sampling.
+- Workers AI is using the Free plan's 10,000-neuron daily allocation; on Free, requests fail after the allocation is consumed. No paid billing method or paid Workers plan was enabled.
 - The ImmoGR registry is lazily copied read-only from `ecooorg/bf` into private staging R2; the source repository is not modified. Cards are streamed to the browser in bounded pages.
 - The Queue bindings exist but no consumer is attached. Long-running task orchestration, full Architect plans/approvals/code-build parity, ImmoGR live acquisition/enrichment and provider/search parity remain incomplete.
 - `cloudflare/worker/tsconfig.json`: isolated Worker TypeScript settings.
