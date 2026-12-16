@@ -198,8 +198,10 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
       assert.deepEqual(events, ['workflow_dispatch']);
       assert.match(source, /\[skip render\] \[skip ci\] ImmoGR: persist expanded manual_uploads archives/);
     } else if (name === 'pages.yml') {
-      assert.deepEqual(events, ['push', 'workflow_dispatch']);
-      assert.match(source, /MOSAIC_PAGES_DEPLOY_ENABLED/);
+      assert.deepEqual(events, ['push', 'pull_request', 'schedule', 'workflow_dispatch']);
+      assert.match(source, /cron: '17,47 \* \* \* \*'/);
+      assert.match(source, /github\.event_name != 'pull_request'/);
+      assert.doesNotMatch(source, /MOSAIC_PAGES_DEPLOY_ENABLED/);
       assert.match(source, /VITE_BASE_PATH: \/Mosaic\//);
       assert.match(source, /VITE_GITHUB_ONLY_MODE: 'true'/);
       assert.match(source, /actions\/upload-pages-artifact@/);

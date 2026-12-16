@@ -3,6 +3,12 @@ name: Build and publish Mosaic on GitHub Pages
 on:
   push:
     branches: [main]
+  pull_request:
+    branches: [main]
+  # Scheduled builds recover from automated data commits that deliberately use
+  # [skip ci], which suppresses push-triggered Actions workflows.
+  schedule:
+    - cron: '17,47 * * * *'
   workflow_dispatch:
 
 permissions:
@@ -39,6 +45,15 @@ jobs:
           touch dist/.nojekyll
           test -s dist/index.html
           test -s dist/404.html
+          test -d dist/assets
+          if grep -qE 'src="/?src/main\\.tsx"|src="/src/main\\.tsx"' dist/index.html; then
+            echo "::error::Pages artifact contains the uncompiled TSX entrypoint."
+            exit 1
+          fi
+          if ! grep -qE '<script[^>]+type="module"[^>]+src=' dist/index.html; then
+            echo "::error::Pages artifact is missing the compiled JavaScript entrypoint."
+            exit 1
+          fi
           if grep -R -nE 'gh[pousr]_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z_-]{30,}|BEGIN (RSA|EC|OPENSSH) PRIVATE KEY' dist; then
             echo "::error::A credential-like value was detected in the static bundle."
             exit 1
@@ -49,7 +64,7 @@ jobs:
           path: dist
 
   deploy:
-    if: vars.MOSAIC_PAGES_DEPLOY_ENABLED == 'true'
+    if: github.event_name != 'pull_request'
     needs: build
     runs-on: ubuntu-latest
     permissions:
