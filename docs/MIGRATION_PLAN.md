@@ -3,7 +3,7 @@
 **Status:** PREPARATION FOR CLOUDFLARE + GITHUB — source transfer and audit work retained; the interactive GitHub Actions backend is transitional and is being replaced. Full migration and four-space acceptance are NOT complete.  
 **Target:** `ecooorg/Mosaic`  
 **Source (preserve unchanged):** `ecooorg/bf`  
-**Objective:** retain all four workspaces and all on-demand external integrations while removing Render and Neon as required infrastructure. GitHub is the only always-required external platform.
+**Objective:** retain all four workspaces and all on-demand external integrations while removing Render and Neon as required infrastructure. GitHub is the source-control/CI platform; Cloudflare is the application runtime and storage platform.
 
 ## Guardrails
 
@@ -1409,3 +1409,17 @@ Free tiers are bounded and can suspend or reject work when quotas are exhausted.
 
 This repository is **prepared for the architecture transition**, not yet migrated to a working Cloudflare backend. The Cloudflare Worker, production authentication, D1 schema/repositories, R2 adapter, Queue consumer, four-space API parity and real browser end-to-end acceptance are still to be implemented. Existing GitHub-only errors are not considered fixed by this documentation decision. Mosaic is not yet a replacement for BiForge.
 
+
+
+## Cloudflare staging setup — 2026-12-16
+
+Authenticated Cloudflare access is available and has been used to inspect the account and create isolated resources. See [CLOUDFLARE_GITHUB_ARCHITECTURE.md](CLOUDFLARE_GITHUB_ARCHITECTURE.md) for IDs and full details.
+
+- Created EU D1 `mosaic-staging-db` (`0e863f76-7fc4-4a94-952b-9e133d583c07`), empty.
+- Created EU Queues `mosaic-tasks-staging` and `mosaic-dlq-staging`, each with 24-hour retention.
+- Added health-only Worker scaffold and initial D1 schema draft in the public Mosaic repository.
+- R2 is not enabled on the account: Cloudflare API returned error 10042 directing activation in the Dashboard. No paid R2 subscription was created.
+- Existing Cloudflare Workers `biforge` and `aether-chat-api` were not changed. `aether-chat-api` was inspected read-only; it is not presumed to be the Mosaic runtime.
+- No Worker deployment, OAuth setup, secret changes, DNS changes, production routing or BiForge changes have occurred.
+
+Next: validate/apply the D1 schema, deploy a health-only staging Worker, enable R2 through the Dashboard if the free terms are acceptable, then implement authentication and the task engine. No production traffic is to be routed to staging.
