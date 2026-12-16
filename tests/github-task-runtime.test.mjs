@@ -36,6 +36,7 @@ test('reassembles large private results from bounded GitHub Contents chunks and 
   const resultDigest = 'sha256:' + createHash('sha256').update(resultBytes).digest('hex');
   const resultChunks = [];
   for (let offset = 0; offset < resultBytes.length; offset += chunkSize) resultChunks.push(resultBytes.subarray(offset, Math.min(resultBytes.length, offset + chunkSize)));
+  let activeChunks = 0, maxActiveChunks = 0;
   const fetchImpl = async (url, init = {}) => {
     const value = String(url);
     if (value.includes('/contents/users/42/tasks/task_big_1.json')) {
@@ -45,6 +46,9 @@ test('reassembles large private results from bounded GitHub Contents chunks and 
     const match = value.match(/results\/task_big_1\/(\d{4})\.part/);
     if (match) {
       assert.equal(init.headers.Accept, 'application/vnd.github.raw');
+      activeChunks++; maxActiveChunks = Math.max(maxActiveChunks, activeChunks);
+      await new Promise((resolve) => setTimeout(resolve, 5));
+      activeChunks--;
       return new Response(resultChunks[Number(match[1])], { status: 200 });
     }
     throw new Error('Unexpected network request');
@@ -54,6 +58,7 @@ test('reassembles large private results from bounded GitHub Contents chunks and 
   assert.equal(result.output, 'large');
   assert.equal(result.padding.length, 5 * 1024 * 1024);
   assert.ok(resultChunks.length > 1);
+  assert.ok(maxActiveChunks > 1, 'result chunks should be downloaded concurrently');
 });
 
 test('rejects a result asset whose digest differs from task metadata', async () => {
