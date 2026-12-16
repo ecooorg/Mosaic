@@ -112,7 +112,7 @@ export default function App() {
   const [expertMode, setExpertMode] = useState(() => {
     try { return sessionStorage.getItem(START_MODE_KEY) === 'Expert'; } catch { return false; }
   });
-  // P55: the Drive folder follows the mode the person is in (BiForge → Simple | Expert).
+  // P55: the Drive folder follows the mode the person is in (Mosaic → Simple | Expert).
   useEffect(() => { setMirrorMode(expertMode ? 'expert' : 'simple'); }, [expertMode]);
   const [startMode, setStartMode] = useState<'Simple' | 'Expert' | 'Project' | null>(() => {
     try {
@@ -176,6 +176,7 @@ export default function App() {
     catch { return null; }
   }, []);
   const [guestMode, setGuestMode] = useState(false);
+  const oauthCallbackStarted = useRef(false);
   const [authRequired, setAuthRequired] = useState(false);
   const [projectModeEnabled, setProjectModeEnabled] = useState(false);
   const [showGoogleAI, setShowGoogleAI] = useState(false);
@@ -185,9 +186,10 @@ export default function App() {
   const [uiLanguage, setUiLanguage] = useState<'en' | 'ru'>('en');
 
   useEffect(() => {
-    let cancelled = false;
     const params = new URLSearchParams(window.location.search);
     const isOAuthCallback = params.has('code') || params.has('error');
+    if (isOAuthCallback && oauthCallbackStarted.current) return;
+    if (isOAuthCallback) oauthCallbackStarted.current = true;
     const finish = async () => {
       try {
         if (isOAuthCallback) {
@@ -199,17 +201,16 @@ export default function App() {
           const payload = await response.json().catch(() => ({}));
           if (!response.ok || !payload.success) throw new Error(payload.error || 'Mosaic could not create your session.');
           window.history.replaceState({}, '', appPath('/'));
-          if (!cancelled) setMessage('Signed in with GitHub as ' + identity.login + '.');
+          setMessage('Signed in with GitHub as ' + identity.login + '.');
         }
         const s = await sessionStatus();
         if (!cancelled) { setAuthenticated(s.authenticated); setAuthRequired(s.required); setProjectModeEnabled(s.projectModeEnabled); setAuthChecked(true); }
       } catch (err: any) {
-        if (!cancelled) { setAuthError(err?.message || 'GitHub sign-in failed.'); setAuthChecked(true); setAuthRequired(true); setAuthenticated(false); }
+        setAuthError(err?.message || 'GitHub sign-in failed.'); setAuthChecked(true); setAuthRequired(true); setAuthenticated(false);
         if (isOAuthCallback) window.history.replaceState({}, '', appPath('/'));
       }
     };
     void finish();
-    return () => { cancelled = true; };
   }, [githubAuth]);
 
   // Project mode is a separate route (/project). A leftover session value of "Project"
