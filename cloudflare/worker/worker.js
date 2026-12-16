@@ -33,7 +33,7 @@ function responseFor(request, response) {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 async function authenticateGitHub(token, requestId = "") {
-  if (!/^(?:github_pat_[A-Za-z0-9_]{20,250}|ghp_[A-Za-z0-9]{20,250})$/.test(token)) throw new Error("TOKEN_FORMAT");
+  if (typeof token !== "string" || token.length < 20 || token.length > 4096 || /\\s/.test(token)) throw new Error("TOKEN_FORMAT");
   const headers = { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "Mosaic-Workspace/1.0" };
   let userResponse;
   try { userResponse = await fetch("https://api.github.com/user", { headers }); }
@@ -303,7 +303,7 @@ export default {
         stage = "read_login_payload";
         const body = await request.json();
         stage = "github_authentication";
-        const identity = await authenticateGitHub(String(body.password||"").trim(), requestId);
+        const suppliedToken = (request.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "").trim() || String(body.password || "").trim();\n        const identity = await authenticateGitHub(suppliedToken, requestId);
         const stamp = now();
         const userId = "gh:" + identity.githubUserId;
         stage = "d1_upsert_user";
@@ -325,7 +325,7 @@ export default {
         response = json({success:true});
       } else if (url.pathname.startsWith("/api/")) {
         const user = await currentUser(request,env);
-        if (!user) response = json({success:false,error:"Sign in with your GitHub token to continue.",code:"UNAUTHORIZED"},401);
+        if (!user) response = json({success:false,error:"Sign in with GitHub to continue.",code:"UNAUTHORIZED"},401);
         else response = await handleApi(request,env,user,url,requestId);
       } else {
         response = json({error:"not_found",requestId},404);
