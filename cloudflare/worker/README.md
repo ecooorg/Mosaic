@@ -40,3 +40,5 @@ The immutable `ecooorg/bf` repository, the production `biforge` Worker, and the 
 - Raw prompts, model replies, user identifiers, API keys and authorization headers are never stored in the diagnostic table.
 - The table is created by migration `migrations/0002_search_diagnostics.sql`. Operators can read it through the Cloudflare D1 API or the connected Cloudflare tools; records can be joined to Worker request logs using `request_id`.
 - Quality statuses distinguish provider failure/unavailability, missing model citations, unsupported links, and citations that match supplied search results. This is instrumentation, not a guarantee that a source is trustworthy or that its claims are true.
+
+- The Pages browser smoke has a one-shot live Tavily probe. A push commit whose message contains `[live-search-smoke]` enables it for that run only; the probe reports request ID, provider, latency and source counts without printing prompts, answers or secrets.
