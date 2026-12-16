@@ -33,14 +33,14 @@ function responseFor(request, response) {
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 async function authenticateGitHub(token, requestId = "") {
-  if (typeof token !== "string" || token.length < 20 || token.length > 4096 || /\\s/.test(token)) throw new Error("TOKEN_FORMAT");
+  if (typeof token !== "string" || token.length < 20 || token.length > 4096 || /\s/.test(token)) throw new Error("TOKEN_FORMAT");
   const headers = { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "Mosaic-Workspace/1.0" };
   let userResponse;
   try { userResponse = await fetch("https://api.github.com/user", { headers }); }
   catch { logEvent("auth_stage_failed", { requestId, stage: "github_identity", code: "GITHUB_NETWORK" }); throw new Error("GITHUB_NETWORK"); }
   const identityBody = await userResponse.clone().json().catch(() => ({}));
   const responseText = await userResponse.clone().text().catch(() => "");
-  const githubMessage = String(identityBody?.message || responseText.replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim().slice(0, 180));
+  const githubMessage = String(identityBody?.message || responseText.replace(/<[^>]*>/g, " ").replace(/\s+/g, " ").trim().slice(0, 180));
   const ssoHeader = userResponse.headers.get("x-github-sso") || "";
   const rateLimitRemaining = userResponse.headers.get("x-ratelimit-remaining") || "";
   const retryAfter = userResponse.headers.get("retry-after") || "";
@@ -303,7 +303,8 @@ export default {
         stage = "read_login_payload";
         const body = await request.json();
         stage = "github_authentication";
-        const suppliedToken = (request.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "").trim() || String(body.password || "").trim();\n        const identity = await authenticateGitHub(suppliedToken, requestId);
+        const suppliedToken = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim() || String(body.password || "").trim();
+        const identity = await authenticateGitHub(suppliedToken, requestId);
         const stamp = now();
         const userId = "gh:" + identity.githubUserId;
         stage = "d1_upsert_user";
