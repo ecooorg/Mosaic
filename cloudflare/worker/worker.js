@@ -34,7 +34,7 @@ function responseFor(request, response) {
 }
 async function authenticateGitHub(token, requestId = "") {
   if (!/^(?:github_pat_[A-Za-z0-9_]{20,250}|ghp_[A-Za-z0-9]{20,250})$/.test(token)) throw new Error("TOKEN_FORMAT");
-  const headers = { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" };
+  const headers = { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "Mosaic-Workspace/1.0" };
   let userResponse;
   try { userResponse = await fetch("https://api.github.com/user", { headers }); }
   catch { logEvent("auth_stage_failed", { requestId, stage: "github_identity", code: "GITHUB_NETWORK" }); throw new Error("GITHUB_NETWORK"); }
