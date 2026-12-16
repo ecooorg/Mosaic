@@ -5,7 +5,7 @@ import './index.css';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
 import { installEmergencyDiagnostics } from './emergencyDiagnostics.ts';
 import { currentAppRoute } from './platform/appPaths.ts';
-import { installGitHubApiAdapter, isGitHubOnlyMode } from './platform/githubApiAdapter.ts';
+import { isGitHubOnlyMode } from './platform/githubApiAdapter.ts';
 import { installCloudflareApiAdapter } from './platform/cloudflareApiAdapter.ts';
 
 // GitHub-only deployment: the real interface runs unchanged and its /api calls are served by the private Actions worker.
