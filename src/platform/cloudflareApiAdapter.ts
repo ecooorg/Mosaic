@@ -52,7 +52,7 @@ export function createCloudflareApiAdapter(fetchImpl: FetchLike = globalThis.fet
         writeToken(result.token);
         if(remember)writeVault(await sealToken(token,remember));
       } else if(saved&&response.status===401) writeVault("");
-      return json({...result,token:undefined},response.status);
+      return json({...result,token:undefined,requestId:result.requestId||response.headers.get("x-request-id")||undefined},response.status);
     }
     const token = readToken();
     if (route === "logout") {
