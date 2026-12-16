@@ -234,7 +234,7 @@ async function handleApi(request, env, user, url, requestId) {
     if (!object) {
       // Read-only import from the immutable BiForge reference repository; no source file is modified.
       const source = await fetch("https://raw.githubusercontent.com/ecooorg/bf/main/data/immogr/registry/properties.jsonl", {headers:{Accept:"text/plain"}});
-      if (!source.ok) return json({success:false,error:"The canonical ImmoGR registry could not be fetched from the read-only BiForge source.",code:"IMMOGR_SOURCE_UNAVAILABLE"},503);
+      if (!source.ok) return json({success:false,error:"The canonical ImmoGR registry could not be fetched from the read-only legacy registry source.",code:"IMMOGR_SOURCE_UNAVAILABLE"},503);
       // R2 requires a known-length body. GitHub's raw response may omit Content-Length,
       // so buffer the bounded registry before writing it rather than passing an unknown-length stream.
       if (!source.body) return json({success:false,error:"The canonical ImmoGR registry response had no body.",code:"IMMOGR_SOURCE_SIZE_INVALID"},502);
@@ -276,7 +276,7 @@ async function handleApi(request, env, user, url, requestId) {
       let host=""; try{host=firstSource.url?new URL(firstSource.url).hostname:"";}catch{}
       return {...record,id:String(record.propertyId),propertyId:String(record.propertyId),title:String(record.displayName||record.propertyId),localityId:String(record.localityId||""),locality:String(record.localityId||""),url:String(firstSource.url||""),host,sourceId:String(firstSource.sourceId||""),excerpt:String(record.description||"")};
     });
-    return json({success:true,mode:"canonical-registry",localityId:"all",localityName:"All localities",cards,summary:{pageCards:cards.length},documentMatches:[],coverage:[],completeness:{source:"immutable BiForge canonical registry",totalBytes:object.size},disclaimer:"Cards are read-only copies of the canonical residential registry from ecooorg/bf. The original BiForge repository is not modified.",page:{offset,nextOffset:nextOffset>=object.size?null:nextOffset,totalBytes:object.size}});
+    return json({success:true,mode:"canonical-registry",localityId:"all",localityName:"All localities",cards,summary:{pageCards:cards.length},documentMatches:[],coverage:[],completeness:{source:"immutable canonical registry source",totalBytes:object.size},disclaimer:"Cards are read-only copies of the canonical residential registry from ecooorg/bf. The original BiForge repository is not modified.",page:{offset,nextOffset:nextOffset>=object.size?null:nextOffset,totalBytes:object.size}});
   }
   if (path.startsWith("diagnostics/")) return json(apiOk({events:[],backend:"cloudflare",requestId}));
   if (["understand","neutralize","radar","knowledge-map","expand","redteam-pair","redteam","premortem","experiment-draft","forecast-wording","synthesis","review","revise-document"].includes(path) && method === "POST") {
