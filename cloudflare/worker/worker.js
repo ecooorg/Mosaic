@@ -505,9 +505,15 @@ async function handleProject(request, env, user, url, requestId = "") {
   }
   if(parts[0]==="diagnostics"){
     if(parts[1]==="client-events"&&method==="POST")return json(apiOk({accepted:0}));
-    if(parts[1]==="system"||parts[1]==="operations")return json(apiOk({overall:"PASS",timestamp:now(),checks:[{name:"Cloudflare Worker",status:"PASS",evidence:"Authenticated request"},{name:"D1 persistence",status:"PASS",evidence:"Project tables available"},{name:"R2 artifacts",status:env.RESULTS?"PASS":"WARN",evidence:env.RESULTS?"Object storage binding available":"Object storage unavailable"}],events:[]}));
-    if(parts[1]==="session-log")return new Response("Mosaic Architect staging diagnostics\nNo raw prompts or credentials are included.\n",{headers:{"content-type":"text/plain; charset=utf-8"}});
-    return json({success:false,error:"Diagnostic archive export is not available on the staging Worker.",code:"DIAGNOSTIC_EXPORT_NOT_READY"},501);
+    if(parts[1]==="system"||parts[1]==="operations"||parts[1]==="runtime")return json(apiOk({overall:"PASS",timestamp:now(),runtime:{backend:"cloudflare-workers",queue:Boolean(env.TASKS),database:Boolean(env.DB),artifactStorage:Boolean(env.RESULTS)},checks:[{name:"Cloudflare Worker",status:"PASS",evidence:"Authenticated request"},{name:"D1 persistence",status:"PASS",evidence:"Project tables available"},{name:"R2 artifacts",status:env.RESULTS?"PASS":"WARN",evidence:env.RESULTS?"Object storage binding available":"Object storage unavailable"},{name:"Background queue",status:env.TASKS?"PASS":"FAIL",evidence:env.TASKS?"Architect task/build queue binding available":"Queue binding unavailable"}],events:[]}));
+    if(parts[1]==="session-log")return new Response("Mosaic Architect staging diagnostics\\nNo raw prompts or credentials are included.\\n",{headers:{"content-type":"text/plain; charset=utf-8"}});
+    if(parts[1]==="export"){
+      const events=await env.DB.prepare("SELECT project_id,event_type,details_json,created_at FROM project_events WHERE owner_id=? ORDER BY created_at DESC LIMIT 500").bind(user.id).all();
+      const builds=await env.DB.prepare("SELECT id,project_id,status,outcome,error_code,note,created_at,updated_at FROM project_build_jobs WHERE owner_id=? ORDER BY created_at DESC LIMIT 100").bind(user.id).all();
+      const payload={generatedAt:now(),privacy:"No prompts, answers, access tokens or provider secrets are exported.",events:(events.results||[]).map(e=>({...e,details:parseJson(e.details_json,{})})),buildJobs:builds.results||[]};
+      return new Response(JSON.stringify(payload,null,2),{headers:{"content-type":"application/json; charset=utf-8","content-disposition":'attachment; filename="mosaic-architect-diagnostics.json"',"cache-control":"no-store"}});
+    }
+    return json({success:false,error:"Unknown diagnostics operation.",code:"DIAGNOSTIC_OPERATION_UNKNOWN"},404);
   }
   const id=parts[0];
   const row=await env.DB.prepare("SELECT id,name,project_json,version,updated_at FROM projects WHERE id=? AND owner_id=?").bind(id,user.id).first();
@@ -573,6 +579,13 @@ async function handleProject(request, env, user, url, requestId = "") {
     if(!approval)return json({success:false,error:"Approval not found.",code:"NOT_FOUND"},404);
     if(approval.status!=="PENDING")return json({success:false,error:"Approval has already been decided.",code:"APPROVAL_ALREADY_DECIDED"},409);
     const stamp=now();
+    if(decision==="APPROVED"&&body.budget_limits){
+      const budget=body.budget_limits,scope=String(budget.scope||"task"),scopeId=String(budget.scope_id||"");
+      if(!["project","task","run"].includes(scope)||!scopeId)return json({success:false,error:"Budget approval requires a valid scope and scope id.",code:"INVALID_BUDGET"},400);
+      const limits=budget.limits&&typeof budget.limits==="object"?budget.limits:{};
+      await env.DB.prepare("INSERT INTO project_budgets(id,project_id,owner_id,scope,scope_id,limits_json,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(project_id,scope,scope_id) DO UPDATE SET limits_json=excluded.limits_json,updated_at=excluded.updated_at WHERE owner_id=excluded.owner_id")
+        .bind(crypto.randomUUID(),id,user.id,scope,scopeId,JSON.stringify(limits),stamp).run();
+    }
     await env.DB.prepare("UPDATE project_approvals SET status=?,decision_json=?,decided_at=? WHERE id=? AND owner_id=? AND status='PENDING'")
       .bind(decision,JSON.stringify({decision,reason:String(body.reason||"").slice(0,1000),decidedBy:user.github_login,decidedAt:stamp}),stamp,parts[2],user.id).run();
     const details=parseJson(approval.details_json,{});
