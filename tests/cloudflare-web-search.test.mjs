@@ -116,3 +116,30 @@ test('live search writes privacy-preserving citation diagnostics to D1', async (
     assert.equal(JSON.stringify(insert.params).includes('Today: [Official article'), false);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+test('search answer retries once with the reasoning model when citations are missing', async () => {
+  const e = env({ TAVILY_API_KEY: 'test-key' });
+  let modelCalls = 0;
+  e.AI.run = async (model, input) => {
+    modelCalls++;
+    assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
+    if (modelCalls === 1) return { response: 'A current update without any citation.' };
+    assert.match(input.messages.at(-1).content, /exact URLs/);
+    assert.match(input.messages.at(-1).content, /https:\\/\\/example.org\\/article/);
+    return { response: 'A verified update: [Official article](https://example.org/article).' };
+  };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => new Response(JSON.stringify({ results: [
+    { title: 'Official article', url: 'https://example.org/article', content: 'Verified report.', published_date: '2026-12-16' }
+  ] }), { status: 200, headers: { 'content-type': 'application/json' } });
+  try {
+    const response = await worker.fetch(guestRequest('Search the web for the latest AI news today'), e);
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(modelCalls, 2);
+    assert.equal(body.meta.searchStatus, 'used');
+    assert.equal(body.meta.citationRepairAttempted, true);
+    assert.equal(body.meta.citationRepairSucceeded, true);
+    assert.match(body.data.reply, /https:\\/\\/example.org\\/article/);
+  } finally { globalThis.fetch = originalFetch; }
+});
