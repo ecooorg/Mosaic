@@ -40,17 +40,3 @@ export async function sessionStatus(): Promise<{ authenticated: boolean; require
   const j = await r.json();
   return { authenticated: Boolean(j.authenticated), required: Boolean(j.required), projectModeEnabled: Boolean(j.projectModeEnabled) };
 }
-
-export async function loginWithPassword(password: string, remember?: string) {
-  const r = await fetch('/api/login', { method: 'POST', credentials: 'same-origin', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ password, ...(remember ? { remember } : {}) }) });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok || !j.success) {
-    const error = new Error(j.error || 'Invalid password');
-    (error as any).code = j.code;
-    (error as any).status = r.status;
-    (error as any).requestId = j.requestId || r.headers.get('x-request-id') || null;
-    (error as any).stage = j.stage || null;
-    if ((error as any).requestId) error.message += ' [diagnostic ID: ' + (error as any).requestId + ']';
-    throw error;
-  }
-}
