@@ -22,7 +22,9 @@ CREATE TABLE IF NOT EXISTS search_diagnostics (
   answer_date_claim_count INTEGER NOT NULL DEFAULT 0,
   source_date_count INTEGER NOT NULL DEFAULT 0,
   model TEXT,
-  fallback_used INTEGER NOT NULL DEFAULT 0
+  fallback_used INTEGER NOT NULL DEFAULT 0,
+  citation_repair_attempted INTEGER NOT NULL DEFAULT 0,
+  citation_repair_succeeded INTEGER NOT NULL DEFAULT 0
 );
 CREATE INDEX IF NOT EXISTS idx_search_diagnostics_created ON search_diagnostics(created_at DESC);
 CREATE INDEX IF NOT EXISTS idx_search_diagnostics_request ON search_diagnostics(request_id);
