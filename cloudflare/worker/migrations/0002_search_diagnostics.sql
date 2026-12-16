@@ -10,6 +10,7 @@ CREATE TABLE IF NOT EXISTS search_diagnostics (
   status TEXT NOT NULL,
   failure_code TEXT,
   duration_ms INTEGER,
+  search_duration_ms INTEGER,
   query_hash TEXT,
   query_length INTEGER NOT NULL DEFAULT 0,
   result_count INTEGER NOT NULL DEFAULT 0,
