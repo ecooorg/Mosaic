@@ -104,7 +104,7 @@ try {
   // only request/source metadata, never the prompt, model reply or API secret.
   const liveSearch = process.env.MOSAIC_LIVE_SEARCH_SMOKE === '1'
     ? await page.evaluate(async (url) => {
-      const response = await fetch(url.replace(/\\/+$/, '') + '/api/agent/conversational', {
+      const response = await fetch(url.replace(/\/+$/, '') + '/api/agent/conversational', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'X-Mosaic-Guest': '1' },
         body: JSON.stringify({
