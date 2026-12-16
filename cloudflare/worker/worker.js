@@ -793,7 +793,7 @@ async function handleProject(request, env, user, url, requestId = "") {
     if(!goal)return json({success:false,error:"A build goal is required.",code:"GOAL_REQUIRED"},400);
     const projectState=parseJson(row.project_json,{}),passport=projectState.passport||{};
     if(passport.status!=="confirmed")return json({success:false,error:"Confirm the project description before creating software.",code:"PASSPORT_NOT_CONFIRMED"},409);
-    const projectConstraints=[body.constraints,passport.constraints,passport.securityData,passport.successCriteria,passport.inputsOutputs].filter(Boolean).join("\\n");
+    const projectConstraints=[body.constraints,passport.constraints,passport.securityData,passport.successCriteria,passport.inputsOutputs].filter(Boolean).join(" | ");
     let baseJobId=null;
     if(isContinuePost){
       const artifactId=String(body.artifact_id||"");
