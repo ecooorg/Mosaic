@@ -16,7 +16,7 @@ function request(body, options = {}) {
   const payload = body && typeof body === 'object' ? { redirectUri: env.CALLBACK_URL, ...body } : body;
   return new Request('https://broker.example/auth', {
     method,
-    headers: { Origin: options.origin || origin, 'CF-Connecting-IP': options.ip || '203.0.113.10', 'Content-Type': options.contentType || 'application/json', ...(options.headers || {}) },
+    headers: { Origin: options.origin || origin, 'CF-Connecting-IP': options.ip === undefined ? '203.0.113.10' : options.ip, 'Content-Type': options.contentType || 'application/json', ...(options.headers || {}) },
     ...(payload === undefined || method === 'GET' || method === 'HEAD' ? {} : { body: JSON.stringify(payload) }),
   });
 }
