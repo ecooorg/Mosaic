@@ -34,6 +34,15 @@ test('User-facing labels are Simple, Expert, Project (not Conversational / Archi
   assert.match(app, /<h2>Project<\/h2>/);
 });
 
+test('Pages root opens the full Mosaic app; runtime preview is isolated to /runtime and OAuth callback', () => {
+  const main = read('src/main.tsx');
+  assert.match(main, /const isRuntime = path === '\\/runtime' \\|\\| path === '\\/auth\\/callback'/);
+  assert.doesNotMatch(main, /path === '\\/' \\|\\| path === '\\/runtime'/);
+  assert.match(main, /const Root = isRuntime \\? RuntimeRoot : isImmoGR \\? ImmoGRRoot : isProject \\? ProjectRoot : App/);
+  const app = read('src/App.tsx');
+  for (const id of ['start-simple','start-expert','start-project','start-immogr']) assert.ok(app.includes(id), id + ' workspace entry must exist');
+});
+
 test('Project opens on dedicated routes; main entry has no Architectural Test Lab', () => {
   const main = read('src/main.tsx');
   const app = read('src/App.tsx');
