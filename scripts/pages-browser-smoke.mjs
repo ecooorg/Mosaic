@@ -83,7 +83,7 @@ try {
   });
   const sessionRequests = [];
   authenticatedPage.on('request', (request) => { if (request.url().includes('/api/session')) sessionRequests.push(request.url()); });
-  await authenticatedPage.route(/\\/api\\/session(?:\\?.*)?$/, (route) => route.fulfill({
+  await authenticatedPage.route(new RegExp('/api/session'), (route) => route.fulfill({
     status: 200, contentType: 'application/json',
     body: JSON.stringify({ success: true, authenticated: true, required: false, projectModeEnabled: false }),
   }));
