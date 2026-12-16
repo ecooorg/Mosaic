@@ -39,11 +39,12 @@ async function authenticateGitHub(token, requestId = "") {
   try { userResponse = await fetch("https://api.github.com/user", { headers }); }
   catch { logEvent("auth_stage_failed", { requestId, stage: "github_identity", code: "GITHUB_NETWORK" }); throw new Error("GITHUB_NETWORK"); }
   const identityBody = await userResponse.clone().json().catch(() => ({}));
-  const githubMessage = String(identityBody?.message || "").slice(0, 180);
-  const ssoRequired = /required/i.test(userResponse.headers.get("x-github-sso") || "");
+  const responseText = await userResponse.clone().text().catch(() => "");
+  const githubMessage = String(identityBody?.message || responseText.replace(/<[^>]*>/g, " ").replace(/\\s+/g, " ").trim().slice(0, 180));
+  const ssoHeader = userResponse.headers.get("x-github-sso") || "";
   const rateLimitRemaining = userResponse.headers.get("x-ratelimit-remaining") || "";
   const retryAfter = userResponse.headers.get("retry-after") || "";
-  logEvent("auth_stage", { requestId, stage: "github_identity", status: userResponse.status, rateLimitRemaining: rateLimitRemaining || undefined, rateLimitReset: userResponse.headers.get("x-ratelimit-reset") || undefined, retryAfterPresent: Boolean(retryAfter), ssoRequired, githubMessage: githubMessage || undefined });
+  logEvent("auth_stage", { requestId, stage: "github_identity", status: userResponse.status, contentType: userResponse.headers.get("content-type") || undefined, server: userResponse.headers.get("server") || undefined, githubRequestId: userResponse.headers.get("x-github-request-id") || undefined, rateLimitRemaining: rateLimitRemaining || undefined, rateLimitLimit: userResponse.headers.get("x-ratelimit-limit") || undefined, rateLimitResource: userResponse.headers.get("x-ratelimit-resource") || undefined, rateLimitReset: userResponse.headers.get("x-ratelimit-reset") || undefined, retryAfterPresent: Boolean(retryAfter), ssoHeader: ssoHeader.slice(0, 120) || undefined, githubMessage: githubMessage || undefined });
   if (!userResponse.ok) {
     if (userResponse.status === 403 && ssoRequired) throw new Error("GITHUB_IDENTITY_SSO:GitHub requires organization SSO authorization for this token.");
     if (userResponse.status === 403 && (rateLimitRemaining === "0" || Boolean(retryAfter) || /rate limit/i.test(githubMessage))) throw new Error("GITHUB_IDENTITY_429:GitHub rate-limited the token identity check.");
