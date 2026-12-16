@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-16T03:00:27.197Z",
-  "totalManualReview": 317,
+  "generatedAt": "2026-12-16T03:00:31.434Z",
+  "totalManualReview": 318,
   "manualDownloadCandidates": 0,
   "manualAccessCheckCandidates": 57,
-  "manualActionRequiredCandidates": 225,
+  "manualActionRequiredCandidates": 226,
   "manualReviewItems": [
     {
       "locality": "araschgen",
@@ -781,6 +781,19 @@
       "reason": "AUTO_FETCH_FAILED_MANUAL_ACTION_REQUIRED: SOURCE_HTTP_429",
       "attempts": 1,
       "lastAttemptAt": "2026-12-16T03:00:27.197Z",
+      "manualDownloadRequired": false,
+      "manualAccessCheckRequired": false,
+      "manualActionRequired": true,
+      "originalAlreadyArchived": false
+    },
+    {
+      "locality": "chur",
+      "title": "Wayback snapshot candidate for Chur: /amtsblattarchiv/1992796",
+      "url": "https://web.archive.org/web/20231214095153id_/https://www.chur.ch/amtsblattarchiv/1992796",
+      "sourceFamily": "wayback_discovery",
+      "reason": "AUTO_FETCH_FAILED_MANUAL_ACTION_REQUIRED: fetch failed",
+      "attempts": 1,
+      "lastAttemptAt": "2026-12-16T03:00:31.434Z",
       "manualDownloadRequired": false,
       "manualAccessCheckRequired": false,
       "manualActionRequired": true,
