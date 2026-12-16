@@ -1423,4 +1423,4 @@ Authenticated Cloudflare access is available and has been used to inspect the ac
 - Existing Cloudflare Workers `biforge` and `aether-chat-api` were not changed. `aether-chat-api` was inspected read-only; it is not presumed to be the Mosaic runtime.
 - No Worker deployment, OAuth setup, secret changes, DNS changes, production routing or BiForge changes have occurred.
 
-Next: validate the deployed Pages-to-Worker integration, complete the durable queue consumer, then implement the remaining Architect and ImmoGR operations. No production traffic is to be routed to staging.
+Next: owner smoke-test the Pages-to-Worker integration, then complete the durable queue consumer and remaining Architect/ImmoGR operations. No production traffic is to be routed to staging.
