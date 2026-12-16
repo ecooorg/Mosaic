@@ -177,6 +177,7 @@ async function generate(env, { workspace, prompt, history = [], modelPreference 
   const readReply = (result) => String(result?.response || result?.result?.response || result?.choices?.[0]?.message?.content || result?.result?.choices?.[0]?.message?.content || "").trim();
   let result;
   let model = primaryModel;
+  let fallbackUsed = false;
   try {
     result = await env.AI.run(primaryModel, input);
     if (!readReply(result)) throw new Error("AI_EMPTY_RESPONSE");
@@ -187,13 +188,14 @@ async function generate(env, { workspace, prompt, history = [], modelPreference 
       result = await env.AI.run(fallbackModel, input);
       if (!readReply(result)) throw new Error("AI_EMPTY_RESPONSE");
       model = fallbackModel;
+      fallbackUsed = true;
       logEvent("ai_model_fallback_succeeded", { workspace, primaryModel, fallbackModel, durationMs: Date.now() - start });
     } catch (fallbackError) {
       logEvent("ai_model_fallback_failed", { workspace, primaryModel, fallbackModel, primaryCode, fallbackCode: String(fallbackError?.message || "AI_FALLBACK_FAILED").slice(0, 120) });
       throw new Error("AI_ALL_MODELS_FAILED");
     }
   }
-  return { reply: readReply(result), model, provider: "cloudflare-workers-ai", durationMs: Date.now() - start, weatherEvidence: Boolean(weather) };
+  return { reply: readReply(result), model, provider: "cloudflare-workers-ai", durationMs: Date.now() - start, weatherEvidence: Boolean(weather), fallbackUsed };
 }
 function apiOk(data, meta = {}) { return { success: true, data, meta }; }
 async function handleProject(request, env, user, url) {
@@ -249,7 +251,7 @@ async function handleApi(request, env, user, url, requestId) {
     try {
       const out = await generate(env,{workspace,prompt,history,modelPreference:request.headers.get("X-Model-Preference")||""});
       const previousState = body.state && typeof body.state === "object" ? body.state : {};
-      return json(apiOk({reply:out.reply,question:"",contextSufficiency:"sufficient",triage:null,gain:null,options:[],newOptions:[],newOptionTypes:[],nextStep:"",factsToCheck:[],document:null,attachmentNotes:[],state:{...previousState,lastAssistantText:out.reply}}, {provider:out.provider,model:out.model,durationMs:out.durationMs,weatherEvidence:out.weatherEvidence,requestId}));
+      return json(apiOk({reply:out.reply,question:"",contextSufficiency:"sufficient",triage:null,gain:null,options:[],newOptions:[],newOptionTypes:[],nextStep:"",factsToCheck:[],document:null,attachmentNotes:[],state:{...previousState,lastAssistantText:out.reply}}, {provider:out.provider,model:out.model,durationMs:out.durationMs,weatherEvidence:out.weatherEvidence,fallbackUsed:out.fallbackUsed,requestId}));
     } catch(error) {
       const code = String(error?.message || "AI_UNAVAILABLE");
       console.error(JSON.stringify({event:"agent_generation_failed",requestId,workspace,code}));
