@@ -39,8 +39,9 @@ export function createCloudflareApiAdapter(fetchImpl: FetchLike = globalThis.fet
     if (route === "login" && method === "POST") {
       let body: any = {};
       try { body = JSON.parse(String(init?.body || "{}")); } catch {}
-      const entered=String(body.password||"");
-      const saved=entered.startsWith("github_pat_")?"":readVault();
+      const entered=String(body.password||"").trim();
+      const isPastedGitHubPat=/^(?:github_pat_[A-Za-z0-9_]{20,250}|ghp_[A-Za-z0-9]{20,250})$/.test(entered);
+      const saved=isPastedGitHubPat?"":readVault();
       const token=saved?await openToken(saved,entered):entered;
       if(!token)return json({success:false,error:"Saved token password is incorrect.",code:"VAULT_PASSWORD"},401);
       const remember=String(body.remember||"");
