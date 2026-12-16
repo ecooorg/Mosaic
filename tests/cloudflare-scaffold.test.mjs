@@ -11,7 +11,10 @@ test('Cloudflare staging worker exposes health only and never pretends product r
   assert.match(worker, /not_implemented/);
   assert.match(worker, /message\.retry/);
   assert.ok(deployed.includes('/health'));
-  assert.ok(deployed.includes('not_implemented'));
+  assert.ok(deployed.includes('ROUTE_NOT_IMPLEMENTED'));
+  assert.match(deployed, /authenticateGitHub/);
+  assert.match(deployed, /env\.AI\.run/);
+  assert.match(deployed, /INSERT INTO projects/);
   assert.doesNotMatch(worker, /message\.ack\(\).*task_completed/s);
   for (const workspace of ['simple', 'expert', 'architect', 'immogr']) assert.ok(worker.includes(workspace));
 });
