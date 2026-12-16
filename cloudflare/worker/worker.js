@@ -642,6 +642,92 @@ async function refreshImmoGRRegistry(env) {
   logEvent("immogr_registry_synced",{repository:"ecooorg/Mosaic",bytes:bytes.byteLength,etagPresent:Boolean(source.headers.get("etag"))});
   return await env.RESULTS.get(key);
 }
+function immoMeta(html,key) {
+  for(const match of html.matchAll(/<meta\\b([^>]*)>/gi)){
+    const attrs=match[1]||"",name=(attrs.match(/(?:property|name)=["']([^"']+)["']/i)||[])[1]||"";
+    if(name.toLowerCase()!==key.toLowerCase())continue;
+    return cleanImmoText((attrs.match(/content=["']([^"']*)["']/i)||[])[1]||"",600);
+  }
+  return "";
+}
+function parseImmoListingHtml(html) {
+  const title=immoMeta(html,"og:title")||cleanImmoText((html.match(/<title\\b[^>]*>([\\s\\S]*?)<\\/title>/i)||[])[1]||"",180);
+  const metaDescription=immoMeta(html,"og:description")||immoMeta(html,"description");
+  const objects=[];
+  for(const match of html.matchAll(/<script\\b[^>]*type=["']application\\/ld\\+json["'][^>]*>([\\s\\S]*?)<\\/script>/gi)){
+    try{
+      const value=JSON.parse(match[1]);
+      const visit=item=>{if(!item||typeof item!=="object")return;if(Array.isArray(item)){item.forEach(visit);return;}objects.push(item);for(const [key,child] of Object.entries(item))if(key==="@graph"||key==="mainEntity"||key==="itemListElement"||key==="offers")visit(child);};
+      visit(value);
+    }catch{}
+  }
+  const item=objects.find(x=>x.name||x.description||x.address||x.offers||x.numberOfRooms||x.floorSize)||{};
+  const offer=Array.isArray(item.offers)?item.offers[0]||{}:item.offers||{};
+  const addressValue=item.address;
+  const address=typeof addressValue==="string"?addressValue:addressValue&&typeof addressValue==="object"
+    ?[addressValue.streetAddress,addressValue.postalCode,addressValue.addressLocality,addressValue.addressRegion].filter(Boolean).join(", "):"";
+  const price=Number(offer.price??item.price);
+  const currency=String(offer.priceCurrency||item.priceCurrency||"CHF").slice(0,8);
+  const rooms=Number(item.numberOfRooms??item.numberOfBedrooms);
+  const areaValue=item.floorSize?.value??item.floorSize?.value?.value??item.floorSize;
+  const area=Number(typeof areaValue==="object"?areaValue.value:areaValue);
+  const text=cleanImmoText((item.description||metaDescription||""),600);
+  const combined=(title+" "+text+" "+html.slice(0,20000)).replace(/<[^>]*>/g," ");
+  const roomMatch=combined.match(/(\\d+(?:[.,]\\d+)?)\\s*(?:zimmer|rooms?)/i);
+  const areaMatch=combined.match(/(\\d+(?:[.,]\\d+)?)\\s*(?:m²|m2|sqm)/i);
+  const parsedRooms=Number.isFinite(rooms)&&rooms>0?rooms:roomMatch?Number(roomMatch[1].replace(",",".")):null;
+  const parsedArea=Number.isFinite(area)&&area>0?area:areaMatch?Number(areaMatch[1].replace(",",".")):null;
+  const parsedPrice=Number.isFinite(price)&&price>0?price:null;
+  const priceText=parsedPrice?currency+" "+parsedPrice.toLocaleString("de-CH"):(combined.match(/CHF\\s*[\\d'’.,]+(?:\\s*\\/\\s*(?:month|monat|year|jahr))?/i)||[])[0]||"";
+  const type=String(item["@type"]||"");
+  return {
+    title:cleanImmoText(item.name||title,180),
+    description:text,
+    address:cleanImmoText(address,220),
+    rooms:parsedRooms,
+    areaSqm:parsedArea,
+    priceAmount:parsedPrice,
+    currency:parsedPrice?currency:(/CHF/i.test(priceText)?"CHF":null),
+    priceText:cleanImmoText(priceText,100),
+    unitType:/house|singlefamily/i.test(type)?"house":/apartment|flat/i.test(type)?"apartment":"residential",
+    availability:cleanImmoText(offer.availability||item.availability||"",80)
+  };
+}
+async function inspectImmoListing(url) {
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort("listing inspection timeout"),4500);
+  try{
+    const headers={Accept:"text/html,application/xhtml+xml","User-Agent":"Mozilla/5.0 (compatible; MosaicImmoGR/1.0)"};
+    let response=await fetch(url,{headers,signal:controller.signal,redirect:"manual"});
+    let finalUrl=url;
+    if(response.status>=300&&response.status<400){
+      const location=response.headers.get("location");
+      if(!location)return {sourceStatus:"redirect_without_location",finalUrl:url,extracted:{}};
+      const next=new URL(location,url);
+      if(!allowedImmoHost(next.hostname))return {sourceStatus:"redirect_host_blocked",finalUrl:url,extracted:{}};
+      finalUrl=next.href;
+      response=await fetch(finalUrl,{headers,signal:controller.signal,redirect:"manual"});
+    }
+    if(!response.ok)return {sourceStatus:"http_"+response.status,finalUrl,extracted:{}};
+    const contentType=response.headers.get("content-type")||"";
+    if(contentType&&!/text\\/html|application\\/xhtml/i.test(contentType))return {sourceStatus:"unsupported_content",finalUrl,extracted:{}};
+    if(!response.body)return {sourceStatus:"empty_body",finalUrl,extracted:{}};
+    const reader=response.body.getReader(),decoder=new TextDecoder();
+    let html="",bytes=0;
+    while(true){
+      const part=await reader.read();if(part.done)break;
+      bytes+=part.value.byteLength;
+      if(bytes>512*1024){await reader.cancel();break;}
+      html+=decoder.decode(part.value,{stream:true});
+    }
+    html+=decoder.decode();
+    const finalHost=new URL(finalUrl).hostname;
+    if(!allowedImmoHost(finalHost))return {sourceStatus:"redirect_host_blocked",finalUrl,extracted:{}};
+    return {sourceStatus:"page_accessible",finalUrl,extracted:parseImmoListingHtml(html)};
+  }catch(error){
+    const message=String(error?.message||"LISTING_FETCH_FAILED");
+    return {sourceStatus:controller.signal.aborted?"fetch_timeout":"fetch_failed",finalUrl:url,errorCode:message.slice(0,80),extracted:{}};
+  }finally{clearTimeout(timer);}
+}
 async function runImmoGRDiscoveryCycle(env, options={}) {
   if(!env.DB?.prepare)return {status:"unavailable",error:"D1 binding unavailable"};
   const startedAt=now(),runId=crypto.randomUUID();
@@ -668,22 +754,32 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
       return {localityId,localityName,result:await webSearchEvidence(env,query,runId+"-"+localityId)};
     }));
     queries=searched.length;
+    const candidates=[];
     for(const item of searched) {
       if(item.result.status!=="used"){failedQueries++;continue;}
+      let localityCount=0;
       for(const source of item.result.sources||[]) {
         const canonicalUrl=normalizeImmoUrl(source.url);
         if(!canonicalUrl||!isImmoListingResult({...source,url:canonicalUrl},item.localityName))continue;
-        resultsCount++;
-        const title=cleanImmoText(source.title,180)||"Residential property listing";
-        const description=cleanImmoText(source.snippet,420);
-        const stamp=now();
-        const existing=await env.DB.prepare("SELECT id FROM immogr_discovery_leads WHERE canonical_url=?").bind(canonicalUrl).first();
-        const leadId=existing?.id||("lead-"+(await hash(canonicalUrl)).slice(0,24));
-        const evidence={url:canonicalUrl,title,quote:description,provider:item.result.provider,publishedDate:source.publishedDate||null,retrievedAt:stamp,verification:"search result only; original listing has not been independently verified"};
-        await env.DB.prepare("INSERT INTO immogr_discovery_leads(id,canonical_url,title,description,locality_id,source_host,source_provider,published_at,discovered_at,last_seen_at,source_status,verification_status,extracted_json,evidence_json) VALUES(?,?,?,?,?,?,?,?,?,?,'search_indexed','unverified','{}',?) ON CONFLICT(canonical_url) DO UPDATE SET title=excluded.title,description=excluded.description,last_seen_at=excluded.last_seen_at,published_at=COALESCE(excluded.published_at,immogr_discovery_leads.published_at),evidence_json=excluded.evidence_json")
-          .bind(leadId,canonicalUrl,title,description,item.localityId,new URL(canonicalUrl).hostname,item.result.provider,source.publishedDate||null,stamp,stamp,JSON.stringify(evidence)).run();
-        if(existing)updatedLeads++;else newLeads++;
+        candidates.push({item,source,canonicalUrl});
+        localityCount++;
+        if(localityCount>=2)break;
       }
+    }
+    const inspected=await Promise.all(candidates.map(async candidate=>({...candidate,inspection:await inspectImmoListing(candidate.canonicalUrl)})));
+    resultsCount=inspected.length;
+    for(const candidate of inspected) {
+      const {item,source,canonicalUrl,inspection}=candidate;
+      const extracted=inspection.extracted||{};
+      const title=cleanImmoText(extracted.title||source.title,180)||"Residential property listing";
+      const description=cleanImmoText(extracted.description||source.snippet,420);
+      const stamp=now();
+      const existing=await env.DB.prepare("SELECT id FROM immogr_discovery_leads WHERE canonical_url=?").bind(canonicalUrl).first();
+      const leadId=existing?.id||("lead-"+(await hash(canonicalUrl)).slice(0,24));
+      const evidence={url:canonicalUrl,finalUrl:inspection.finalUrl||canonicalUrl,title,quote:description,provider:item.result.provider,publishedDate:source.publishedDate||null,retrievedAt:stamp,sourceStatus:inspection.sourceStatus,verification:"public page inspection only; property identity, availability and terms still require human confirmation"};
+      await env.DB.prepare("INSERT INTO immogr_discovery_leads(id,canonical_url,title,description,locality_id,source_host,source_provider,published_at,discovered_at,last_seen_at,source_status,verification_status,extracted_json,evidence_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,'unverified',?,?) ON CONFLICT(canonical_url) DO UPDATE SET title=excluded.title,description=excluded.description,last_seen_at=excluded.last_seen_at,published_at=COALESCE(excluded.published_at,immogr_discovery_leads.published_at),source_status=excluded.source_status,extracted_json=excluded.extracted_json,evidence_json=excluded.evidence_json")
+        .bind(leadId,canonicalUrl,title,description,item.localityId,new URL(canonicalUrl).hostname,item.result.provider,source.publishedDate||null,stamp,stamp,inspection.sourceStatus,JSON.stringify(extracted),JSON.stringify(evidence)).run();
+      if(existing)updatedLeads++;else newLeads++;
     }
     const completedAt=now(),status=failedQueries===queries?"failed":failedQueries?"partial":"completed";
     const total=await env.DB.prepare("SELECT COUNT(*) AS n FROM immogr_discovery_leads").first();
@@ -713,8 +809,8 @@ async function getImmoGRStatus(env) {
 async function listImmoGRLeadCards(env,limit=100) {
   const result=await env.DB.prepare("SELECT * FROM immogr_discovery_leads ORDER BY last_seen_at DESC LIMIT ?").bind(limit).all();
   return (result.results||[]).map(row=>{
-    const evidence=parseJson(row.evidence_json,{});
-    return {propertyId:row.id,id:row.id,displayName:row.title,title:row.title,localityId:row.locality_id,locality:row.locality_id,address:"",unitType:"residential_candidate",description:row.description,contacts:[],roles:[],aliases:[],rentalEpisodes:[],evidence:[{sourceId:"immogr-auto-discovery",url:row.canonical_url,title:row.title,quote:row.description,retrievedAt:row.discovered_at,confidence:"unverified"}],reviewStatus:"requires_confirmation",marketingStatus:"discovery_lead",sourceStatus:row.source_status,verificationStatus:row.verification_status,publishedAt:row.published_at,sourceProvider:row.source_provider,discoveryEvidence:evidence};
+    const evidence=parseJson(row.evidence_json,{}),extracted=parseJson(row.extracted_json,{});
+    return {...extracted,propertyId:row.id,id:row.id,displayName:row.title,title:row.title,localityId:row.locality_id,locality:row.locality_id,address:extracted.address||"",unitType:extracted.unitType||"residential_candidate",description:extracted.description||row.description,contacts:[],roles:[],aliases:[],rentalEpisodes:[],evidence:[{sourceId:"immogr-auto-discovery",url:row.canonical_url,title:row.title,quote:row.description,retrievedAt:row.discovered_at,confidence:"unverified"}],reviewStatus:"requires_confirmation",marketingStatus:"discovery_lead",sourceStatus:row.source_status,verificationStatus:row.verification_status,publishedAt:row.published_at,sourceProvider:row.source_provider,discoveryEvidence:evidence};
   });
 }
 async function handleApi(request, env, user, url, requestId) {
