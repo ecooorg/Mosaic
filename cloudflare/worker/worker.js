@@ -91,32 +91,67 @@ async function weatherEvidence(text) {
   const match = text.match(/(?:weather|forecast|\u043f\u043e\u0433\u043e\u0434[\u0430\u044b\u0443\u0435]|\u0442\u0435\u043c\u043f\u0435\u0440\u0430\u0442\u0443\u0440[\u0430\u044b\u0443\u0435])(?:\s+(?:in|for|\u0432|\u043d\u0430))?\s+([\p{L}][\p{L}\s.'-]{1,50})/iu);
   if (!match) return "";
   const place = match[1].trim().split(/\s+(?:today|tomorrow|tonight|\u0441\u0435\u0433\u043e\u0434\u043d\u044f|\u0437\u0430\u0432\u0442\u0440\u0430)\b/iu)[0].replace(/[?.!,;:]+$/, "").trim();
+  const startedAt = Date.now();
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort("weather lookup deadline exceeded"), 4500);
   try {
-    const candidates = [place, place.replace(/\u0435$/iu, "")].filter((value,index,all)=>value&&all.indexOf(value)===index);
-    let hit = null;
-    for (const candidate of candidates) {
-      const geo = await fetch("https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(candidate) + "&count=1&language=ru&format=json");
-      if (!geo.ok) continue;
-      const g = await geo.json();
-      hit = g.results?.[0] || null;
-      if (hit) break;
+    const geo = await fetch("https://geocoding-api.open-meteo.com/v1/search?name=" + encodeURIComponent(place) + "&count=1&language=ru&format=json", { signal: controller.signal, headers: { "User-Agent": "Mosaic-Workspace/1.0" } });
+    if (!geo.ok) throw new Error("GEOCODING_HTTP_" + geo.status);
+    const g = await geo.json();
+    const hit = g.results?.[0];
+    if (!hit || !Number.isFinite(hit.latitude) || !Number.isFinite(hit.longitude)) {
+      logEvent("weather_lookup_failed", { provider: "geocoding", durationMs: Date.now()-startedAt, reason: "PLACE_NOT_FOUND" });
+      return "WEATHER_LOOKUP_FAILED: no matching location was found.";
     }
-    if (!hit) return "";
-    const forecast = await fetch("https://api.open-meteo.com/v1/forecast?latitude=" + hit.latitude + "&longitude=" + hit.longitude + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=3&timezone=auto");
-    if (!forecast.ok) return "";
-    const f = await forecast.json();
-    return "Verified live weather evidence from Open-Meteo for " + hit.name + ", " + (hit.country || "") + ": " + JSON.stringify({ current: f.current, daily: f.daily, timezone: f.timezone }) + ". Cite this as current weather data; do not invent values.";
-  } catch { return ""; }
+    const openMeteo = async () => {
+      const url = "https://api.open-meteo.com/v1/forecast?latitude=" + hit.latitude + "&longitude=" + hit.longitude + "&current=temperature_2m,apparent_temperature,relative_humidity_2m,precipitation,weather_code,wind_speed_10m&daily=temperature_2m_max,temperature_2m_min,precipitation_probability_max&forecast_days=3&timezone=auto";
+      const response = await fetch(url, { signal: controller.signal, headers: { "User-Agent": "Mosaic-Workspace/1.0", Accept: "application/json" } });
+      if (!response.ok) throw new Error("OPEN_METEO_HTTP_" + response.status);
+      const data = await response.json();
+      if (!data.current) throw new Error("OPEN_METEO_INVALID_PAYLOAD");
+      return { provider: "Open-Meteo", current: data.current, daily: data.daily, timezone: data.timezone, source: "https://open-meteo.com/" };
+    };
+    const wttr = async () => {
+      const response = await fetch("https://wttr.in/" + encodeURIComponent(hit.name) + "?format=j1", { signal: controller.signal, headers: { "User-Agent": "Mosaic-Workspace/1.0", Accept: "application/json" } });
+      if (!response.ok) throw new Error("WTTR_HTTP_" + response.status);
+      const data = await response.json();
+      const current = data.current_condition?.[0];
+      if (!current || current.temp_C == null) throw new Error("WTTR_INVALID_PAYLOAD");
+      return { provider: "wttr.in", current: { temperature_2m: Number(current.temp_C), apparent_temperature: Number(current.FeelsLikeC), relative_humidity_2m: Number(current.humidity), precipitation: Number(current.precipMM), weather_description: current.weatherDesc?.[0]?.value || "", wind_speed_10m: Number(current.windspeedKmph), observation_time: current.localObsDateTime }, source: "https://wttr.in/" };
+    };
+    let result;
+    try { result = await Promise.any([openMeteo(), wttr()]); }
+    catch (error) {
+      const reasons = Array.isArray(error?.errors) ? error.errors.map(item => String(item?.message || item).slice(0,80)) : [String(error?.message || error).slice(0,120)];
+      logEvent("weather_lookup_failed", { provider: "open-meteo+wttr", durationMs: Date.now()-startedAt, reasons });
+      return "WEATHER_LOOKUP_FAILED: live weather providers were unavailable within the 4.5 second deadline.";
+    }
+    const durationMs = Date.now()-startedAt;
+    logEvent("weather_lookup_succeeded", { provider: result.provider, durationMs, city: String(hit.name).slice(0,80) });
+    return "Verified current weather evidence for " + hit.name + ", " + (hit.country || "") + ": " + JSON.stringify(result) + ". Use these values as current weather, name the provider and link its source; do not invent values.";
+  } catch (error) {
+    const durationMs = Date.now()-startedAt;
+    const reason = controller.signal.aborted ? "TIMEOUT" : String(error?.message || "WEATHER_LOOKUP_FAILED").slice(0,120);
+    logEvent("weather_lookup_failed", { provider: "weather_pipeline", durationMs, reason });
+    return "WEATHER_LOOKUP_FAILED: current weather could not be retrieved (" + reason + ").";
+  } finally { clearTimeout(timer); }
 }
 async function generate(env, { workspace, prompt, history = [], modelPreference = "" }) {
   if (!env.AI?.run) throw new Error("AI_BINDING_UNAVAILABLE");
   const start = Date.now();
   const weather = await weatherEvidence(prompt);
+  if (weather.startsWith("WEATHER_LOOKUP_FAILED:")) {
+    const russian = /\p{Script=Cyrillic}/u.test(prompt);
+    const reply = russian
+      ? "Не удалось получить актуальные данные о погоде: погодные источники сейчас не ответили. Я не буду подменять прогноз догадкой. Попробуйте повторить запрос немного позже."
+      : "I couldn't retrieve current weather data because the weather providers did not respond. I won't guess at the forecast; please try again shortly.";
+    return { reply, model: workspace === "simple" ? SIMPLE_MODEL : REASONING_MODEL, provider: "weather-provider-fallback", durationMs: Date.now()-start, weatherEvidence: false };
+  }
   const system = workspace === "expert"
     ? "You are Mosaic Expert, a rigorous decision-support agent. Distinguish facts, assumptions, uncertainty and recommendations. Ask a focused clarifying question only when essential. Do not invent sources or evidence."
     : workspace === "architect"
       ? "You are Mosaic Architect, a senior software/product architect. Produce actionable plans, architecture, acceptance criteria, risks and implementation steps. Never claim code was deployed unless verified."
-      : "You are Mosaic Simple, a concise, helpful general assistant. Answer directly, accurately and naturally. For time-sensitive claims use supplied verified evidence or state the limitation.";
+      : "You are Mosaic Simple, a concise, helpful general assistant. Answer directly, accurately and naturally. For time-sensitive claims use supplied verified evidence or state the limitation. When verified weather evidence is supplied, answer the weather question directly from its current values and name the source.";
   const messages = [{ role: "system", content: system + (weather ? "\n\n" + weather : "") }];
   for (const item of Array.isArray(history) ? history.slice(-12) : []) {
     if ((item?.role === "user" || item?.role === "assistant") && typeof item.content === "string") {

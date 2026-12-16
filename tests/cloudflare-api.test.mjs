@@ -90,3 +90,54 @@ test("Cloudflare Worker serves AI chat and persists Architect projects", async (
     assert.equal((await list.json()).data.length,1);
   } finally { globalThis.fetch=originalFetch; }
 });
+
+
+test("Cloudflare weather lookup falls back quickly when Open-Meteo returns HTTP 525", async () => {
+  const e=env(), user={id:"gh:123",github_user_id:"123",github_login:"owner"}, token="weather-session";
+  e.DB.users.set("123",user);
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));
+  const tokenHash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+  e.DB.sessions.set("weather",{id:"weather",user_id:user.id,token_hash:tokenHash,expires_at:new Date(Date.now()+3600000).toISOString(),created_at:new Date().toISOString(),last_seen_at:new Date().toISOString()});
+  const originalFetch=globalThis.fetch; let sawFallback=false, systemPrompt="";
+  e.AI.run=async (_model,input)=>{systemPrompt=input.messages[0].content;return {response:"Zurich weather answer."};};
+  globalThis.fetch=async url=>{
+    const target=String(url);
+    if(target.includes("geocoding-api.open-meteo.com")) return new Response(JSON.stringify({results:[{name:"Zurich",country:"Switzerland",latitude:47.3769,longitude:8.5417}]}),{status:200});
+    if(target.includes("api.open-meteo.com/v1/forecast")) return new Response("TLS origin failure",{status:525});
+    if(target.startsWith("https://wttr.in/")) { sawFallback=true; return new Response(JSON.stringify({current_condition:[{temp_C:"4",FeelsLikeC:"2",humidity:"80",precipMM:"0.1",windspeedKmph:"9",weatherDesc:[{value:"Cloudy"}]}]}),{status:200}); }
+    throw new Error("Unexpected fetch URL: "+target);
+  };
+  try {
+    const response=await worker.fetch(request("/api/conversation","POST",{brief:{decision:"Какая сейчас погода в Цюрихе?"}},token),e);
+    const body=await response.json();
+    assert.equal(response.status,200); assert.equal(sawFallback,true); assert.equal(body.meta.weatherEvidence,true);
+    assert.match(systemPrompt,/wttr.in/); assert.match(systemPrompt,/"temperature_2m":4/);
+  } finally { globalThis.fetch=originalFetch; }
+});
+
+test("Cloudflare weather lookup is time-bounded and fails closed when both providers are unavailable", async () => {
+  const e=env(), user={id:"gh:123",github_user_id:"123",github_login:"owner"}, token="weather-timeout-session";
+  e.DB.users.set("123",user);
+  const digest=await crypto.subtle.digest("SHA-256",new TextEncoder().encode(token));
+  const tokenHash=Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,"0")).join("");
+  e.DB.sessions.set("weather-timeout",{id:"weather-timeout",user_id:user.id,token_hash:tokenHash,expires_at:new Date(Date.now()+3600000).toISOString(),created_at:new Date().toISOString(),last_seen_at:new Date().toISOString()});
+  const originalFetch=globalThis.fetch; let modelCalled=false;
+  e.AI.run=async()=>{modelCalled=true;return {response:"I have no real-time capabilities."};};
+  globalThis.fetch=async (url,init={})=>{
+    const target=String(url);
+    if(target.includes("geocoding-api.open-meteo.com")) return new Response(JSON.stringify({results:[{name:"Zurich",country:"Switzerland",latitude:47.3769,longitude:8.5417}]}),{status:200});
+    if(target.includes("api.open-meteo.com/v1/forecast")) return new Promise((resolve,reject)=>{
+      const signal=init.signal; if(signal?.aborted) return reject(new DOMException("Aborted","AbortError"));
+      signal?.addEventListener("abort",()=>reject(new DOMException("Aborted","AbortError")),{once:true});
+    });
+    if(target.startsWith("https://wttr.in/")) return new Response("Unavailable",{status:503});
+    throw new Error("Unexpected fetch URL: "+target);
+  };
+  try {
+    const started=Date.now();
+    const response=await worker.fetch(request("/api/conversation","POST",{brief:{decision:"Какая сейчас погода в Цюрихе?"}},token),e);
+    const elapsed=Date.now()-started, body=await response.json();
+    assert.equal(response.status,200); assert.ok(elapsed<6000,"weather lookup should finish within six seconds");
+    assert.equal(modelCalled,false); assert.match(body.data.reply,/погодные источники сейчас не ответили/i);
+  } finally { globalThis.fetch=originalFetch; }
+});

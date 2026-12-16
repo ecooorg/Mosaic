@@ -1,3 +1,14 @@
+## 2026-12-16 — P133.93 — Weather requests fail fast and use an independent fallback
+
+### Change record
+- Simple chat now races the primary Open-Meteo forecast against an independent wttr.in fallback, so one unavailable weather origin does not block a current-weather answer.
+- Weather retrieval has a 4.5-second shared deadline; if all providers fail, Mosaic returns an honest localized availability message instead of asking the model to guess or claim it has no real-time capability.
+
+### Technical record
+- CHANGE: Cloudflare Worker weather pipeline adds an abort deadline, parallel provider fallback, secret-free provider/latency logs, and deterministic failure handling.
+- PASS: regression tests added for Open-Meteo HTTP 525 fallback and timeout/fail-closed behavior.
+- NOT_RUN: live external provider request and deployed browser conversation.
+
 ## 2026-12-15 — P133.92 — Answers reach the browser: results are read from the private repository
 
 ### Change record
