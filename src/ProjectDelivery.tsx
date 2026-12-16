@@ -1,6 +1,6 @@
 /**
  * P54: Project «Delivery» tab. Manual Code Delivery and checks, all with GitHub read-only (ADR-06 Amendment 1).
- * BiForge prepares the package and reads the result; the person works elsewhere, reviews and decides. Nothing is merged here,
+ * Mosaic prepares the package and reads the result; the person works elsewhere, reviews and decides. Nothing is merged here,
  * nothing is decided automatically, nothing polls. The server stays the authority for every rule.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
@@ -150,7 +150,7 @@ export default function ProjectDelivery({ projectId, capabilities, passportConfi
   });
   const decide = (c: CodeTaskView, decision: 'accept' | 'repair' | 'reject', reason: string) => act(async () => {
     await call('POST', `${root(c)}/decide`, { decision, ...(reason ? { reason } : {}) });
-    return decision === 'accept' ? 'Accepted. Merge it in GitHub yourself; BiForge never merges.' : decision === 'repair' ? 'Marked for repair.' : 'Rejected.';
+    return decision === 'accept' ? 'Accepted. Merge it in GitHub yourself; Mosaic never merges.' : decision === 'repair' ? 'Marked for repair.' : 'Rejected.';
   });
   const requestRepair = (c: CodeTaskView) => act(async () => {
     const p = await call<{ action: string; reasons?: string[]; diagnostic?: string }>('POST', `${root(c)}/repair`, { trigger: repair.trigger, ...(repair.flaky ? { flaky: true } : {}), ...(repair.log.trim() ? { log_excerpt: repair.log.trim().slice(0, 2000) } : {}) });
@@ -178,14 +178,14 @@ export default function ProjectDelivery({ projectId, capabilities, passportConfi
 
   return <section aria-label="Code package" style={{ margin: '16px 0' }}>
     <h3 style={{ marginBottom: 4 }}>Code package</h3>
-    <p style={S.muted}>Give a coding task to any tool, then bring the result back here. BiForge never merges and never writes to GitHub.</p>
+    <p style={S.muted}>Give a coding task to any tool, then bring the result back here. Mosaic never merges and never writes to GitHub.</p>
     <div style={{ ...S.box, background: '#0b2545' }}>
       <strong style={{ fontSize: 13 }}>How code package works (4 steps)</strong>
       <ol style={{ margin: '8px 0 0', paddingLeft: 20, fontSize: 13, color: '#c5d4e8', lineHeight: 1.55 }}>
         <li><strong>Create</strong> a coding task and download PACKAGE.md (the brief for your external tool).</li>
-        <li><strong>Work outside</strong> BiForge (your editor, agent, or CI). The server does not write your code for you here.</li>
-        <li><strong>Refresh from GitHub</strong> (read-only) so BiForge can see the pull request and checks.</li>
-        <li><strong>You decide</strong>: accept, request repair, or reject. Merge only in GitHub by you — never by BiForge.</li>
+        <li><strong>Work outside</strong> Mosaic (your editor, agent, or CI). The server does not write your code for you here.</li>
+        <li><strong>Refresh from GitHub</strong> (read-only) so Mosaic can see the pull request and checks.</li>
+        <li><strong>You decide</strong>: accept, request repair, or reject. Merge only in GitHub by you — never by Mosaic.</li>
       </ol>
       <p style={{ ...S.muted, marginBottom: 0, marginTop: 8 }}>Detailed check controls are under <em>Advanced check details</em> on a task.</p>
     </div>
@@ -249,14 +249,14 @@ export default function ProjectDelivery({ projectId, capabilities, passportConfi
 
       {(action.canSubmitResult || action.needsGithubForResult) && <div style={S.box}>
         <strong>3 · Result</strong>
-        {action.needsGithubForResult && <StateNotice kind="unavailable">GitHub is not connected to BiForge, so a returned result cannot be read yet. The package is still yours to use.</StateNotice>}
+        {action.needsGithubForResult && <StateNotice kind="unavailable">GitHub is not connected to Mosaic, so a returned result cannot be read yet. The package is still yours to use.</StateNotice>}
         {action.canSubmitResult && <>
           <div role="radiogroup" aria-label="Kind of result" style={{ ...S.row, margin: '8px 0' }}>
             {action.resultKinds.map((k) => <label key={k} style={{ ...S.row, gap: 6 }}><input type="radio" name="result-kind" checked={resultKind === k} onChange={() => setResultKind(k)} />{k === 'pr' ? 'Pull request number' : k === 'branch' ? 'Branch' : 'Diff'}</label>)}
           </div>
           {resultKind === 'diff' && action.resultKinds.includes('diff')
             ? <textarea aria-label="Diff" value={diffText} onChange={(e) => setDiffText(e.target.value)} rows={6} style={{ ...S.input, minHeight: 0, fontFamily: 'monospace', fontSize: 13 }} />
-            : <input aria-label={resultKind === 'pr' ? 'Pull request number' : 'Branch name'} inputMode={resultKind === 'pr' ? 'numeric' : 'text'} value={resultValue} onChange={(e) => setResultValue(e.target.value)} placeholder={resultKind === 'pr' ? 'e.g. 12' : selected.expectedBranch ?? 'biforge/…'} style={S.input} />}
+            : <input aria-label={resultKind === 'pr' ? 'Pull request number' : 'Branch name'} inputMode={resultKind === 'pr' ? 'numeric' : 'text'} value={resultValue} onChange={(e) => setResultValue(e.target.value)} placeholder={resultKind === 'pr' ? 'e.g. 12' : selected.expectedBranch ?? 'mosaic/…'} style={S.input} />}
           <div style={{ ...S.row, marginTop: 8 }}>
             <button type="button" style={S.primary} disabled={busy} onClick={() => void submitResult(selected)}>Send result</button>
             {action.showCommitPackage && <button type="button" style={S.button} disabled={busy} onClick={() => void commitPackage(selected)}>Commit package to the branch</button>}
@@ -318,14 +318,14 @@ export default function ProjectDelivery({ projectId, capabilities, passportConfi
         </div>}
         {pending?.kind === 'decide' && <Confirm
           title={pending.decision === 'accept' ? 'Accept this result' : pending.decision === 'repair' ? 'Ask for a repair' : 'Reject this result'}
-          text={pending.decision === 'accept' ? 'You merge in GitHub yourself. BiForge never merges. A reason is required if the review found serious problems.' : pending.decision === 'repair' ? 'The result will be sent back for another attempt. Say what is wrong.' : 'The result is closed as not accepted. Say why.'}
+          text={pending.decision === 'accept' ? 'You merge in GitHub yourself. Mosaic never merges. A reason is required if the review found serious problems.' : pending.decision === 'repair' ? 'The result will be sent back for another attempt. Say what is wrong.' : 'The result is closed as not accepted. Say why.'}
           needReason={pending.decision !== 'accept' || Boolean(selected.reviewFindings?.hasUnresolvedHigh)} reasonLabel="Your reason" confirmLabel={pending.decision === 'accept' ? 'Accept' : pending.decision === 'repair' ? 'Ask for repair' : 'Reject'} danger={pending.decision === 'reject'} busy={busy}
           onConfirm={(reason) => void decide(selected, pending.decision, reason)} onCancel={() => setPending(null)} />}
       </div>}
 
       {action.canRepair && (selected.decision === 'repair' || selected.reviewFindings?.hasUnresolvedHigh || gates?.gates && Object.values(gates.gates).some((g) => g.status === 'FAIL')) && <div style={S.box}>
         <strong>7 · Repair</strong>
-        <p style={S.muted}>Repair needs a failed check, a serious review finding, or your decision to repair. BiForge stops after repeated identical results.</p>
+        <p style={S.muted}>Repair needs a failed check, a serious review finding, or your decision to repair. Mosaic stops after repeated identical results.</p>
         <label style={{ display: 'grid', gap: 4, fontSize: 13 }}>What triggered it
           <select value={repair.trigger} onChange={(e) => setRepair({ ...repair, trigger: e.target.value as typeof repair.trigger })} style={S.input}>
             <option value="human">My decision</option><option value="ci">A failed check</option><option value="reviewer">A review finding</option></select></label>
