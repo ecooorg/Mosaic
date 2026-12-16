@@ -174,9 +174,12 @@ async function webSearchEvidence(env, prompt, requestId = "") {
     const results = rows.slice(0, 5).map(item => {
       let url = "";
       try { const parsed = new URL(String(item.url || "")); if (parsed.protocol === "https:") url = parsed.href; } catch {}
-      const pathSegments = (() => { try { return new URL(url).pathname.split("/").filter(Boolean); } catch { return []; } })();
+      const parsedUrl = (() => { try { return new URL(url); } catch { return null; } })();
+      const pathSegments = parsedUrl?.pathname.split("/").filter(Boolean) || [];
       const categoryPath = pathSegments.some(segment => /^(?:tag|tags|category|categories|topic|topics|search|authors?|sections?|rubric)$/i.test(segment));
-      if (!pathSegments.length || categoryPath) url = "";
+      const paginatedListing = Boolean(parsedUrl && ["page","offset","cursor"].some(key => parsedUrl.searchParams.has(key)));
+      const socialHost = Boolean(parsedUrl && /(?:^|\.)(?:instagram|facebook|x|twitter|tiktok|linkedin|youtube)\.com$/i.test(parsedUrl.hostname));
+      if (!pathSegments.length || categoryPath || paginatedListing || socialHost) url = "";
       return { title: String(item.title || "").slice(0, 180), url, snippet: String(item.description || item.content || "").replace(/<[^>]*>/g, " ").slice(0, 420), publishedDate: String(item.published_date || item.age || "").slice(0, 40) };
     }).filter(item => item.url && item.title);
     if (!results.length) throw new Error("SEARCH_NO_USABLE_RESULTS");
@@ -232,9 +235,9 @@ async function generate(env, { workspace, prompt, history = [], modelPreference 
     }
   }
   messages.push({ role: "user", content: prompt.slice(0, 12000) });
-  const primaryModel = workspace === "simple" ? SIMPLE_MODEL : REASONING_MODEL;
+  const primaryModel = workspace === "simple" && !searchRequested ? SIMPLE_MODEL : REASONING_MODEL;
   const fallbackModel = primaryModel === SIMPLE_MODEL ? REASONING_MODEL : SIMPLE_MODEL;
-  const input = { messages, max_tokens: workspace === "simple" ? 1200 : 1800, temperature: 0.25 };
+  const input = { messages, max_tokens: workspace === "simple" && !searchRequested ? 1200 : 1800, temperature: 0.25 };
   const readReply = (result) => String(result?.response || result?.result?.response || result?.choices?.[0]?.message?.content || result?.result?.choices?.[0]?.message?.content || "").trim();
   let result;
   let model = primaryModel;
@@ -256,14 +259,45 @@ async function generate(env, { workspace, prompt, history = [], modelPreference 
       throw new Error("AI_ALL_MODELS_FAILED");
     }
   }
+  let reply = readReply(result);
+  const citationStats = (text) => {
+    const links = [...String(text || "").matchAll(/\[[^\]]+\]\((https?:\/\/[^)\s]+)\)|https?:\/\/[^\s)\]>]+/g)].map(match => match[1] || match[0]);
+    const normalizedSources = new Set((search.sources || []).map(source => { try { return new URL(source.url).href.replace(/\/$/, ""); } catch { return ""; } }));
+    const verifiedLinkCount = links.filter(link => { try { return normalizedSources.has(new URL(link).href.replace(/\/$/, "")); } catch { return false; } }).length;
+    return { links, verifiedLinkCount, unsupportedLinkCount: Math.max(0, links.length-verifiedLinkCount) };
+  };
+  let citationRepairAttempted = false;
+  let citationRepairSucceeded = false;
+  if (searchRequested && search.status === "used") {
+    const initialStats = citationStats(reply);
+    if (initialStats.verifiedLinkCount === 0 || initialStats.unsupportedLinkCount > 0) {
+      citationRepairAttempted = true;
+      const exactSources = (search.sources || []).map(source => ({ title: source.title, url: source.url, publishedDate: source.publishedDate || "date unknown" }));
+      const repairMessages = [
+        ...messages,
+        { role: "assistant", content: reply },
+        { role: "user", content: "Rewrite your previous answer so every factual news item has a direct Markdown citation using one of these exact URLs. Do not invent, alter, or substitute URLs. Do not cite category pages or homepages. Include a publication date only when the source list supplies one; otherwise say date unknown. If the sources do not support enough items, give fewer items rather than guessing. Source list: " + JSON.stringify(exactSources) }
+      ];
+      try {
+        const repaired = await env.AI.run(model, { ...input, messages: repairMessages, temperature: 0.1 });
+        const repairedReply = readReply(repaired);
+        const repairedStats = citationStats(repairedReply);
+        if (repairedReply && repairedStats.verifiedLinkCount > 0 && repairedStats.unsupportedLinkCount === 0) {
+          result = repaired;
+          reply = repairedReply;
+          citationRepairSucceeded = true;
+        }
+        logEvent("search_citation_repair", { requestId, model, succeeded: citationRepairSucceeded, verifiedLinkCount: repairedStats.verifiedLinkCount, unsupportedLinkCount: repairedStats.unsupportedLinkCount });
+      } catch (error) {
+        logEvent("search_citation_repair_failed", { requestId, model, code: String(error?.message || "CITATION_REPAIR_FAILED").slice(0, 100) });
+      }
+    }
+  }
   const durationMs = Date.now() - start;
-  const reply = readReply(result);
-  logEvent("ai_generation_completed", { requestId, workspace, model, provider: "cloudflare-workers-ai", fallbackUsed, durationMs });
+  logEvent("ai_generation_completed", { requestId, workspace, model, provider: "cloudflare-workers-ai", fallbackUsed, citationRepairAttempted, citationRepairSucceeded, durationMs });
   if (searchRequested) {
     const sources = search.sources || [];
-    const links = [...reply.matchAll(/\[[^\]]+\]\((https?:\/\/[^)\s]+)\)|https?:\/\/[^\s)\]>]+/g)].map(match => match[1] || match[0]);
-    const normalizedSources = new Set(sources.map(source => { try { return new URL(source.url).href.replace(/\/$/, ""); } catch { return ""; } }));
-    const verifiedLinkCount = links.filter(link => { try { return normalizedSources.has(new URL(link).href.replace(/\/$/, "")); } catch { return false; } }).length;
+    const { links, verifiedLinkCount, unsupportedLinkCount } = citationStats(reply);
     const answerDateClaimCount = (reply.match(/\b(?:today|published|yesterday)\b|\u0441\u0435\u0433\u043e\u0434\u043d\u044f|\u0432\u0447\u0435\u0440\u0430|\u043e\u043f\u0443\u0431\u043b\u0438\u043a\u043e\u0432\u0430\u043d\p{L}*|\b20\d{2}-\d{2}-\d{2}\b/giu) || []).length;
     const queryHash = await hash(prompt);
     const qualityStatus = search.status !== "used" ? "search_" + search.status
@@ -278,11 +312,11 @@ async function generate(env, { workspace, prompt, history = [], modelPreference 
       sources: sources.map(({title,url,publishedDate,snippet})=>({title,url,publishedDate, snippet})),
       answerLength: reply.length, answerLinkCount: links.length, verifiedLinkCount,
       unsupportedLinkCount: Math.max(0, links.length-verifiedLinkCount), answerDateClaimCount,
-      sourceDateCount: sources.filter(source=>source.publishedDate).length, model, fallbackUsed
+      sourceDateCount: sources.filter(source=>source.publishedDate).length, model, fallbackUsed, citationRepairAttempted, citationRepairSucceeded
     });
-    logEvent("search_answer_quality", { requestId, status: qualityStatus, resultCount: sources.length, answerLinkCount: links.length, verifiedLinkCount, unsupportedLinkCount: Math.max(0,links.length-verifiedLinkCount), datedSources: sources.filter(source=>source.publishedDate).length });
+    logEvent("search_answer_quality", { requestId, status: qualityStatus, resultCount: sources.length, answerLinkCount: links.length, verifiedLinkCount, unsupportedLinkCount, datedSources: sources.filter(source=>source.publishedDate).length, citationRepairAttempted, citationRepairSucceeded });
   }
-  return { reply, model, provider: "cloudflare-workers-ai", durationMs, weatherEvidence: Boolean(weather), searchStatus: search.status, searchProvider: search.provider, searchDurationMs: search.durationMs || 0, searchSources: (search.sources || []).map(({title,url,publishedDate})=>({title,url,publishedDate})), fallbackUsed };
+  return { reply, model, provider: "cloudflare-workers-ai", durationMs, weatherEvidence: Boolean(weather), searchStatus: search.status, searchProvider: search.provider, searchDurationMs: search.durationMs || 0, searchSources: (search.sources || []).map(({title,url,publishedDate})=>({title,url,publishedDate})), citationRepairAttempted, citationRepairSucceeded, fallbackUsed };
 }
 function apiOk(data, meta = {}) { return { success: true, data, meta }; }
 async function handleProject(request, env, user, url) {
@@ -338,7 +372,7 @@ async function handleApi(request, env, user, url, requestId) {
     try {
       const out = await generate(env,{workspace,prompt,history,modelPreference:request.headers.get("X-Model-Preference")||"",requestId});
       const previousState = body.state && typeof body.state === "object" ? body.state : {};
-      return json(apiOk({reply:out.reply,question:"",contextSufficiency:"sufficient",triage:null,gain:null,options:[],newOptions:[],newOptionTypes:[],nextStep:"",factsToCheck:[],document:null,attachmentNotes:[],state:{...previousState,lastAssistantText:out.reply}}, {provider:out.provider,model:out.model,durationMs:out.durationMs,weatherEvidence:out.weatherEvidence,searchStatus:out.searchStatus,searchProvider:out.searchProvider,searchDurationMs:out.searchDurationMs,searchSources:out.searchSources,fallbackUsed:out.fallbackUsed,requestId}));
+      return json(apiOk({reply:out.reply,question:"",contextSufficiency:"sufficient",triage:null,gain:null,options:[],newOptions:[],newOptionTypes:[],nextStep:"",factsToCheck:[],document:null,attachmentNotes:[],state:{...previousState,lastAssistantText:out.reply}}, {provider:out.provider,model:out.model,durationMs:out.durationMs,weatherEvidence:out.weatherEvidence,searchStatus:out.searchStatus,searchProvider:out.searchProvider,searchDurationMs:out.searchDurationMs,searchSources:out.searchSources,citationRepairAttempted:out.citationRepairAttempted,citationRepairSucceeded:out.citationRepairSucceeded,fallbackUsed:out.fallbackUsed,requestId}));
     } catch(error) {
       const code = String(error?.message || "AI_UNAVAILABLE");
       console.error(JSON.stringify({event:"agent_generation_failed",requestId,workspace,code}));
