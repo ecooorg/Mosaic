@@ -52,14 +52,14 @@ class FakeDB {
 const env = () => ({DB:new FakeDB(),AI:{run:async (_model,input)=>({response:"Cloudflare test answer. " + input.messages.at(-1).content})},RESULTS:{get:async()=>null},ENVIRONMENT:"staging"});
 const request = (path, method="GET", body, token="") => new Request("https://mosaic-api-staging.ecooorg.workers.dev"+path,{method,headers:{...(token?{Authorization:"Bearer "+token}:{}),...(body?{"content-type":"application/json"}:{})},body:body?JSON.stringify(body):undefined});
 
-test("Cloudflare Worker authenticates GitHub PAT into an opaque D1 session", async () => {
+test("Cloudflare Worker authenticates GitHub OAuth into an opaque D1 session", async () => {
   const originalFetch=globalThis.fetch;
   globalThis.fetch=async url=>String(url).endsWith("/user")
     ? new Response(JSON.stringify({id:12345,login:"test-owner"}),{status:200})
     : new Response(JSON.stringify({id:1497525425,private:true,permissions:{push:true}}),{status:200});
   try {
     const e=env();
-    const response=await worker.fetch(request("/api/login","POST",{password:"github_pat_abcdefghijklmnopqrstuvwxyz1234567890"}),e);
+    const response=await worker.fetch(request("/api/login","POST",{}, "github_pat_abcdefghijklmnopqrstuvwxyz1234567890"),e);
     const body=await response.json();
     assert.equal(response.status,200); assert.equal(body.success,true); assert.equal(typeof body.token,"string");
     const session=await worker.fetch(request("/api/session","GET",undefined,body.token),e);
