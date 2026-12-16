@@ -205,7 +205,7 @@ export default function App() {
           setMessage('Signed in with GitHub as ' + identity.login + '.');
         }
         const s = await sessionStatus();
-        if (!cancelled) { setAuthenticated(s.authenticated); setAuthRequired(s.required); setProjectModeEnabled(s.projectModeEnabled); setAuthChecked(true); }
+        { setAuthenticated(s.authenticated); setAuthRequired(s.required); setProjectModeEnabled(s.projectModeEnabled); setAuthChecked(true); }
       } catch (err: any) {
         setAuthError(err?.message || 'GitHub sign-in failed.'); setAuthChecked(true); setAuthRequired(true); setAuthenticated(false);
         if (isOAuthCallback) window.history.replaceState({}, '', appPath('/'));
