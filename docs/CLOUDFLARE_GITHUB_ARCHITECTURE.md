@@ -1,0 +1,124 @@
+# Cloudflare + GitHub target architecture
+
+**Decision:** replace GitHub Actions as the interactive application backend with Cloudflare Workers, Queues and D1. Keep GitHub as the source-code, CI/CD and static-frontend platform. This decision supersedes the earlier GitHub-only backend direction in this migration plan.
+
+## Goals
+
+- Keep all four Mosaic spaces: Simple, Expert, Architect and ImmoGR.
+- Preserve the working BiForge service and repository `ecooorg/bf` unchanged until Mosaic has passed full parity and owner-approved cutover.
+- Keep GitHub Pages as the frontend host initially; the browser calls a Cloudflare Worker API.
+- Move request handling, authentication, task state and execution off GitHub Actions.
+- Keep user data private and separate from the public `ecooorg/Mosaic` source repository.
+- Prefer free tiers, enforce quotas and fail safely when a free-tier limit is reached.
+- Keep provider credentials server-side; never put them in the browser bundle, Git history, task payloads or logs.
+
+## Target topology
+
+```text
+Browser
+  |-- static assets --> GitHub Pages (Mosaic UI)
+  |
+  |-- HTTPS /api/* --> Cloudflare Worker (API + auth + routing)
+                          |-- D1: users, sessions, projects, tasks, events, approvals
+                          |-- R2: uploads, generated files, large task results
+                          |-- Queues: asynchronous agent jobs + retry / dead-letter
+                          |-- external AI/search/weather providers (server-side secrets)
+                          |-- GitHub API: source metadata, CI/CD and optional repository operations
+
+GitHub Actions: tests, security scans, build, deploy Pages and deploy Worker
+Mosaic-data: private migration snapshots / controlled exports only
+ecooorg/bf: immutable BiForge reference and live service until explicit cutover
+```
+
+## Platform responsibilities
+
+| Component | Responsibility | Explicit non-responsibility |
+|---|---|---|
+| GitHub Pages | Serve the React/Vite application | No secrets, API execution, task polling through Actions |
+| GitHub Actions | CI, tests, artifact builds, controlled deployments and scheduled maintenance | Not the interactive API or primary user task queue |
+| Cloudflare Worker | API gateway, auth, validation, quotas, task creation, status/result APIs | No long CPU-heavy model processing inside a request |
+| D1 | Transactional application state and relational records | Not a drop-in PostgreSQL replacement; SQL/schema compatibility must be migrated and tested |
+| Queues | Durable asynchronous dispatch, retries, dead-letter routing | Not the canonical task database |
+| R2 | Uploads, documents, generated artifacts and large results | Not relational query storage |
+| External providers | Model inference, web search, weather and other integrations | No provider secret is exposed to the browser |
+
+## Key architecture decisions
+
+### API and task lifecycle
+
+All four workspaces use one backend contract. A request is authenticated and validated by the Worker, persisted as a task in D1, then enqueued. The queue consumer dispatches a typed task handler. The handler writes progress/events and final output to D1/R2. The browser reads status and results from the Worker API; it never polls GitHub Actions or reads private repository files directly.
+
+Canonical task states: `queued`, `running`, `retry_wait`, `succeeded`, `failed`, `cancelled`, `expired`. Every task has an owner, workspace, handler/version, idempotency key, attempt count, timestamps, lease, correlation ID, safe error code and result reference. State transitions are transactional and validated. Retries are bounded and idempotent. Poison tasks go to a dead-letter queue and remain inspectable.
+
+Queue consumers have bounded execution time. Long workflows are decomposed into resumable steps with checkpoints and re-enqueue, rather than relying on one long invocation. Provider timeouts, rate limits, retries and budgets are explicit per provider.
+
+### Database and data migration
+
+D1 is SQLite-based and must not be treated as a PostgreSQL wire-compatible database. Before porting repositories, inventory all 50 SQL migrations, SQL syntax, JSONB, arrays, transactions, locking, advisory locks, indexes, constraints, full-text search and concurrent worker assumptions. Define a D1 schema and repository interface; port one vertical slice at a time and prove behavior with fixtures and integration tests. Do not bulk-convert SQL mechanically.
+
+Keep canonical relational state in D1. Store binary/large content in R2 and reference it by opaque object key plus checksum. Use D1 transactions for task state, leases, idempotency and audit records. Use optimistic concurrency/version columns where PostgreSQL locking semantics cannot be reproduced directly. Build export, backup, restore and reconciliation before importing user data.
+
+### Authentication and authorization
+
+Use a GitHub App OAuth web flow handled by the Worker. The App client secret and signing credentials live only in Worker secrets. Validate OAuth state, PKCE where supported by the chosen flow, callback origin, replay protection and session rotation. Issue an application session cookie with Secure, HttpOnly and SameSite protections. Authorize every user-owned row/object on the server. Do not use a browser-held GitHub PAT as the production session or as permission to access private user data.
+
+### Diagnostics and operations
+
+Every request/task gets a correlation ID. Emit structured, redacted logs for API request, auth decision, D1 operation, queue delivery, handler start/finish, provider call, retry, artifact write and response delivery. Include durations, attempt, workspace, task ID, provider/model, status and stable error code. Exclude prompts, completions, uploaded content, tokens, addresses and property/contact records by default. Provide authenticated diagnostic endpoints and bounded log retention. Add dashboards/alerts for queue age, failures, dead letters, provider latency, D1 quota use and Worker errors.
+
+### Free-tier constraints and honest product behavior
+
+The free tier is a starting operating envelope, not unlimited infrastructure. Current official limits must be rechecked at deployment. At the time this ADR was written:
+- Workers Free: 100,000 requests/day; 10 ms CPU per HTTP request; 128 MB memory; 50 external subrequests per invocation.
+- Queues Free: 10,000 operations/day; message retention is 24 hours on Free; queue consumer wall-time limit is 15 minutes.
+- D1 Free: up to 10 databases, 500 MB per database, 5 GB total account storage; 7-day Time Travel.
+- R2 free-tier allowances and any operation/egress terms must be checked in the current pricing page before deciding retention and archive strategy.
+
+These limits can interrupt service when exceeded. Implement usage meters, backpressure, user-visible retry-after messages, queue age alarms and graceful degradation. Do not promise zero-cost unlimited operation. AI/model inference, search APIs, domain registration and some third-party integrations can still incur charges or have independent free quotas. Configure spending limits/alerts where available.
+
+Official limits:
+- Workers: https://developers.cloudflare.com/workers/platform/limits/
+- Queues: https://developers.cloudflare.com/queues/platform/limits/
+- D1: https://developers.cloudflare.com/d1/platform/limits/
+- Queue free tier: https://developers.cloudflare.com/changelog/post/2026-02-04-queues-free-plan/
+
+## Migration phases and acceptance gates
+
+| Phase | Work | Acceptance gate |
+|---:|---|---|
+| 0. Preserve BiForge | Freeze `ecooorg/bf` and its Render service; do not change DNS, secrets, workflows, code or data | Confirm source and live BiForge remain untouched |
+| 1. Baseline and contracts | Capture current BiForge behavior for all four spaces; map routes, inputs, outputs, auth, files, providers and error behavior | Golden scenario set and route/feature matrix reviewed; source remains unchanged |
+| 2. Cloudflare account setup | Owner creates account and Worker/API project, D1 database, R2 bucket, Queue(s), DLQ and OAuth application | Resources exist in a non-production namespace; no production traffic routed |
+| 3. Infrastructure scaffold | Add Wrangler config, environment bindings, local dev, migrations, secret names, CI validation and preview deploy | Worker health endpoint and D1/R2/Queue binding tests pass |
+| 4. Secure identity | Implement GitHub App OAuth callback in Worker, app sessions, CSRF/state validation and per-user authorization | Automated auth/security tests plus real owner login; no PAT in browser |
+| 5. Persistence foundation | Implement D1 repositories and schema migrations; R2 file adapter; export/restore/reconciliation | CRUD, transactions, concurrency, backup/restore and privacy tests pass |
+| 6. Task engine | Implement task API, queue consumer, leases, checkpoints, retries, cancellation, DLQ and status/events API | Real queued test task completes end-to-end; worker crash/retry and duplicate delivery tests pass |
+| 7. Port Simple | Move chat route, model routing, search/weather integrations and conversation persistence | Golden prompts, latency budgets, provider fallback and real browser-to-provider tests pass |
+| 8. Port Expert | Port expert routes, staged workflows, citations, files and persistence | Expert scenario and recovery suite passes |
+| 9. Port Architect | Port projects, plans, tasks, approvals, artifacts, code execution/review and resume behavior | Project create/edit/approve/build/resume flows pass against D1/R2 |
+| 10. Port ImmoGR | Port archive search, cards, filters, locality index, collection/enrichment jobs and export | Cards render from real archive; search and maintenance jobs pass end-to-end |
+| 11. Full acceptance | Security, performance, quotas, mobile browser, diagnostics, restore drill and side-by-side BiForge comparison | All four spaces meet parity matrix; no critical/high defects; owner acceptance |
+| 12. Cutover (owner-gated) | Only after acceptance, schedule separate cutover and rollback plan | Explicit owner approval; BiForge remains available until Mosaic is proven in production |
+
+## Current repository preparation state
+
+- Existing GitHub Pages and GitHub Actions deployment remain available during migration.
+- Existing GitHub Actions task worker and PAT-based runtime are transitional only; they must not be treated as the target backend.
+- Do not dispatch interactive product traffic to the old Actions worker once Cloudflare runtime acceptance begins.
+- Do not remove legacy adapters, database code or Pages deployment until Cloudflare feature parity and rollback are proven.
+- Do not modify `ecooorg/bf`, its Render service, database, domain, secrets or workflows.
+- `ecooorg/Mosaic-data` remains private. Do not put user data, secrets or provider credentials in public Mosaic.
+- Do not create Cloudflare production resources, change DNS, or perform cutover as part of repository preparation.
+
+## Required repository work before implementation
+
+1. Add Worker source under `cloudflare/worker/` with a typed environment contract and health-only route first.
+2. Add `wrangler.toml` (or `wrangler.jsonc`) with placeholder resource IDs and explicit `dev` / `staging` / `production` environments. Never commit secrets.
+3. Add D1 migrations under `cloudflare/migrations/`; start with health/task schema only, not a blind PostgreSQL dump.
+4. Add queue producer/consumer and DLQ bindings; keep handlers small and resumable.
+5. Add R2 object adapter and checksum/size limits.
+6. Add GitHub Actions workflows to typecheck/test Worker, run local D1 tests, validate Wrangler config and deploy preview. Production deploy requires a separate manual environment gate.
+7. Add contract tests proving browser API calls do not dispatch GitHub Actions.
+8. Keep current frontend adapter behind an explicit transitional flag until the Cloudflare adapter passes end-to-end tests.
+9. Add a feature-parity matrix and golden end-to-end tests for each workspace.
+10. Update this plan after each phase with commit IDs, workflow run IDs, measured quotas and acceptance evidence.
