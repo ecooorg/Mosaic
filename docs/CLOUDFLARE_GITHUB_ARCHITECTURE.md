@@ -145,7 +145,7 @@ The connected Cloudflare account was inspected using its authenticated account c
 - Worker `biforge` exists in this Cloudflare account. It was not read for source, updated, redeployed or otherwise modified.
 - Worker `aether-chat-api` exists and has a KV binding named `AETHER_CHAT`. It was inspected read-only only; no changes were made. It is not assumed to be Mosaic's API.
 - No D1 databases or Queues existed before this preparation.
-- R2 API returned Cloudflare error 10042: R2 must first be enabled through the Cloudflare Dashboard. No R2 subscription or bucket was created.
+- R2 was subsequently enabled by the owner. Created bucket `mosaic-staging-objects` in Western Europe (`WEUR`, standard storage, default jurisdiction) and bound it to the staging Worker as `RESULTS`. A first empty EU-jurisdiction bucket was created during testing, then deleted after Cloudflare's Worker binding API did not resolve jurisdiction-scoped buckets; no objects were written. The active staging bucket is the `WEUR` location-hinted default-jurisdiction bucket.
 
 **Repository scaffold added:**
 - `cloudflare/worker/src/index.ts`: typed health-only API contract; all product routes return 501 and queue messages are never marked successful without a real handler.
@@ -154,7 +154,7 @@ The connected Cloudflare account was inspected using its authenticated account c
 - `cloudflare/worker/README.md`: staging and safety boundaries.
 - `cloudflare/migrations/0001_initial.sql`: initial D1 identity/session/task/event/project/approval schema. Applied successfully to the empty staging D1 database; table inventory and runtime binding tests remain.
 
-**Important:** only the isolated health-only staging Worker was deployed. No product API, OAuth, provider secret, production URL, DNS, GitHub Pages routing, GitHub Actions task workflow, or BiForge resource was changed. Direct external HTTP smoke testing from this environment was blocked by the network fetch layer; the Worker upload, deployment metadata, bindings, workers.dev enablement and observability settings were verified through the Cloudflare API. The created D1/Queues are empty staging resources only. Do not send production user traffic to them.
+**Important:** only the isolated health-only staging Worker was deployed. No product API, OAuth, provider secret, production URL, DNS, GitHub Pages routing, GitHub Actions task workflow, or BiForge resource was changed. Direct external HTTP smoke testing from this environment was blocked by the network fetch layer; the Worker upload, deployment metadata, bindings, workers.dev enablement and observability settings were verified through the Cloudflare API. The D1 database and Queues are staging resources only. The R2 bucket is empty. Do not send production user traffic to them.
 
 ### Owner actions still required
 
@@ -165,9 +165,9 @@ The connected Cloudflare account was inspected using its authenticated account c
 
 ### Next implementation sequence
 
-1. Complete D1 schema tests and apply the initial migration to the empty staging database.
-2. Add a real Worker build/deploy path and deploy only the health-only staging Worker with D1/Queues bindings and observability enabled.
-3. Create the R2 bucket after the owner enables R2, then bind it to staging.
+1. Complete D1 schema tests and apply the initial migration to the empty staging database — done; Cloudflare reports six tables.
+2. Add a real Worker build/deploy path and deploy only the health-only staging Worker with D1/Queues/R2 bindings and observability enabled — done; Worker is `mosaic-api-staging`.
+3. Enable R2, create the staging bucket and bind it — done.
 4. Implement GitHub App OAuth/session security before any private application API.
 5. Implement durable task creation/status/results and queue processing; prove with synthetic tasks.
 6. Port Simple, Expert, Architect and ImmoGR one by one and run real end-to-end acceptance.
