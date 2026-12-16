@@ -90,23 +90,20 @@ try {
     if (response.url().startsWith(origin) && response.status() >= 400) failedRequests.push({ url: response.url().replace(origin, ''), status: response.status() });
   });
   await authenticatedPage.addInitScript(() => {
-    let currentFetch = window.fetch.bind(window);
+    const nativeFetch = window.fetch.bind(window);
+    const sessionResponse = () => new Response(JSON.stringify({ success: true, authenticated: true, required: false, projectModeEnabled: true }), {
+      status: 200, headers: { 'Content-Type': 'application/json' },
+    });
+    sessionStorage.setItem('mosaic_cloudflare_session_v1', 'smoke-test-session');
+    let currentFetch = async (input, init) => {
+      const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
+      if (url.includes('/api/session')) return sessionResponse();
+      return nativeFetch(input, init);
+    };
     Object.defineProperty(window, 'fetch', {
       configurable: true,
       get: () => currentFetch,
-      // The GitHub-only adapter installs itself during app boot. Wrap its fetch only after
-      // it is created, so its internal native-fetch reference cannot recurse into this mock.
-      set: (nextFetch) => {
-        currentFetch = async (input, init) => {
-          const url = typeof input === 'string' ? input : input instanceof Request ? input.url : String(input);
-          if (url.includes('/api/session')) {
-            return new Response(JSON.stringify({ success: true, authenticated: true, required: false, projectModeEnabled: true }), {
-              status: 200, headers: { 'Content-Type': 'application/json' },
-            });
-          }
-          return nextFetch(input, init);
-        };
-      },
+      set: (nextFetch) => { currentFetch = nextFetch; },
     });
   });
   await authenticatedPage.goto(origin + basePath + '/', { waitUntil: 'networkidle', timeout: 20000 });
