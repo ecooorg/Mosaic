@@ -169,7 +169,7 @@ export default function App() {
   const [authError, setAuthError] = useState('');
   const githubAuth = useMemo(() => {
     const clientId = String((import.meta as any).env?.VITE_GITHUB_APP_CLIENT_ID || '');
-    const brokerUrl = String((import.meta as any).env?.VITE_GITHUB_AUTH_BROKER_URL || '');
+    const brokerUrl = String((import.meta as any).env?.VITE_GITHUB_AUTH_BROKER_URL || 'https://mosaic-github-auth-broker.ecooorg.workers.dev');
     if (!clientId || !brokerUrl) return null;
     const redirectUri = new URL(appPath('/auth/callback'), window.location.origin).toString();
     try { return createGitHubAppAuth({ clientId, redirectUri, exchangeCode: createGitHubAuthBrokerExchange({ brokerUrl }) }); }
@@ -457,8 +457,8 @@ export default function App() {
           {authError && <p className="alert error">{authError}</p>}
           <button className="primary" style={{marginTop:16,width:'100%'}} disabled={!githubAuth} onClick={async()=>{try{setAuthError('');if(!githubAuth)throw new Error('GitHub sign-in is not configured.');window.location.assign(await githubAuth.beginLogin());}catch(err:any){setAuthError(err?.message||'Could not start GitHub sign-in.');}}}>Continue with GitHub</button>
           {!githubAuth ? <p className="alert" style={{marginTop:10}}>GitHub sign-in configuration is missing. Check the Pages build variables.</p> : null}
-          <button className="ghost" style={{marginTop:12,width:'100%'}} onClick={()=>{try{sessionStorage.setItem('mosaic-guest-mode','1');}catch{}setGuestMode(true);setAuthError('');setMessage('Guest mode: conversations and files stay in this browser. Server-backed AI and private projects require GitHub sign-in.');}}>Continue as guest</button>
-          <p style={{fontSize:12,opacity:.72,marginTop:12}}>Guest mode is local-only. Sign in with GitHub to use Mosaic's cloud AI and private project storage.</p>
+          <button className="ghost" style={{marginTop:12,width:'100%'}} onClick={()=>{try{sessionStorage.setItem('mosaic-guest-mode','1');}catch{}setGuestMode(true);setAuthError('');setMessage('Guest mode: conversations and files stay in this browser. Cloud AI chat is available with a usage limit; private projects require GitHub sign-in.');}}>Continue as guest</button>
+          <p style={{fontSize:12,opacity:.72,marginTop:12}}>Guest mode includes limited cloud AI chat. Sign in with GitHub to use private project storage and other account features.</p>
         </div>
       </div></div>
     );
