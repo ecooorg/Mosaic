@@ -204,7 +204,7 @@ SHA-256: ${entry.sha256}`;
   const onAttach = async (list: FileList | null) => {
     if (!list?.length || disabled || busy) return;
     const files = Array.from(list);
-    // P55: the originals the person attached also go to Drive → BiForge → <mode>, in every mode.
+    // P55: the originals the person attached also go to Drive → Mosaic → <mode>, in every mode.
     // A whole folder from this computer (hundreds of files) is not copied one by one; it is already on the person's disk.
     for (const f of files.filter((x) => !(x as File & { webkitRelativePath?: string }).webkitRelativePath).slice(0, 10)) void mirrorUserFile(f);
     const archives = files.filter((f) => isArchiveFileName(f.name));
