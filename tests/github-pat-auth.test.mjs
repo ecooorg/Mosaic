@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { createGitHubPatAuth, GitHubPatAuthError, MOSAIC_DATA_REPOSITORY_ID } from '../src/platform/githubPatAuth.ts';
 
 const GOOD = 'github_pat_' + 'A'.repeat(40);
+const CLASSIC = 'ghp_' + 'a'.repeat(36);
 function fetchFor({ user = { id: 42, login: 'owner' }, userStatus = 200, repo = { id: MOSAIC_DATA_REPOSITORY_ID, private: true, permissions: { push: true } }, repoStatus = 200 } = {}) {
   const calls = [];
   const impl = async (url, init) => {
@@ -28,9 +29,19 @@ test('accepts a fine-grained token scoped to the private Mosaic-data repository 
   assert.equal(auth.getSession(), null);
 });
 
-test('refuses classic and malformed tokens without any network request', async () => {
+test('accepts classic PATs and verifies them against the private data repository', async () => {
+  const { impl, calls } = fetchFor();
+  const auth = createGitHubPatAuth({ fetchImpl: impl });
+  const session = await auth.signIn(CLASSIC);
+  assert.deepEqual(session, { userId: '42', login: 'owner' });
+  assert.equal(auth.getAccessToken(), CLASSIC);
+  assert.equal(calls.length, 2);
+  assert.ok(calls.every((call) => call.auth === 'Bearer ' + CLASSIC));
+});
+
+test('rejects malformed tokens before making any network request', async () => {
   const auth = createGitHubPatAuth({ fetchImpl: async () => { throw new Error('must not call network'); } });
-  for (const bad of ['', 'ghp_' + 'a'.repeat(36), 'github_pat_short', 'not a token']) {
+  for (const bad of ['', 'github_pat_short', 'ghp_short', 'not a token']) {
     await assert.rejects(() => auth.signIn(bad), (error) => error instanceof GitHubPatAuthError && error.code === 'TOKEN_FORMAT');
   }
 });
