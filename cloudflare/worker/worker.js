@@ -98,8 +98,8 @@ async function handleProject(request, env, user, url) {
   const parts = url.pathname.replace(/^\/api\/projects\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
   const method = request.method;
   if (!parts.length && method === "GET") {
-    const result = await env.DB.prepare("SELECT id,name,state,version,updated_at FROM projects WHERE owner_id=? ORDER BY updated_at DESC").bind(user.id).all();
-    return json(apiOk((result.results || []).map(p => ({ id:p.id,name:p.name,status:"active",state:JSON.parse(p.state || "{}"),state_version:p.version,updated_at:p.updated_at }))));
+    const result = await env.DB.prepare("SELECT id,name,project_json,version,updated_at FROM projects WHERE owner_id=? ORDER BY updated_at DESC").bind(user.id).all();
+    return json(apiOk((result.results || []).map(p => ({ id:p.id,name:p.name,status:"active",state:JSON.parse(p.project_json || "{}"),state_version:p.version,updated_at:p.updated_at }))));
   }
   if (!parts.length && method === "POST") {
     const body = await request.json();
@@ -113,9 +113,9 @@ async function handleProject(request, env, user, url) {
   }
   if (parts[0] === "diagnostics") return json(apiOk({ overall:"PASS",timestamp:now(),checks:[{name:"Cloudflare API",status:"PASS",evidence:"Authenticated Worker request"},{name:"D1 persistence",status:"PASS",evidence:"Database binding available"}],events:[] }));
   const id = parts[0];
-  const row = await env.DB.prepare("SELECT id,name,state,version,updated_at FROM projects WHERE id=? AND owner_id=?").bind(id,user.id).first();
+  const row = await env.DB.prepare("SELECT id,name,project_json,version,updated_at FROM projects WHERE id=? AND owner_id=?").bind(id,user.id).first();
   if (!row) return json({success:false,error:"Project not found."},404);
-  if (parts.length === 1 && method === "GET") return json(apiOk({id:row.id,name:row.name,status:"active",state:JSON.parse(row.state||"{}"),state_version:row.version,updated_at:row.updated_at}));
+  if (parts.length === 1 && method === "GET") return json(apiOk({id:row.id,name:row.name,status:"active",state:JSON.parse(row.project_json||"{}"),state_version:row.version,updated_at:row.updated_at}));
   if (parts.length === 1 && method === "DELETE") { await env.DB.prepare("DELETE FROM projects WHERE id=? AND owner_id=?").bind(id,user.id).run(); return json(apiOk({deleted:true})); }
   if (parts[1] === "state" && method === "PUT") {
     const body = await request.json();
