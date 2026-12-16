@@ -85,7 +85,7 @@ try {
     rootChildren: root.children,
     browserErrors: errors.length,
     failedRequests: failedRequests.length,
-  }) + '\\n');
+  }) + '\n');
 } finally {
   await browser.close();
   await new Promise((resolve) => server.close(resolve));
