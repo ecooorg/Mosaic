@@ -330,6 +330,17 @@ function apiOk(data, meta = {}) { return { success: true, data, meta }; }
 function parseJson(value, fallback = {}) {
   try { return JSON.parse(value || ""); } catch { return fallback; }
 }
+function normalizePlanNodes(reply) {
+  const text=String(reply||"").trim(),first=text.indexOf("{"),last=text.lastIndexOf("}");
+  if(first<0||last<=first)return [];
+  let parsed;try{parsed=JSON.parse(text.slice(first,last+1));}catch{return [];}
+  const rows=Array.isArray(parsed.tasks)?parsed.tasks:Array.isArray(parsed.nodes)?parsed.nodes:[];
+  return rows.slice(0,12).map((item,index)=>({
+    title:String(item.title||item.name||"").trim().slice(0,180)||"Project task "+(index+1),
+    description:String(item.description||item.objective||"").trim().slice(0,2000),
+    priority:Math.max(1,Math.min(5,Number(item.priority)||3))
+  })).filter(item=>item.description||item.title);
+}
 function projectTaskView(row) {
   return {id:row.id,projectId:row.project_id,planId:row.plan_id,title:row.title,description:row.description||"",state:row.state,version:Number(row.version||1),blockedReason:row.blocked_reason||null,priority:Number(row.priority||3),attempt:Number(row.attempt||0),result:parseJson(row.result_json,{}),updatedAt:row.updated_at};
 }
@@ -551,23 +562,34 @@ async function handleProject(request, env, user, url, requestId = "") {
     const goal=String(body.goal||parseJson(row.project_json,{}).goal||row.name).trim().slice(0,3000);
     if(!goal)return json({success:false,error:"A project goal is required.",code:"GOAL_REQUIRED"},400);
     let nodes=Array.isArray(body.nodes)?body.nodes.slice(0,20).map((n,i)=>({title:String(n.title||n.name||("Task "+(i+1))).slice(0,180),description:String(n.description||n.goal||"").slice(0,2000),priority:Math.max(1,Math.min(5,Number(n.priority)||3))})):null;
-    if(!nodes?.length)nodes=[
-      {title:"Clarify scope and acceptance criteria",description:"Define users, outcomes, constraints, non-goals and measurable acceptance criteria.",priority:1},
-      {title:"Design architecture and delivery approach",description:"Identify components, interfaces, data model, dependencies, risks and milestones.",priority:1},
-      {title:"Implement the first deliverable",description:"Produce the smallest useful implementation or documented deliverable against the approved scope.",priority:2},
-      {title:"Validate quality and acceptance",description:"Run relevant checks, record evidence, resolve defects and identify remaining risks.",priority:2},
-      {title:"Prepare delivery and handover",description:"Document what was delivered, how to use it, limitations and next steps.",priority:3}
-    ];
+    let planSource=String(body.source||"");
+    if(!nodes?.length){
+      try{
+        const draft=await generate(env,{workspace:"architect",prompt:"Decompose the following project goal into 5-10 concrete, ordered, independently reviewable tasks. Return ONLY JSON: {tasks:[{title,description,priority}]}. Each description must define a tangible deliverable and acceptance evidence. Do not invent external facts or claim work has already happened. Project: "+row.name+"\\nGoal: "+goal+"\\nCurrent state: "+row.project_json,requestId:requestId||crypto.randomUUID()});
+        nodes=normalizePlanNodes(draft.reply);
+        if(nodes.length)planSource="model";
+      }catch(error){logEvent("architect_plan_draft_failed",{projectId:id,code:String(error?.message||"PLAN_DRAFT_FAILED").slice(0,80)});}
+    }
+    if(!nodes?.length){
+      nodes=[
+        {title:"Clarify scope and acceptance criteria",description:"Define users, outcomes, constraints, non-goals and measurable acceptance criteria for: "+goal,priority:1},
+        {title:"Design architecture and delivery approach",description:"Identify components, interfaces, data model, dependencies, risks and milestones for: "+goal,priority:1},
+        {title:"Implement the first deliverable",description:"Produce the smallest useful implementation or documented deliverable against the approved scope: "+goal,priority:2},
+        {title:"Validate quality and acceptance",description:"Run relevant checks, record evidence, resolve defects and identify remaining risks for: "+goal,priority:2},
+        {title:"Prepare delivery and handover",description:"Document what was delivered, how to use it, limitations and next steps for: "+goal,priority:3}
+      ];
+      if(!planSource)planSource="template";
+    }
     const planId=crypto.randomUUID(),approvalId=crypto.randomUUID(),stamp=now();
     const taskRows=nodes.map((n,i)=>({id:crypto.randomUUID(),...n,state:"BLOCKED",version:1,blockedReason:"Awaiting human plan approval",idempotencyKey:"plan-"+planId+"-"+(i+1)}));
     await env.DB.prepare("INSERT INTO project_plans(id,project_id,owner_id,version,status,source,template,goal,nodes_json,created_at,updated_at) VALUES(?,?,?,1,'PENDING_APPROVAL',?,?,?,?,?,?)")
-      .bind(planId,id,user.id,String(body.source||"template"),body.template?String(body.template).slice(0,100):null,goal,JSON.stringify(taskRows),stamp,stamp).run();
+      .bind(planId,id,user.id,planSource||"template",body.template?String(body.template).slice(0,100):null,goal,JSON.stringify(taskRows),stamp,stamp).run();
     for(const task of taskRows)await env.DB.prepare("INSERT INTO project_tasks(id,plan_id,project_id,owner_id,title,description,state,priority,version,idempotency_key,created_at,updated_at,blocked_reason) VALUES(?,?,?,?,?,?,'BLOCKED',?,1,?,?,?,?)")
       .bind(task.id,planId,id,user.id,task.title,task.description,task.priority,task.idempotencyKey,stamp,stamp,task.blockedReason).run();
     await env.DB.prepare("INSERT INTO project_approvals(id,project_id,owner_id,kind,status,details_json,decision_json,created_at) VALUES(?,?,?,'plan','PENDING',?,'{}',?)")
       .bind(approvalId,id,user.id,JSON.stringify({planId,goal,taskCount:taskRows.length}),stamp).run();
     await projectEvent(env,user.id,id,"plan.created",{planId,approvalId,taskCount:taskRows.length});
-    return json(apiOk({id:planId,projectId:id,version:1,status:"PENDING_APPROVAL",source:String(body.source||"template"),template:body.template||null,goal,nodes:taskRows,approvalId,createdAt:stamp}),201);
+    return json(apiOk({id:planId,projectId:id,version:1,status:"PENDING_APPROVAL",source:planSource||"template",template:body.template||null,goal,nodes:taskRows,approvalId,createdAt:stamp}),201);
   }
   if(parts[1]==="plans"&&parts.length===4&&parts[3]==="tasks"&&method==="GET"){
     const plan=await env.DB.prepare("SELECT id FROM project_plans WHERE id=? AND project_id=? AND owner_id=?").bind(parts[2],id,user.id).first();
