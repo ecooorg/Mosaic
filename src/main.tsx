@@ -13,7 +13,8 @@ if (isGitHubOnlyMode()) installGitHubApiAdapter();
 installEmergencyDiagnostics();
 
 const path = currentAppRoute();
-const isRuntime = path === '/runtime' || path === '/auth/callback';
+// The Pages site root is the documented GitHub-only runtime entry point.
+const isRuntime = path === '/' || path === '/runtime' || path === '/auth/callback';
 const isProject = ['/project', '/project-legacy', '/architect'].some((route) => path === route || path.startsWith(route + '/'));
 const isImmoGR = path === '/immogr' || path.startsWith('/immogr/');
 
