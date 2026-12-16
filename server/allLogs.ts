@@ -168,7 +168,7 @@ export async function buildAllLogsZip(): Promise<{ buffer: Buffer; filename: str
 
   // Keep the historical project folder as a compatibility alias for Architect diagnostics.
   add('project/application-logs.jsonl', jsonLines(byMode.architect));
-  add('project/SUMMARY.md', '# Project / Architect diagnostic alias\\n\\nSee architect/ for the canonical module log.\\n');
+  add('project/SUMMARY.md', '# Project / Architect diagnostic alias\n\nSee architect/ for the canonical module log.\n');
 
   // ImmoGR run diagnostics are bounded, content-compacted files produced by server/immogr/run-diagnostics.ts.
   // Include diagnostic.log only; never copy result.json/property/contact records into the assistant log bundle.
@@ -182,7 +182,7 @@ export async function buildAllLogsZip(): Promise<{ buffer: Buffer; filename: str
       if (!fs.existsSync(diagnosticPath)) continue;
       add('immogr/runs/' + runDir + '/diagnostic.log', fs.readFileSync(diagnosticPath, 'utf8'));
     }
-  } catch { add('immogr/RUN_DIAGNOSTICS_STATUS.txt', 'No local ImmoGR run-diagnostic directory is available in this runtime.\\n'); }
+  } catch { add('immogr/RUN_DIAGNOSTICS_STATUS.txt', 'No local ImmoGR run-diagnostic directory is available in this runtime.\n'); }
 
   add('project/build-operations.jsonl', jsonLines(logs.filter((r) =>
     /build|operation|artifact|scaffold|app-builder/i.test(String(r.component || '') + String(r.event || '')))));
@@ -197,7 +197,8 @@ export async function buildAllLogsZip(): Promise<{ buffer: Buffer; filename: str
       consoleLines: capturedConsole().length,
       simpleRows: byMode.simple.length,
       expertRows: byMode.expert.length,
-      architectRows: byMode.architect.length,\n      immogrRows: byMode.immogr.length,
+      architectRows: byMode.architect.length,
+      immogrRows: byMode.immogr.length,
       exchangeEvents: logs.filter((r) => String(r.event || '') === 'simple_direct_exchange' || String(r.event || '') === 'conversation_response_pipeline').length,
       clientRenderAcks: logs.filter((r) => String(r.event || '') === 'conversation_client_render').length,
     },
@@ -209,7 +210,8 @@ export async function buildAllLogsZip(): Promise<{ buffer: Buffer; filename: str
     notes: [
       'Only API keys and bearer tokens are redacted.',
       'P126.19: REQUEST_INDEX links requestId to user text and reply; client-render acks mark painted replies.',
-      'Four workspace folders: simple, expert, architect, immogr. Project is retained as an Architect compatibility alias.',\n      'ImmoGR includes bounded diagnostic.log files only; property/contact result.json payloads are deliberately excluded.'
+      'Four workspace folders: simple, expert, architect, immogr. Project is retained as an Architect compatibility alias.',
+      'ImmoGR includes bounded diagnostic.log files only; property/contact result.json payloads are deliberately excluded.'
     ],
   };
   add('assistant/ASSISTANT-BRIEF.md', [
