@@ -1,0 +1,88 @@
+{
+  "sources": [
+    {
+      "sourceId": "src-82a64292e1d0589d",
+      "localityId": "malans",
+      "name": "Official municipality portal: Malans",
+      "canonicalUrl": "https://www.malans.ch/",
+      "canonicalDomain": "www.malans.ch",
+      "sourceFamily": "municipal_and_tourism_archives",
+      "firstSeenAt": "2026-12-02T16:46:03.009Z",
+      "lastCheckedAt": "2026-12-02T16:46:03.009Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-b5d40c8b2d4c7f45",
+      "localityId": "malans",
+      "name": "SwissCollections record for Malans: [Älplibahn Malans Genossenschaft] [Dokumentensammlung] 1992-2007 Basel, Schweiz. Wirtschaftsarchiv , SWA Verkehr B 729",
+      "canonicalUrl": "https://swisscollections.ch/Record/991037196629705501?sid=268725345",
+      "canonicalDomain": "swisscollections.ch",
+      "sourceFamily": "swisscollections_bibliographic_discovery",
+      "firstSeenAt": "2026-12-02T17:18:57.564Z",
+      "lastCheckedAt": "2026-12-02T17:18:57.564Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-b7e49a7461a146b2",
+      "localityId": "malans",
+      "name": "SwissCollections record for Malans: [Älplibahn Malans Genossenschaft] [Dokumentensammlung] 1992-2007 Basel, Schweiz. Wirtschaftsarchiv , SWA Verkehr B 729",
+      "canonicalUrl": "https://swisscollections.ch/Record/991037196629705501?sid=268727925",
+      "canonicalDomain": "swisscollections.ch",
+      "sourceFamily": "swisscollections_bibliographic_discovery",
+      "firstSeenAt": "2026-12-02T18:09:48.559Z",
+      "lastCheckedAt": "2026-12-02T18:09:48.559Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-4eb6a1403317f57a",
+      "localityId": "malans",
+      "name": "SwissCollections record for Malans: [Älplibahn Malans Genossenschaft] [Dokumentensammlung] 1992-2007 Basel, Schweiz. Wirtschaftsarchiv , SWA Verkehr B 729",
+      "canonicalUrl": "https://swisscollections.ch/Record/991037196629705501?sid=268733603",
+      "canonicalDomain": "swisscollections.ch",
+      "sourceFamily": "swisscollections_bibliographic_discovery",
+      "firstSeenAt": "2026-12-02T20:16:23.914Z",
+      "lastCheckedAt": "2026-12-02T20:16:23.914Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-efdfb7ba8890aaeb",
+      "localityId": "malans",
+      "name": "SwissCollections record for Malans: [Älplibahn Malans Genossenschaft] [Dokumentensammlung] 1992-2007 Basel, Schweiz. Wirtschaftsarchiv , SWA Verkehr B 729",
+      "canonicalUrl": "https://swisscollections.ch/Record/991037196629705501?sid=268740802",
+      "canonicalDomain": "swisscollections.ch",
+      "sourceFamily": "swisscollections_bibliographic_discovery",
+      "firstSeenAt": "2026-12-02T22:56:03.052Z",
+      "lastCheckedAt": "2026-12-02T22:56:03.052Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-73db62998f0975a0",
+      "localityId": "malans",
+      "name": "Wohnung mieten in Malans GR (7208) - 5 Angebote - RealAdvisor",
+      "canonicalUrl": "https://realadvisor.ch/de/mieten/7208-malans-gr/wohnung",
+      "canonicalDomain": "realadvisor.ch",
+      "sourceFamily": "rental_portals",
+      "firstSeenAt": "2026-12-03T07:21:59.000Z",
+      "lastCheckedAt": "2026-12-03T07:21:59.000Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-2f3d05ee7214c031",
+      "localityId": "malans",
+      "name": "Wayback snapshot candidate for Malans: /de/portrait/geschichtefs/welcome.php",
+      "canonicalUrl": "https://web.archive.org/web/20220319193714id_/https://www.malans.ch/de/portrait/geschichtefs/welcome.php",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T17:07:40.075Z",
+      "lastCheckedAt": "2026-12-04T17:07:40.075Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    }
+  ]
+}

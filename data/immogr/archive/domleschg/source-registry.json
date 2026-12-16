@@ -1,0 +1,40 @@
+{
+  "sources": [
+    {
+      "sourceId": "src-f530b2b67f22eb8f",
+      "localityId": "domleschg",
+      "name": "Official municipality portal: Domleschg",
+      "canonicalUrl": "https://www.domleschg.ch/",
+      "canonicalDomain": "www.domleschg.ch",
+      "sourceFamily": "municipal_and_tourism_archives",
+      "firstSeenAt": "2026-12-02T16:42:22.900Z",
+      "lastCheckedAt": "2026-12-02T16:42:22.900Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-80ba133fe0aea31a",
+      "localityId": "domleschg",
+      "name": "Internet Archive record for Domleschg: Manifestation Internationale Stop 5G - Episode1 Reportage Exclusif",
+      "canonicalUrl": "https://archive.org/details/youtube-UBwUdMWrokk",
+      "canonicalDomain": "archive.org",
+      "sourceFamily": "internet_archive_discovery",
+      "firstSeenAt": "2026-12-02T17:15:40.762Z",
+      "lastCheckedAt": "2026-12-02T17:15:40.762Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-40560accf166c86e",
+      "localityId": "domleschg",
+      "name": "Wohnung mieten in Domleschg - 3 Angebote - RealAdvisor",
+      "canonicalUrl": "https://realadvisor.ch/de/mieten/gemeinde-domleschg/wohnung",
+      "canonicalDomain": "realadvisor.ch",
+      "sourceFamily": "rental_portals",
+      "firstSeenAt": "2026-12-03T08:05:23.223Z",
+      "lastCheckedAt": "2026-12-03T08:05:23.223Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    }
+  ]
+}

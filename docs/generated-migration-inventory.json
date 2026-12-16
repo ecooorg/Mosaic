@@ -1,0 +1,257 @@
+{
+  "generatedAt": "2026-12-15T10:05:22Z",
+  "generator": "scripts/docsGenerateInventories.mjs",
+  "count": 50,
+  "migrations": [
+    {
+      "file": "migrations/001_project_state.sql",
+      "bytes": 2476,
+      "lines": 57
+    },
+    {
+      "file": "migrations/002_artifacts_ledger.sql",
+      "bytes": 1666,
+      "lines": 48
+    },
+    {
+      "file": "migrations/003_route_decisions.sql",
+      "bytes": 614,
+      "lines": 18
+    },
+    {
+      "file": "migrations/004_model_health.sql",
+      "bytes": 450,
+      "lines": 15
+    },
+    {
+      "file": "migrations/005_tasks_runs.sql",
+      "bytes": 2403,
+      "lines": 57
+    },
+    {
+      "file": "migrations/006_jobs.sql",
+      "bytes": 822,
+      "lines": 20
+    },
+    {
+      "file": "migrations/007_budgets_plans_approvals.sql",
+      "bytes": 2518,
+      "lines": 57
+    },
+    {
+      "file": "migrations/008_artifact_manifests.sql",
+      "bytes": 1782,
+      "lines": 29
+    },
+    {
+      "file": "migrations/009_gate_evidence.sql",
+      "bytes": 2599,
+      "lines": 48
+    },
+    {
+      "file": "migrations/010_code_tasks.sql",
+      "bytes": 2201,
+      "lines": 36
+    },
+    {
+      "file": "migrations/011_code_task_package_approval.sql",
+      "bytes": 344,
+      "lines": 5
+    },
+    {
+      "file": "migrations/012_code_task_decision.sql",
+      "bytes": 483,
+      "lines": 9
+    },
+    {
+      "file": "migrations/013_repair_loop.sql",
+      "bytes": 836,
+      "lines": 13
+    },
+    {
+      "file": "migrations/014_provider_snapshots.sql",
+      "bytes": 1258,
+      "lines": 33
+    },
+    {
+      "file": "migrations/015_project_diagnostics.sql",
+      "bytes": 1008,
+      "lines": 22
+    },
+    {
+      "file": "migrations/016_project_diagnostic_artifacts.sql",
+      "bytes": 366,
+      "lines": 8
+    },
+    {
+      "file": "migrations/017_app_build_jobs.sql",
+      "bytes": 1371,
+      "lines": 33
+    },
+    {
+      "file": "migrations/018_model_request_slots.sql",
+      "bytes": 705,
+      "lines": 12
+    },
+    {
+      "file": "migrations/019_application_diagnostic_logs.sql",
+      "bytes": 1340,
+      "lines": 25
+    },
+    {
+      "file": "migrations/031_immogr_core.sql",
+      "bytes": 5679,
+      "lines": 115
+    },
+    {
+      "file": "migrations/032_immogr_communes.sql",
+      "bytes": 10486,
+      "lines": 123
+    },
+    {
+      "file": "migrations/033_immogr_localities.sql",
+      "bytes": 2527,
+      "lines": 65
+    },
+    {
+      "file": "migrations/034_immogr_manual_reviews.sql",
+      "bytes": 1653,
+      "lines": 26
+    },
+    {
+      "file": "migrations/035_immogr_chur_locality.sql",
+      "bytes": 581,
+      "lines": 13
+    },
+    {
+      "file": "migrations/036_immogr_research_category.sql",
+      "bytes": 605,
+      "lines": 17
+    },
+    {
+      "file": "migrations/037_immogr_source_technical_metadata.sql",
+      "bytes": 1815,
+      "lines": 37
+    },
+    {
+      "file": "migrations/038_immogr_manual_research_outcome.sql",
+      "bytes": 522,
+      "lines": 10
+    },
+    {
+      "file": "migrations/039_immogr_room_property_type.sql",
+      "bytes": 256,
+      "lines": 5
+    },
+    {
+      "file": "migrations/040_immogr_listing_dedup_freshness.sql",
+      "bytes": 1468,
+      "lines": 20
+    },
+    {
+      "file": "migrations/041_immogr_ui_snapshots.sql",
+      "bytes": 396,
+      "lines": 10
+    },
+    {
+      "file": "migrations/042_immogr_discovery_persistence_and_sort.sql",
+      "bytes": 2440,
+      "lines": 48
+    },
+    {
+      "file": "migrations/043_immogr_backfill_previous_search_cards.sql",
+      "bytes": 1812,
+      "lines": 34
+    },
+    {
+      "file": "migrations/044_immogr_reject_catalogue_false_positives.sql",
+      "bytes": 848,
+      "lines": 12
+    },
+    {
+      "file": "migrations/045_immogr_catalogue_cleanup_like.sql",
+      "bytes": 1023,
+      "lines": 17
+    },
+    {
+      "file": "migrations/046_immogr_discovery_crawl_checkpoints.sql",
+      "bytes": 2199,
+      "lines": 10
+    },
+    {
+      "file": "migrations/047_immogr_discovery_session_deadline.sql",
+      "bytes": 254,
+      "lines": 3
+    },
+    {
+      "file": "migrations/048_immogr_discovery_evidence.sql",
+      "bytes": 746,
+      "lines": 13
+    },
+    {
+      "file": "migrations/049_immogr_source_outcomes.sql",
+      "bytes": 112,
+      "lines": 2
+    },
+    {
+      "file": "migrations/050_immogr_scheduled_source_monitor.sql",
+      "bytes": 1147,
+      "lines": 26
+    },
+    {
+      "file": "migrations/051_immogr_stalled_session_and_crawl_queue.sql",
+      "bytes": 394,
+      "lines": 9
+    },
+    {
+      "file": "migrations/052_immogr_incremental_page_progress_and_lead_relevance.sql",
+      "bytes": 1978,
+      "lines": 44
+    },
+    {
+      "file": "migrations/053_immogr_listing_rooms.sql",
+      "bytes": 523,
+      "lines": 17
+    },
+    {
+      "file": "migrations/054_immogr_strict_rental_result_gate.sql",
+      "bytes": 857,
+      "lines": 14
+    },
+    {
+      "file": "migrations/055_immogr_same_page_evidence_gate.sql",
+      "bytes": 681,
+      "lines": 14
+    },
+    {
+      "file": "migrations/056_immogr_archive_snapshot_backfills.sql",
+      "bytes": 2122,
+      "lines": 42
+    },
+    {
+      "file": "migrations/057_immogr_qualification_state_contract.sql",
+      "bytes": 472,
+      "lines": 9
+    },
+    {
+      "file": "migrations/058_immogr_run_isolation_and_global_queue_caps.sql",
+      "bytes": 1933,
+      "lines": 17
+    },
+    {
+      "file": "migrations/059_immogr_property_identity_and_rental_episodes.sql",
+      "bytes": 3325,
+      "lines": 60
+    },
+    {
+      "file": "migrations/060_immogr_public_contact_points.sql",
+      "bytes": 1653,
+      "lines": 21
+    },
+    {
+      "file": "migrations/061_restore_immogr_incomplete_research_leads.sql",
+      "bytes": 608174,
+      "lines": 174
+    }
+  ]
+}

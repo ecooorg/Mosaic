@@ -1,0 +1,64 @@
+{
+  "sources": [
+    {
+      "sourceId": "src-f1216c0e73817a51",
+      "localityId": "grusch",
+      "name": "Official municipality portal: Grüsch",
+      "canonicalUrl": "https://www.gruesch.ch/",
+      "canonicalDomain": "www.gruesch.ch",
+      "sourceFamily": "municipal_and_tourism_archives",
+      "firstSeenAt": "2026-12-02T16:45:34.598Z",
+      "lastCheckedAt": "2026-12-02T16:45:34.598Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-366acf1972457ae4",
+      "localityId": "grusch",
+      "name": "Wohnung mieten in Grüsch - RealAdvisor",
+      "canonicalUrl": "https://realadvisor.ch/de/mieten/gemeinde-grusch/wohnung",
+      "canonicalDomain": "realadvisor.ch",
+      "sourceFamily": "rental_portals",
+      "firstSeenAt": "2026-12-03T07:18:59.656Z",
+      "lastCheckedAt": "2026-12-03T07:18:59.656Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-e9bd9a268bf0e3dc",
+      "localityId": "grusch",
+      "name": "Wayback snapshot candidate for Grüsch: /gemeinde/newspublikationen.html/10",
+      "canonicalUrl": "https://web.archive.org/web/20211228233729id_/https://www.gruesch.ch/gemeinde/newspublikationen.html/10",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T18:41:23.702Z",
+      "lastCheckedAt": "2026-12-04T18:41:23.702Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-8310d4b89e7524bd",
+      "localityId": "grusch",
+      "name": "Wayback snapshot candidate for Grüsch: /gemeinde/newspublikationen/aktuelles.html/113",
+      "canonicalUrl": "https://web.archive.org/web/20211228234146id_/https://www.gruesch.ch/gemeinde/newspublikationen/aktuelles.html/113",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T18:41:29.598Z",
+      "lastCheckedAt": "2026-12-04T18:41:29.598Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-71c39a5d8b546df4",
+      "localityId": "grusch",
+      "name": "Wayback snapshot candidate for Grüsch: /gemeinde/newspublikationen/aktuelles.html/113/aktuelles.html/113/gemeinde/newspublikationen/newsarchive/1",
+      "canonicalUrl": "https://web.archive.org/web/20260720221926id_/https://www.gruesch.ch/gemeinde/newspublikationen/aktuelles.html/113/aktuelles.html/113/gemeinde/newspublikationen/newsarchive/1",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T18:41:36.581Z",
+      "lastCheckedAt": "2026-12-04T18:41:36.581Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    }
+  ]
+}

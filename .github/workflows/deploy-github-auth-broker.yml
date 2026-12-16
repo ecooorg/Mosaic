@@ -1,0 +1,64 @@
+name: Deploy GitHub authorization broker
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/platform/githubAuthBrokerWorker.ts'
+      - 'src/platform/github-auth-broker.wrangler.toml'
+      - 'tests/github-auth-broker.test.mjs'
+      - 'tests/github-task-upload-broker.test.mjs'
+      - 'package.json'
+      - '.github/workflows/deploy-github-auth-broker.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mosaic-github-auth-broker
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Install dependencies and run broker security tests
+        run: npm ci && npm run test:github-auth-broker
+      - name: Validate deployment credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          APP_CLIENT_ID: ${{ secrets.APP_CLIENT_ID }}
+          APP_CLIENT_SECRET: ${{ secrets.APP_CLIENT_SECRET }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID APP_CLIENT_ID APP_CLIENT_SECRET; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Required repository secret is missing: $name"
+              exit 1
+            fi
+          done
+      - name: Deploy Worker
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: npx --yes wrangler@4.68.0 deploy --config src/platform/github-auth-broker.wrangler.toml
+      - name: Configure server-side GitHub App credentials
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          APP_CLIENT_ID: ${{ secrets.APP_CLIENT_ID }}
+          APP_CLIENT_SECRET: ${{ secrets.APP_CLIENT_SECRET }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          printf '%s' "$APP_CLIENT_ID" | npx --yes wrangler@4.68.0 secret put APP_CLIENT_ID --config src/platform/github-auth-broker.wrangler.toml
+          printf '%s' "$APP_CLIENT_SECRET" | npx --yes wrangler@4.68.0 secret put APP_CLIENT_SECRET --config src/platform/github-auth-broker.wrangler.toml

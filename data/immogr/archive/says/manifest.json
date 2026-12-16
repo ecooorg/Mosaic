@@ -1,0 +1,524 @@
+{
+  "schemaVersion": 1,
+  "archiveType": "immogr-locality-historical-archive",
+  "localityId": "says",
+  "localityName": "Says",
+  "canton": "GR",
+  "researchPeriod": {
+    "from": 2007,
+    "to": 2026
+  },
+  "createdAt": "2026-12-02T15:58:10.689Z",
+  "updatedAt": "2026-12-05T04:15:34.944Z",
+  "status": "collecting",
+  "sourceFamilies": [
+    {
+      "id": "historical_accommodation_catalogues",
+      "label": "Historical accommodation catalogues and brochures",
+      "priority": 1,
+      "status": "not_started",
+      "sourceCount": 0,
+      "documentCount": 0
+    },
+    {
+      "id": "municipal_and_tourism_archives",
+      "label": "Municipal and tourist-office archives",
+      "priority": 1,
+      "status": "not_started",
+      "sourceCount": 0,
+      "documentCount": 0
+    },
+    {
+      "id": "public_documents_and_maps",
+      "label": "Public PDFs, municipal documents and address records",
+      "priority": 1,
+      "status": "not_started",
+      "sourceCount": 0,
+      "documentCount": 0
+    },
+    {
+      "id": "historical_newspapers_and_classifieds",
+      "label": "Historical newspapers and local classifieds",
+      "priority": 2,
+      "status": "not_started",
+      "sourceCount": 0,
+      "documentCount": 0
+    },
+    {
+      "id": "owner_websites",
+      "label": "Individual owner and landlord websites",
+      "priority": 2,
+      "status": "not_started",
+      "sourceCount": 0,
+      "documentCount": 0
+    },
+    {
+      "id": "wayback_snapshots",
+      "label": "Internet Archive Wayback snapshots",
+      "priority": 2,
+      "status": "not_started",
+      "sourceCount": 0,
+      "documentCount": 0
+    },
+    {
+      "id": "wayback_discovery",
+      "label": "Wayback CDX discovery leads",
+      "priority": 2,
+      "status": "not_started",
+      "sourceCount": 0,
+      "documentCount": 0
+    },
+    {
+      "id": "common_crawl",
+      "label": "Common Crawl archived captures",
+      "priority": 3,
+      "status": "not_started",
+      "sourceCount": 0,
+      "documentCount": 0
+    },
+    {
+      "id": "local_associations_and_directories",
+      "label": "Local associations and public directories",
+      "priority": 3,
+      "status": "not_started",
+      "sourceCount": 0,
+      "documentCount": 0
+    },
+    {
+      "id": "current_tourism_catalogues",
+      "label": "Current tourism accommodation catalogues",
+      "priority": 4,
+      "status": "not_started",
+      "sourceCount": 0,
+      "documentCount": 0
+    },
+    {
+      "id": "supporting_property_sources",
+      "label": "Supporting property and intermediary sources",
+      "priority": 5,
+      "status": "not_started",
+      "sourceCount": 0,
+      "documentCount": 0
+    },
+    {
+      "id": "owner_supplied_public_exports",
+      "label": "Owner-supplied permitted public-source exports",
+      "priority": 5,
+      "status": "not_started",
+      "sourceCount": 0,
+      "documentCount": 0
+    },
+    {
+      "id": "e_periodica_discovery",
+      "label": "E-Periodica journal archive discovery",
+      "priority": 2,
+      "status": "not_started",
+      "sourceCount": 0,
+      "documentCount": 0
+    },
+    {
+      "id": "swisscollections_bibliographic_discovery",
+      "label": "SwissCollections bibliographic catalogue discovery",
+      "priority": 2,
+      "status": "not_started",
+      "sourceCount": 0,
+      "documentCount": 0
+    },
+    {
+      "id": "openalex_discovery",
+      "label": "OpenAlex scholarly catalogue discovery",
+      "priority": 3,
+      "status": "not_started",
+      "sourceCount": 0,
+      "documentCount": 0
+    },
+    {
+      "id": "commons_image_discovery",
+      "label": "Wikimedia Commons image catalogue discovery",
+      "priority": 4,
+      "status": "not_started",
+      "sourceCount": 0,
+      "documentCount": 0
+    },
+    {
+      "id": "wikipedia_discovery",
+      "label": "Wikipedia locality reference discovery",
+      "priority": 4,
+      "status": "not_started",
+      "sourceCount": 0,
+      "documentCount": 0
+    },
+    {
+      "id": "wikidata_discovery",
+      "label": "Wikidata locality entity discovery",
+      "priority": 4,
+      "status": "not_started",
+      "sourceCount": 0,
+      "documentCount": 0
+    },
+    {
+      "id": "memobase_audiovisual_discovery",
+      "label": "Memobase audiovisual catalogue discovery",
+      "priority": 3,
+      "status": "not_started",
+      "sourceCount": 0,
+      "documentCount": 0
+    },
+    {
+      "id": "google_books_discovery",
+      "label": "Google Books catalogue discovery",
+      "priority": 4,
+      "status": "not_started",
+      "sourceCount": 0,
+      "documentCount": 0
+    },
+    {
+      "id": "historical_photo_catalogue",
+      "label": "Historical photo catalogues",
+      "priority": 3,
+      "status": "not_started",
+      "sourceCount": 0,
+      "documentCount": 0
+    },
+    {
+      "id": "e_manuscripta_discovery",
+      "label": "e-manuscripta manuscript archive discovery",
+      "priority": 3,
+      "status": "not_started",
+      "sourceCount": 0,
+      "documentCount": 0
+    },
+    {
+      "id": "e_rara_discovery",
+      "label": "e-rara digital books archive discovery",
+      "priority": 3,
+      "status": "not_started",
+      "sourceCount": 0,
+      "documentCount": 0
+    },
+    {
+      "id": "swiss_newspapers_discovery",
+      "label": "Swiss newspaper archive discovery",
+      "priority": 2,
+      "status": "not_started",
+      "sourceCount": 0,
+      "documentCount": 0
+    },
+    {
+      "id": "internet_archive_discovery",
+      "label": "Internet Archive catalogue discovery",
+      "priority": 2,
+      "status": "not_started",
+      "sourceCount": 0,
+      "documentCount": 0
+    },
+    {
+      "id": "porta_cultura_discovery",
+      "label": "Porta Cultura archive discovery",
+      "priority": 2,
+      "status": "not_started",
+      "sourceCount": 0,
+      "documentCount": 0
+    },
+    {
+      "id": "graubunden_open_data_discovery",
+      "label": "Graubünden open-data discovery",
+      "priority": 2,
+      "status": "not_started",
+      "sourceCount": 0,
+      "documentCount": 0
+    },
+    {
+      "id": "rental_portals",
+      "label": "rental_portals",
+      "priority": 1,
+      "status": "partially_collected",
+      "sourceCount": 0,
+      "documentCount": 0
+    }
+  ],
+  "totals": {
+    "sources": 0,
+    "documents": 0,
+    "pages": 0,
+    "entries": 0,
+    "propertyRecords": 1
+  },
+  "completeness": {
+    "assessedAt": null,
+    "complete": false,
+    "unresolvedFamilies": [
+      "historical_accommodation_catalogues",
+      "municipal_and_tourism_archives",
+      "public_documents_and_maps",
+      "historical_newspapers_and_classifieds",
+      "owner_websites",
+      "wayback_snapshots",
+      "wayback_discovery",
+      "common_crawl",
+      "local_associations_and_directories",
+      "current_tourism_catalogues",
+      "supporting_property_sources",
+      "owner_supplied_public_exports",
+      "e_periodica_discovery",
+      "swisscollections_bibliographic_discovery",
+      "openalex_discovery",
+      "commons_image_discovery",
+      "wikipedia_discovery",
+      "wikidata_discovery",
+      "memobase_audiovisual_discovery",
+      "google_books_discovery",
+      "historical_photo_catalogue",
+      "e_manuscripta_discovery",
+      "e_rara_discovery",
+      "swiss_newspapers_discovery",
+      "internet_archive_discovery",
+      "porta_cultura_discovery",
+      "graubunden_open_data_discovery"
+    ],
+    "notes": [
+      "Archive workspace initialized for the 45-locality programme. Source discovery and capture are pending; zero records do not imply that no rental properties exist.",
+      "Dated residential accommodation entries are extracted into needs_review candidates; hotel/group accommodation and pre-period records are not residential property cards."
+    ]
+  },
+  "processing": {
+    "lastProcessedAt": "2026-12-05T04:15:34.944Z",
+    "documentsScanned": 0,
+    "extractedCandidates": 0,
+    "newCards": 0,
+    "updatedCards": 0,
+    "deduplicatedCards": 0,
+    "removedJunkDocuments": 0,
+    "manualDocuments": 0,
+    "reviewRequired": 1,
+    "documentExtraction": {
+      "doc-c3c0141b441676d3": {
+        "parserVersion": 24,
+        "textSha256": "ecb839a4cb79fea3b39a2b2c99f1b5740cb0e3efcabc9634599877f122905391",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T09:13:10.390Z"
+      },
+      "doc-7d2c73e801c21fb9": {
+        "parserVersion": 24,
+        "textSha256": "41354f926bacbf67206a92833b73cc1c14234f0249d344d02b2c1624f79f50e4",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T09:13:10.390Z"
+      },
+      "doc-e2c4238e525d92e7": {
+        "parserVersion": 24,
+        "textSha256": "d755844fdb727a84208ab858a23bcc65f55c879e133dd340c11536974f9d1dfa",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T09:13:10.390Z"
+      },
+      "doc-c605c888df1f835b": {
+        "parserVersion": 24,
+        "textSha256": "dac2896db80bfed27ef60a5c597ac14fc09ec40e4dd051cbc33c6a1225f759cf",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T09:13:10.390Z"
+      },
+      "doc-97b3167ba1f1e897": {
+        "parserVersion": 24,
+        "textSha256": "c443c9dc262b23fa9b417e644249d682344acfdb8be29e6d8982de7f8885322e",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T09:13:10.390Z"
+      },
+      "doc-3a45b179bb7b812b": {
+        "parserVersion": 24,
+        "textSha256": "f8df7b8996b6763a53c8e1698cf66494f164cdec19782485acdc26260e50c5ed",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T09:13:10.390Z"
+      },
+      "doc-a9ff4cc4df4368f2": {
+        "parserVersion": 24,
+        "textSha256": "09eb4dbd828caad7381a208d54ee3b551f0305835554a6611a8bd4e63ee72e27",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T09:13:10.390Z"
+      },
+      "doc-22c6f12acb26ac46": {
+        "parserVersion": 24,
+        "textSha256": "98a876a5f2664786961d09d27f2528b56f179271730e8bee414abc67a2ea1b03",
+        "candidateCount": 1,
+        "processedAt": "2026-12-03T09:13:10.390Z"
+      },
+      "doc-ed16a9be389e3050": {
+        "parserVersion": 24,
+        "textSha256": "bbcbfdcc435be462c1719804928249dba657cb198ab62c3d4b64bfcf28dfc844",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T09:13:10.390Z"
+      },
+      "doc-d81a34bbc77834b1": {
+        "parserVersion": 24,
+        "textSha256": "7ca6fa7eae5020b8fe89347bee3c1577aa6bda938ad4ab9d2049a315ed228ba3",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T09:13:10.390Z"
+      },
+      "doc-8221547f3727fd15": {
+        "parserVersion": 24,
+        "textSha256": "30e150c8b2bbcf249caac38eb55f5982f964ee344685d0163ff03b3ffda627eb",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T09:38:49.586Z"
+      },
+      "doc-86d19ecc76a2b110": {
+        "parserVersion": 24,
+        "textSha256": "ab42c88a71f5f69f03654c64b2f842e7c516d8e119df3234ac1dd78af0e90993",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T10:09:04.300Z"
+      },
+      "doc-9874a9dd5b55ac3d": {
+        "parserVersion": 24,
+        "textSha256": "7a091aeec6c20f3b0087aa55dbf440ccaa481475c3f53f8f264626ad75a0b613",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T10:09:04.300Z"
+      },
+      "doc-04f93d182d0bfe72": {
+        "parserVersion": 24,
+        "textSha256": "a1cf449341cf88e5e1130eaa44e16d58a235b814a8111fe8b1c603db90445362",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T10:09:04.300Z"
+      },
+      "doc-5bb5014030cf389b": {
+        "parserVersion": 24,
+        "textSha256": "5521af6dc13e01192bd0b583022b67f6156f5c102b76e11c47197e51e37a6981",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T10:09:04.300Z"
+      },
+      "doc-4c45cc8688e4660d": {
+        "parserVersion": 24,
+        "textSha256": "9c4db302799b9c680711d65b8a1b0a9f102ad7c21daf6f370ee759fbbd51af35",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T10:09:04.300Z"
+      },
+      "doc-a7144b82e9fa5bbf": {
+        "parserVersion": 24,
+        "textSha256": "35fbd970e2a55dc13249358d3d49c22051f38cb18c6c49b53d73ae4fb257bdf0",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T10:32:50.091Z"
+      },
+      "doc-8b63dee0b2e8f68b": {
+        "parserVersion": 24,
+        "textSha256": "a5341b83c69c630bbb4224a3b80d85cd563584706341f21df83c0b8820ff19c7",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T10:45:41.266Z"
+      },
+      "doc-3622fb20ac43665d": {
+        "parserVersion": 24,
+        "textSha256": "721703ce6783ec7907285331e1880c4944e5cdb89307ba811358117bf60bd8ec",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T10:45:41.266Z"
+      },
+      "doc-46d760675eec418d": {
+        "parserVersion": 24,
+        "textSha256": "e2da60d31cd0fd8e4246dc689d8f7ffd86b4dd6cc888f068034564521b78b8da",
+        "candidateCount": 0,
+        "processedAt": "2026-12-03T10:45:41.266Z"
+      }
+    }
+  },
+  "yearCoverage": {
+    "2006": {
+      "sourcePeriodClaims": 0,
+      "publishedDocuments": 0,
+      "propertyCandidates": 0
+    },
+    "2007": {
+      "sourcePeriodClaims": 0,
+      "publishedDocuments": 0,
+      "propertyCandidates": 0
+    },
+    "2008": {
+      "sourcePeriodClaims": 0,
+      "publishedDocuments": 0,
+      "propertyCandidates": 0
+    },
+    "2009": {
+      "sourcePeriodClaims": 0,
+      "publishedDocuments": 0,
+      "propertyCandidates": 0
+    },
+    "2010": {
+      "sourcePeriodClaims": 0,
+      "publishedDocuments": 0,
+      "propertyCandidates": 0
+    },
+    "2011": {
+      "sourcePeriodClaims": 0,
+      "publishedDocuments": 0,
+      "propertyCandidates": 0
+    },
+    "2012": {
+      "sourcePeriodClaims": 0,
+      "publishedDocuments": 0,
+      "propertyCandidates": 0
+    },
+    "2013": {
+      "sourcePeriodClaims": 0,
+      "publishedDocuments": 0,
+      "propertyCandidates": 0
+    },
+    "2014": {
+      "sourcePeriodClaims": 0,
+      "publishedDocuments": 0,
+      "propertyCandidates": 0
+    },
+    "2015": {
+      "sourcePeriodClaims": 0,
+      "publishedDocuments": 0,
+      "propertyCandidates": 0
+    },
+    "2016": {
+      "sourcePeriodClaims": 0,
+      "publishedDocuments": 0,
+      "propertyCandidates": 0
+    },
+    "2017": {
+      "sourcePeriodClaims": 0,
+      "publishedDocuments": 0,
+      "propertyCandidates": 0
+    },
+    "2018": {
+      "sourcePeriodClaims": 0,
+      "publishedDocuments": 0,
+      "propertyCandidates": 0
+    },
+    "2019": {
+      "sourcePeriodClaims": 0,
+      "publishedDocuments": 0,
+      "propertyCandidates": 0
+    },
+    "2020": {
+      "sourcePeriodClaims": 0,
+      "publishedDocuments": 0,
+      "propertyCandidates": 0
+    },
+    "2021": {
+      "sourcePeriodClaims": 0,
+      "publishedDocuments": 0,
+      "propertyCandidates": 0
+    },
+    "2022": {
+      "sourcePeriodClaims": 0,
+      "publishedDocuments": 0,
+      "propertyCandidates": 0
+    },
+    "2023": {
+      "sourcePeriodClaims": 0,
+      "publishedDocuments": 0,
+      "propertyCandidates": 0
+    },
+    "2024": {
+      "sourcePeriodClaims": 0,
+      "publishedDocuments": 0,
+      "propertyCandidates": 0
+    },
+    "2025": {
+      "sourcePeriodClaims": 0,
+      "publishedDocuments": 0,
+      "propertyCandidates": 0
+    },
+    "2026": {
+      "sourcePeriodClaims": 0,
+      "publishedDocuments": 0,
+      "propertyCandidates": 0
+    }
+  }
+}

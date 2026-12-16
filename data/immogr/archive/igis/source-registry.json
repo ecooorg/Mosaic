@@ -1,0 +1,112 @@
+{
+  "sources": [
+    {
+      "sourceId": "src-71107a482eb636b0",
+      "localityId": "igis",
+      "name": "Internet Archive record for Igis: CIA Reading Room cia-rdp91-00403r000200730028-5: FR:ZYSSET H TO:PEREZ A",
+      "canonicalUrl": "https://archive.org/details/cia-readingroom-document-cia-rdp91-00403r000200730028-5",
+      "canonicalDomain": "archive.org",
+      "sourceFamily": "internet_archive_discovery",
+      "firstSeenAt": "2026-12-02T16:54:14.274Z",
+      "lastCheckedAt": "2026-12-02T16:54:14.274Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-79f51d3d5047f0c5",
+      "localityId": "igis",
+      "name": "Ferienwohnungen in Igis | Schweiz Tourismus",
+      "canonicalUrl": "https://chalet.myswitzerland.com/ferienwohnung/igis/",
+      "canonicalDomain": "chalet.myswitzerland.com",
+      "sourceFamily": "rental_portals",
+      "firstSeenAt": "2026-12-03T09:58:07.663Z",
+      "lastCheckedAt": "2026-12-03T09:58:07.663Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-5c31e4ebae2de8c4",
+      "localityId": "igis",
+      "name": "Wohnung mieten in Igis (7206) - 3 Angebote - RealAdvisor",
+      "canonicalUrl": "https://realadvisor.ch/de/mieten/7206-igis/wohnung",
+      "canonicalDomain": "realadvisor.ch",
+      "sourceFamily": "rental_portals",
+      "firstSeenAt": "2026-12-03T10:53:11.591Z",
+      "lastCheckedAt": "2026-12-03T10:53:11.591Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-6ded1fc4533d2878",
+      "localityId": "igis",
+      "name": "Wayback snapshot candidate for Igis: /03-oktober-inforamtionsveranstaltung-erneuerung-feldweg-igis-landquart-feldwegkonzept/",
+      "canonicalUrl": "https://web.archive.org/web/20220930220702id_/https://www.landquart.ch/03-oktober-inforamtionsveranstaltung-erneuerung-feldweg-igis-landquart-feldwegkonzept/",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T16:51:37.684Z",
+      "lastCheckedAt": "2026-12-04T16:51:37.684Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-86ecff680be0a83f",
+      "localityId": "igis",
+      "name": "Wayback snapshot candidate for Igis: /13-dezember-abend-der-offenen-tueren-altes-schulhaus-igis-und-eroeffnung-adventsfenster/",
+      "canonicalUrl": "https://web.archive.org/web/20210616171217id_/https://www.landquart.ch/13-dezember-abend-der-offenen-tueren-altes-schulhaus-igis-und-eroeffnung-adventsfenster/",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T16:51:43.199Z",
+      "lastCheckedAt": "2026-12-04T16:51:43.199Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-908964eb9bd9c934",
+      "localityId": "igis",
+      "name": "Wayback snapshot candidate for Igis: /22-april-katholische-kirchgemeinde-igis-landquart-herrschaft/",
+      "canonicalUrl": "https://web.archive.org/web/20220401052847id_/https://www.landquart.ch/22-april-katholische-kirchgemeinde-igis-landquart-herrschaft/",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T16:51:47.955Z",
+      "lastCheckedAt": "2026-12-04T16:51:47.955Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-1ef31525671ace06",
+      "localityId": "igis",
+      "name": "Wayback snapshot candidate for Igis: /29-november-einladung-buergergemeindeversammlung-20-00-uhr-im-buergersaal-igis-unterdorfstrasse-8/",
+      "canonicalUrl": "https://web.archive.org/web/20231130104358id_/https://www.landquart.ch/29-november-einladung-buergergemeindeversammlung-20-00-uhr-im-buergersaal-igis-unterdorfstrasse-8/",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T22:02:44.681Z",
+      "lastCheckedAt": "2026-12-04T22:02:44.681Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-73f2669c4eafd4f7",
+      "localityId": "igis",
+      "name": "Wayback snapshot candidate for Igis: /erneuerung-feldwege-igis-landquart/",
+      "canonicalUrl": "https://web.archive.org/web/20260123043752id_/https://www.landquart.ch/erneuerung-feldwege-igis-landquart/",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T22:40:52.896Z",
+      "lastCheckedAt": "2026-12-04T22:40:52.896Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-f76a1c3db995dd9c",
+      "localityId": "igis",
+      "name": "Wayback snapshot candidate for Igis: /fakultatives-referendum-verpflichtungskredite-leichtathletikanlage-und-dorfplatz-igis/",
+      "canonicalUrl": "https://web.archive.org/web/20210423024339id_/https://www.landquart.ch/fakultatives-referendum-verpflichtungskredite-leichtathletikanlage-und-dorfplatz-igis/",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T22:40:57.883Z",
+      "lastCheckedAt": "2026-12-04T22:40:57.883Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    }
+  ]
+}

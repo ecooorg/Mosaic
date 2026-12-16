@@ -1,0 +1,45 @@
+{
+  "status": "APPLIED",
+  "batchFile": "data/immogr/discovery/low-count-localities-2026-12-05.jsonl",
+  "createdAt": "2026-12-05T00:00:00Z",
+  "expectedCount": 5,
+  "scope": "localities with fewer than 10 canonical property cards; residential rental offers within 2006-2026",
+  "note": "Only five independently evidenced new property candidates. Do not merge existing propertyIds.",
+  "integratedAt": "2026-12-05T14:54:50.002Z",
+  "integratedCount": 5,
+  "propertyCountBefore": 558,
+  "propertyCountAfter": 563,
+  "propertyIdSetPreserved": true,
+  "sameAddressReview": [
+    {
+      "propertyId": "manual-discovery-felsberg-germann-20261205",
+      "localityId": "felsberg",
+      "address": "Sägenstrasse 29, 7012 Felsberg",
+      "sameAddressExistingIds": []
+    },
+    {
+      "propertyId": "manual-discovery-gruesch-cavadurahof-20261205",
+      "localityId": "grusch",
+      "address": "Cavadurastrasse 8, 7214 Grüsch",
+      "sameAddressExistingIds": []
+    },
+    {
+      "propertyId": "manual-discovery-malans-meierhuesli-20261205",
+      "localityId": "malans",
+      "address": "Löwengasse 6, 7208 Malans",
+      "sameAddressExistingIds": []
+    },
+    {
+      "propertyId": "manual-discovery-rodels-haus-noains-20261205",
+      "localityId": "rodels",
+      "address": "7415 Rodels (street address not published)",
+      "sameAddressExistingIds": []
+    },
+    {
+      "propertyId": "manual-discovery-rodels-domleschgerstrasse61-20261205",
+      "localityId": "rodels",
+      "address": "Domleschgerstrasse 61, 7415 Rodels",
+      "sameAddressExistingIds": []
+    }
+  ]
+}

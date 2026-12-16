@@ -1,0 +1,160 @@
+{
+  "sources": [
+    {
+      "sourceId": "src-4428d68a416bbdb5",
+      "localityId": "landquart",
+      "name": "Official municipality portal: Landquart",
+      "canonicalUrl": "https://www.landquart.ch/",
+      "canonicalDomain": "www.landquart.ch",
+      "sourceFamily": "municipal_and_tourism_archives",
+      "firstSeenAt": "2026-12-02T16:38:49.901Z",
+      "lastCheckedAt": "2026-12-02T16:38:49.901Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-3cf0a90815a43f57",
+      "localityId": "landquart",
+      "name": "E-Periodica record for Landquart: Das Tor zu Graubünden : Das Alpenrhein Village bei Landquart , ein Einkaufszentrum aus 90 Häuschen",
+      "canonicalUrl": "https://www.e-periodica.ch/view/hoc-001/2010/23/29",
+      "canonicalDomain": "www.e-periodica.ch",
+      "sourceFamily": "e_periodica_discovery",
+      "firstSeenAt": "2026-12-02T17:12:16.060Z",
+      "lastCheckedAt": "2026-12-02T17:12:16.060Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-2bce75dad454aab2",
+      "localityId": "landquart",
+      "name": "SwissCollections record for Landquart: [Bündner Weinbauverein - Graubünden Wein - Landquart] [Dokumentensammlung] 2009- Basel, Schweiz. Wirtschaftsarchiv , SWA Bv Aa 548",
+      "canonicalUrl": "https://swisscollections.ch/Record/991119521719705501?sid=268723746",
+      "canonicalDomain": "swisscollections.ch",
+      "sourceFamily": "swisscollections_bibliographic_discovery",
+      "firstSeenAt": "2026-12-02T17:22:45.361Z",
+      "lastCheckedAt": "2026-12-02T17:22:45.361Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-668d6e4b228ebeb3",
+      "localityId": "landquart",
+      "name": "Internet Archive record for Landquart: ★ 4K 🇨🇭 Samedan - Zernez - Landquart freight car view/ cab ride, Switzerland [05.2021]",
+      "canonicalUrl": "https://archive.org/details/youtube-4DcMcAHrURw",
+      "canonicalDomain": "archive.org",
+      "sourceFamily": "internet_archive_discovery",
+      "firstSeenAt": "2026-12-02T17:34:19.057Z",
+      "lastCheckedAt": "2026-12-02T17:34:19.057Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-7c68846ba5d41bd1",
+      "localityId": "landquart",
+      "name": "SwissCollections record for Landquart: [Bündner Weinbauverein - Graubünden Wein - Landquart] [Dokumentensammlung] 2009- Basel, Schweiz. Wirtschaftsarchiv , SWA Bv Aa 548",
+      "canonicalUrl": "https://swisscollections.ch/Record/991119521719705501?sid=268736848",
+      "canonicalDomain": "swisscollections.ch",
+      "sourceFamily": "swisscollections_bibliographic_discovery",
+      "firstSeenAt": "2026-12-02T21:30:57.145Z",
+      "lastCheckedAt": "2026-12-02T21:30:57.145Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-6753d4e58a4ecdc7",
+      "localityId": "landquart",
+      "name": "Ferienwohnungen in Landquart | Schweiz Tourismus",
+      "canonicalUrl": "https://chalet.myswitzerland.com/ferienwohnung/landquart/",
+      "canonicalDomain": "chalet.myswitzerland.com",
+      "sourceFamily": "rental_portals",
+      "firstSeenAt": "2026-12-04T14:07:07.845Z",
+      "lastCheckedAt": "2026-12-04T14:07:07.845Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-5efdafd5afcc2cf9",
+      "localityId": "landquart",
+      "name": "Wohnung mieten in Landquart - 8 Angebote - RealAdvisor",
+      "canonicalUrl": "https://realadvisor.ch/de/mieten/gemeinde-landquart/wohnung",
+      "canonicalDomain": "realadvisor.ch",
+      "sourceFamily": "rental_portals",
+      "firstSeenAt": "2026-12-03T07:49:42.636Z",
+      "lastCheckedAt": "2026-12-03T07:49:42.636Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-89002b988b13dfc4",
+      "localityId": "landquart",
+      "name": "Wayback snapshot candidate for Landquart: /abteilungen/gemeindearchiv/",
+      "canonicalUrl": "https://web.archive.org/web/20230604034111id_/https://www.landquart.ch/abteilungen/gemeindearchiv/",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T16:51:55.088Z",
+      "lastCheckedAt": "2026-12-04T16:51:55.088Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-7cbd04260bb57080",
+      "localityId": "landquart",
+      "name": "Wayback snapshot candidate for Landquart: /amtsferien-des-gemeindevorstandes-und-der-baukommission/",
+      "canonicalUrl": "https://web.archive.org/web/20200918163807id_/https://www.landquart.ch/amtsferien-des-gemeindevorstandes-und-der-baukommission/",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T16:52:03.526Z",
+      "lastCheckedAt": "2026-12-04T16:52:03.526Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-c861c207aa0d85b2",
+      "localityId": "landquart",
+      "name": "Wayback snapshot candidate for Landquart: /amtsferien-des-gemeindevorstandes-und-der-baukommission-3/",
+      "canonicalUrl": "https://web.archive.org/web/20200815131337id_/https://www.landquart.ch/amtsferien-des-gemeindevorstandes-und-der-baukommission-3/",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T16:52:08.110Z",
+      "lastCheckedAt": "2026-12-04T16:52:08.110Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-470d189c775415de",
+      "localityId": "landquart",
+      "name": "Wayback snapshot candidate for Landquart: /attraktive-lagerhalle-in-igis-landquart-zu-vermieten/",
+      "canonicalUrl": "https://web.archive.org/web/20250319081244id_/https://www.landquart.ch/attraktive-lagerhalle-in-igis-landquart-zu-vermieten/",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T17:21:37.784Z",
+      "lastCheckedAt": "2026-12-04T17:21:37.784Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-ed38a1fe95916d4f",
+      "localityId": "landquart",
+      "name": "Wayback snapshot candidate for Landquart: /landquart-online/online-schalter/vermieter-einzugsanzeige/",
+      "canonicalUrl": "https://web.archive.org/web/20240526205259id_/https://www.landquart.ch/landquart-online/online-schalter/vermieter-einzugsanzeige/",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T22:41:14.714Z",
+      "lastCheckedAt": "2026-12-04T22:41:14.714Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-ae9c547f1ff4b081",
+      "localityId": "landquart",
+      "name": "Wayback snapshot candidate for Landquart: /landquart-online/publikationen/",
+      "canonicalUrl": "https://web.archive.org/web/20140330183855id_/http://www.landquart.ch/landquart-online/publikationen/",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T22:41:19.132Z",
+      "lastCheckedAt": "2026-12-04T22:41:19.132Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    }
+  ]
+}

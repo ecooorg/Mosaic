@@ -1,0 +1,58 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-06",
+  "candidateStatus": "REVIEW_ONLY_NOT_CANONICAL",
+  "sourceCommit": "004bdc778dc2a732c1a60c3345900b8bdef327b1",
+  "sourceRegistry": "data/immogr/registry/properties.jsonl",
+  "sourceRegistrySha": "f9e2a7d3080f7efd7c564c4983307d6bf16debe3",
+  "previousBuildingOverlay": "data/immogr/enrichment/review/canonical-registry-candidate-overlay.jsonl",
+  "previousBuildingOverlaySha": "6b98d6269c52b8737e8e948874fb1c6365ba27ad",
+  "gwrReview": "data/immogr/enrichment/review/gwr-property-candidates.jsonl",
+  "gwrReviewSha": "c66a069482d2eb1f6fb571f226aaf596910e26ec",
+  "shards": [
+    "data/immogr/enrichment/review/valuation-research-candidate-01.jsonl",
+    "data/immogr/enrichment/review/valuation-research-candidate-02.jsonl",
+    "data/immogr/enrichment/review/valuation-research-candidate-03.jsonl",
+    "data/immogr/enrichment/review/valuation-research-candidate-04.jsonl",
+    "data/immogr/enrichment/review/valuation-research-candidate-05.jsonl",
+    "data/immogr/enrichment/review/valuation-research-candidate-06.jsonl",
+    "data/immogr/enrichment/review/valuation-research-candidate-07.jsonl",
+    "data/immogr/enrichment/review/valuation-research-candidate-08.jsonl",
+    "data/immogr/enrichment/review/valuation-research-candidate-09.jsonl",
+    "data/immogr/enrichment/review/valuation-research-candidate-10.jsonl",
+    "data/immogr/enrichment/review/valuation-research-candidate-11.jsonl",
+    "data/immogr/enrichment/review/valuation-research-candidate-12.jsonl"
+  ],
+  "recordCount": 563,
+  "metrics": {
+    "cards": 563,
+    "uniquePropertyIds": 563,
+    "propertyTypes": {
+      "apartment": 547,
+      "chalet": 2,
+      "house": 14
+    },
+    "withRooms": 435,
+    "withAreaSqm": 377,
+    "withBuildingYear": 191,
+    "withBuildingAreaSqm": 274,
+    "withBuildingFloors": 283,
+    "withDwellingFloor": 115,
+    "withRenovationYear": 8,
+    "withAskingRent": 6,
+    "featureLeadCards": 184,
+    "featureLeadMentions": 306,
+    "oneGwrDwellingCandidate": 18,
+    "multipleGwrCandidates": 232,
+    "noExactGwrBuildingMatch": 117,
+    "addressNotParseable": 196,
+    "uniqueRoomsAreaSignalCards": 8,
+    "withOfficialGwrBuilding": 263
+  },
+  "integrity": {
+    "allOriginalPropertyIdsPreserved": true,
+    "uniquePropertyIds": 563,
+    "canonicalRegistryModified": false
+  },
+  "method": "Full registry snapshot plus prior 82-card building overlay and per-card review-only valuation metadata. No dwelling EWID attribution or canonical field promotion."
+}

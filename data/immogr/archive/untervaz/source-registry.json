@@ -1,0 +1,136 @@
+{
+  "sources": [
+    {
+      "sourceId": "src-bf4288c2315f1faf",
+      "localityId": "untervaz",
+      "name": "Official municipality portal: Untervaz",
+      "canonicalUrl": "https://www.untervaz.ch/",
+      "canonicalDomain": "www.untervaz.ch",
+      "sourceFamily": "municipal_and_tourism_archives",
+      "firstSeenAt": "2026-12-02T16:42:03.202Z",
+      "lastCheckedAt": "2026-12-02T16:42:03.202Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-0ae5fcc3b2627ab6",
+      "localityId": "untervaz",
+      "name": "E-Periodica record for Untervaz: Die Fundstellen Untervaz -Haselboden und -Haselbodensenke : Forschungen zur Wirtschaftsgeschichte jungsteinzeitlicher Trockenbodensiedlungen Graubündens",
+      "canonicalUrl": "https://www.e-periodica.ch/view/bmb-002/2010/0/381",
+      "canonicalDomain": "www.e-periodica.ch",
+      "sourceFamily": "e_periodica_discovery",
+      "firstSeenAt": "2026-12-02T17:15:25.473Z",
+      "lastCheckedAt": "2026-12-02T17:15:25.473Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-8ab6ff2dd880197a",
+      "localityId": "untervaz",
+      "name": "E-Periodica record for Untervaz: /view/bmb-002/2010/0/382",
+      "canonicalUrl": "https://www.e-periodica.ch/view/bmb-002/2010/0/382",
+      "canonicalDomain": "www.e-periodica.ch",
+      "sourceFamily": "e_periodica_discovery",
+      "firstSeenAt": "2026-12-02T17:25:54.960Z",
+      "lastCheckedAt": "2026-12-02T17:25:54.960Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-a11504c874e644ca",
+      "localityId": "untervaz",
+      "name": "E-Periodica record for Untervaz: /view/bmb-002/2010/0/383",
+      "canonicalUrl": "https://www.e-periodica.ch/view/bmb-002/2010/0/383",
+      "canonicalDomain": "www.e-periodica.ch",
+      "sourceFamily": "e_periodica_discovery",
+      "firstSeenAt": "2026-12-02T17:37:50.367Z",
+      "lastCheckedAt": "2026-12-02T17:37:50.367Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-073f47c81ed01603",
+      "localityId": "untervaz",
+      "name": "E-Periodica record for Untervaz: /view/bmb-002/2010/0/384",
+      "canonicalUrl": "https://www.e-periodica.ch/view/bmb-002/2010/0/384",
+      "canonicalDomain": "www.e-periodica.ch",
+      "sourceFamily": "e_periodica_discovery",
+      "firstSeenAt": "2026-12-02T22:12:04.541Z",
+      "lastCheckedAt": "2026-12-02T22:12:04.541Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-928348547389fb12",
+      "localityId": "untervaz",
+      "name": "E-Periodica record for Untervaz: /view/bmb-002/2010/0/385",
+      "canonicalUrl": "https://www.e-periodica.ch/view/bmb-002/2010/0/385",
+      "canonicalDomain": "www.e-periodica.ch",
+      "sourceFamily": "e_periodica_discovery",
+      "firstSeenAt": "2026-12-02T22:15:24.050Z",
+      "lastCheckedAt": "2026-12-02T22:15:24.050Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-73788986dfdffc38",
+      "localityId": "untervaz",
+      "name": "E-Periodica record for Untervaz: /view/bmb-002/2010/0/386",
+      "canonicalUrl": "https://www.e-periodica.ch/view/bmb-002/2010/0/386",
+      "canonicalDomain": "www.e-periodica.ch",
+      "sourceFamily": "e_periodica_discovery",
+      "firstSeenAt": "2026-12-02T22:21:44.846Z",
+      "lastCheckedAt": "2026-12-02T22:21:44.846Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-51659bef69f15f4f",
+      "localityId": "untervaz",
+      "name": "Ferienwohnungen in Untervaz | Schweiz Tourismus",
+      "canonicalUrl": "https://chalet.myswitzerland.com/ferienwohnung/untervaz/",
+      "canonicalDomain": "chalet.myswitzerland.com",
+      "sourceFamily": "rental_portals",
+      "firstSeenAt": "2026-12-03T11:43:57.536Z",
+      "lastCheckedAt": "2026-12-03T11:43:57.536Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-ef1a86b203560157",
+      "localityId": "untervaz",
+      "name": "Wohnung mieten in Untervaz (7204) - 7 Angebote - RealAdvisor",
+      "canonicalUrl": "https://realadvisor.ch/de/mieten/7204-untervaz/wohnung",
+      "canonicalDomain": "realadvisor.ch",
+      "sourceFamily": "rental_portals",
+      "firstSeenAt": "2026-12-03T11:44:03.340Z",
+      "lastCheckedAt": "2026-12-03T11:44:03.340Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-7b3560ba628da683",
+      "localityId": "untervaz",
+      "name": "Wayback snapshot candidate for Untervaz: /de/portrait/geschichte/",
+      "canonicalUrl": "https://web.archive.org/web/20110501015847id_/http://www.untervaz.ch:80/de/portrait/geschichte/?print=print",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T20:33:12.199Z",
+      "lastCheckedAt": "2026-12-04T20:33:12.199Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-57c39a581956904c",
+      "localityId": "untervaz",
+      "name": "Wayback snapshot candidate for Untervaz: /de/toolbar/suchen/welcome.php",
+      "canonicalUrl": "https://web.archive.org/web/20090530213641id_/http://www.untervaz.ch:80/de/toolbar/suchen/welcome.php?sl_q=&all_words=&any_word=&sl_l=2&sl_s=1&sl_ls=0&sl_ll=10&doc_restriction=&page_restriction=icms_page&newsarchiv=&searchstyle=&help=1&dz=1243503824",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T20:33:16.833Z",
+      "lastCheckedAt": "2026-12-04T20:33:16.833Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    }
+  ]
+}

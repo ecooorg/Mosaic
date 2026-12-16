@@ -1,0 +1,226 @@
+/**
+ * Category: diagnostics / ops — All Logs archive, health commit, client-render ack.
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = (rel) => readFileSync(path.join(root, rel), 'utf8');
+
+test('All Logs server builder and authenticated download route exist', () => {
+  assert.ok(existsSync(path.join(root, 'server/allLogs.ts')));
+  const allLogs = read('server/allLogs.ts');
+  assert.match(allLogs, /buildAllLogsZip/);
+  assert.match(allLogs, /REQUEST_INDEX/);
+  assert.match(allLogs, /exchanges\.jsonl/);
+  assert.match(allLogs, /conversations-full/);
+  assert.ok(allLogs.includes('architect: logs.filter'));
+  assert.ok(allLogs.includes('immogr: logs.filter'));
+  assert.ok(allLogs.includes('diagnostic.log'));
+  assert.ok(allLogs.includes('result.json'));
+  assert.match(allLogs, /assistant\//);
+  assert.match(allLogs, /MANIFEST\.sha256|manifest/);
+  const server = read('server.ts');
+  assert.ok(server.includes('/api/diagnostics/recent'));
+  assert.ok(server.includes('recentApplicationLogs(500)'));
+  assert.ok(server.includes('/api/diagnostics/all-logs'));
+  assert.match(server, /buildAllLogsZip/);
+});
+
+test('client All Logs helper downloads a file and does not render log body', () => {
+  const client = read('src/allLogs.ts');
+  assert.match(client, /\/api\/diagnostics\/all-logs/);
+  assert.match(client, /link\.download/);
+  assert.doesNotMatch(client, /createPortal|innerHTML.*log/i);
+});
+
+test('buildCommit resolves platform env or build-stamp', () => {
+  const src = read('server/projectDiagnostics.ts');
+  assert.match(src, /resolvedBuildCommit|buildCommit/);
+  assert.match(src, /build-stamp\.json|RENDER_GIT_COMMIT/);
+  assert.doesNotMatch(src, /RAILWAY_GIT_COMMIT/);
+});
+
+test('P126.19 client-render route and simple_direct_exchange instrumentation exist', () => {
+  const server = read('server.ts');
+  assert.match(server, /\/api\/diagnostics\/client-render/);
+  assert.match(server, /simple_direct_exchange/);
+  assert.match(server, /userPreview/);
+  const allLogs = read('server/allLogs.ts');
+  assert.match(allLogs, /REQUEST_INDEX/);
+  assert.match(allLogs, /simple_direct_exchange/);
+  const screens = read('src/ConversationScreens.tsx');
+  assert.match(screens, /ackClientRender/);
+  assert.match(screens, /client-render/);
+});
+
+test('P126.19 safeDetails does not turn undefined into the string undefined', () => {
+  const src = read('server/projectDiagnostics.ts');
+  assert.match(src, /if \(value === undefined\) return undefined/);
+  assert.match(src, /if \(item === undefined\) continue/);
+});
+
+
+test('ImmoFinder runtime, restore artifacts and diagnostic snapshots are absent', () => {
+  const server = read('server.ts');
+  const main = read('src/main.tsx');
+  assert.doesNotMatch(server, /IMMOFINDER|immofinder/i);
+  assert.doesNotMatch(main, /IMMOFINDER|immofinder/i);
+  for (const legacyPath of ['server/immofinderRoutes.ts', 'server/immofinder', 'src/ImmoFinder.tsx', 'src/ImmoFinderSettings.tsx', 'config/immofinder.json']) {
+    assert.equal(existsSync(path.join(root, legacyPath)), false, legacyPath + ' must be absent');
+  }
+  for (const workflow of ['immofinder-cron.yml', 'immofinder-diagnostics-poll.yml', 'immofinder-health.yml', 'restore-immofinder-routes.yml', 'ci-data-minimal.yml']) {
+    assert.equal(existsSync(path.join(root, '.github/workflows', workflow)), false, workflow + ' must remain absent');
+  }
+  assert.doesNotMatch(read('server/allLogs.ts'), /exportRepairSnapshot|immofinder\/listings/);
+});
+
+
+test('ImmoGR diagnostics stay in machine-readable run data, not the user interface', () => {
+  const page = read('src/ImmoGR.tsx');
+  const engine = read('server/immogr/index.ts');
+  const diagnostics = read('server/immogr/run-diagnostics.ts');
+  assert.doesNotMatch(page, /Экспортировать отчёт JSON/);
+  assert.doesNotMatch(page, /Отчёт о поиске по источникам/);
+  assert.doesNotMatch(page, /report\.observations/);
+  assert.match(engine, /externalSearchProvidersInvoked: false/);
+  assert.match(engine, /LOCALITY_HISTORICAL_ARCHIVE/);
+  assert.match(engine, /RETIRED_EXTERNAL_DISCOVERY/);
+  assert.match(diagnostics, /diagnostic\.log/);
+  assert.match(diagnostics, /result\.json/);
+});
+
+test('Google service-account JSON is classified as secret in diagnostics', () => {
+  const config = read('server/diagnosticsConfig.ts');
+  const redaction = read('server/redact.ts');
+  assert.match(config, /SERVICE_ACCOUNT/);
+  assert.match(redaction, /GOOGLE_SERVICE_ACCOUNT_JSON/);
+  assert.match(redaction, /CREDENTIALS_JSON/);
+});
+
+test('migration health check and runner use the same complete active migration inventory', () => {
+  const diagnostics = read('server/projectDiagnostics.ts');
+  const runner = read('scripts/migrate.mjs');
+  assert.match(diagnostics, /const activeOnDisk = onDisk;/);
+  assert.match(diagnostics, /const pending = activeOnDisk\.filter/);
+  assert.match(runner, /const files = allFiles;/);
+  assert.doesNotMatch(diagnostics + runner, /isRetiredImmoFinderMigration|archived ImmoFinder excluded/i);
+  const migrations = readdirSync(path.join(root, 'migrations'));
+  assert.equal(migrations.some((name) => /immofinder/i.test(name)), false);
+});
+
+
+test('Railway deployment configuration and runtime hooks stay retired', () => {
+  assert.equal(existsSync(path.join(root, 'railway.toml')), false);
+  assert.equal(existsSync(path.join(root, 'nixpacks.toml')), false);
+  for (const file of ['server.ts', 'server/projectDiagnostics.ts', 'server/healthRoutes.ts', 'scripts/write-build-stamp.mjs', '.env.example']) {
+    assert.doesNotMatch(read(file), /RAILWAY_|Railway|railway\\.app/i, file);
+  }
+});
+
+test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only Render KeepAlive are configured', () => {
+  const workflowDir = path.join(root, '.github/workflows');
+  const workflowFiles = readdirSync(workflowDir).filter((name) => name.endsWith('.yml') || name.endsWith('.yaml'));
+  assert.ok(workflowFiles.includes('core-ci.yml'), 'minimal Core CI must exist');
+  for (const name of workflowFiles) {
+    const source = readFileSync(path.join(workflowDir, name), 'utf8');
+    const lines = source.split(String.fromCharCode(10));
+    const onIndex = lines.findIndex((line) => line.trim() === 'on:');
+    assert.notEqual(onIndex, -1, name + ' must declare workflow triggers');
+    const events = [];
+    for (let i = onIndex + 1; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (line.trim() && line.charAt(0) !== ' ' && line.charAt(0) !== String.fromCharCode(9)) break;
+      const match = line.match(new RegExp('^  ([A-Za-z0-9_-]+):$'));
+      if (match) events.push(match[1]);
+    }
+    if (name === 'core-ci.yml') {
+      assert.deepEqual(events, ['push', 'workflow_dispatch', 'workflow_run']);
+      assert.ok(source.includes('branches: [main]'));
+      assert.match(source, /npm run test:core/);
+      assert.match(source, /npm run build/);
+      assert.ok(!source.includes('SERPER_API_KEY') && !source.includes('GEMINI_API_KEY') && !source.includes('/api/immogr/search'));
+    } else if (name === 'immogr-archive.yml') {
+      assert.deepEqual(events, ['push', 'workflow_dispatch']);
+      assert.ok(source.includes('branches: [main]'));
+      assert.ok(source.includes("'server/immogr/**'"));
+      assert.ok(source.includes("'tests/immogr-archive-collector.test.mjs'"));
+      assert.doesNotMatch(source, /SERPER_API_KEY|GEMINI_API_KEY|\/api\/immogr\/search/);
+    } else if (name === 'immogr-self-test.yml') {
+      assert.deepEqual(events, ['workflow_dispatch', 'push', 'schedule']);
+      assert.ok(source.includes("'server/immogr/**'"));
+      assert.ok(source.includes("'tests/immogr-archive-collector.test.mjs'"));
+    } else if (name === 'immogr-archive-collector.yml') {
+      // GitHub Actions owns source collection; Render KeepAlive only pings /health.
+      assert.deepEqual(events, ['push', 'workflow_dispatch', 'schedule']);
+      assert.ok(source.includes("'.github/workflows/immogr-archive-collector.yml'"));
+      assert.match(source, /cron: '1,6,11,16,21,26,31,36,41,46,51,56 \* \* \* \*'/);
+      assert.match(source, /queue: max/);
+      assert.match(source, /contents: write/);
+      assert.match(source, /github\.token/);
+      assert.match(source, /npm run immogr:export-cards/);
+      assert.match(source, /if: always\(\)/);
+      assert.match(source, /data\/immogr-properties-compact\.html/);
+      assert.match(source, /git fetch origin main/);
+      assert.match(source, /Compact HTML card count differs from canonical registry/);
+      assert.match(source, /\n          NODE\n/);
+      const collectorRoutes = readFileSync(path.join(root, 'server/immogr/index.ts'), 'utf8');
+      assert.doesNotMatch(collectorRoutes, /dispatchArchiveScheduledWorkflow/);
+      const server = readFileSync(path.join(root, 'server.ts'), 'utf8');
+      assert.match(server, /startKeepAlive\(\)/);
+      assert.doesNotMatch(server, /onScheduledVisit/);
+      const keepAlive = readFileSync(path.join(root, 'server/keepAlive.ts'), 'utf8');
+      assert.match(keepAlive, /MAX_GAP_MS = 12 \* 60_000/);
+      assert.match(keepAlive, /liveness only/);
+    } else if (name === 'immogr-archive-processing.yml') {
+      // Property extraction has its own ten-minute schedule and retains manual reprocessing.
+      assert.deepEqual(events, ['push', 'workflow_dispatch', 'schedule']);
+      assert.ok(source.includes("'data/immogr/registry/properties.jsonl'"));
+      assert.ok(source.includes("'data/immogr/archive/**/properties.jsonl'"));
+      assert.match(source, /github\.actor != 'github-actions\[bot\]'/);
+      assert.match(source, /cron: '4,14,24,34,44,54 \* \* \* \*'/);
+      assert.ok(source.includes('node --import tsx scripts/immogr-archive-process.mjs'));
+      assert.match(source, /\[skip render\] \[skip ci\] ImmoGR: persist enriched canonical residential registry/);
+      assert.match(source, /queue: max/);
+      assert.match(source, /contents: write/);
+      assert.match(source, /github\.token/);
+    } else if (name === 'immogr-compact-render.yml') {
+      assert.deepEqual(events, ['push', 'workflow_dispatch']);
+      assert.ok(source.includes('branches: [main]'));
+      assert.ok(source.includes("'data/immogr/registry/properties.jsonl'"));
+      assert.match(source, /npm run immogr:export-cards/);
+      assert.match(source, /group: immogr-archive-main-writer/);
+      assert.match(source, /queue: max/);
+      assert.match(source, /\[skip ci\] ImmoGR: regenerate compact HTML/);
+    } else if (name === 'immogr-gwr-enrichment.yml') {
+      assert.deepEqual(events, ['workflow_dispatch', 'schedule', 'push'], 'official public GWR enrichment is scheduled and updates only its data snapshot');
+      assert.match(source, /contents: write/);
+      assert.ok(source.includes("'scripts/immogr-gwr-enrichment.py'"));
+      assert.match(source, /\[skip render\] \[skip ci\] data\(immogr\): refresh public GWR locality enrichment/);
+    } else if (name === 'immogr-manual-zip-import.yml') {
+      assert.deepEqual(events, ['workflow_dispatch']);
+      assert.match(source, /\[skip render\] \[skip ci\] ImmoGR: persist expanded manual_uploads archives/);
+    } else if (name === 'pages.yml') {
+      assert.deepEqual(events, ['push', 'pull_request', 'schedule', 'workflow_dispatch']);
+      assert.match(source, /cron: '17,47 \* \* \* \*'/);
+      assert.match(source, /github\.event_name != 'pull_request'/);
+      assert.doesNotMatch(source, /MOSAIC_PAGES_DEPLOY_ENABLED/);
+      assert.match(source, /VITE_BASE_PATH: \/Mosaic\//);
+      assert.match(source, /VITE_GITHUB_ONLY_MODE: 'true'/);
+      assert.match(source, /actions\/upload-pages-artifact@/);
+      assert.match(source, /actions\/deploy-pages@/);
+    } else if (name === 'deploy-github-auth-broker.yml') {
+      assert.deepEqual(events, ['workflow_dispatch', 'push']);
+      assert.ok(source.includes('branches: [main]'));
+      assert.ok(source.includes("'src/platform/githubAuthBrokerWorker.ts'"));
+      assert.ok(source.includes("'src/platform/github-auth-broker.wrangler.toml'"));
+      assert.match(source, /APP_CLIENT_SECRET/);
+      assert.ok(source.includes('secrets.APP_CLIENT_ID'));
+      assert.doesNotMatch(source, /MOSAIC_CLOUDFLARE_DEPLOY_ENABLED/);
+      assert.match(source, /CLOUDFLARE_API_TOKEN/);
+    } else assert.deepEqual(events, ['workflow_dispatch'], name + ' must remain manual-only');
+  }
+});

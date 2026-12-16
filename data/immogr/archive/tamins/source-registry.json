@@ -1,0 +1,112 @@
+{
+  "sources": [
+    {
+      "sourceId": "src-de4f3f1b14277afd",
+      "localityId": "tamins",
+      "name": "Official municipality portal: Tamins",
+      "canonicalUrl": "https://www.tamins.ch/",
+      "canonicalDomain": "www.tamins.ch",
+      "sourceFamily": "municipal_and_tourism_archives",
+      "firstSeenAt": "2026-12-02T16:39:13.598Z",
+      "lastCheckedAt": "2026-12-02T16:39:13.598Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-10b8b283249f8caf",
+      "localityId": "tamins",
+      "name": "Wohnung mieten in Tamins (7015) - RealAdvisor",
+      "canonicalUrl": "https://realadvisor.ch/de/mieten/7015-tamins/wohnung",
+      "canonicalDomain": "realadvisor.ch",
+      "sourceFamily": "rental_portals",
+      "firstSeenAt": "2026-12-03T07:53:26.995Z",
+      "lastCheckedAt": "2026-12-03T07:53:26.995Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-3882181d5edf9610",
+      "localityId": "tamins",
+      "name": "Wayback snapshot candidate for Tamins: /baupublikationen",
+      "canonicalUrl": "https://web.archive.org/web/20230330133503id_/https://www.tamins.ch/baupublikationen",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T17:24:18.519Z",
+      "lastCheckedAt": "2026-12-04T17:24:18.519Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-02e1ef5202500dec",
+      "localityId": "tamins",
+      "name": "Wayback snapshot candidate for Tamins: /baupublikationen/1861507",
+      "canonicalUrl": "https://web.archive.org/web/20230605172322id_/https://www.tamins.ch/baupublikationen/1861507",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T17:24:23.783Z",
+      "lastCheckedAt": "2026-12-04T17:24:23.783Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-cbacd8ee4320af24",
+      "localityId": "tamins",
+      "name": "Wayback snapshot candidate for Tamins: /baupublikationen/1921541",
+      "canonicalUrl": "https://web.archive.org/web/20230811031918id_/https://www.tamins.ch/baupublikationen/1921541",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T17:24:29.937Z",
+      "lastCheckedAt": "2026-12-04T17:24:29.937Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-4b35d15ad9709384",
+      "localityId": "tamins",
+      "name": "Wayback snapshot candidate for Tamins: /baupublikationen/1998631",
+      "canonicalUrl": "https://web.archive.org/web/20231110063242id_/https://www.tamins.ch/baupublikationen/1998631",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T17:58:24.543Z",
+      "lastCheckedAt": "2026-12-04T17:58:24.543Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-93778d21d0a65cec",
+      "localityId": "tamins",
+      "name": "Wayback snapshot candidate for Tamins: /baupublikationen/2042137",
+      "canonicalUrl": "https://web.archive.org/web/20240112143040id_/https://www.tamins.ch/baupublikationen/2042137",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T23:31:09.547Z",
+      "lastCheckedAt": "2026-12-04T23:31:09.547Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-97cee903dbc6d12b",
+      "localityId": "tamins",
+      "name": "Wayback snapshot candidate for Tamins: /baupublikationen/2043991",
+      "canonicalUrl": "https://web.archive.org/web/20240119114309id_/https://www.tamins.ch/baupublikationen/2043991",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T23:31:14.145Z",
+      "lastCheckedAt": "2026-12-04T23:31:14.145Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    },
+    {
+      "sourceId": "src-b04aeb16ef66b042",
+      "localityId": "tamins",
+      "name": "Wayback snapshot candidate for Tamins: /baupublikationen/2054656",
+      "canonicalUrl": "https://web.archive.org/web/20240126114331id_/https://www.tamins.ch/baupublikationen/2054656",
+      "canonicalDomain": "web.archive.org",
+      "sourceFamily": "wayback_discovery",
+      "firstSeenAt": "2026-12-04T23:31:19.432Z",
+      "lastCheckedAt": "2026-12-04T23:31:19.432Z",
+      "rightsStatus": "pending",
+      "status": "captured_text"
+    }
+  ]
+}

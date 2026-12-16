@@ -1,0 +1,23 @@
+name: ImmoGR Discovery Regression
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: immogr-discovery-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  immogr-discovery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci --no-audit --no-fund
+      - name: ImmoGR discovery and qualification regression tests
+        run: node --import tsx --test --test-timeout=60000 tests/immogr-foundation.test.mjs tests/immogr-discovery-scope.test.mjs tests/immogr-deterministic-extractor.test.mjs tests/immogr-listing-analysis.test.mjs tests/immogr-acquisition-contract.test.mjs tests/immogr-deduplication.test.mjs tests/immogr-page-fetcher.test.mjs
+      - name: Production build and server typecheck
+        run: npm run build
