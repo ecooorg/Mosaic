@@ -55,7 +55,7 @@ export async function handleGitHubAuthRequest(request, env, fetchImpl = fetch) {
   if (!String(request.headers.get('Content-Type') || '').toLowerCase().startsWith('application/json')) {
     return error(415, 'UNSUPPORTED_MEDIA_TYPE', 'Use application/json.', origin);
   }
-  if (!env.GITHUB_APP_CLIENT_ID || !env.GITHUB_APP_CLIENT_SECRET || !env.CALLBACK_URL) {
+  if (!env.APP_CLIENT_ID || !env.APP_CLIENT_SECRET || !env.CALLBACK_URL) {
     return error(503, 'BROKER_NOT_CONFIGURED', 'GitHub authorization broker is not configured.', origin);
   }
 
@@ -91,8 +91,8 @@ export async function handleGitHubAuthRequest(request, env, fetchImpl = fetch) {
       method: 'POST',
       headers: { Accept: 'application/json', 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
-        client_id: String(env.GITHUB_APP_CLIENT_ID),
-        client_secret: String(env.GITHUB_APP_CLIENT_SECRET),
+        client_id: String(env.APP_CLIENT_ID),
+        client_secret: String(env.APP_CLIENT_SECRET),
         code,
         redirect_uri: String(env.CALLBACK_URL),
         code_verifier: codeVerifier,
