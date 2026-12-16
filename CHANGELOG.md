@@ -11,7 +11,7 @@
 - CHANGE: tests/cloudflare-ai-fallback.test.mjs covers model fallback, Architect routing and non-weather requests.
 - CHANGE: package.json includes the new regression tests in core CI.
 - LIMITATION: fallback is currently between the two configured Cloudflare Workers AI models; external provider fallback is not enabled on the staging Worker because no external model credentials/provider configuration are wired into that runtime.
-- NOT_RUN: CI for the final follow-up commits and deployed staging smoke test.
+- DEPLOYED: Cloudflare Worker mosaic-api-staging updated by content-only upload; latest version receives 100% of staging traffic and the existing AI, D1, rate-limit, R2 and Queue bindings were preserved.\n- NOT_RUN: CI for the final follow-up commits and a live AI chat request against staging.
 
 ## 2026-12-16 — P133.95 — Keep weather fallback cancellation inside its guarded block
 
