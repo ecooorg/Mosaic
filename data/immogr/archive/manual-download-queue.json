@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-16T03:00:31.434Z",
-  "totalManualReview": 318,
+  "generatedAt": "2026-12-16T03:00:55.075Z",
+  "totalManualReview": 319,
   "manualDownloadCandidates": 0,
   "manualAccessCheckCandidates": 57,
-  "manualActionRequiredCandidates": 226,
+  "manualActionRequiredCandidates": 227,
   "manualReviewItems": [
     {
       "locality": "araschgen",
@@ -794,6 +794,19 @@
       "reason": "AUTO_FETCH_FAILED_MANUAL_ACTION_REQUIRED: fetch failed",
       "attempts": 1,
       "lastAttemptAt": "2026-12-16T03:00:31.434Z",
+      "manualDownloadRequired": false,
+      "manualAccessCheckRequired": false,
+      "manualActionRequired": true,
+      "originalAlreadyArchived": false
+    },
+    {
+      "locality": "chur",
+      "title": "Wayback snapshot candidate for Chur: /amtsblattarchiv/1998520",
+      "url": "https://web.archive.org/web/20231110013842id_/https://www.chur.ch/amtsblattarchiv/1998520",
+      "sourceFamily": "wayback_discovery",
+      "reason": "AUTO_FETCH_FAILED_MANUAL_ACTION_REQUIRED: fetch failed",
+      "attempts": 1,
+      "lastAttemptAt": "2026-12-16T03:00:55.075Z",
       "manualDownloadRequired": false,
       "manualAccessCheckRequired": false,
       "manualActionRequired": true,
