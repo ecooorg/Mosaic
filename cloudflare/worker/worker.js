@@ -493,7 +493,10 @@ async function handleProject(request, env, user, url, requestId = "") {
   if(!parts.length&&method==="POST"){
     const body=await request.json();
     const id=crypto.randomUUID(),stamp=now(),name=String(body.name||"Untitled project").trim().slice(0,120);
-    const state=body.state&&typeof body.state==="object"?body.state:(body.goal?{goal:String(body.goal).slice(0,4000)}:{});
+    const goal=String(body.goal||body.state?.goal||"").trim().slice(0,4000);
+    const state=body.state&&typeof body.state==="object"?{...body.state}:{};
+    if(goal&&!state.goal)state.goal=goal;
+    if(!state.passport)state.passport={status:goal?"confirmed":"proposed",projectType:"software project",goal,users:"Project owner and intended users",inputsOutputs:"Define inputs, outputs and integrations during planning.",constraints:"Do not embed secrets. Generated source is not executed by the server.",securityData:"Keep credentials in environment variables; never commit secrets.",successCriteria:"Reviewed deliverable, documented local run steps and human validation.",budget:{calls:40,tokens:200000,executorRuns:8},executor:"model_patch",humanLevel:"supervised"};
     await env.DB.prepare("INSERT INTO projects(id,owner_id,name,state,version,project_json,created_at,updated_at) VALUES(?,?,?,'active',1,?,?,?)")
       .bind(id,user.id,name,JSON.stringify(state),stamp,stamp).run();
     await env.DB.prepare("INSERT INTO project_settings(project_id,owner_id,approval_mode,max_concurrent_runs,updated_at) VALUES(?,?,'supervised',1,?)").bind(id,user.id,stamp).run();
@@ -694,15 +697,74 @@ async function handleProject(request, env, user, url, requestId = "") {
       return json(apiOk({text:await object.text(),filename:artifact.filename,version:Number(artifact.version)}));
     }
   }
-  if(parts[1]==="ledger"&&method==="GET")return json(apiOk([]));
-  if(parts[1]==="code"&&method==="GET")return json(apiOk([]));
+  if(parts[1]==="ledger"&&method==="GET"){
+    const result=await env.DB.prepare("SELECT event_type,details_json,created_at FROM project_events WHERE project_id=? AND owner_id=? ORDER BY created_at DESC LIMIT 100").bind(id,user.id).all();
+    return json(apiOk((result.results||[]).map(e=>({event:e.event_type,details:parseJson(e.details_json,{}),timestamp:e.created_at}))));
+  }
+  if(parts[1]==="decisions"&&method==="GET"){
+    const result=await env.DB.prepare("SELECT id,text,rationale,created_at FROM project_decisions WHERE project_id=? AND owner_id=? ORDER BY created_at DESC").bind(id,user.id).all();
+    return json(apiOk(result.results||[]));
+  }
+  if(parts[1]==="code"&&parts[2]==="build"&&parts.length===4&&method==="GET"){
+    const job=await env.DB.prepare("SELECT * FROM project_build_jobs WHERE id=? AND project_id=? AND owner_id=?").bind(parts[3],id,user.id).first();
+    if(!job)return json({success:false,error:"Build job not found.",code:"NOT_FOUND"},404);
+    const files=parseJson(job.files_json,[]).map(file=>({...file,downloadUrl:"/api/projects/"+encodeURIComponent(id)+"/code/build/"+encodeURIComponent(job.id)+"/file?path="+encodeURIComponent(file.path)}));
+    const artifactUrl=job.artifact_id?"/api/projects/"+encodeURIComponent(id)+"/artifacts/"+encodeURIComponent(job.artifact_id)+"/download":undefined;
+    return json(apiOk({jobId:job.id,status:job.status,stage:job.status,engine:"staged",outcome:job.outcome||null,goalImplemented:Boolean(job.goal_implemented),downloadUrl:artifactUrl,files,stack:job.stack||undefined,report:parseJson(job.report_json,null),note:job.note||"",error:job.status==="failed"?{code:job.error_code||"BUILD_FAILED",message:job.note}:null,taskId:job.id,codeTask:{status:job.status,statusReason:job.error_code||null},createdAt:job.created_at,updatedAt:job.updated_at}));
+  }
+  if(parts[1]==="code"&&parts[2]==="build"&&parts.length===5&&parts[4]==="file"&&method==="GET"){
+    const job=await env.DB.prepare("SELECT files_json FROM project_build_jobs WHERE id=? AND project_id=? AND owner_id=?").bind(parts[3],id,user.id).first();
+    if(!job)return json({success:false,error:"Build job not found.",code:"NOT_FOUND"},404);
+    const filePath=safeGeneratedPath(url.searchParams.get("path")||"");
+    const file=parseJson(job.files_json,[]).find(item=>item.path===filePath);
+    if(!file)return json({success:false,error:"Build file not found.",code:"NOT_FOUND"},404);
+    const object=await env.RESULTS.get(file.objectKey);
+    if(!object)return json({success:false,error:"Build file object is missing.",code:"BUILD_FILE_MISSING"},404);
+    return new Response(object.body,{headers:{"content-type":"text/plain; charset=utf-8","content-disposition":'attachment; filename="'+filePath.split("/").pop().replace(/["\\\\]/g,"_")+'"',"cache-control":"no-store"}});
+  }
+  if(parts[1]==="code"&&parts[2]==="build"&&parts.length===5&&parts[4]==="cancel"&&method==="POST"){
+    const result=await env.DB.prepare("UPDATE project_build_jobs SET status='cancelled',updated_at=?,completed_at=?,note='Cancelled by project owner' WHERE id=? AND project_id=? AND owner_id=? AND status IN ('queued','running')")
+      .bind(now(),now(),parts[3],id,user.id).run();
+    return json(apiOk({jobId:parts[3],cancelled:Boolean(result.meta?.changes),status:result.meta?.changes?"cancelled":"unchanged"}));
+  }
+  if(parts[1]==="code"&&parts.length===2&&method==="GET"){
+    const result=await env.DB.prepare("SELECT id,status,outcome,goal_implemented,stack,artifact_id,note,created_at,updated_at FROM project_build_jobs WHERE project_id=? AND owner_id=? ORDER BY created_at DESC LIMIT 30").bind(id,user.id).all();
+    return json(apiOk((result.results||[]).map(j=>({...j,goal_implemented:Boolean(j.goal_implemented)}))));
+  }
   if(parts[1]==="code"&&parts[2]==="build"&&parts[3]==="preview"&&method==="POST"){
     const body=await request.json(),goal=String(body.goal||"").trim();
     if(!goal)return json({success:false,error:"Describe the program goal first.",code:"GOAL_REQUIRED"},400);
-    return json(apiOk({title:goal.slice(0,100),humanBrief:"Project goal: "+goal+"\n\nThis is a planning preview. Confirm scope, acceptance criteria, data boundaries and deployment requirements before implementation."}));
+    const passport=parseJson(row.project_json,{}).passport;
+    if(passport?.status!=="confirmed")return json({success:false,error:"Confirm the project description before creating software.",code:"PASSPORT_NOT_CONFIRMED"},409);
+    return json(apiOk({title:goal.slice(0,100),stack:"auto",humanBrief:"Project: "+row.name+"\\nGoal: "+goal+"\\n\\nThe build will produce source files and a ZIP. Generated code is never executed on the server. Static path and secret checks run; browser/runtime validation remains a human step."}));
   }
-  if(parts[1]==="code"&&(parts[2]==="build"||parts[2]==="continue")&&method==="POST"){
-    return json({success:false,error:"Executable ZIP generation and code continuation are not yet available on the Cloudflare staging runtime. Use the Architect plan/task workflow to create reviewed project deliverables.",code:"CODE_BUILDER_NOT_READY"},501);
+  const isBuildPost=parts[1]==="code"&&parts[2]==="build"&&parts.length===3&&method==="POST";
+  const isContinuePost=parts[1]==="code"&&parts[2]==="continue"&&parts.length===3&&method==="POST";
+  if(isBuildPost||isContinuePost){
+    const body=await request.json(),goal=String(body.goal||"").trim().slice(0,8000);
+    if(!goal)return json({success:false,error:"A build goal is required.",code:"GOAL_REQUIRED"},400);
+    const passport=parseJson(row.project_json,{}).passport;
+    if(passport?.status!=="confirmed")return json({success:false,error:"Confirm the project description before creating software.",code:"PASSPORT_NOT_CONFIRMED"},409);
+    let baseJobId=null;
+    if(isContinuePost){
+      const artifactId=String(body.artifact_id||"");
+      const base=await env.DB.prepare("SELECT id FROM project_build_jobs WHERE artifact_id=? AND project_id=? AND owner_id=? AND status='done'").bind(artifactId,id,user.id).first();
+      if(!base)return json({success:false,error:"Continue currently supports source ZIPs generated by this Architect runtime. Other uploaded ZIPs must be imported before they can be continued.",code:"SOURCE_ARTIFACT_NOT_SUPPORTED"},409);
+      baseJobId=base.id;
+    }
+    if(!env.TASKS?.send)return json({success:false,error:"Architect background queue is not configured.",code:"TASK_QUEUE_UNAVAILABLE"},503);
+    const jobId=crypto.randomUUID(),stamp=now();
+    await env.DB.prepare("INSERT INTO project_build_jobs(id,project_id,owner_id,goal,constraints_text,approved_brief,user_notes,base_job_id,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,'queued',?,?)")
+      .bind(jobId,id,user.id,goal,String(body.constraints||"").slice(0,4000),String(body.approvedBrief||"").slice(0,4000),String(body.userNotes||"").slice(0,2000),baseJobId,stamp,stamp).run();
+    try{await env.TASKS.send({type:"architect_code_build",jobId,projectId:id,ownerId:user.id,requestId});}
+    catch(error){
+      const code=String(error?.message||"QUEUE_SEND_FAILED").slice(0,100);
+      await env.DB.prepare("UPDATE project_build_jobs SET status='failed',error_code=?,note=?,updated_at=?,completed_at=? WHERE id=? AND owner_id=?")
+        .bind(code,"The build could not be queued. Retry once the queue is available.",now(),now(),jobId,user.id).run();
+      return json({success:false,error:"The build could not be queued.",code:"TASK_QUEUE_SEND_FAILED"},503);
+    }
+    await projectEvent(env,user.id,id,"code_build.queued",{jobId,baseJobId});
+    return json(apiOk({jobId,engine:"staged",operationId:jobId,status:"queued",statusUrl:"/api/projects/"+encodeURIComponent(id)+"/code/build/"+jobId}),202);
   }
   if(parts[1]==="analyze"&&method==="POST"){
     const body=await request.json(),task=String(body.task||"").slice(0,4000);
