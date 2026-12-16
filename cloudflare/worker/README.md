@@ -29,7 +29,7 @@ ImmoGR remains its own property-research product workflow, not a fourth conversa
 
 ## Staging database and schedules
 
-Apply migrations `0001_initial.sql` through `0004_project_build_jobs.sql` to `mosaic-staging-db`. Migration `0003_architect_immogr_runtime.sql` creates project plans/tasks/approvals/artifacts plus ImmoGR discovery state, runs and leads; `0004_project_build_jobs.sql` adds persistent source-build jobs. The staging Worker has one queue consumer on `mosaic-tasks-staging` (batch size 1, concurrency 1, three retries, dead-letter queue `mosaic-dlq-staging`) and a Cron Trigger `0 */3 * * *`. A one-shot browser-to-Worker collector smoke can be triggered by including `[immogr-discovery-smoke]` in a push commit message; it runs one Chur locality cycle and logs aggregate counts only.
+Apply migrations `0001_initial.sql` through `0004_project_build_jobs.sql` to `mosaic-staging-db`. Migration `0003_architect_immogr_runtime.sql` creates project plans/tasks/approvals/artifacts plus ImmoGR discovery state, runs and leads; `0004_project_build_jobs.sql` adds persistent source-build jobs. The staging Worker has one queue consumer on `mosaic-tasks-staging` (batch size 1, concurrency 1, three retries, dead-letter queue `mosaic-dlq-staging`) and a Cron Trigger `0 */3 * * *`. A one-shot browser-to-Worker collector smoke can be triggered by including `[immogr-discovery-smoke]` in a push commit message; it runs one Chur locality cycle against the live staging API and logs aggregate counts only, never listing snippets or raw search results.
 
 ## Resources
 
