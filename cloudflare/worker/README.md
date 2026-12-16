@@ -21,7 +21,7 @@ Staging API for the Mosaic Pages application. This Worker is isolated from BiFor
 - Full Architect plans, approvals, tasks, code generation/review and artifact workflows.
 - ImmoGR new source acquisition, extraction, enrichment and scheduled maintenance.
 - External AI-provider fallback (the current fallback is between two Workers AI models only; no external provider credentials are wired into this staging Worker).\n- Full web search/provider routing and full BiForge model/provider parity.
-- Full end-to-end runtime acceptance against the deployed public Pages site, including a real browser-to-Worker AI request.\n\nImmoGR remains its own property-research product workflow, not a fourth conversational agent. Architect chat routing is present, but the full Architect project/task/artifact workflow is not yet ported.
+- Authenticated GitHub OAuth round-trip and real user-session browser-to-Worker acceptance. The Pages browser smoke now exercises the public guest AI path against staging; it does not simulate a signed-in user session.\n\nImmoGR remains its own property-research product workflow, not a fourth conversational agent. Architect chat routing is present, but the full Architect project/task/artifact workflow is not yet ported.
 
 ## Resources
 
