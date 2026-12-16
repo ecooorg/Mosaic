@@ -829,7 +829,7 @@ export default {
       } else if (url.pathname.startsWith("/api/")) {
         const user = await currentUser(request,env);
         const guestRoutes = new Set(["/api/agent/conversational","/api/agent/expert","/api/agent/architect","/api/immogr/search-all","/api/immogr/process","/api/understand","/api/neutralize","/api/radar","/api/knowledge-map","/api/expand","/api/redteam-pair","/api/redteam","/api/premortem","/api/experiment-draft","/api/forecast-wording","/api/synthesis","/api/review","/api/revise-document"]);
-        const guestChat = request.method === "POST" && guestRoutes.has(url.pathname) && request.headers.get("X-Mosaic-Guest") === "1";
+        const guestChat = (request.method === "POST" && guestRoutes.has(url.pathname) || request.method === "GET" && url.pathname === "/api/immogr/status") && request.headers.get("X-Mosaic-Guest") === "1";
         if (!user && guestChat) {
           const ip = request.headers.get("CF-Connecting-IP") || "unknown";
           const limit = await env.GUEST_CHAT_LIMITER.limit({key:"guest-api:" + ip});
