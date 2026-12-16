@@ -23,7 +23,7 @@ const server = createServer(async (req, res) => {
       res.writeHead(404).end('Not found');
       return;
     }
-    const relative = pathname.slice(basePath.length).replace(/^\\/+/, '');
+    const relative = pathname.slice(basePath.length).replace(/^\/+/, '');
     let file = path.resolve(dist, relative || 'index.html');
     if (!file.startsWith(dist + path.sep) && file !== path.join(dist, 'index.html')) {
       res.writeHead(400).end('Bad path');
