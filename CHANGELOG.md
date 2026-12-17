@@ -1,3 +1,14 @@
+## 2026-12-17 — P133.103 — Correct Product Lab cron assertion escaping
+
+### Change record
+- The first workflow-contract fix correctly allowed the Product Lab's manual and weekly triggers, but its cron regular expression escaped the asterisks twice and therefore failed to match the literal workflow source.
+- Correct the assertion to match the actual weekly cron expression; retain explicit checks for the session-token gate, guest-mode flag and read-only Actions permission.
+
+### Technical record
+- CHANGE: `tests/diagnostics-ops.test.mjs` only; no runtime behavior or CI gate changed.
+- VERSION: patch 133.103; package and lock metadata synchronized.
+- VERIFY: follow-up Core CI and Full Project Verification are running on main.
+
 ## 2026-12-17 — P133.102 — Align CI workflow contract with scheduled Product Lab
 
 ### Change record
