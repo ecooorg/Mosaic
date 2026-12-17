@@ -3,12 +3,13 @@
 ### Change record
 - Add a bounded end-to-end evaluation harness for the Simple chat, Expert chat, Architect and ImmoGR workspaces, with realistic starter scenarios and separate quality rubrics.
 - Capture request latency, provider/model metadata, responses, deterministic checks and structured JSON/Markdown evidence. Generate a reviewer template and aggregate independent 0–4 rubric scores without inventing semantic quality.
-- Keep risky operations gated: Architect requires an authenticated staging session; ImmoGR search additionally requires an explicit locality and mutation opt-in.
+- Keep risky operations gated: Architect requires an authenticated staging session. Product Lab does not run ImmoGR search because the current staging handler performs external current-listing discovery, contrary to the archive-only product contract.
 
 ### Technical record
 - CHANGE: `config/product-lab-scenarios.json`, `scripts/product-lab.mjs`, `npm run product-lab`, evaluation category regression tests and canonical acceptance/evidence docs.
-- SAFETY: ImmoGR is read-only unless explicitly opted in; generated code is not executed on the application host; credentials are read only from process environment and are not written to reports.
+- SAFETY: ImmoGR is read-only; the nonconforming search route is explicitly blocked from evaluation. Generated code is not executed on the application host; credentials are read only from process environment and are not written to reports.
 - NOT_RUN: live staging scenarios, semantic blind review, Architect browser/runtime execution and ImmoGR locality search. CI verifies the scenario contract only.
+- BLOCKED: ImmoGR New search acceptance until staging route is changed from current-listing web discovery to the documented archive-only locality processor.
 - LIMITATION: isolated generated-app execution and independent semantic judging remain follow-up implementation gaps.
 
 ## 2026-12-17 — P133.100a — Repair diagnostics workflow CI contract
