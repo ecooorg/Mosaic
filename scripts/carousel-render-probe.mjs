@@ -23,7 +23,7 @@ export const RENDER_ENV_RUNTIME_KEYS = [
   { env: 'WEB_SEARCH_DEFAULT_COUNTRY', key: 'search.defaultCountry', expected: 'CH' },
   { env: 'SEARCH_CAROUSEL', key: 'search.carousel', expected: ['connector', 'serper', 'gemini'] },
   // Light cascade prefers the faster 3.5-flash-lite first (P0 / defect B).
-  { env: 'MODEL_CASCADE_LIGHT', key: 'models.light', expected: ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] },
+  { env: 'MODEL_CASCADE_LIGHT', key: 'models.light', expected: ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite'] },
   { env: 'MODEL_CASCADE_STRONG', key: 'models.strong', expected: ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] },
 ];
 

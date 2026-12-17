@@ -43,7 +43,7 @@ async function main() {
     worker_poll_ms: integer('WORKER_POLL_MS', 1_500),
     model_min_interval_ms_configured: process.env.MODEL_MIN_INTERVAL_MS ?? null,
     model_start_interval_ms: { flash_lite: minModelIntervalMs('gemini-3.5-flash-lite'), other_flash: minModelIntervalMs('gemini-3.5-flash') },
-    model_cascade_light: String(process.env.MODEL_CASCADE_LIGHT || 'gemini-3.5-flash-lite,gemini-3.1-flash-lite').split(',').map(x => x.trim()).filter(Boolean),
+    model_cascade_light: String(process.env.MODEL_CASCADE_LIGHT || 'gemini-3.1-flash-lite,gemini-3.5-flash-lite').split(',').map(x => x.trim()).filter(Boolean),
     model_cascade_strong: String(process.env.MODEL_CASCADE_STRONG || 'gemini-3.5-flash-lite,gemini-3.1-flash-lite').split(',').map(x => x.trim()).filter(Boolean),
     search_carousel: search.order,
     search_carousel_source: search.source,

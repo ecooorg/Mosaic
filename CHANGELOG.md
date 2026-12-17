@@ -1,3 +1,17 @@
+## 2026-12-17 — P133.111 — Deploy the staging Worker automatically and run it on the owner Gemini cascades
+
+### Change record
+- The staging Worker now deploys on every Worker change; before this it was uploaded by hand and lagged behind `main`.
+- Staging chats and Architect builds use Gemini with the owner-fixed cascades instead of Workers AI, where the main model returned empty answers and builds were cut off.
+- The canned task-manager application is removed: an unusable model answer now yields only a labelled scaffold.
+- External ImmoGR discovery accepts individual listing pages only, searches portals that can be read, and hides older result-list rows.
+
+### Technical record
+- CHANGE: `cloudflare/worker/wrangler.jsonc` and `deploy-worker-staging.yml` added; Product Lab runs after a successful deploy. `worker.js` calls Gemini (LIGHT 3.1 then 3.5, STRONG 3.5 then 3.1) with key rotation; build output limit raised to 32768 tokens in JSON mode.
+- CHANGE: the Node router and registry keep the same order per cascade even when a deployment variable reverses it; the Google AI model picker lists only the two supported models. AGENTS.md and a test lock the cascades.
+- VERSION: patch 133.111.
+- VERIFY: full test suite, typecheck, docs/copy integrity and production build; live deploy and Product Lab checked in CI.
+
 ## 2026-12-17 — P133.110a — Align diagnostics tests with the OIDC Product Lab
 
 ### Change record

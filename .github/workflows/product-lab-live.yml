@@ -13,7 +13,11 @@ on:
       - 'src/ImmoGR.tsx'
       - 'src/platform/cloudflareApiAdapter.ts'
       - 'src/ProjectMode.tsx'
-      - 'cloudflare/worker/worker.js'
+  # Worker changes are evaluated after the deploy finishes, never against the previous version.
+  workflow_run:
+    workflows: ['Deploy Cloudflare Worker (staging)']
+    types: [completed]
+    branches: [main]
   schedule:
     - cron: '30 4 * * 1'
 permissions:
@@ -25,6 +29,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   evaluate:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:

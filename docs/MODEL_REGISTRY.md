@@ -24,7 +24,7 @@ Do **not** introduce `gemini-2.*`, `gemini-3.6-*`, `gemini-3.8-*`, `gemini-1.5-*
 
 When env is unset, code falls back to the same order. Production Render contract (`docs/OPERATIONS_AND_RELEASES.md`) currently records:
 
-- `MODEL_CASCADE_LIGHT` = `gemini-3.5-flash-lite,gemini-3.1-flash-lite`
+- `MODEL_CASCADE_LIGHT` = `gemini-3.1-flash-lite,gemini-3.5-flash-lite`
 - `MODEL_CASCADE_STRONG` = `gemini-3.5-flash-lite,gemini-3.1-flash-lite`
 
 Prefer the faster flash-lite first for light stages when live probes show material latency difference.

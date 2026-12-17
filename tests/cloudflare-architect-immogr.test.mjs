@@ -8,6 +8,12 @@ const digest = async value => {
   return Array.from(new Uint8Array(bytes), b => b.toString(16).padStart(2, '0')).join('');
 };
 
+let modelReply='Architect response';
+const realFetch=globalThis.fetch;
+const geminiReply=text=>new Response(JSON.stringify({candidates:[{content:{parts:[{text}]}}]}),{status:200,headers:{'content-type':'application/json'}});
+const stubModel=(reply='Architect response')=>{modelReply=reply;globalThis.fetch=async url=>{if(String(url).includes(':generateContent'))return geminiReply(modelReply);throw new Error('Unexpected fetch '+url);};};
+test.afterEach(()=>{globalThis.fetch=realFetch;});
+
 class ProjectDB {
   users = new Map(); sessions = new Map(); projects = new Map();
   plans = new Map(); tasks = new Map(); approvals = new Map(); events = []; buildJobs = new Map(); artifacts = new Map();
@@ -83,7 +89,8 @@ test('Architect persists plans, requires approval, queues tasks and preserves pr
   const sent=[];
   const objects=new Map();
   const RESULTS={put:async(key,body,options={})=>objects.set(key,{bytes:new Uint8Array(body),metadata:options.customMetadata||{}}),get:async key=>{const item=objects.get(key);return item?{size:item.bytes.byteLength,customMetadata:item.metadata,text:async()=>new TextDecoder().decode(item.bytes),body:new Blob([item.bytes]).stream()}:null;},delete:async key=>objects.delete(key)};
-  const env={DB,AI:{run:async()=>({response:'Architect response'})},RESULTS,TASKS:{send:async message=>sent.push(message)}};
+  stubModel();
+  const env={DB,GEMINI_API_KEY:'test-key',RESULTS,TASKS:{send:async message=>sent.push(message)}};
   const created=await worker.fetch(request('/api/projects','POST',{name:'Mosaic launch',goal:'Deliver a stable product'},token),env);
   assert.equal(created.status,201);
   const project=(await created.json()).data;
@@ -110,10 +117,11 @@ test('Architect persists plans, requires approval, queues tasks and preserves pr
 
 test('Architect drafts a project-specific plan and leaves it pending owner approval',async()=>{
   const DB=new ProjectDB(),token=await auth(DB);
-  const env={DB,RESULTS:{put:async()=>{}},AI:{run:async()=>({response:JSON.stringify({tasks:[
+  stubModel(JSON.stringify({tasks:[
     {title:'Map monthly income and expenses',description:'Define transaction fields and monthly totals.',priority:1},
     {title:'Build the budget dashboard',description:'Create a dashboard with category totals and month filters.',priority:2}
-  ]})})},TASKS:{send:async()=>{}}};
+  ]}));
+  const env={DB,RESULTS:{put:async()=>{}},GEMINI_API_KEY:'test-key',TASKS:{send:async()=>{}}};
   const created=await worker.fetch(request('/api/projects','POST',{name:'Budget tracker',goal:'Create a personal budget tracker'},token),env);
   const project=(await created.json()).data;
   const response=await worker.fetch(request('/api/projects/'+project.id+'/plans','POST',{goal:'Create a personal budget tracker',source:'model'},token),env);
@@ -129,7 +137,8 @@ test('Architect drafts a project-specific plan and leaves it pending owner appro
 test('Architect code build produces a downloadable source ZIP and a truthful partial validation report',async()=>{
   const DB=new ProjectDB(),token=await auth(DB),sent=[],objects=new Map();
   const RESULTS={put:async(key,body,options={})=>objects.set(key,{bytes:new Uint8Array(body),metadata:options.customMetadata||{}}),get:async key=>{const item=objects.get(key);return item?{size:item.bytes.byteLength,customMetadata:item.metadata,text:async()=>new TextDecoder().decode(item.bytes),body:new Blob([item.bytes]).stream()}:null;}};
-  const env={DB,RESULTS,AI:{run:async()=>({response:'Architect response'})},TASKS:{send:async message=>sent.push(message)}};
+  stubModel();
+  const env={DB,RESULTS,GEMINI_API_KEY:'test-key',TASKS:{send:async message=>sent.push(message)}};
   const created=await worker.fetch(request('/api/projects','POST',{name:'Buildable project',goal:'Create a simple personal budget tracker'},token),env);
   const project=(await created.json()).data;
   assert.equal(project.state.passport.status,'confirmed');
@@ -151,6 +160,21 @@ test('Architect code build produces a downloadable source ZIP and a truthful par
   const artifact=DB.artifacts.get(DB.buildJobs.get(job.jobId).artifact_id);
   const zip=objects.get(artifact.object_key).bytes;
   assert.deepEqual([...zip.slice(0,4)],[0x50,0x4b,0x03,0x04]);
+});
+
+test('Architect build without a usable model manifest ships only a labelled scaffold, never a canned app',async()=>{
+  const DB=new ProjectDB(),token=await auth(DB),sent=[],objects=new Map();
+  const RESULTS={put:async(key,body)=>objects.set(key,new Uint8Array(body))};
+  stubModel('not a file manifest');
+  const env={DB,RESULTS,GEMINI_API_KEY:'test-key',TASKS:{send:async message=>sent.push(message)}};
+  const created=await worker.fetch(request('/api/projects','POST',{name:'Task list',goal:'Build a task manager'},token),env);
+  const project=(await created.json()).data;
+  const started=await worker.fetch(request('/api/projects/'+project.id+'/code/build','POST',{goal:'Build a task manager'},token),env);
+  const job=(await started.json()).data;
+  await worker.queue({queue:'mosaic-tasks-staging',messages:[{id:'m',body:sent[0],ack(){},retry(){}}]},env);
+  const stored=DB.buildJobs.get(job.jobId);
+  assert.equal(JSON.parse(stored.report_json).failureReason,'model_file_manifest_unavailable_fallback_scaffold');
+  assert.doesNotMatch(stored.files_json,/mosaic-task-manager|addEventListener/);
 });
 
 test('ImmoGR scheduled discovery rotates localities, stores deduplicated leads and reports unverified provenance',async()=>{
@@ -196,6 +220,8 @@ test('ImmoGR scheduled discovery rotates localities, stores deduplicated leads a
       return new Response(JSON.stringify({results:[
         {title:'2.5 Zimmer Wohnung in Chur',url:'https://www.homegate.ch/mieten/wohnung/ort-chur/123456',content:'2.5 Zimmer Wohnung in Chur, CHF 1,400 per month',published_date:'2026-12-15'},
         {title:'Immobilien mieten und kaufen | newhome.ch',url:'https://www.newhome.ch/de/mieten/suchen/wohnung/wohnung/ort-churwalden/liste?skipCount=0&rowCount=20&immocode=6115916',content:'Wohnung in Churwalden'},
+        {title:'Exposé PDF',url:'https://www.homegate.ch/docs/4001234567.pdf',content:'Wohnung in Chur'},
+        {title:'Immobilienpreise Chur',url:'https://www.homegate.ch/de/immobilienpreise/chur/1234567',content:'Wohnung in Chur'},
         {title:'DEFLORIN AG',url:'https://www.homegate.ch/agency/h413/deflorin-ag',content:'Immobilien in Cazis'},
         {title:'Property for rent in Flims GR',url:'https://www.homegate.ch/rent/real-estate/city-flims/matching-list',content:'Property for rent in Flims'},
         {title:'Flats for rent: Flims',url:'https://www.immoscout24.ch/en/flat/rent/city-flims',content:'Apartment in Flims'}
@@ -249,4 +275,5 @@ test('ImmoGR external discovery prefers Tavily and falls back to Brave', () => {
   assert.ok(helper.indexOf('provider: "tavily"') < helper.indexOf('provider: "brave"'));
   assert.match(helper, /fallbackUsed/);
   assert.match(workerSource, /immoGRExternalSearchEvidence\(env,query/);
+  assert.match(helper, /includeDomains: IMMOGR_DISCOVERY_DOMAINS/);
 });

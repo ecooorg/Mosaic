@@ -4,12 +4,12 @@ import { readFileSync } from 'node:fs';
 
 const read = (path) => readFileSync(new URL(path, import.meta.url), 'utf8');
 
-test('Cloudflare Worker exposes authenticated API, Workers AI and safe queue handling', () => {
+test('Cloudflare Worker exposes authenticated API, Gemini cascades and safe queue handling', () => {
   const shim = read('../cloudflare/worker/src/index.ts');
   const deployed = read('../cloudflare/worker/worker.js');
   assert.match(shim, /worker\.js/);
   assert.match(deployed, /authenticateGitHub/);
-  assert.match(deployed, /env\.AI\.run/);
+  assert.match(deployed, /generativelanguage\.googleapis\.com/);
   assert.match(deployed, /INSERT INTO projects/);
   assert.match(deployed, /ROUTE_NOT_IMPLEMENTED/);
   for (const workspace of ['simple', 'expert', 'architect', 'immogr']) assert.ok(deployed.includes(workspace));

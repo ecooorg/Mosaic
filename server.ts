@@ -56,7 +56,7 @@ import { globalSourceHealth } from './server/sourceHealth.ts';
 import { createOpenAICompatibleAdapter } from './server/openaiCompatAdapter.ts';
 import { createGeminiAdapter } from './server/geminiAdapter.ts';
 import { eligibleGeminiCandidates, probeGeminiCandidates } from './server/modelAvailability.ts';
-import { REGISTRY_ALL, GROQ_BASE_URL, registryForGeminiCascade } from './server/modelRegistry.ts';
+import { REGISTRY_ALL, GEMINI_OWNER_CASCADES, GROQ_BASE_URL, registryForGeminiCascade } from './server/modelRegistry.ts';
 import { extractGrounding, searchDecisionDetails, googleSearchToolForModel, fetchSerperDigestMulti, fetchBraveDigest, fetchTavilyDigest, fetchWebSearchDigest, formatSearchBlock, formatSearchStatusBlock, weatherEvidenceAsResult, buildSearchPlan, hasRecentSearchIntent, buildSearchDecision, searchPlannerGate, isSearchPlannerEnabled, needsFreshWebInfo, applyUngroundedStatisticGate, applyGroundedNumberCheck, buildSearchEvidenceText, isWebSearchEnabled, shouldSearchWeb, skippedWebSearch, ensureEnglishPlan, isAssistantMetaQuestion, formatSourceQuestionBlock, contextualizeSearchText, toEnglishSearchQueries, webSearchMode, webSearchProvider, extractDictatedQuery, resolveLiveTaskState, planFromLiveTask, extractSourceCountryConstraint, searchContextForTurn } from './server/webSearch.ts';
 import { parseSearchCarousel, runSearchCarousel, SearchCircuitBreaker, SearchBudget, type ProviderId, type SearchProvider } from './server/searchCarousel.ts';
 import { isWeatherConnectorEnabled, isWeatherPlan } from './server/weatherConnector.ts';
@@ -283,22 +283,18 @@ interface GenerateOpts { extraParts?: any[]; extraNumberSource?: string; extraCh
 // Availability-first defaults. These are deliberately conservative: the router learns from
 // real requests instead of assuming that the most intelligent model is the most available one.
 // Stable model IDs only; legacy/latest aliases are not used in the default pool.
-// Free-key deployment: only flash-lite models. Never cascade to 2.x / 3.6 / 3.8 / pro.
-const PRIMARY_GEMINI_ORDER = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
-/** Cascade from env. When every configured id is a primary model, keep PRIMARY_GEMINI_ORDER.
- *  Otherwise preserve the explicit list (hermetic tests use m1/m2/m3; operators may pin a non-primary id).
- *  Empty input falls back to the primary defaults. */
-const normalizePrimaryCascade = (raw: string): string[] => {
-  const configured = [...new Set(raw.split(',').map((s) => s.trim()).filter(Boolean))];
-  if (!configured.length) return [...PRIMARY_GEMINI_ORDER];
-  const primarySet = new Set<string>(PRIMARY_GEMINI_ORDER);
-  if (configured.every((m) => primarySet.has(m))) {
-    return PRIMARY_GEMINI_ORDER.filter((m) => configured.includes(m));
-  }
+// Free-key deployment: the owner cascades (server/modelRegistry.ts) are the only real ones.
+/** Cascade from env. Owner models always run in the owner order for that kind.
+ *  Any other explicit list is preserved (hermetic tests use m1/m2/m3). Empty input falls back to the owner cascade. */
+const normalizeOwnerCascade = (kind: 'LIGHT' | 'STRONG'): string[] => {
+  const owner: readonly string[] = GEMINI_OWNER_CASCADES[kind];
+  const configured = [...new Set((process.env[`MODEL_CASCADE_${kind}`] || '').split(',').map((s) => s.trim()).filter(Boolean))];
+  if (!configured.length) return [...owner];
+  if (configured.every((m) => owner.includes(m))) return owner.filter((m) => configured.includes(m));
   return configured;
 };
-const LIGHT_MODELS = normalizePrimaryCascade(process.env.MODEL_CASCADE_LIGHT || PRIMARY_GEMINI_ORDER.join(','));
-const STRONG_MODELS = normalizePrimaryCascade(process.env.MODEL_CASCADE_STRONG || PRIMARY_GEMINI_ORDER.join(','));
+const LIGHT_MODELS = normalizeOwnerCascade('LIGHT');
+const STRONG_MODELS = normalizeOwnerCascade('STRONG');
 
 // Keep the whole request bounded. The router is designed to move to a reserve model
 // quickly rather than hammering one overloaded model with repeated retries.
@@ -1291,7 +1287,7 @@ async function runConversationWebSearch(userText: string, byokKey?: string, pref
     const ownKey = Boolean(byokKey);
     const gemKey = byokKey || apiKey || geminiKeySlots[0]?.key;
     const client: any = gemKey ? pooledGeminiClient(byokKey) : undefined;
-    const translateModel = (process.env.WEB_SEARCH_TRANSLATE_MODEL || process.env.MODEL_CASCADE_LIGHT || 'gemini-3.5-flash-lite').split(',')[0].trim() || 'gemini-3.5-flash-lite';
+    const translateModel = (process.env.WEB_SEARCH_TRANSLATE_MODEL || '').trim() || LIGHT_MODELS[0];
     // P124.26/28: one instruction-free plan (query, place, ISO country) shared by every provider of the chain.
     const planStartedAt = Date.now();
     const rawPlan: SearchPlan = decidedPlan || await buildSearchPlan({ userText: searchText, client, model: translateModel, timeoutMs: Math.min(8000, timeoutMs) });
@@ -1641,7 +1637,7 @@ const conversationHandler = async (req: express.Request, res: express.Response) 
             recentTurns: fullHistory.slice(-5, -1).map((m: any) => ({ role: m.role === 'assistant' ? 'assistant' : 'user', content: String(m.content || '') })),
             today: new Date().toISOString().slice(0, 10),
             client: plannerKey ? pooledGeminiClient(requestByokKey) : undefined,
-            model: (process.env.WEB_SEARCH_TRANSLATE_MODEL || process.env.MODEL_CASCADE_LIGHT || 'gemini-3.5-flash-lite').split(',')[0].trim() || 'gemini-3.5-flash-lite',
+            model: (process.env.WEB_SEARCH_TRANSLATE_MODEL || '').trim() || LIGHT_MODELS[0],
             heuristic: () => shouldSearchWeb(searchTrigger),
             // P125.3 item 7: cap planner at ~3s so a slow call does not cost 8s or search a meta phrase.
             timeoutMs: Math.min(3_000, Math.max(1_000, plannerRemainingMs)),

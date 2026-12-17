@@ -1,0 +1,75 @@
+name: Deploy Cloudflare Worker (staging)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'cloudflare/worker/**'
+      - '.github/workflows/deploy-worker-staging.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mosaic-deploy-worker-staging
+  cancel-in-progress: false
+
+env:
+  WRANGLER: npx --yes wrangler@4.68.0
+  CONFIG: cloudflare/worker/wrangler.jsonc
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - name: Install dependencies and run Worker tests
+        run: npm ci --no-audit --no-fund && node --import tsx --test --test-timeout=60000 tests/cloudflare-*.test.mjs
+      - name: Upload Gemini keys and deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_API_KEY_1: ${{ secrets.GEMINI_API_KEY_1 }}
+          GEMINI_API_KEY_2: ${{ secrets.GEMINI_API_KEY_2 }}
+          GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
+          GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
+          GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          set +x
+          # Without a model key every chat route would fail, so stop before touching the live Worker.
+          for name in CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID GEMINI_API_KEY; do
+            if [ -z "${!name:-}" ]; then
+              echo "::error::Required repository secret is missing: $name"
+              exit 1
+            fi
+          done
+          for name in GEMINI_API_KEY GEMINI_API_KEY_1 GEMINI_API_KEY_2 GEMINI_API_KEY_3 GEMINI_API_KEY_4 GEMINI_API_KEY_5; do
+            if [ -n "${!name:-}" ]; then
+              printf '%s' "${!name}" | $WRANGLER secret put "$name" --config "$CONFIG"
+            fi
+          done
+          $WRANGLER deploy --config "$CONFIG"
+      - name: Verify the deployed Worker answers with both cascades
+        shell: bash
+        run: |
+          set -euo pipefail
+          base=https://mosaic-api-staging.ecooorg.workers.dev
+          sleep 15
+          curl -fsS --retry 5 --retry-delay 5 "$base/health" | tee health.json
+          echo
+          grep -q '"ai":true' health.json
+          for route in conversational expert; do
+            curl -sS --max-time 120 -X POST "$base/api/agent/$route" \
+              -H 'content-type: application/json' -H 'X-Mosaic-Guest: 1' \
+              -d '{"brief":{"decision":"Reply with the single word ready."},"history":[]}' > reply.json
+            node -e 'const r=require("./reply.json"); console.log(process.argv[1], r.success, r.meta?.provider, r.meta?.model, r.code||""); if(!r.success||r.meta?.provider!=="google-gemini"||!r.data?.reply) process.exit(1)' "$route"
+          done

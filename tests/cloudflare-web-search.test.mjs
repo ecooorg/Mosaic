@@ -1,14 +1,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../cloudflare/worker/worker.js';
+import { modelFetch } from './_gemini.mjs';
 
+const realFetch = globalThis.fetch;
+test.afterEach(() => { globalThis.fetch = realFetch; });
 function env(overrides = {}) {
-  return {
-    AI: { run: async (_model, input) => ({ response: 'Grounded response. ' + input.messages.at(-1).content }) },
+  const e = {
+    GEMINI_API_KEY: 'test-key',
+    model: { run: async (_model, input) => ({ response: 'Grounded response. ' + input.messages.at(-1).content }) },
     DB: { prepare: () => { const stmt = { bind: () => stmt, first: async () => null, all: async () => ({ results: [] }), run: async () => ({ meta: { changes: 1 } }) }; return stmt; } },
     GUEST_CHAT_LIMITER: { limit: async () => ({ success: true }) },
     ...overrides
   };
+  globalThis.fetch = modelFetch((...a) => e.model.run(...a));
+  return e;
 }
 function guestRequest(prompt) {
   return new Request('https://mosaic-api-staging.ecooorg.workers.dev/api/agent/conversational', {
@@ -22,9 +28,9 @@ test('explicit web search adds bounded untrusted source evidence and returns sou
   const e = env({ TAVILY_API_KEY: 'test-key' });
   let searchCalls = 0;
   let system = '';
-  e.AI.run = async (_model, input) => { system = input.messages[0].content; return { response: 'Here is the latest update with sources.' }; };
+  e.model.run = async (_model, input) => { system = input.messages[0].content; return { response: 'Here is the latest update with sources.' }; };
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async (url, init = {}) => {
+  globalThis.fetch = modelFetch((...a) => e.model.run(...a), async (url, init = {}) => {
     assert.equal(String(url), 'https://api.tavily.com/search');
     assert.equal(init.method, 'POST');
     searchCalls++;
@@ -35,7 +41,7 @@ test('explicit web search adds bounded untrusted source evidence and returns sou
       { title: 'Social post', url: 'https://instagram.com/p/example', content: 'Social post must be discarded.' },
       { title: 'Paginated listing', url: 'https://example.org/ai?page=1', content: 'Paginated listing must be discarded.' }
     ] }), { status: 200, headers: { 'content-type': 'application/json' } });
-  };
+  });
   try {
     const response = await worker.fetch(guestRequest('Search the web for the latest release notes'), e);
     const body = await response.json();
@@ -53,9 +59,9 @@ test('explicit web search adds bounded untrusted source evidence and returns sou
 test('requested live search without a configured provider is disclosed and does not block AI', async () => {
   const e = env();
   let modelCalled = false;
-  e.AI.run = async (_model, input) => { modelCalled = true; assert.match(input.messages[0].content, /could not be verified/); return { response: 'I cannot verify the latest information right now.' }; };
+  e.model.run = async (_model, input) => { modelCalled = true; assert.match(input.messages[0].content, /could not be verified/); return { response: 'I cannot verify the latest information right now.' }; };
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => { throw new Error('search without credentials must not call an external provider'); };
+  globalThis.fetch = modelFetch((...a) => e.model.run(...a), async () => { throw new Error('search without credentials must not call an external provider'); });
   try {
     const response = await worker.fetch(guestRequest('Search the web for the latest release notes'), e);
     const body = await response.json();
@@ -113,7 +119,7 @@ test('ordinary questions do not trigger web search', async () => {
   const e = env({ TAVILY_API_KEY: 'test-key' });
   let externalCalls = 0;
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => { externalCalls++; throw new Error('unexpected external request'); };
+  globalThis.fetch = modelFetch((...a) => e.model.run(...a), async () => { externalCalls++; throw new Error('unexpected external request'); });
   try {
     const response = await worker.fetch(guestRequest('Explain how photosynthesis works'), e);
     assert.equal(response.status, 200);
@@ -136,11 +142,11 @@ test('live search writes privacy-preserving citation diagnostics to D1', async (
       return stmt;
     } },
   });
-  e.AI.run = async () => ({ response: 'Today: [Official article](https://example.org/article) published 2026-12-16.' });
+  e.model.run = async () => ({ response: 'Today: [Official article](https://example.org/article) published 2026-12-16.' });
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => new Response(JSON.stringify({ results: [
+  globalThis.fetch = modelFetch((...a) => e.model.run(...a), async () => new Response(JSON.stringify({ results: [
     { title: 'Official article', url: 'https://example.org/article', content: 'Verified report.', published_date: '2026-12-16' }
-  ] }), { status: 200, headers: { 'content-type': 'application/json' } });
+  ] }), { status: 200, headers: { 'content-type': 'application/json' } }));
   try {
     const response = await worker.fetch(guestRequest('Search the web for the latest AI news today'), e);
     const body = await response.json();
@@ -163,21 +169,21 @@ test('live search writes privacy-preserving citation diagnostics to D1', async (
   } finally { globalThis.fetch = originalFetch; }
 });
 
-test('search answer retries once with the reasoning model when citations are missing', async () => {
+test('search answer retries once with the strong cascade when citations are missing', async () => {
   const e = env({ TAVILY_API_KEY: 'test-key' });
   let modelCalls = 0;
-  e.AI.run = async (model, input) => {
+  e.model.run = async (model, input) => {
     modelCalls++;
-    assert.equal(model, '@cf/google/gemma-4-26b-a4b-it');
+    assert.equal(model, 'gemini-3.5-flash-lite');
     if (modelCalls === 1) return { response: 'A current update without any citation.' };
     assert.match(input.messages.at(-1).content, /exact URLs/);
     assert.equal(input.messages.at(-1).content.includes('https://example.org/article'), true);
     return { response: 'A verified update: [Official article](https://example.org/article).' };
   };
   const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => new Response(JSON.stringify({ results: [
+  globalThis.fetch = modelFetch((...a) => e.model.run(...a), async () => new Response(JSON.stringify({ results: [
     { title: 'Official article', url: 'https://example.org/article', content: 'Verified report.', published_date: '2026-12-16' }
-  ] }), { status: 200, headers: { 'content-type': 'application/json' } });
+  ] }), { status: 200, headers: { 'content-type': 'application/json' } }));
   try {
     const response = await worker.fetch(guestRequest('Search the web for the latest AI news today'), e);
     const body = await response.json();

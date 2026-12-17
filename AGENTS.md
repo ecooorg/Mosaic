@@ -87,6 +87,17 @@ These rules apply to every module, tool, workflow and session.
 - A repository commit may trigger Render Auto-Deploy. Check Render when deployment status matters; never assume a commit did or did not deploy.
 - If an operation may cause downtime, data loss, cost or irreversible effects, stop and obtain the required authorization before acting.
 
+### Model cascades (owner decision, 2026-12-17)
+
+The deployment keys answer only for two Gemini models. These are the only cascades until the owner changes them in chat:
+
+```
+MODEL_CASCADE_LIGHT="gemini-3.1-flash-lite,gemini-3.5-flash-lite"
+MODEL_CASCADE_STRONG="gemini-3.5-flash-lite,gemini-3.1-flash-lite"
+```
+
+Do not add, rename, reorder or "upgrade" models because of web search results, provider documentation or model memory, and do not edit the test that locks these values without an explicit owner request.
+
 ## 4. Evidence and truthfulness
 
 - Separate observed facts, inference, assumptions and unknowns.

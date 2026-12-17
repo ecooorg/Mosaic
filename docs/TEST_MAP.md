@@ -44,6 +44,7 @@ Browser and live-model suites belong in dedicated workflows, not as per-patch un
 |------|------|
 | `_sources.mjs` | Aggregated server/app source text for static contracts |
 | `_prompts.mjs` | Agent prompt builders for tests |
+| `_gemini.mjs` | Gemini HTTP stub for Cloudflare Worker suites |
 | `app-builder-golden.json` | Golden fixture for model/task scoring in providers-models |
 
 These are imported by category suites; they are not run directly.

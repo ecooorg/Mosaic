@@ -181,7 +181,7 @@ export default function App() {
   const [projectModeEnabled, setProjectModeEnabled] = useState(false);
   const [showGoogleAI, setShowGoogleAI] = useState(false);
   const [geminiKey, setGeminiKey] = useState(() => { try { return localStorage.getItem('bifurcation_gemini_key_v15') || ''; } catch { return ''; } });
-  const [geminiModel, setGeminiModel] = useState(() => { try { return localStorage.getItem('bifurcation_gemini_model_v15') || 'gemini-3.6-flash'; } catch { return 'gemini-3.6-flash'; } });
+  const [geminiModel, setGeminiModel] = useState(() => { try { const saved = localStorage.getItem('bifurcation_gemini_model_v15') || ''; return saved === 'gemini-3.5-flash-lite' || saved === 'gemini-3.1-flash-lite' ? saved : ''; } catch { return ''; } });
   const [aiHealth, setAiHealth] = useState<any>(null);
   const [uiLanguage, setUiLanguage] = useState<'en' | 'ru'>('en');
 
@@ -495,7 +495,7 @@ export default function App() {
               <h2>ImmoGR</h2>
               <p style={{ color: '#9fd8ff', marginBottom: 8 }}>Independent property and private-owner discovery for Graubünden</p>
               <p>Research verified rental listings and private-owner prospects with page-level evidence, source transparency, and quality review.</p>
-              <p style={{ fontSize: 13, color: '#8fa6c2', marginBottom: 0 }}><em>Current stage:</em> building the new search foundation; live search is not yet enabled.</p>
+              <p style={{ fontSize: 13, color: '#8fa6c2', marginBottom: 0 }}><em>Current stage:</em> local archive search and external discovery; verify every listing on its source page.</p>
             </button>
           </div>
           <p style={{ marginTop: 20, fontSize: 13, color: '#8fa6c2' }}>Tip: open <strong>More → User guide</strong> anytime for help.</p>
@@ -522,12 +522,9 @@ export default function App() {
             <input aria-label="Gemini API key" className="input credential-input" type="password" value={geminiKey} onChange={e => setGeminiKey(e.target.value)} placeholder="AIza..." style={{ width: '100%', marginTop: 8 }} />
             <label style={{ display: 'block', marginTop: 16 }}>Preferred model</label>
             <select aria-label="Preferred first model" className="input credential-input" value={geminiModel} onChange={e => setGeminiModel(e.target.value)} style={{ width: '100%', marginTop: 8 }}>
-              <option value="gemini-3.6-flash">Gemini 3.6 Flash</option>
-              <option value="gemini-3.5-flash">Gemini 3.5 Flash</option>
+              <option value="">Automatic</option>
               <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash Lite</option>
               <option value="gemini-3.1-flash-lite">Gemini 3.1 Flash Lite</option>
-              <option value="gemini-flash-latest">Gemini Flash Latest</option>
-              <option value="gemini-3.8-flash">Gemini 3.8 Flash</option>
             </select>
             <p style={{ fontSize: 12, color: '#7f93aa', marginTop: 10 }}>
               If the preferred model is busy, the app tries others automatically.

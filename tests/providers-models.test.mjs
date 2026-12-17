@@ -193,11 +193,7 @@ test('normalized response schema', () => {
 
 test('registry seed is valid, matches default cascades, holds no secrets', () => {
   validateRegistry(REGISTRY_SEED);
-  const src = fs.readFileSync(new URL('../server.ts', import.meta.url), 'utf8');
-  const m = src.match(/const PRIMARY_GEMINI_ORDER = \[([^\]]+)\]/);
-  assert.ok(m, 'server must declare the canonical primary Gemini order');
-  const primaryOrder = [...m[1].matchAll(/'([^']+)'/g)].map((match) => match[1]);
-  assert.deepEqual(REGISTRY_SEED.map((e) => e.modelId), primaryOrder);
+  assert.deepEqual(REGISTRY_SEED.map((e) => e.modelId), ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
   for (const e of REGISTRY_SEED) assert.match(e.secretEnvRef, /^[A-Z][A-Z0-9_]*$/);
   assert.equal(registryEntrySchema.safeParse({ ...REGISTRY_SEED[0], apiKey: 'x' }).success, false);
   assert.throws(() => validateRegistry([REGISTRY_SEED[0], REGISTRY_SEED[0]]));
@@ -1539,3 +1535,29 @@ test('realClock.sleep unlinks from the shared signal on timeout, resolves on abo
 });
 }
 // ===== END abort-signal-lifecycle.test =====
+
+// ===== BEGIN owner-cascades =====
+{
+const test = (await import("node:test")).default;
+const assert = (await import("node:assert/strict")).default;
+
+test('owner-fixed cascades: exact models and order, in code, env example and Worker', async () => {
+  const fs = await import('node:fs');
+  const { GEMINI_OWNER_CASCADES, configuredGeminiCascade } = await import('../server/modelRegistry.ts');
+  const light = ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite'];
+  const strong = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'];
+  assert.deepEqual([...GEMINI_OWNER_CASCADES.LIGHT], light);
+  assert.deepEqual([...GEMINI_OWNER_CASCADES.STRONG], strong);
+  assert.deepEqual(configuredGeminiCascade('LIGHT', {}), light);
+  // A stale deployment variable cannot reverse the owner order.
+  assert.deepEqual(configuredGeminiCascade('LIGHT', { MODEL_CASCADE_LIGHT: strong.join(',') }), light);
+  const envExample = fs.readFileSync('.env.example', 'utf8');
+  assert.match(envExample, new RegExp(`^MODEL_CASCADE_LIGHT=${light.join(',')}$`, 'm'));
+  assert.match(envExample, new RegExp(`^MODEL_CASCADE_STRONG=${strong.join(',')}$`, 'm'));
+  const worker = fs.readFileSync('cloudflare/worker/worker.js', 'utf8');
+  assert.ok(worker.includes('light: Object.freeze(["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"])'));
+  assert.ok(worker.includes('strong: Object.freeze(["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"])'));
+  assert.doesNotMatch(worker, /@cf\/|env\.AI\.run/);
+});
+}
+// ===== END owner-cascades =====

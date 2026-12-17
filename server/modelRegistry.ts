@@ -34,6 +34,15 @@ const GEMINI_MODELS = [
   // Keep this seed aligned with the only two models configured for the free-key deployment.
   'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite',
 ];
+/**
+ * OWNER DECISION (2026-12-17): the only cascades that exist. The deployment keys answer for these two models.
+ * Do not add, rename, reorder or "upgrade" them from web research or model memory (AGENTS.md, "Model cascades").
+ */
+export const GEMINI_OWNER_CASCADES = {
+  LIGHT: ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite'],
+  STRONG: ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'],
+} as const;
+
 /** Only free-key models. Do not add 2.x / 3.6 / 3.8 / pro — they do not answer on the deployment key. */
 export const GEMINI_PROBE_MODELS = ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite'] as const;
 export const REGISTRY_SEED: RegistryEntry[] = GEMINI_MODELS.map((modelId) => registryEntrySchema.parse({
@@ -90,12 +99,11 @@ export function staleEntries(entries: RegistryEntry[], now: Date = new Date()): 
 
 /** Parse the Render cascade as an allowlist. Never silently add historical models/providers. */
 export function configuredGeminiCascade(kind: 'LIGHT' | 'STRONG', env: NodeJS.ProcessEnv = process.env): string[] {
-  const raw = env[`MODEL_CASCADE_${kind}`] ?? 'gemini-3.5-flash-lite,gemini-3.1-flash-lite';
+  const owner: readonly string[] = GEMINI_OWNER_CASCADES[kind];
+  const raw = env[`MODEL_CASCADE_${kind}`] ?? owner.join(',');
   const names = raw.split(',').map((x) => x.trim()).filter(Boolean);
-  const allowed = new Set(GEMINI_MODELS);
-  const valid = [...new Set(names)].filter((name) => allowed.has(name));
-  // Keep the requested primary order invariant even when an old deployment env var reverses it.
-  const orderedValid = GEMINI_MODELS.filter((name) => valid.includes(name));
+  // The owner order stays invariant even when an old deployment env var reverses it.
+  const orderedValid = owner.filter((name) => names.includes(name));
   // Fail closed if a configured cascade has no supported entries; no legacy fallback.
   return orderedValid;
 }

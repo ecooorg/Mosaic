@@ -22,7 +22,7 @@ function envFor({manifestStatus=200,manifestMessage=''}={}) {
     RESULTS: {get:async()=>null,put:async()=>{}},
     TASKS:{send:async()=>{}},
     TASKS_DLQ:{send:async()=>{}},
-    AI:{run:async()=>({})},
+    GEMINI_API_KEY:'test-key',
     MOSAIC_DATA_GITHUB_TOKEN:'not-a-real-github-token-diagnostics-fixture-0123456789',
     TAVILY_API_KEY:'configured-test-key',
     __manifestStatus:manifestStatus,

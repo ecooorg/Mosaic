@@ -1,0 +1,29 @@
+// Staging API Worker. Mirrors the live `mosaic-api-staging` settings; secrets are not listed here and are preserved on deploy.
+{
+  "name": "mosaic-api-staging",
+  "main": "worker.js",
+  "compatibility_date": "2026-12-16",
+  "workers_dev": true,
+  "preview_urls": false,
+  "keep_vars": true,
+  "vars": { "ENVIRONMENT": "staging" },
+  "ai": { "binding": "AI" },
+  "d1_databases": [{ "binding": "DB", "database_name": "mosaic-staging-db", "database_id": "0e863f76-7fc4-4a94-952b-9e133d583c07" }],
+  "r2_buckets": [{ "binding": "RESULTS", "bucket_name": "mosaic-staging-objects" }],
+  "queues": {
+    "producers": [
+      { "binding": "TASKS", "queue": "mosaic-tasks-staging" },
+      { "binding": "TASKS_DLQ", "queue": "mosaic-dlq-staging" }
+    ],
+    "consumers": [{ "queue": "mosaic-tasks-staging", "max_batch_size": 1, "max_batch_timeout": 1, "max_retries": 3, "max_concurrency": 1, "retry_delay": 30, "dead_letter_queue": "mosaic-dlq-staging" }]
+  },
+  "ratelimits": [{ "name": "GUEST_CHAT_LIMITER", "namespace_id": "8732194503", "simple": { "limit": 8, "period": 60 } }],
+  "triggers": { "crons": ["0 */3 * * *"] },
+  "observability": {
+    "enabled": true,
+    "head_sampling_rate": 1,
+    "redact_query_string": true,
+    "logs": { "enabled": true, "invocation_logs": true, "persist": true },
+    "traces": { "enabled": true }
+  }
+}

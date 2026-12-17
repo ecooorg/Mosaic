@@ -3,8 +3,57 @@ const ALLOWED_ORIGINS = new Set([
   "http://localhost:5173",
   "http://127.0.0.1:5173",
 ]);
-const SIMPLE_MODEL = "@cf/ibm-granite/granite-4.0-h-micro";
-const REASONING_MODEL = "@cf/google/gemma-4-26b-a4b-it";
+// OWNER DECISION 2026-12-17: the deployment keys answer only for these two models.
+// Do not add, rename, reorder or "upgrade" them (see AGENTS.md, "Model cascades").
+const GEMINI_CASCADES = Object.freeze({
+  light: Object.freeze(["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"]),
+  strong: Object.freeze(["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"])
+});
+function geminiKeys(env) {
+  const names = ["GEMINI_API_KEY", ...Array.from({ length: 10 }, (_, i) => "GEMINI_API_KEY_" + (i + 1))];
+  return [...new Set(names.map(name => String(env[name] || "").trim()).filter(Boolean))];
+}
+async function callGemini(model, key, { messages, maxTokens, temperature, json: jsonOutput }) {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort("model timeout"), 90000);
+  try {
+    const system = messages.filter(m => m.role === "system").map(m => m.content).join("\n\n");
+    const contents = messages.filter(m => m.role !== "system").map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] }));
+    const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
+      method: "POST", signal: controller.signal,
+      headers: { "content-type": "application/json", "x-goog-api-key": key },
+      body: JSON.stringify({
+        ...(system ? { systemInstruction: { parts: [{ text: system }] } } : {}),
+        contents,
+        generationConfig: { maxOutputTokens: maxTokens, temperature, ...(jsonOutput ? { responseMimeType: "application/json" } : {}) }
+      })
+    });
+    if (!response.ok) throw Object.assign(new Error("AI_HTTP_" + response.status), { status: response.status });
+    const data = await response.json();
+    const reply = (data?.candidates?.[0]?.content?.parts || []).filter(part => !part.thought).map(part => part.text || "").join("").trim();
+    if (!reply) throw new Error("AI_EMPTY_RESPONSE");
+    return reply;
+  } finally { clearTimeout(timer); }
+}
+// Models in cascade order; a rejected or rate-limited key is rotated before moving to the next model.
+async function runCascade(env, kind, input, logContext = {}) {
+  const keys = geminiKeys(env);
+  if (!keys.length) throw new Error("AI_KEY_UNAVAILABLE");
+  const models = GEMINI_CASCADES[kind];
+  for (let index = 0; index < models.length; index += 1) {
+    const model = models[index];
+    for (let slot = 0; slot < keys.length; slot += 1) {
+      try {
+        return { reply: await callGemini(model, keys[slot], input), model, fallbackUsed: index > 0 };
+      } catch (error) {
+        const status = Number(error?.status || 0);
+        logEvent("ai_model_attempt_failed", { ...logContext, model, keySlot: slot, code: String(error?.message || "AI_FAILED").slice(0, 120) });
+        if (![401, 403, 429].includes(status)) break;
+      }
+    }
+  }
+  throw new Error("AI_ALL_MODELS_FAILED");
+}
 const WORKSPACES = new Set(["simple", "expert", "architect", "immogr"]);
 const now = () => new Date().toISOString();
 const logEvent = (event, fields = {}) => console.info(JSON.stringify({ event, at: now(), ...fields }));
@@ -71,7 +120,7 @@ async function runRuntimeDiagnostics(env, requestId, options = {}) {
   add("binding.RESULTS", env.RESULTS?.get && env.RESULTS?.put ? "ok" : "missing");
   add("binding.TASKS", env.TASKS?.send ? "ok" : "missing");
   add("binding.TASKS_DLQ", env.TASKS_DLQ?.send ? "ok" : "missing");
-  add("binding.AI", env.AI?.run ? "ok" : "missing", { note: "Presence only; no billable inference triggered." });
+  add("secret.GEMINI_API_KEY", geminiKeys(env).length ? "ok" : "missing", { note: "Presence only; no inference triggered." });
   const privateToken = typeof env.MOSAIC_DATA_GITHUB_TOKEN === "string" ? env.MOSAIC_DATA_GITHUB_TOKEN.trim() : "";
   const tokenLengthValid = privateToken.length >= 20 && privateToken.length <= 4096 && !/\s/.test(privateToken);
   add("secret.MOSAIC_DATA_GITHUB_TOKEN", !privateToken ? "missing" : tokenLengthValid ? "configured" : "misconfigured", {
@@ -240,7 +289,7 @@ async function verifyProductLabOidc(request, env) {
         !(claims.aud === "mosaic-product-lab" || Array.isArray(claims.aud) && claims.aud.includes("mosaic-product-lab")) ||
         claims.repository !== "ecooorg/Mosaic" || claims.ref !== "refs/heads/main" ||
         claims.workflow_ref !== "ecooorg/Mosaic/.github/workflows/product-lab-live.yml@refs/heads/main" ||
-        !["workflow_dispatch", "schedule", "push"].includes(claims.event_name) ||
+        !["workflow_dispatch", "schedule", "push", "workflow_run"].includes(claims.event_name) ||
         Number(claims.exp) <= nowSeconds || Number(claims.nbf || 0) > nowSeconds + 30) return false;
     const header = JSON.parse(new TextDecoder().decode(decode(parts[0])));
     if (header.alg !== "RS256" || !header.kid) return false;
@@ -320,7 +369,7 @@ function shouldSearchWeb(prompt) {
   const text = String(prompt || "").trim();
   return /(?:\b(?:search (?:the )?web|look up (?:online|on the web)|find (?:this )?online|browse (?:the )?web|check (?:the )?latest|latest (?:news|version|price|status)|current (?:price|rate|news|status)|today'?s (?:news|price)|who won)\b|\u043d\u0430\u0439\u0434\u0438 \u0432 \u0438\u043d\u0442\u0435\u0440\u043d\u0435\u0442\u0435|\u043f\u043e\u0438\u0449\u0438 \u0432 \u0441\u0435\u0442\u0438|\u043f\u043e\u0438\u0441\u043a \u0432 \u0438\u043d\u0442\u0435\u0440\u043d\u0435\u0442\u0435|\u043f\u0440\u043e\u0432\u0435\u0440\u044c \u043f\u043e\u0441\u043b\u0435\u0434\u043d\u0438\u0435|\u0430\u043a\u0442\u0443\u0430\u043b\u044c\u043d\p{L}* (?:\u043d\u043e\u0432\u043e\u0441\u0442\p{L}*|\u0446\u0435\u043d\p{L}*|\u043a\u0443\u0440\u0441\p{L}*|\u0432\u0435\u0440\u0441\u0438\p{L}*)|\u043f\u043e\u0441\u043b\u0435\u0434\u043d\p{L}* (?:\u043d\u043e\u0432\u043e\u0441\u0442\p{L}*|\u0432\u0435\u0440\u0441\u0438\p{L}*|\u0446\u0435\u043d\p{L}*)|\u0441\u0435\u0439\u0447\u0430\u0441 \u0441\u0442\u043e\u0438\u0442)/iu.test(text);
 }
-async function webSearchEvidence(env, prompt, requestId = "") {
+async function webSearchEvidence(env, prompt, requestId = "", options = {}) {
   const configured = String(env.WEB_SEARCH_PROVIDER || "").toLowerCase();
   const selected = configured === "brave" || (!env.TAVILY_API_KEY && env.BRAVE_SEARCH_API_KEY) ? "brave" : "tavily";
   const key = selected === "brave" ? env.BRAVE_SEARCH_API_KEY : env.TAVILY_API_KEY;
@@ -335,12 +384,12 @@ async function webSearchEvidence(env, prompt, requestId = "") {
     const query = String(prompt).slice(0, 400);
     const newsIntent = /(?:\b(?:news|headlines|breaking|latest updates)\b|\u{43f}\u{43e}\u{441}\u{43b}\u{435}\u{434}\u{43d}\p{L}*\s+\u{43d}\u{43e}\u{432}\u{43e}\u{441}\u{442}\p{L}*|\u{43d}\u{43e}\u{432}\u{43e}\u{441}\u{442}\p{L}*\s+\u{437}\u{430}\s+\u{441}\u{435}\u{433}\u{43e}\u{434}\u{43d}\u{44f}|\u{441}\u{435}\u{433}\u{43e}\u{434}\u{43d}\u{44f}\u{448}\u{43d}\p{L}*\s+\u{43d}\u{43e}\u{432}\u{43e}\u{441}\u{442}\p{L}*)/iu.test(prompt);
     const response = selected === "brave"
-      ? await fetch("https://api.search.brave.com/res/v1/web/search?q=" + encodeURIComponent(query) + "&count=5&freshness=pd", { headers: { Accept: "application/json", "X-Subscription-Token": key }, signal: controller.signal })
-      : await fetch("https://api.tavily.com/search", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ api_key: key, query, search_depth: newsIntent ? "advanced" : "basic", topic: newsIntent ? "news" : "general", ...(newsIntent ? { time_range: "day" } : {}), max_results: 5, include_answer: false }), signal: controller.signal });
+      ? await fetch("https://api.search.brave.com/res/v1/web/search?q=" + encodeURIComponent(query) + "&count=" + (options.maxResults || 5) + (options.includeDomains ? "" : "&freshness=pd"), { headers: { Accept: "application/json", "X-Subscription-Token": key }, signal: controller.signal })
+      : await fetch("https://api.tavily.com/search", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ api_key: key, query, search_depth: newsIntent ? "advanced" : "basic", topic: newsIntent ? "news" : "general", ...(newsIntent ? { time_range: "day" } : {}), max_results: options.maxResults || 5, ...(options.includeDomains ? { include_domains: options.includeDomains } : {}), include_answer: false }), signal: controller.signal });
     if (!response.ok) throw new Error("SEARCH_HTTP_" + response.status);
     const data = await response.json();
     const rows = selected === "brave" ? (data.web?.results || []) : (data.results || []);
-    const results = rows.slice(0, 5).map(item => {
+    const results = rows.slice(0, options.maxResults || 5).map(item => {
       let url = "";
       try { const parsed = new URL(String(item.url || "")); if (parsed.protocol === "https:") url = parsed.href; } catch {}
       const parsedUrl = (() => { try { return new URL(url); } catch { return null; } })();
@@ -373,12 +422,12 @@ async function persistSearchDiagnostic(env, record) {
     logEvent("search_diagnostic_persist_failed", { requestId: record.requestId, code: String(error?.message || "D1_WRITE_FAILED").slice(0, 100) });
   }
 }
-async function generate(env, { workspace, prompt, history = [], modelPreference = "", requestId = "" }) {
-  if (!env.AI?.run) throw new Error("AI_BINDING_UNAVAILABLE");
+async function generate(env, { workspace, prompt, history = [], modelPreference = "", requestId = "", search: allowSearch = true, maxTokens = 0, json: jsonOutput = false, maxPromptChars = 12000 }) {
+  if (!geminiKeys(env).length) throw new Error("AI_KEY_UNAVAILABLE");
   const start = Date.now();
   const weatherRequested = /(?:\b(?:what(?:'s| is)?\s+(?:the\s+)?weather|current\s+weather|weather\s+(?:in|for)|forecast\s+(?:in|for)|temperature\s+(?:in|for|now)|is\s+it\s+raining|will\s+it\s+(?:rain|snow))\b|(?:\u043a\u0430\u043a\u0430\u044f(?:\s+\u0441\u0435\u0439\u0447\u0430\u0441)?\s+\u043f\u043e\u0433\u043e\u0434\u0430|\u043f\u043e\u0433\u043e\u0434\u0430\s+(?:\u0441\u0435\u0439\u0447\u0430\u0441|\u0432|\u043d\u0430)|\u043f\u0440\u043e\u0433\u043d\u043e\u0437\s+\u043f\u043e\u0433\u043e\u0434\u044b|\u0442\u0435\u043c\u043f\u0435\u0440\u0430\u0442\u0443\u0440[\u0430\u044b\u0443\u0435]\s+(?:\u0441\u0435\u0439\u0447\u0430\u0441|\u0432|\u043d\u0430)))/iu.test(prompt);
   const weather = weatherRequested ? await weatherEvidence(prompt) : "";
-  const searchRequested = shouldSearchWeb(prompt);
+  const searchRequested = allowSearch && shouldSearchWeb(prompt);
   const search = searchRequested ? await webSearchEvidence(env, prompt, requestId) : { evidence: "", status: "skipped", provider: "none", durationMs: 0 };
   const system = workspace === "expert"
     ? "You are Mosaic Expert, a rigorous decision-support agent. Help with questions across domains. Distinguish facts, assumptions, uncertainty and recommendations. Ask a focused clarifying question only when essential. Do not invent sources or evidence. If tools are unavailable, still provide the useful analysis possible from your knowledge and state limitations."
@@ -403,32 +452,13 @@ async function generate(env, { workspace, prompt, history = [], modelPreference 
       messages.push({ role: item.role, content: item.content.slice(0, 6000) });
     }
   }
-  messages.push({ role: "user", content: prompt.slice(0, 12000) });
-  const primaryModel = workspace === "simple" && !searchRequested ? SIMPLE_MODEL : REASONING_MODEL;
-  const fallbackModel = primaryModel === SIMPLE_MODEL ? REASONING_MODEL : SIMPLE_MODEL;
-  const input = { messages, max_tokens: workspace === "simple" && !searchRequested ? 1200 : workspace === "expert" ? 3000 : 2400, temperature: 0.25 };
-  const readReply = (result) => String(result?.response || result?.result?.response || result?.choices?.[0]?.message?.content || result?.result?.choices?.[0]?.message?.content || "").trim();
-  let result;
-  let model = primaryModel;
-  let fallbackUsed = false;
-  try {
-    result = await env.AI.run(primaryModel, input);
-    if (!readReply(result)) throw new Error("AI_EMPTY_RESPONSE");
-  } catch (primaryError) {
-    const primaryCode = String(primaryError?.message || "AI_PRIMARY_FAILED").slice(0, 120);
-    logEvent("ai_model_fallback_started", { workspace, primaryModel, fallbackModel, code: primaryCode });
-    try {
-      result = await env.AI.run(fallbackModel, input);
-      if (!readReply(result)) throw new Error("AI_EMPTY_RESPONSE");
-      model = fallbackModel;
-      fallbackUsed = true;
-      logEvent("ai_model_fallback_succeeded", { workspace, primaryModel, fallbackModel, durationMs: Date.now() - start });
-    } catch (fallbackError) {
-      logEvent("ai_model_fallback_failed", { workspace, primaryModel, fallbackModel, primaryCode, fallbackCode: String(fallbackError?.message || "AI_FALLBACK_FAILED").slice(0, 120) });
-      throw new Error("AI_ALL_MODELS_FAILED");
-    }
-  }
-  let reply = readReply(result);
+  messages.push({ role: "user", content: prompt.slice(0, maxPromptChars) });
+  const cascade = workspace === "simple" && !searchRequested ? "light" : "strong";
+  const input = { messages, maxTokens: maxTokens || (cascade === "light" ? 2048 : 8192), temperature: 0.25, json: jsonOutput };
+  const first = await runCascade(env, cascade, input, { workspace, requestId });
+  let model = first.model;
+  const fallbackUsed = first.fallbackUsed;
+  let reply = first.reply;
   const citationStats = (text) => {
     const links = [...String(text || "").matchAll(/\[[^\]]+\]\((https?:\/\/[^)\s]+)\)|https?:\/\/[^\s)\]>]+/g)].map(match => match[1] || match[0]);
     const normalizedSources = new Set((search.sources || []).map(source => { try { return new URL(source.url).href.replace(/\/$/, ""); } catch { return ""; } }));
@@ -448,11 +478,11 @@ async function generate(env, { workspace, prompt, history = [], modelPreference 
         { role: "user", content: "Rewrite your previous answer so every factual news item has a direct Markdown citation using one of these exact URLs. Do not invent, alter, or substitute URLs. Do not cite category pages or homepages. Include a publication date only when the source list supplies one; otherwise say date unknown. If the sources do not support enough items, give fewer items rather than guessing. Source list: " + JSON.stringify(exactSources) }
       ];
       try {
-        const repaired = await env.AI.run(model, { ...input, messages: repairMessages, temperature: 0.1 });
-        const repairedReply = readReply(repaired);
+        const repaired = await runCascade(env, cascade, { ...input, messages: repairMessages, temperature: 0.1 }, { workspace, requestId });
+        const repairedReply = repaired.reply;
         const repairedStats = citationStats(repairedReply);
         if (repairedReply && repairedStats.verifiedLinkCount > 0 && repairedStats.unsupportedLinkCount === 0) {
-          result = repaired;
+          model = repaired.model;
           reply = repairedReply;
           citationRepairSucceeded = true;
         } else {
@@ -471,7 +501,7 @@ async function generate(env, { workspace, prompt, history = [], modelPreference 
     }
   }
   const durationMs = Date.now() - start;
-  logEvent("ai_generation_completed", { requestId, workspace, model, provider: "cloudflare-workers-ai", fallbackUsed, citationRepairAttempted, citationRepairSucceeded, durationMs });
+  logEvent("ai_generation_completed", { requestId, workspace, model, provider: "google-gemini", fallbackUsed, citationRepairAttempted, citationRepairSucceeded, durationMs });
   if (searchRequested) {
     const sources = search.sources || [];
     const { links, verifiedLinkCount, unsupportedLinkCount } = citationStats(reply);
@@ -493,7 +523,7 @@ async function generate(env, { workspace, prompt, history = [], modelPreference 
     });
     logEvent("search_answer_quality", { requestId, status: qualityStatus, resultCount: sources.length, answerLinkCount: links.length, verifiedLinkCount, unsupportedLinkCount, datedSources: sources.filter(source=>source.publishedDate).length, citationRepairAttempted, citationRepairSucceeded });
   }
-  return { reply, model, provider: "cloudflare-workers-ai", durationMs, weatherEvidence: Boolean(weather), searchStatus: search.status, searchProvider: search.provider, searchDurationMs: search.durationMs || 0, searchSources: (search.sources || []).map(({title,url,publishedDate})=>({title,url,publishedDate})), citationRepairAttempted, citationRepairSucceeded, fallbackUsed };
+  return { reply, model, provider: "google-gemini", durationMs, weatherEvidence: Boolean(weather), searchStatus: search.status, searchProvider: search.provider, searchDurationMs: search.durationMs || 0, searchSources: (search.sources || []).map(({title,url,publishedDate})=>({title,url,publishedDate})), citationRepairAttempted, citationRepairSucceeded, fallbackUsed };
 }
 function apiOk(data, meta = {}) { return { success: true, data, meta }; }
 function parseJson(value, fallback = {}) {
@@ -555,15 +585,6 @@ function normalizeBuildFiles(reply) {
 function fallbackBuildFiles(goal,projectName) {
   const safeGoal=String(goal||"").replace(/[<>]/g,"").slice(0,1500);
   const safeName=String(projectName||"Mosaic project").replace(/[<>]/g,"").slice(0,100);
-  const taskManager=/task manager|task list|todo/i.test(safeGoal);
-  if(taskManager) {
-    return {
-      "index.html":'<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+safeName+'</title><link rel="stylesheet" href="styles.css"></head><body><main class="app"><header><p class="eyebrow">Mosaic Architect</p><h1>'+safeName+'</h1><p class="intro">A focused place to capture tasks and track progress.</p></header><form id="task-form"><label for="task-input">New task</label><div class="entry"><input id="task-input" name="task" type="text" maxlength="240" placeholder="What needs to be done?" autocomplete="off" required><button type="submit">Add</button></div></form><nav class="filters" aria-label="Filter tasks"><button type="button" data-filter="all" aria-pressed="true">All</button><button type="button" data-filter="active" aria-pressed="false">Active</button><button type="button" data-filter="completed" aria-pressed="false">Completed</button></nav><p id="task-count" class="count" aria-live="polite"></p><ul id="task-list" class="task-list" aria-live="polite"></ul><p id="empty-state" class="empty">No tasks yet. Add your first task above.</p></main><script src="app.js" defer></script></body></html>',
-      "styles.css":' :root{color-scheme:dark;font:16px/1.5 system-ui,sans-serif;background:#0b1220;color:#e8eef8}*{box-sizing:border-box}body{margin:0;min-height:100vh;padding:32px 16px;display:grid;place-items:start center}.app{width:min(100%,680px);margin:5vh auto;padding:clamp(22px,5vw,42px);background:#142238;border:1px solid #2a405e;border-radius:20px;box-shadow:0 20px 60px #0005}h1{font-size:clamp(2rem,7vw,3.2rem);line-height:1.1;margin:.2em 0}.eyebrow{color:#8fc9ff;text-transform:uppercase;letter-spacing:.12em;font-size:.78rem}.intro,.count{color:#a9bad0}form{margin-top:30px}label{display:block;margin-bottom:8px;font-weight:650}.entry{display:flex;gap:10px}input{min-width:0;flex:1;padding:13px 14px;border:1px solid #49617e;border-radius:10px;background:#0c1728;color:#fff;font:inherit}button{padding:11px 16px;border:1px solid #52749a;border-radius:10px;background:#24466b;color:#fff;font:inherit;font-weight:650;cursor:pointer}button:hover{background:#315b86}button:focus-visible,input:focus-visible{outline:3px solid #8fc9ff;outline-offset:2px}.filters{display:flex;gap:8px;margin:22px 0 10px}.filters button[aria-pressed=true]{background:#8fc9ff;color:#102035}.task-list{list-style:none;padding:0;margin:10px 0;display:grid;gap:9px}.task{display:flex;align-items:center;gap:12px;padding:12px;background:#0d192b;border:1px solid #2b405b;border-radius:12px}.task label{flex:1;margin:0;overflow-wrap:anywhere}.task input{flex:0 0 auto;width:18px;height:18px;accent-color:#8fc9ff}.task.done label{text-decoration:line-through;color:#91a2b8}.task .delete{padding:7px 10px;background:transparent;border-color:#79505a;color:#ffc4c4}.empty{color:#a9bad0;padding:12px 0}.count{font-size:.9rem}@media(max-width:480px){.entry{flex-direction:column}.entry button{width:100%}.filters{display:grid;grid-template-columns:repeat(3,1fr)}.filters button{padding:9px 5px}}',
-      "app.js":'(() => {\n  const STORAGE_KEY = "mosaic-task-manager-v1";\n  const form = document.querySelector("#task-form");\n  const input = document.querySelector("#task-input");\n  const list = document.querySelector("#task-list");\n  const empty = document.querySelector("#empty-state");\n  const count = document.querySelector("#task-count");\n  const filterButtons = [...document.querySelectorAll("[data-filter]")];\n  let filter = "all";\n  let tasks = loadTasks();\n  function loadTasks() { try { const value = JSON.parse(localStorage.getItem(STORAGE_KEY) || "[]"); return Array.isArray(value) ? value.filter(t => t && typeof t.id === "string" && typeof t.title === "string" && typeof t.completed === "boolean") : []; } catch { return []; } }\n  function save() { try { localStorage.setItem(STORAGE_KEY, JSON.stringify(tasks)); } catch { count.textContent = "Could not save tasks in this browser."; } }\n  function render() {\n    list.replaceChildren();\n    const visible = tasks.filter(task => filter === "all" || (filter === "active" ? !task.completed : task.completed));\n    for (const task of visible) {\n      const item = document.createElement("li"); item.className = "task" + (task.completed ? " done" : "");\n      const checkbox = document.createElement("input"); checkbox.type = "checkbox"; checkbox.checked = task.completed; checkbox.id = "task-" + task.id; checkbox.setAttribute("aria-label", "Mark " + task.title + " complete");\n      checkbox.addEventListener("change", () => { tasks = tasks.map(t => t.id === task.id ? {...t, completed: checkbox.checked} : t); save(); render(); });\n      const label = document.createElement("label"); label.htmlFor = checkbox.id; label.textContent = task.title;\n      const remove = document.createElement("button"); remove.type = "button"; remove.className = "delete"; remove.textContent = "Delete"; remove.setAttribute("aria-label", "Delete " + task.title);\n      remove.addEventListener("click", () => { tasks = tasks.filter(t => t.id !== task.id); save(); render(); });\n      item.append(checkbox, label, remove); list.append(item);\n    }\n    empty.hidden = visible.length > 0; empty.textContent = tasks.length ? "No tasks in this filter." : "No tasks yet. Add your first task above.";\n    count.textContent = tasks.filter(t => !t.completed).length + " active · " + tasks.filter(t => t.completed).length + " completed";\n    for (const button of filterButtons) button.setAttribute("aria-pressed", String(button.dataset.filter === filter));\n  }\n  form.addEventListener("submit", event => { event.preventDefault(); const title = input.value.trim(); if (!title) { input.focus(); return; } tasks = [...tasks, {id: crypto.randomUUID ? crypto.randomUUID() : String(Date.now()) + Math.random().toString(16).slice(2), title, completed:false}]; save(); input.value = ""; render(); input.focus(); });\n  for (const button of filterButtons) button.addEventListener("click", () => { filter = button.dataset.filter; render(); });\n  render();\n})();',
-      "README.md":"# "+safeName+"\n\n## Features\n- Add tasks, mark them complete, and delete them.\n- All, Active and Completed filters only change visibility; the task collection is preserved.\n- Tasks and completion state are saved to browser localStorage and survive reloads.\n- Responsive, dependency-free HTML, CSS and JavaScript.\n\n## Run locally\nOpen index.html in a modern browser. No install or build step is required.\n"
-    };
-  }
   return {
     "index.html":'<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+safeName+'</title><link rel="stylesheet" href="styles.css"></head><body><main><p class="eyebrow">Project starter</p><h1>'+safeName+'</h1><p>'+safeGoal+'</p><section id="app" aria-live="polite"></section></main><script type="module" src="app.js"></script></body></html>',
     "styles.css":'body{margin:0;min-height:100vh;background:#101827;color:#eef4ff;font:16px/1.6 system-ui,sans-serif;display:grid;place-items:center}main{width:min(760px,90vw);padding:40px;background:#19283c;border-radius:18px}.eyebrow{color:#8fc9ff;text-transform:uppercase;letter-spacing:.12em;font-size:.8rem}h1{font-size:clamp(2rem,7vw,4rem);line-height:1.1}section{margin-top:2rem;padding:1rem;border:1px solid #38516e;border-radius:12px}',
@@ -634,7 +655,7 @@ async function processArchitectCodeBuild(env,payload) {
     "User notes: "+job.user_notes,
     Object.keys(baseFiles).length?"Existing project source files (edit these; preserve unrelated files): "+JSON.stringify(baseFiles):"This is a new project."
   ].filter(Boolean).join("\n\n");
-  const generated=await generate(env,{workspace:"architect",prompt,requestId:"build-"+job.id});
+  const generated=await generate(env,{workspace:"architect",prompt,requestId:"build-"+job.id,search:false,json:true,maxTokens:32768,maxPromptChars:200000});
   const normalized=normalizeBuildFiles(generated.reply);
   let files={...baseFiles,...normalized.files};
   let structured=normalized.structured;
@@ -1018,6 +1039,15 @@ const IMMOGR_LOCALITIES = [
   ["tamins","Tamins"],["thusis","Thusis"],["trimmis","Trimmis"],["trin","Trin"],["trin-digg","Trin Digg"],
   ["trin-mulin","Trin Mulin"],["tschiertschen","Tschiertschen"],["untervaz","Untervaz"],["valbella","Valbella"],["zizers","Zizers"]
 ];
+// Portals searched by discovery. comparis.ch answers 403 to page inspection and mostly returns result lists.
+const IMMOGR_DISCOVERY_DOMAINS = ["flatfox.ch","newhome.ch","homegate.ch","immoscout24.ch","tutti.ch","anibis.ch","womilo.ch"];
+// An individual listing URL carries a numeric object id; result lists, price pages and PDF attachments do not.
+function isImmoListingUrl(value) {
+  let u;try{u=new URL(value);}catch{return false;}
+  const path=u.pathname.toLowerCase();
+  if(path.endsWith(".pdf")||/(?:immobilienpreise|price|statistik)/.test(path))return false;
+  return path.split("/").some(segment=>/(?:^|-)\d{5,}$/.test(segment));
+}
 const IMMOGR_ALLOWED_HOSTS = ["homegate.ch","immoscout24.ch","newhome.ch","flatfox.ch","comparis.ch","realadvisor.ch","immobilier.ch","properstar.com","tutti.ch","anibis.ch","ronorp.ch","womilo.ch","rentola.ch"];
 function cleanImmoText(value,max=420) {
   return String(value||"").replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").replace(/\s+/g," ").replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g,"[contact omitted]").replace(/(?:\+?\d[\d\s()./-]{7,}\d)/g,"[phone omitted]").trim().slice(0,max);
@@ -1035,7 +1065,7 @@ function normalizeImmoUrl(value) {
 }
 function isImmoListingResult(source,localityName) {
   let u;try{u=new URL(source.url);}catch{return false;}
-  if(!allowedImmoHost(u.hostname))return false;
+  if(!allowedImmoHost(u.hostname)||!isImmoListingUrl(u.href))return false;
   const path=u.pathname.toLowerCase();
   if(/(?:^|\/)(?:trefferliste|search|suchen|suche|results?|angebote|liste|matching-list|matching|agency|agencies|agentur|agenturen|broker|makler|about|company|contact|impressum|marketplace)(?:\/|$)/i.test(path))return false;
   if(/\/(?:city|ort)-[^/]+\/?$/i.test(path))return false;
@@ -1277,11 +1307,12 @@ async function inspectImmoListing(url) {
   }finally{clearTimeout(timer);}
 }
 async function immoGRExternalSearchEvidence(env, prompt, requestId = "") {
+  const searchOptions = { includeDomains: IMMOGR_DISCOVERY_DOMAINS, maxResults: 20 };
   const providers = [{ provider: "tavily", key: env.TAVILY_API_KEY }, { provider: "brave", key: env.BRAVE_SEARCH_API_KEY }].filter(item => Boolean(item.key));
   if (!providers.length) return { evidence: "", status: "unavailable", provider: "none", failureCode: "SEARCH_KEY_MISSING", durationMs: 0, chain: [] };
   const chain = []; let last = null;
   for (const item of providers) {
-    const result = await webSearchEvidence({ ...env, WEB_SEARCH_PROVIDER: item.provider }, prompt, requestId + "-" + item.provider);
+    const result = await webSearchEvidence({ ...env, WEB_SEARCH_PROVIDER: item.provider }, prompt, requestId + "-" + item.provider, searchOptions);
     chain.push({ provider: item.provider, status: result.status, failureCode: result.failureCode || null, resultCount: result.sources?.length || 0, durationMs: result.durationMs || 0 });
     last = result;
     if (result.status === "used" && Array.isArray(result.sources) && result.sources.length) return { ...result, chain, fallbackUsed: chain.length > 1 };
@@ -1311,7 +1342,7 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
   try {
     if(!env.TAVILY_API_KEY&&!env.BRAVE_SEARCH_API_KEY)throw new Error("WEB_SEARCH_KEY_UNAVAILABLE");
     const searched=await Promise.all(selected.map(async ([localityId,localityName])=>{
-      const query="current residential apartments, houses and rental property listings in "+localityName+", Graubünden, Switzerland site:homegate.ch OR site:immoscout24.ch OR site:newhome.ch OR site:flatfox.ch OR site:comparis.ch";
+      const query="current residential apartments, houses and rental property listings in "+localityName+", Graubünden, Switzerland";
       return {localityId,localityName,result:await immoGRExternalSearchEvidence(env,query,runId+"-"+localityId)};
     }));
     queries=searched.length;
@@ -1324,7 +1355,7 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
         if(!canonicalUrl||!isImmoListingResult({...source,url:canonicalUrl},item.localityName))continue;
         candidates.push({item,source,canonicalUrl});
         localityCount++;
-        if(localityCount>=2)break;
+        if(localityCount>=5)break;
       }
     }
     const inspected=await Promise.all(candidates.map(async candidate=>({...candidate,inspection:await inspectImmoListing(candidate.canonicalUrl)})));
@@ -1370,7 +1401,8 @@ async function getImmoGRStatus(env) {
 async function listImmoGRLeadCards(env,limit=100,localityId="") {
   const locality=String(localityId||"").slice(0,80);
   const result=await env.DB.prepare("SELECT * FROM immogr_discovery_leads WHERE (?='' OR locality_id=?) ORDER BY last_seen_at DESC LIMIT ?").bind(locality,locality,limit).all();
-  return (result.results||[]).map(row=>{
+  // Older rows may hold result-list pages; they stay stored but are not shown as candidates.
+  return (result.results||[]).filter(row=>isImmoListingUrl(row.canonical_url)).map(row=>{
     const evidence=parseJson(row.evidence_json,{}),extracted=parseJson(row.extracted_json,{});
     return {...extracted,propertyId:row.id,id:row.id,displayName:row.title,title:row.title,localityId:row.locality_id,locality:row.locality_id,address:extracted.address||"",unitType:extracted.unitType||"residential_candidate",description:extracted.description||row.description,url:row.canonical_url,host:row.source_host,sourceId:row.source_provider,excerpt:row.description,supportingDocuments:[],contacts:[],roles:[],aliases:[],rentalEpisodes:[],evidence:[{sourceId:"immogr-auto-discovery",url:row.canonical_url,title:row.title,quote:row.description,retrievedAt:row.discovered_at,confidence:"unverified"}],reviewStatus:"requires_confirmation",marketingStatus:"discovery_lead",sourceStatus:row.source_status,verificationStatus:row.verification_status,publishedAt:row.published_at,sourceProvider:row.source_provider,discoveryEvidence:evidence};
   });
@@ -1378,7 +1410,7 @@ async function listImmoGRLeadCards(env,limit=100,localityId="") {
 async function handleApi(request, env, user, url, requestId) {
   const path = url.pathname.replace(/^\/api\/?/, "");
   const method = request.method;
-  if (path === "health" && method === "GET") return json({success:true,status:"ok",backend:"cloudflare-workers-ai",environment:env.ENVIRONMENT,requestId,bindings:{d1:Boolean(env.DB),r2:Boolean(env.RESULTS),queue:Boolean(env.TASKS),ai:Boolean(env.AI)}});
+  if (path === "health" && method === "GET") return json({success:true,status:"ok",backend:"google-gemini",environment:env.ENVIRONMENT,requestId,bindings:{d1:Boolean(env.DB),r2:Boolean(env.RESULTS),queue:Boolean(env.TASKS),ai:geminiKeys(env).length>0}});
   if (path === "projects") return handleProject(request,env,user,url,requestId);
   if (path.startsWith("projects/")) return handleProject(request,env,user,url,requestId);
   if (path === "conversation" || path === "agent/conversational" || path === "agent/expert" || path === "agent/architect") {
@@ -1397,7 +1429,7 @@ async function handleApi(request, env, user, url, requestId) {
     } catch(error) {
       const code = String(error?.message || "AI_UNAVAILABLE");
       console.error(JSON.stringify({event:"agent_generation_failed",requestId,workspace,code}));
-      return json({success:false,error:code==="AI_BINDING_UNAVAILABLE"?"AI is not enabled on this Worker.":"The AI service could not complete the request. Check Cloudflare Workers AI limits and logs.",code,retryable:true},503);
+      return json({success:false,error:code==="AI_KEY_UNAVAILABLE"?"AI is not configured on this Worker.":"The AI service could not complete the request. Check the Gemini key limits and Worker logs.",code,retryable:true},503);
     }
   }
   if (path === "immogr/status" && method === "GET") {
@@ -1479,7 +1511,7 @@ export default {
           logEvent("immogr_one_time_diagnostic_trigger_completed", { requestId, overall: report.overall, failedCount: report.failedCount, durationMs: report.durationMs });
         }
       } else if (request.method === "GET" && url.pathname === "/health") {
-        response = json({ok:true,service:"mosaic-api",environment:env.ENVIRONMENT,requestId,bindings:{database:Boolean(env.DB),taskQueue:Boolean(env.TASKS),deadLetterQueue:Boolean(env.TASKS_DLQ),objectStorage:Boolean(env.RESULTS),ai:Boolean(env.AI)}});
+        response = json({ok:true,service:"mosaic-api",environment:env.ENVIRONMENT,requestId,bindings:{database:Boolean(env.DB),taskQueue:Boolean(env.TASKS),deadLetterQueue:Boolean(env.TASKS_DLQ),objectStorage:Boolean(env.RESULTS),ai:geminiKeys(env).length>0}});
       } else if (url.pathname === "/api/login" && request.method === "POST") {
         stage = "read_login_payload";
         const body = await request.json();
