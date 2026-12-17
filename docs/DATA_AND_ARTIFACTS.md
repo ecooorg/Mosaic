@@ -53,3 +53,7 @@ Do not put API keys or tokens in these files.
 ## Retired ImmoFinder artifacts
 
 ImmoFinder schema descriptions, migrations, snapshots, and operational procedures are historical only. They are not implementation guidance and must not be recreated. Existing legacy database tables remain untouched. Historical diagnostic reports/logs may remain read-only; no new ImmoFinder runs or snapshots are permitted.
+
+## ImmoGR export to the owner's Drive
+
+`.github/workflows/immogr-drive-export.yml` overwrites a Google Sheet and a Google Doc that the owner created in the folder `IMMOGR_DRIVE_FOLDER_ID` and shared with the service account `GOOGLE_SERVICE_ACCOUNT_JSON`. The files contain contact data: their sharing settings are the owner's responsibility. Workflow logs show counts and status codes only.

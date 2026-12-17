@@ -1,3 +1,12 @@
+## 2026-12-17 — P133.121 — ImmoGR listings in Google Drive
+
+### Change record
+- The ImmoGR registry is written every day into a Google Sheet and a Google Doc in the owner's Drive folder, the scheme BiForge used for ImmoFinder.
+
+### Technical record
+- CHANGE: `scripts/immogr-drive-export.mjs` and workflow `immogr-drive-export.yml`; secrets `GOOGLE_SERVICE_ACCOUNT_JSON` and `IMMOGR_DRIVE_FOLDER_ID`. Existing files are overwritten (`ImmoGR listings` / `ImmoGR drafts`, or the BiForge names); none are created.
+- VERIFY: tests with a stubbed Google API; the live run is reported in the workflow log.
+
 ## 2026-12-17 — P133.120a — Documentation of the verified state
 
 ### Technical record

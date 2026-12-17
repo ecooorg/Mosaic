@@ -1,0 +1,43 @@
+name: Export ImmoGR listings to Google Drive
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/immogr-drive-export.mjs'
+      - '.github/workflows/immogr-drive-export.yml'
+  schedule:
+    - cron: '23 4 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: immogr-drive-export
+  cancel-in-progress: false
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Checkout private ImmoGR data
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ecooorg/Mosaic-data
+          ref: main
+          path: private-data
+          token: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 24
+      - name: Write the Sheet and the Doc
+        env:
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          IMMOGR_DRIVE_FOLDER_ID: ${{ secrets.IMMOGR_DRIVE_FOLDER_ID }}
+        run: node scripts/immogr-drive-export.mjs private-data/data/immogr/registry/properties.jsonl

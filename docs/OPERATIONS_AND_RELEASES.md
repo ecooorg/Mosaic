@@ -73,6 +73,8 @@ A future patch that changes a supported variable or its semantics must update th
 
 The old ImmoFinder GitHub publisher is retired. Do not recreate ImmoFinder snapshot writes or scheduled ImmoFinder runs. `GITHUB_DIFF_UPLOAD` is a separate BiForge code-diff capability and must not be used as an ImmoFinder data publisher. The historical IDs previously recorded in this document (`GITHUB_APP_ID=5276629`, `GITHUB_APP_INSTALLATION_ID=170347326`) are unverified documentation values, not authoritative live Render settings; do not use them to configure an app.
 
+`.github/workflows/immogr-drive-export.yml` is not that publisher: once a day it copies the stored ImmoGR registry into the owner's Google Sheet and Doc (requested by the owner on 2026-12-17). It runs no search and writes nothing to GitHub.
+
 The Owner has authorized reconfiguring the existing `biforge-control` integration for ImmoGR diagnostics only. Initial diagnostics must be manual-triggered and provider-free: health/build identity, source registry/config validation, parser/test outcomes, event counters, and sanitized error codes only. Exclude listing contents, personal/contact data, raw page text, secrets, provider queries/results, and paid Serper/Gemini calls. Do not add a schedule or paid provider calls without separate owner approval. GitHub App permissions and installation identity must be verified before enabling writes.
 
 ## Release evidence

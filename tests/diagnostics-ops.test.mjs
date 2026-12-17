@@ -264,6 +264,12 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
       assert.doesNotMatch(source, /PRODUCT_LAB_SESSION_TOKEN/);
       assert.match(source, /PRODUCT_LAB_GUEST/);
       assert.match(source, /actions: read/);
+    } else if (name === 'immogr-drive-export.yml') {
+      // Daily copy of the registry into the owner's own Drive files; reads private data, calls no paid provider.
+      assert.deepEqual(events, ['push', 'schedule', 'workflow_dispatch']);
+      assert.match(source, /contents: read/);
+      assert.match(source, /secrets\.MOSAIC_DATA_REPOSITORY_TOKEN/);
+      assert.doesNotMatch(source, /SERPER_API_KEY|GEMINI_API_KEY|git push|upload-artifact/);
     } else assert.deepEqual(events, ['workflow_dispatch'], name + ' must remain manual-only');
   }
 });
