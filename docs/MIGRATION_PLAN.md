@@ -1,6 +1,6 @@
 # Mosaic migration programme
 
-**Status:** PREPARATION FOR CLOUDFLARE + GITHUB — source transfer and audit work retained; the interactive GitHub Actions backend is transitional and is being replaced. Full migration and four-space acceptance are NOT complete.  
+**Status:** STAGING ON CLOUDFLARE + GITHUB PAGES — audited 2026-12-17; not accepted, no cutover. See the stage table and CURRENT_STATE.md.  
 **Target:** `ecooorg/Mosaic`  
 **Source (preserve unchanged):** `ecooorg/bf`  
 **Objective:** retain all four workspaces and all on-demand external integrations while removing Render and Neon as required infrastructure. GitHub is the source-control/CI platform; Cloudflare is the application runtime and storage platform.
@@ -30,22 +30,22 @@ GitHub Actions is not the interactive API or task backend.
 
 ## Twelve execution stages
 
+Status as of the 2026-12-17 audit. Evidence and gap numbers (G1–G10) are in [CURRENT_STATE.md](CURRENT_STATE.md). Work-log entries below are history; where they disagree with this table, the table is current.
+
 | # | Stage (translated from the owner DOCX) | Acceptance gate | Status |
 |---:|---|---|---|
-| 1 | Create the new Mosaic repository | Target repository exists and is writable; source remains unchanged | DONE — target created and source protected |
-| 2 | Copy BiForge in full | Application source, workflows, tests, configuration, and all required runtime/operational data transferred; exclusions and checksums documented | DONE — selective migration by active code-path evidence; no full Git history or unused raw/history archive mirror |
-| 3 | Inventory all Render and Neon dependencies | Full inventory of hosting, database, env vars, API routes, providers, storage, workflows, and secrets | IN PROGRESS — server/DB/startup, route, migration, workflow, and ImmoGR data audits recorded; verified source inventory now covers 58 tables, 579 columns, 261 constraints and 138 indexes; per-table classifications are documented; classified data export and application import remain |
-| 4 | Design the new architecture | ADRs for GitHub-native backend, data model, task execution, Pages, auth, security, limits, and recovery | IN PROGRESS — public Mosaic/private Mosaic-data split, draft-release datasets, Git-CAS task state, Actions worker, GitHub App PKCE broker and Pages gate documented; App registration/installation and runtime limits/recovery ADR remain |
-| 5 | Build the GitHub-native backend | Core backend APIs and persistence/execution interfaces implemented and tested without Render/Neon | IN PROGRESS — GitHub content/release storage, task envelope/state/CAS, broker upload, Actions dispatch, task status/result and integrity primitives implemented; full product-service ports remain |
-| 6 | Transfer the database and storage mechanisms | All required database state/data migrated to the new storage contract with integrity, concurrency, and recovery tests | IN PROGRESS — refreshed authoritative snapshot run 49561515114 restored successfully into PostgreSQL 16 and stored as a private 7-day artifact; checksum/size verified; three approved datasets are preserved in a private draft Release; checksum/archive/row-count/stable-key round-trip passed and immutable manifest committed; isolated PostgreSQL 16 import of the bundle passed with exact row-JSON comparison (communes 100, localities 45, properties 164; run 49597092399); application-level import and recovery tests remain |
-| 7 | Transfer background tasks | Durable task queue, bounded Actions workers, leases, checkpoints, retries, and recovery | IN PROGRESS — private request-envelope contract and validator added; initial durable worker, Git-CAS lease/heartbeat/result publication and brokered submission/status/result adapters implemented; ImmoGR locality-search handler (archive only) added and CI-tested; real browser-to-worker acceptance, automatic re-dispatch after runner loss and ImmoGR maintenance handlers remain |
-| 8 | Publish the interface through GitHub Pages | Reproducible static build/deploy; routing, assets, and browser flows work | IN PROGRESS — Pages-origin API CORS and auth client contracts tested; Pages build workflow, /Mosaic/ base path, SPA fallback and route normalization implemented; Pages deployment is explicitly gated until GitHub auth and browser runtime acceptance pass |
-| 9 | Transfer authentication | Reviewed GitHub App authorization, least privilege, token lifecycle, CSRF/replay and privacy tests | IN PROGRESS — OAuth broker, private task-upload route, PKCE runtime page and result reader implemented/tested; App registration, Worker deployment/config and real browser sign-in remain |
-| 10 | Fully test all four modules | Feature-parity and regression acceptance for Chat, Expert, Architect, and ImmoGR | IN PROGRESS — existing provider-free CI suites pass; GitHub-native runtime parity not demonstrated |
-| 11 | Verify all external integrations | Gemini, OpenAI-compatible providers, Groq, Serper, search, weather, Drive, and other optional integrations verified | IN PROGRESS — live Gemini generation passed 4/4; Gemini generation passed; Google Search grounding is not required. Worker uses Serper → Brave → Tavily; provider credentials and live search acceptance in Mosaic-data remain unverified; Jina is page extraction, not search |
-| 12 | Compare against the working BiForge | Side-by-side feature, data, behavior, and recovery comparison with the preserved source | IN PROGRESS — source architecture and module contracts inventoried; parity gaps recorded below |
-
-
+| 1 | Create the new Mosaic repository | Target repository exists and is writable; source remains unchanged | DONE |
+| 2 | Copy BiForge in full | Source, workflows, tests, configuration and required data transferred; exclusions documented | DONE — selective transfer |
+| 3 | Inventory all Render and Neon dependencies | Full inventory of hosting, database, env vars, routes, providers, storage, workflows, secrets | PARTIAL — recorded in the work log; the route inventory used for this audit shows gaps G1–G4, G6 |
+| 4 | Design the new architecture | ADRs for backend, data model, tasks, Pages, auth, security, limits, recovery | PARTIAL — Cloudflare + GitHub ADR adopted; recovery and limits not written |
+| 5 | Build the backend | Core APIs, persistence and execution implemented and tested without Render/Neon | PARTIAL — Worker runs; G1–G4, G6 open |
+| 6 | Transfer database and storage | Required data migrated with integrity, concurrency and recovery tests | PARTIAL — ImmoGR data done; PostgreSQL export not imported (G8); recovery not tested |
+| 7 | Transfer background tasks | Durable queue, bounded consumers, retries and recovery | PARTIAL — build jobs run live; plan tasks never run live (G5); cancel and dead-letter not verified live |
+| 8 | Publish the interface through GitHub Pages | Reproducible build/deploy; routing, assets and browser flows work | PARTIAL — published; flows broken by G1–G4, G7 |
+| 9 | Transfer authentication | Reviewed GitHub App authorization, token lifecycle, privacy tests | PARTIAL — sign-in works; signed-in walkthrough and cookie session open (G10) |
+| 10 | Fully test all four modules | Feature-parity and regression acceptance | PARTIAL — guest chat, one Architect build and ImmoGR search pass live |
+| 11 | Verify all external integrations | Model, search, weather, Drive and other integrations verified | PARTIAL — Gemini, flatfox and Tavily-backed ImmoGR search observed; chat web search and weather not verified; Drive not configured (G7) |
+| 12 | Compare against the working BiForge | Side-by-side feature, data, behaviour and recovery comparison | NOT STARTED — only a structural inventory exists |
 
 ## Initial source audit (observed)
 

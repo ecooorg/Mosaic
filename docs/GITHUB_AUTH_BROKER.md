@@ -42,7 +42,7 @@ As of 2026-12-16, the GitHub authorization broker is deployed successfully. Work
 
 The main Pages application is wired to GitHub App OAuth with PKCE: `src/App.tsx` handles the callback and `src/main.tsx` installs the Cloudflare API adapter when `VITE_GITHUB_ONLY_MODE=true`. The Pages workflow sets that flag, the staging API URL, the App client ID, and the deployed broker URL. The browser keeps the GitHub token in memory during sign-in; the Cloudflare API creates its own opaque D1 session.
 
-This does **not** mean that all four workspaces have reached production parity. The Cloudflare API Worker is still a staging migration slice. Its documented gaps include the durable queue/task lifecycle, full Architect plans/approvals/code generation/review/artifacts, ImmoGR source acquisition and enrichment, and full provider/search parity. Unsupported API routes return `ROUTE_NOT_IMPLEMENTED` rather than silently succeeding. See `cloudflare/worker/README.md` and `GITHUB_PAGES.md`.
+Sign-in works on staging. This does **not** mean the workspaces have reached parity; current gaps are listed in `CURRENT_STATE.md`.
 
 The separate `/Mosaic/runtime` preview uses the GitHub Actions task adapter and private request/result assets. It is not the main application's Cloudflare API path. A real browser end-to-end acceptance run for OAuth, the four workspace flows, persistence, queue recovery, and rollback is still outstanding. Do not switch production traffic or describe the staging Worker as complete until those gates pass.
 

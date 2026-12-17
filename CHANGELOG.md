@@ -1,3 +1,13 @@
+## 2026-12-17 — P133.116b — Full audit and documentation of the real state
+
+### Change record
+- Documentation now says what works and lists ten gaps (attachments, Expert analysis steps, export, project delivery and others).
+
+### Technical record
+- CHANGE: rewrote `docs/CURRENT_STATE.md`; refreshed the stage table in `docs/MIGRATION_PLAN.md`; removed stale statements in the architecture, Pages, broker and Worker documents.
+- VERSION: unchanged (documentation only).
+- VERIFY: code/route comparison, local Worker probe, D1, telemetry and workflow history; documentation integrity and test suite.
+
 ## 2026-12-17 — P133.116a — Install dependencies in the Worker diagnostics workflow
 
 ### Change record

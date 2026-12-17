@@ -38,7 +38,7 @@ The currently published Mosaic runtime is transitional. GitHub Actions is not th
 
 ## Verified implementation status
 
-The current source-backed snapshot, including the distinction between the legacy Node/PostgreSQL application and the Cloudflare staging runtime, is maintained in [CURRENT_STATE.md](docs/CURRENT_STATE.md). It records the Architect approval gate, ImmoGR canonical registry counts, and verification limits as of 2026-12-17. Treat it as an implementation snapshot, not a production-readiness claim.
+The current source-backed snapshot, including the distinction between the legacy Node/PostgreSQL application and the Cloudflare staging runtime, is maintained in [CURRENT_STATE.md](docs/CURRENT_STATE.md). It records what was observed working, the known gaps and the verification limits as of 2026-12-17. Treat it as an implementation snapshot, not a production-readiness claim.
 
 
 **Public history note:** the current public working tree no longer contains the ImmoGR data, but older Git commits have not been rewritten. Historical copies may remain accessible until a separate, explicitly authorized history-cleanup operation.

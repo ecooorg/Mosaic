@@ -16,13 +16,11 @@ The Pages site root (`/Mosaic/`) serves the full Mosaic application, including t
 
 The user access token is held in memory; PKCE state/verifier are held in sessionStorage only for the OAuth redirect. The App client secret and provider keys remain server-side/private Actions secrets. Request and result bodies are never included in workflow inputs or logs.
 
-## Required public build variables
+## Build configuration
 
-Set these repository Actions variables (not secrets):
-- `MOSAIC_GITHUB_APP_CLIENT_ID`: the GitHub App client ID;
-- `MOSAIC_AUTH_BROKER_URL`: HTTPS URL of the deployed Cloudflare auth broker (its root auth route; the task upload route is `/task-request`).
+`.github/workflows/pages.yml` sets the public values: the staging API URL, the authorization broker URL and the GitHub App client ID (read from the repository secret `APP_CLIENT_ID`). `VITE_GOOGLE_CLIENT_ID` is not set, so Google Drive is unavailable on the published site.
 
-The GitHub App callback URL must exactly equal `https://ecooorg.github.io/Mosaic/auth/callback`. Its user authorization must grant access to the private `ecooorg/Mosaic-data` repository with read/write contents/releases and Actions workflow dispatch permission. The Cloudflare Worker needs its App client secret and rate-limit bindings; never put these in Pages variables.
+The GitHub App callback URL must equal `https://ecooorg.github.io/Mosaic/auth/callback`. Never put the App client secret or provider keys into the Pages build.
 
 ## Diagnostics and connector access
 
@@ -32,19 +30,6 @@ The private task run is discoverable by its run name (`Mosaic task <task-id>`) i
 
 The authenticated app's All Logs archive is split into `simple/`, `expert/`, `architect/`, and `immogr/` folders. ImmoGR contributes bounded `diagnostic.log` files only, never its property/contact `result.json` records. The transitional GitHub runtime's own browser-side request log remains separate from server-side task-worker logs. These Actions logs are migration diagnostics, not the future production observability system.
 
-## Deployment gate
+## Deployment
 
-The Pages workflow always typechecks/tests/builds and uploads a Pages artifact. The deploy job runs only when repository variable `MOSAIC_PAGES_DEPLOY_ENABLED` equals `true`. Keep this gate disabled until:
-- the GitHub App is registered and installed with the required repository permissions;
-- the Cloudflare broker is deployed and its exact Origin/callback/rate-limit bindings are configured;
-- the browser OAuth flow, request upload, worker dispatch, task state, and result download pass an end-to-end browser test;
-- the existing legacy app routes no longer assume the old Express `/api/*` backend.
-
-The runtime preview also includes a read-only ImmoGR reference-data panel backed by the private latest-manifest pointer and individually addressed JSONL assets. It loads communes and localities only; restricted property rows remain server-side/private and are not downloaded by default. The dataset client verifies SHA-256, row count and stable keys, and requires an explicit restricted-data grant for property rows.
-
-The runtime preview is a limited migration slice, not full Mosaic parity. ImmoGR and maintenance workers, attachments, project plans/approvals, Drive workflows and remaining product services are not yet migrated. Do not describe the current preview as the complete application.
-
-
-## Transition rule
-
-Do not extend the GitHub Actions task adapter as the long-term API. It may remain available only to support the current transitional deployment while the Cloudflare Worker API is built and tested. Production traffic must not be switched until authentication, all four workspace APIs, persistence, queue recovery, provider calls, diagnostics, mobile browser flows and rollback have passed end-to-end acceptance. The existing GitHub Pages URL remains in place until a separately approved cutover.
+A push to `main` and a twice-hourly schedule build and deploy the site; pull requests only build.
