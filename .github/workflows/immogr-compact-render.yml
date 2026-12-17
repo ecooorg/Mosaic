@@ -1,18 +1,15 @@
-name: Regenerate ImmoGR compact cards
+name: Regenerate private ImmoGR compact cards
+
 on:
   push:
     branches: [main]
     paths:
-      - 'data/immogr/registry/properties.jsonl'
-      - 'data/immogr/registry/manifest.json'
-      - 'data/immogr/enrichment/manual-research/**'
-      - 'data/immogr/discovery/**'
       - 'scripts/immogr-integrate-manual-research.mjs'
       - 'scripts/immogr-integrate-valuation-candidate.mjs'
-      - 'tests/immogr-canonical-registry.test.mjs'
-      - 'tests/immogr-archive-collector.test.mjs'
       - 'scripts/immogr-integrate-discovery-batch.mjs'
       - 'scripts/immogr-property-card-export.mjs'
+      - 'tests/immogr-canonical-registry.test.mjs'
+      - 'tests/immogr-archive-collector.test.mjs'
       - 'server/immogr/canonical-registry.ts'
       - 'src/immogr/property-display-model.ts'
       - 'package.json'
@@ -22,25 +19,31 @@ on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  contents: read
 
-# Serialize with every other canonical/archive writer. The workflow checks out
-# the newest main after acquiring the lock, then derives HTML from that registry.
-# Registry-only enrichment commits must never leave the checked-in HTML stale.
-# The screen snapshot refactor is covered by the same presentation and type-safety gate.
 concurrency:
-  group: immogr-archive-main-writer
+  group: immogr-private-data-writer
   cancel-in-progress: false
   queue: max
 
 jobs:
   render:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
+          persist-credentials: false
+      - name: Checkout private ImmoGR data
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ecooorg/Mosaic-data
+          ref: main
+          path: private-data
+          token: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+          lfs: true
+          persist-credentials: true
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
@@ -48,13 +51,17 @@ jobs:
           cache-dependency-path: package-lock.json
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
-      - name: Integrate owner-authorized valuation candidate into canonical property cards
-        run: node scripts/immogr-integrate-valuation-candidate.mjs
-      - name: Integrate pending manual research into canonical property cards
-        run: node scripts/immogr-integrate-manual-research.mjs
-      - name: Integrate pending manually researched discovery records additively
-        run: node scripts/immogr-integrate-discovery-batch.mjs
-      - name: Render HTML exclusively from the canonical registry and verify the derived view
+      - name: Load private canonical registry and research queues
+        run: |
+          test -s private-data/data/immogr/registry/properties.jsonl
+          rm -rf data
+          cp -a private-data/data data
+      - name: Integrate authorized valuation, manual research and discovery
+        run: |
+          node scripts/immogr-integrate-valuation-candidate.mjs
+          node scripts/immogr-integrate-manual-research.mjs
+          node scripts/immogr-integrate-discovery-batch.mjs
+      - name: Render and verify compact HTML from private canonical data
         run: |
           npm run immogr:export-cards
           node --input-type=module <<'NODE'
@@ -69,28 +76,33 @@ jobs:
             }
           }
           NODE
-      - name: Test card presentation and type safety against the freshly rendered HTML
+      - name: Test card presentation and type safety
         run: |
           npm run test:immogr:archive
           npm run typecheck
-      - name: Rebase on latest main and render the latest registry snapshot
+      - name: Rebase private data and regenerate against latest private registry
         run: |
-          git fetch origin main
-          git reset --hard origin/main
+          set -euo pipefail
+          git -C private-data fetch origin main
+          git -C private-data reset --hard origin/main
+          rm -rf data
+          cp -a private-data/data data
           node scripts/immogr-integrate-valuation-candidate.mjs
           node scripts/immogr-integrate-manual-research.mjs
           node scripts/immogr-integrate-discovery-batch.mjs
-          node --input-type=module -e 'import { readFileSync } from "node:fs"; const p=JSON.parse(readFileSync("data/immogr/discovery/pending.json","utf8")); if(p.status==="PENDING") throw new Error("Discovery batch remained pending after rebase integration");'
+          node --input-type=module -e 'import { readFileSync } from "node:fs"; const p=JSON.parse(readFileSync("data/immogr/discovery/pending.json","utf8")); if(p.status==="PENDING") throw new Error("Discovery batch remained pending after integration");'
           npm run immogr:export-cards
-          node --input-type=module -e 'import { readFileSync } from "node:fs"; const rows=readFileSync("data/immogr/registry/properties.jsonl","utf8").split(/\r?\n/).filter(Boolean); const html=readFileSync("data/immogr-properties-compact.html","utf8"); const cards=(html.match(/<article class="card"/g)||[]).length; if(cards!==rows.length) throw new Error("Compact HTML count "+cards+" does not match canonical registry count "+rows.length);'
-      - name: Commit the integrated canonical registry, progress ledger and derived HTML atomically
+          node --input-type=module -e 'import { readFileSync } from "node:fs"; const rows=readFileSync("data/immogr/registry/properties.jsonl","utf8").split(/\r?\n/).filter(Boolean); const html=readFileSync("data/immogr-properties-compact.html","utf8"); const cards=(html.match(/<article class="card"/g)||[]).length; if(cards!==rows.length) throw new Error("Compact HTML count does not match private canonical registry");'
+      - name: Commit registry, research ledger and derived HTML only to private Mosaic-data
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/immogr/registry/properties.jsonl data/immogr/registry/manifest.json data/immogr/enrichment/manual-research/progress.json data/immogr/discovery/pending.json data/immogr-properties-compact.html
-          if git diff --cached --quiet; then
-            echo "Compact HTML is already up to date."
+          set -euo pipefail
+          rsync -a --delete data/ private-data/data/
+          git -C private-data add -f data
+          if git -C private-data diff --cached --quiet; then
+            echo "Private compact HTML and canonical registry are already synchronized."
             exit 0
           fi
-          git commit -m "[skip ci] ImmoGR: regenerate compact HTML from canonical registry"
-          git push origin HEAD:main
+          git -C private-data config user.name "github-actions[bot]"
+          git -C private-data config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C private-data commit -m "data: regenerate private ImmoGR compact registry view"
+          git -C private-data push origin HEAD:main
