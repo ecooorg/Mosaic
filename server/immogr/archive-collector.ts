@@ -10,7 +10,7 @@ import { ARCHIVE_LOCALITIES, ARCHIVE_LOCALITY_IDS, archivePeriodForLocality, has
 export { hasLocalitySignal } from './archive-locality-config.ts';
 
 const API = 'https://api.github.com/repos';
-const REPOSITORY = process.env.IMMOGR_GITHUB_REPOSITORY || 'ecooorg/Mosaic';
+const REPOSITORY = process.env.IMMOGR_GITHUB_REPOSITORY || 'ecooorg/Mosaic-data';
 const TOKEN = process.env.IMMOGR_GITHUB_TOKEN || '';
 const INVENTORY_PATH = 'data/immogr/archive/source-inventory-4localities.json';
 const BUDGET_PATH = 'data/immogr/archive/storage-budget.json';
@@ -1559,8 +1559,5 @@ async function readExistingBlobFromTree(entries:any[],path:string):Promise<strin
   const item=entries.find((x:any)=>x.path===path);if(!item)return '';
   const sha=String(item.sha||'');
   if(sha&&blobTextCache.has(sha)){const cached=blobTextCache.get(sha)!;blobTextCache.delete(sha);blobTextCache.set(sha,cached);return cached;}
-  const ref=String((entries as any).__refSha||'main');
-  const rawPath=String(path).split('/').map(encodeURIComponent).join('/');
-  try{const response=await fetch('https://raw.githubusercontent.com/'+REPOSITORY+'/'+ref+'/'+rawPath,{headers:{'User-Agent':'ImmoGR-ArchiveCollector/1.0 (public GitHub archive reader)'},signal:AbortSignal.timeout(7000)});if(response.ok){const content=await response.text();if(sha)cacheBlobText(sha,content);return content;}}catch{}
   const blob=await apiRequest('/git/blobs/'+sha);const content=decodeBlob(blob);if(sha)cacheBlobText(sha,content);return content;
 }
