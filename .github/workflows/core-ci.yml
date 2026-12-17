@@ -45,6 +45,8 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Install OCR test runtime
         run: sudo apt-get update && sudo apt-get install -y --no-install-recommends tesseract-ocr tesseract-ocr-eng poppler-utils
+      - name: Product Lab scenario plan (offline; no provider calls)
+        run: npm run product-lab
       - name: Repository copy and language policy
         run: npm run lint:copy
       - name: Documentation and scripts integrity
