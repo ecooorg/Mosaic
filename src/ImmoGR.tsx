@@ -241,11 +241,14 @@ export default function ImmoGR() {
     <div style={{display:'flex',gap:14,flexWrap:'wrap',fontSize:13}}><strong>Overall: {diagnostics.overall}</strong><span>Checks: {diagnostics.checks?.length||0}</span><span>Failed: {diagnostics.failedCount||0}</span><span>Duration: {diagnostics.durationMs||0} ms</span><span>Generated: {diagnostics.generatedAt||'—'}</span></div>
     <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(230px,1fr))',gap:7,marginTop:10}}>
      {(diagnostics.checks||[]).map((check:any,index:number)=><div key={check.name||index} style={{padding:'8px 10px',border:'1px solid #d1dce6',borderRadius:7,background:'#fff',fontSize:12,overflowWrap:'anywhere'}}>
-      <div style={{display:'flex',justifyContent:'space-between',gap:8}}><strong>{check.name}</strong><strong style={{color:['ok','configured'].includes(check.status)?'#18794e':'#b42318'}}>{check.status}</strong></div>
+      <div style={{display:'flex',justifyContent:'space-between',gap:8}}><strong>{check.name}</strong><strong style={{color:['ok','configured'].includes(check.status)?'#18794e':check.status==='not_configured'?'#64748b':'#b42318'}}>{check.status}</strong></div>
       {check.code&&<div style={{marginTop:4,color:'#b42318'}}>{check.code}</div>}
       {check.githubMessage&&<div style={{marginTop:4}}><strong>GitHub:</strong> {check.githubMessage}</div>}
       {check.documentationUrl&&<div style={{marginTop:4}}><a href={check.documentationUrl} target="_blank" rel="noopener noreferrer">GitHub documentation</a></div>}
       {check.httpStatus&&<div style={{marginTop:4}}>HTTP {check.httpStatus} · {check.durationMs||0} ms</div>}
+      {check.githubRequestId&&<div style={{marginTop:4}}>GitHub request ID: {check.githubRequestId}</div>}
+      {check.ssoHeader&&<div style={{marginTop:4}}>SSO: {check.ssoHeader}</div>}
+      {check.rateLimitRemaining&&<div style={{marginTop:4}}>GitHub API quota remaining: {check.rateLimitRemaining}</div>}
       {check.sourceRepository&&<div style={{marginTop:4}}>Source: {check.sourceRepository}</div>}
       {check.sizeBytes!=null&&<div style={{marginTop:4}}>Size: {check.sizeBytes.toLocaleString()} bytes</div>}
      </div>)}
