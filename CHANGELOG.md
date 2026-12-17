@@ -1,3 +1,13 @@
+## 2026-12-17 — P133.109 — Update ImmoGR visual contract assertion
+
+### Change record
+- Update the second agent-contract UI assertion to expect Local search and External search in place of the retired “New search” label. The first agent-contract test was already updated in P133.108; this was a separate stale assertion at line 166.
+
+### Technical record
+- CHANGE: tests/agents-contract.test.mjs and synchronized package/lock patch metadata.
+- VERSION: patch 133.109.
+- VERIFY: Core CI, full verification and Pages build rerun on main.
+
 ## 2026-12-17 — P133.108 — Update ImmoGR agent contract test
 
 ### Change record

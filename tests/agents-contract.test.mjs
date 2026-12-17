@@ -163,7 +163,8 @@ test('ImmoGR shows locality selection, filter settings, search action and rental
   assert.match(immo, /Choose any number of localities/);
   assert.doesNotMatch(immo, /data-testid="immogr-locality-dropdown"/);
   assert.doesNotMatch(immo, /selectorOpen|setSelectorOpen/);
-  assert.match(immo, /New search/);
+  assert.match(immo, /Local search/);
+  assert.match(immo, /External search/);
   assert.match(immo, /data-testid="immogr-candidate-cards"/);
   for (const label of ['Address:', 'Number of rooms:', 'Price:', 'Description:', 'Additional details', 'Sources:']) assert.ok(immo.includes(label), label);
   assert.match(immo, /#0000ee/);
