@@ -31,8 +31,7 @@ async function main() {
     page.on('response', response => {
       if (response.status() < 400) return;
       const url = new URL(response.url());
-      const expected = (response.status() === 401 && url.pathname.endsWith('/api/immogr/search-all'))
-        || (response.status() === 404 && /(?:favicon|apple-touch-icon)/i.test(url.pathname));
+      const expected = response.status() === 404 && /(?:favicon|apple-touch-icon)/i.test(url.pathname);
       const entry = { status: response.status(), path: url.pathname };
       if (expected) report.expectedResponses.push(entry);
       else report.errors.push(JSON.stringify(entry));
@@ -123,7 +122,7 @@ async function main() {
         resultsCount: counts ? Number(counts[1]) : candidates, newLeads: counts ? Number(counts[2]) : null,
         updatedLeads: counts ? Number(counts[3]) : null, result: externalResult.slice(0, 2000),
         visibleCandidateCards: candidates, autoImportedIntoCanonicalRegistry: false };
-      report.immogr.status = report.immogr.local.status === 'PASS' && report.immogr.external.status === 'OBSERVED'
+      report.immogr.status = report.immogr.local.status === 'OBSERVED' && report.immogr.external.status === 'OBSERVED'
         && report.immogr.external.sampleStatus === 'SCORED' ? 'PASS'
         : report.immogr.external.status === 'OBSERVED' ? 'PARTIAL' : 'FAIL';
     } catch (error) {
