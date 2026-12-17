@@ -57,8 +57,8 @@ jobs:
         run: |
           set -euo pipefail
           if compgen -G "data/immogr/archive/manual_uploads/*.zip" > /dev/null; then
-            python3 scripts/immogr-extract-manual-zips.py
-            python3 scripts/immogr-manual-zip-import.py
+            python3 scripts/immogr-extract-manual-zips.py > "$RUNNER_TEMP/immogr-manual-extract.log" 2>&1
+            python3 scripts/immogr-manual-zip-import.py > "$RUNNER_TEMP/immogr-manual-import.log" 2>&1
             git -C private-data lfs install
             git -C private-data lfs track "data/immogr/archive/manual_uploads/**/*.geojson" "data/immogr/archive/manual_uploads/**/*.sqlite"
             git -C private-data add -f .gitattributes data/immogr/archive
@@ -75,7 +75,13 @@ jobs:
         env:
           IMMOGR_GITHUB_TOKEN: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
           IMMOGR_GITHUB_REPOSITORY: ecooorg/Mosaic-data
-        run: node --import tsx scripts/immogr-archive-process.mjs
+        run: |
+          set -euo pipefail
+          if ! node --import tsx scripts/immogr-archive-process.mjs > "$RUNNER_TEMP/immogr-archive-process-private.log" 2>&1; then
+            echo "::error::Private ImmoGR processing failed; record-level logs were withheld."
+            exit 1
+          fi
+          echo "Private ImmoGR archive processing completed; record-level logs were withheld."
       - name: Enrich and persist the canonical registry only in Mosaic-data
         env:
           IMMOGR_GITHUB_TOKEN: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
@@ -88,10 +94,10 @@ jobs:
             echo "Private canonical registry write attempt ${attempt}/4"
             rm -rf data
             cp -a private-data/data data
-            python3 scripts/immogr-second-pass-enrichment.py
-            python3 scripts/immogr-contact-enrichment.py
-            node --import tsx -e "import { buildCanonicalRegistryFromCheckout } from './server/immogr/canonical-registry.ts'; const summary = await buildCanonicalRegistryFromCheckout(); console.log('[ImmoGRCanonicalRegistry]', JSON.stringify(summary));"
-            node --import tsx scripts/immogr-property-card-export.mjs
+            python3 scripts/immogr-second-pass-enrichment.py >> "$RUNNER_TEMP/immogr-private-enrichment.log" 2>&1
+            python3 scripts/immogr-contact-enrichment.py >> "$RUNNER_TEMP/immogr-private-enrichment.log" 2>&1
+            node --import tsx -e "import { buildCanonicalRegistryFromCheckout } from './server/immogr/canonical-registry.ts'; const summary = await buildCanonicalRegistryFromCheckout(); console.log('[ImmoGRCanonicalRegistry]', JSON.stringify(summary));" >> "$RUNNER_TEMP/immogr-private-enrichment.log" 2>&1
+            node --import tsx scripts/immogr-property-card-export.mjs >> "$RUNNER_TEMP/immogr-private-enrichment.log" 2>&1
             rsync -a --delete data/ private-data/data/
             git -C private-data add -f data
             if git -C private-data diff --cached --quiet; then
