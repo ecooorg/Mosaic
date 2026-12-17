@@ -16,6 +16,7 @@ describe('Mosaic Product Lab scenario contract', () => {
     }
     assert.ok(lab.workspaces.simple.scenarios.length >= 3);
     assert.ok(lab.workspaces.expert.scenarios.length >= 2);
+    assert.deepEqual(lab.workspaces.expert.scenarios.find(x => x.id === 'expert-quantitative').checks.expectedNumbers, [11700, 3600, 12461.54]);
   });
 
   it('runs both distinct ImmoGR search modes against one bounded test locality', () => {
