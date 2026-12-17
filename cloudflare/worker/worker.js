@@ -406,7 +406,7 @@ async function generate(env, { workspace, prompt, history = [], modelPreference 
   messages.push({ role: "user", content: prompt.slice(0, 12000) });
   const primaryModel = workspace === "simple" && !searchRequested ? SIMPLE_MODEL : REASONING_MODEL;
   const fallbackModel = primaryModel === SIMPLE_MODEL ? REASONING_MODEL : SIMPLE_MODEL;
-  const input = { messages, max_tokens: workspace === "simple" && !searchRequested ? 1200 : 1800, temperature: 0.25 };
+  const input = { messages, max_tokens: workspace === "simple" && !searchRequested ? 1200 : workspace === "expert" ? 3000 : 2400, temperature: 0.25 };
   const readReply = (result) => String(result?.response || result?.result?.response || result?.choices?.[0]?.message?.content || result?.result?.choices?.[0]?.message?.content || "").trim();
   let result;
   let model = primaryModel;
