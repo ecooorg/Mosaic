@@ -24,7 +24,9 @@ describe('Mosaic Product Lab scenario contract', () => {
     assert.match(lab.workspaces.immogr.notes, /read-only canonical-archive query/i);
     const runner = fs.readFileSync(path.join(ROOT, 'scripts/product-lab.mjs'), 'utf8');
     assert.ok(runner.includes('/api/immogr/search-all'));
-    assert.ok(runner.includes('/api/immogr/external-search'));
+    const userBrowser = fs.readFileSync(path.join(ROOT, 'scripts/product-lab-user-browser.mjs'), 'utf8');
+    assert.ok(userBrowser.includes('immogr-external-search'));
+    assert.ok(!runner.includes("request('/api/immogr/external-search'"));
     assert.match(runner, /autoImportedIntoCanonicalRegistry: false/);
     assert.ok(!runner.includes("request('/api/immogr/process'"));
   });
