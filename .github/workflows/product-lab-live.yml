@@ -30,7 +30,7 @@ jobs:
         run: npm ci --no-audit --no-fund
       - name: Run Product Lab
         env:
-          PRODUCT_LAB_BASE_URL: ${{ vars.PRODUCT_LAB_BASE_URL }}
+          PRODUCT_LAB_BASE_URL: ${{ vars.PRODUCT_LAB_BASE_URL || 'https://mosaic-api-staging.ecooorg.workers.dev' }}
           PRODUCT_LAB_SESSION_TOKEN: ${{ secrets.PRODUCT_LAB_SESSION_TOKEN }}
           PRODUCT_LAB_GUEST: '1'
           PRODUCT_LAB_LOCALITY_ID: ${{ vars.PRODUCT_LAB_LOCALITY_ID }}
