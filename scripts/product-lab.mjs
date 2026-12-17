@@ -244,6 +244,9 @@ async function main() {
   }
   fs.writeFileSync(path.join(OUT, `${report.runId}.review-template.json`), JSON.stringify(reviewTemplate, null, 2));
   console.log(summary);
+  // Keep machine-readable, synthetic-scenario evidence in the Actions log so an assistant can inspect it without artifact downloads.
+  console.log('PRODUCT_LAB_REPORT_JSON=' + JSON.stringify(report));
+  if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY, summary + '\\n');
   console.log(JSON.stringify({ report: jsonPath, statuses: Object.fromEntries(Object.entries(report.workspaces).map(([k,v]) => [k,v.status])) }));
 }
 main().catch(error => { console.error(safeError(error)); process.exitCode = 1; });
