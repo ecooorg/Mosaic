@@ -25,7 +25,6 @@ function envFor({manifestStatus=200,manifestMessage=''}={}) {
     AI:{run:async()=>({})},
     MOSAIC_DATA_GITHUB_TOKEN:'not-a-real-github-token-diagnostics-fixture-0123456789',
     TAVILY_API_KEY:'configured-test-key',
-    BRAVE_SEARCH_API_KEY:'configured-test-key',
     __manifestStatus:manifestStatus,
     __manifestMessage:manifestMessage,
   };
@@ -67,7 +66,11 @@ test('runtime diagnostics returns live dependency checks without exposing secret
     assert.equal(body.data.checks.find(x=>x.name==='github.identity').status,'ok');
     assert.equal(body.data.checks.find(x=>x.name==='github.private_manifest').status,'ok');
     assert.equal(body.data.checks.find(x=>x.name==='d1.query').status,'ok');
+    assert.equal(body.data.checks.some(x=>x.name==='secret.BRAVE_SEARCH_API_KEY'),false);
+    assert.equal(body.data.checks.find(x=>x.name==='search.provider').selected,'tavily');
+    assert.equal(body.data.checks.find(x=>x.name==='search.provider').braveAvailable,undefined);
     const serialized=JSON.stringify(body);
+    assert.doesNotMatch(serialized,/BRAVE_SEARCH_API_KEY|braveAvailable/);
     assert.doesNotMatch(serialized,/not-a-real-github-token-diagnostics-fixture|configured-test-key|diagnostics-session-token/);
   }finally{globalThis.fetch=originalFetch;}
 });
