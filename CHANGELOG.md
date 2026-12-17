@@ -1,3 +1,17 @@
+## 2026-12-17 — P133.99 — Fix GitHub administrative-rule 403 on ImmoGR
+
+### Change record
+- Live Cloudflare telemetry identified the exact GitHub 403 response: `Request forbidden by administrative rules. Please make sure your request has a User-Agent header.`
+- The dedicated token identity check supplied a User-Agent, but the actual private manifest/tree/blob/release-asset refresh path did not. GitHub therefore rejected the production data-read request despite the token being present.
+- Centralize a default User-Agent in the GitHub diagnostic fetch wrapper and explicitly set it on the private ImmoGR API headers.
+- Add a deep-diagnostics regression test that verifies the forced refresh sends User-Agent and preserves GitHub's sanitized error/request metadata.
+
+### Technical record
+- ROOT CAUSE: missing `User-Agent` header on the private ImmoGR GitHub API request path.
+- FIX: `cloudflare/worker/worker.js`.
+- TEST: `tests/cloudflare-runtime-diagnostics.test.mjs`.
+- NOT_RUN: live post-fix deep refresh; the staging deployment and isolated scheduled run are being verified separately.
+
 ## 2026-12-17 — P133.98 — Isolated scheduled ImmoGR diagnostics trigger
 
 ### Change record
