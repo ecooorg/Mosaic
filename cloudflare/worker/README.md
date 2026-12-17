@@ -23,7 +23,7 @@ Staging API for the Mosaic Pages application. This Worker is isolated from BiFor
 - Providers other than Gemini.
 - A repository per project: one connected repository serves all coding tasks (see below). See `docs/CURRENT_STATE.md`.
 - Automatic broad web-search planning, query rewriting, multi-query retrieval, source trust scoring and full BiForge search-provider parity (the Worker currently supports one bounded Tavily/Brave lookup).
-- A verified signed-in browser walkthrough. GitHub App sign-in works; the Product Lab does not exercise a user session.
+- A verified signed-in browser walkthrough. GitHub App sign-in works; the Product Lab does not exercise a user session, and the Pages build checks every screen with a simulated backend only.
 
 ImmoGR remains its own property-research product workflow, not a fourth conversational agent. Architect project, plan, approval, task, artifact and queued source-build workflows are available on staging; the full multi-stage IR/AppBuilder pipeline remains in the main Node backend.
 
@@ -84,3 +84,58 @@ Off until all three required settings exist. Add them in the GitHub repository s
 | `CODE_REPOSITORY_WRITE` | variable, optional | `true` lets Mosaic write the task package and uploaded diffs to the task branch |
 
 The App must be installed on that repository with read access to Contents, Pull requests and Checks (read and write for Contents and Pull requests when writing is on). The base branch is `main`. Nothing is ever merged.
+
+## Settings
+
+Every setting the Worker reads. A test keeps this list complete. The generated files in `docs/generated-*-inventory.json` describe the legacy Node backend, not this Worker.
+
+| Setting | Kind | Purpose | Without it |
+|---|---|---|---|
+| `DB` | D1 binding | accounts, sessions, projects, tasks | nothing works |
+| `RESULTS` | R2 binding | files, attachments, registry cache | no files or ImmoGR search |
+| `TASKS`, `TASKS_DLQ` | queue bindings | background work and dead letters | no background work |
+| `GUEST_CHAT_LIMITER` | rate limit binding | guest requests | guest requests fail |
+| `ENVIRONMENT` | variable | `staging` | diagnostics trigger is off |
+| `GEMINI_API_KEY`, `GEMINI_API_KEY_1`..`_10` | secrets | model calls, rotated in turn | no answers |
+| `MOSAIC_DATA_GITHUB_TOKEN` | secret | reading the private registry | no ImmoGR search |
+| `TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY` (or `BRAVE_API_KEY`) | secrets, optional | web search | no live sources |
+| `WEB_SEARCH_PROVIDER` | variable, optional | `brave` forces Brave | Tavily first |
+| `MOSAIC_DIAGNOSTICS_TRIGGER_TOKEN` | secret, optional | one-time diagnostics address | address answers 404 |
+| `CODE_APP_ID`, `CODE_APP_PRIVATE_KEY`, `CODE_REPOSITORY` | optional, see above | returning code | delivery stops at the task package |
+| `CODE_REPOSITORY_WRITE` | variable, optional | writing to the task branch | read only |
+| `CODE_REPOSITORY_BRANCH` | variable, optional, set on the Worker | base branch | `main` |
+| `AI_RETRY_DELAY_MS` | variable, tests | pause between model retries | built-in pause |
+
+## Routes
+
+| Route | Access |
+|---|---|
+| `GET /health`, `GET /api/health` | `/health` open, the other signed in |
+| `POST /api/login`, `GET /api/session`, `POST /api/logout` | open; a session is checked inside |
+| `POST /api/conversation`, `/api/agent/conversational`, `/api/agent/expert`, `/api/agent/architect` | signed in; the three `agent` routes also guest |
+| `POST /api/understand`, `neutralize`, `radar`, `knowledge-map`, `expand`, `redteam-pair`, `redteam`, `premortem`, `experiment-draft`, `forecast-wording`, `synthesis`, `review`, `revise-document` | signed in or guest |
+| `POST /api/attach`; `POST /api/export-document` | signed in; export also guest |
+| `GET /api/immogr/status`; `POST /api/immogr/external-search` | signed in or guest |
+| `POST /api/immogr/search-all`; `POST /api/immogr/process` (disabled) | signed in |
+| `GET /api/diagnostics`, `diagnostics/run`, `diagnostics/immogr`, `diagnostics/system`, `operations`, `runtime`, `session-log`, `export`, `all-logs`; `POST diagnostics/client-events`, `client-render` | signed in |
+| `/api/projects` and `/api/projects/:id` with `state`, `plans`, `approvals`, `tasks`, `decisions`, `settings`, `budgets`, `artifacts`, `artifact-versions`, `ledger`, `analyze`, `items/review` | signed in, own records |
+| `/api/projects/:id/code` with `build`, `continue`, `manual` | signed in |
+| `/api/projects/:id/tasks/:taskId/gates` and `code/:codeId` with `package`, `download`, `approve`, `cancel`, `result`, `refresh`, `commit-package`, `review`, `decide`, `repair` | signed in |
+| `GET /__ops/immogr-diagnostics` | diagnostics token, staging only |
+
+## Limits
+
+| Limit | Value |
+|---|---|
+| Session | 12 hours, ends after 2 hours idle |
+| Guest requests | 8 per minute per address |
+| Attachment | 10 MB, kept 24 hours; 14 MB sent to the model in one message |
+| Text of one analysis step; document export | 256 KB; 8 MB |
+| Chat history | 6000 characters per message |
+| Build ZIP and uploaded ZIP; file preview | 5 MB; 1 MB |
+| ImmoGR registry | 24 MB (7.8 MB on 2026-12-17); search pages of 256 KB |
+| ImmoGR discovery | every 3 hours, 5 of 45 localities |
+| Background work | one at a time, three attempts; a job the platform gives up on is marked failed |
+| Queue retention | 24 hours |
+| Diagnostic log | 72 hours |
+| Returned code | 10 files and 400 changed lines by default; diff 512 KB; 2 repair attempts |

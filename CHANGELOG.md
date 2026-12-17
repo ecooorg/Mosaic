@@ -1,3 +1,12 @@
+## 2026-12-17 — P133.125 — Stuck jobs, a larger property registry, settings and limits
+
+### Change record
+- A background job that the platform gives up on now shows as failed instead of staying busy. The property registry may grow to 24 MB instead of 12 (it is 7.8 MB now). Settings, routes and limits are listed in one place.
+
+### Technical record
+- CHANGE: a consumer for `mosaic-dlq-staging`; `MAX_REGISTRY_BYTES`; `cloudflare/worker/README.md`, with a test that every setting is listed.
+- VERIFY: dead-letter path in local workerd; database point-in-time restore rehearsed on a temporary D1 database, deleted afterwards.
+
 ## 2026-12-17 — P133.124a — Delivery tests run on the pinned Node version
 
 ### Change record

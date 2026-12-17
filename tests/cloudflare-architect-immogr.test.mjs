@@ -354,3 +354,24 @@ test('A cancelled Architect build stays cancelled, and a failing one retries and
   assert.equal(DB.buildJobs.get(second.jobId).status,'failed');
   assert.equal(dead.length,1);
 });
+
+test('A message the platform gave up on marks the job as failed instead of leaving it busy', async () => {
+  const writes = [];
+  const env = { DB: { prepare: (sql) => ({ bind: (...values) => ({ run: async () => { writes.push({ sql, values }); return { meta: { changes: 1 } }; } }) }) } };
+  let acked = 0;
+  const messages = [{ type: 'architect_task', taskId: 't1', ownerId: 'o' }, { type: 'architect_code_build', jobId: 'b1', ownerId: 'o' }, { type: 'architect_task_failed', taskId: 't2' }]
+    .map((body) => ({ body, ack() { acked += 1; }, retry() { throw new Error('unexpected retry'); } }));
+  await worker.queue({ queue: 'mosaic-dlq-staging', messages }, env);
+  assert.equal(acked, 3);
+  assert.equal(writes.length, 2, 'a job already recorded as failed is only logged');
+  assert.match(writes[0].sql, /project_tasks SET state='FAILED'/);
+  assert.match(writes[1].sql, /project_build_jobs SET status='failed'/);
+});
+
+test('Every setting the Worker reads is listed in its README', () => {
+  const readme = readFileSync(new URL('../cloudflare/worker/README.md', import.meta.url), 'utf8');
+  const folder = new URL('../cloudflare/worker/', import.meta.url);
+  const names = ['worker.js', 'delivery.js', 'expert-files.js', 'diagnostics-api.js']
+    .flatMap((file) => [...readFileSync(new URL(file, folder), 'utf8').matchAll(/\benv\??\.([A-Z][A-Z0-9_]+)/g)].map((match) => match[1]));
+  assert.deepEqual([...new Set(names)].filter((name) => !readme.includes(name)), []);
+});

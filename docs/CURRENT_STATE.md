@@ -39,7 +39,8 @@ The Workers AI binding `AI` is declared but not used for inference.
 | ImmoGR registry, external search, collection and enrichment into `Mosaic-data` | OBSERVED: audit of 2026-12-17 |
 | All registry cards in one compact HTML file in `Mosaic-data` | OBSERVED: 563 cards for 563 records, regenerated with the registry |
 | ImmoGR Drive export (service account) | OBSERVED once (run 50131492780, Sheet only); switched off by owner decision of 2026-12-17 |
-| D1 point-in-time recovery (Time Travel) | OBSERVED: a bookmark 24 hours back is available; a restore was not performed |
+| D1 point-in-time recovery (Time Travel) | OBSERVED: restore rehearsed on a temporary database (rows deleted, then recovered), P133.125; the live database was not touched |
+| Jobs the queue gives up on are marked failed | LOCAL: real queue retries and dead-letter delivery in workerd, P133.125 |
 
 ## 3. Open items
 
@@ -53,7 +54,7 @@ The Workers AI binding `AI` is declared but not used for inference.
 | O6 | Signed-in walkthrough in a browser | Signed-in screens are unproven | Owner |
 | O7 | Side-by-side comparison with BiForge, cutover | Not accepted | Later, separately authorized |
 
-The old PostgreSQL export is not imported: owner decision of 2026-12-17. Not verified live: dead-letter handling.
+The old PostgreSQL export is not imported: owner decision of 2026-12-17. Not verified on staging: dead-letter handling (verified locally).
 
 Intentional: the canonical ImmoGR registry requires sign-in (it holds contact data).
 

@@ -280,6 +280,8 @@ async function authenticateGitHub(token, requestId = "") {
 }
 // A session ends 12 hours after sign-in, or earlier after two hours without a request.
 const SESSION_IDLE_MS = 2 * 60 * 60 * 1000;
+// The registry is read whole and copied once to verify it, so this stays well under the Worker memory limit.
+const MAX_REGISTRY_BYTES = 24 * 1024 * 1024;
 async function currentUser(request, env) {
   const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
   if (!token) return null;
@@ -658,6 +660,24 @@ function sourceSyntaxErrors(files) {
   }
   return errors;
 }
+// A message lands here when the worker gave up on it, or when the platform did after its retries (for example the
+// database was unavailable). In the second case the job would otherwise look busy forever.
+async function settleDeadLetters(batch, env) {
+  for (const message of batch.messages) {
+    const payload = message.body || {};
+    let changed = 0;
+    if (payload.type === "architect_task") {
+      changed = (await env.DB.prepare("UPDATE project_tasks SET state='FAILED',version=version+1,updated_at=?,completed_at=?,blocked_reason='DELIVERY_EXHAUSTED' WHERE id=? AND owner_id=? AND state IN ('QUEUED','RUNNING')")
+        .bind(now(), now(), String(payload.taskId || ""), String(payload.ownerId || "")).run())?.meta?.changes || 0;
+    } else if (payload.type === "architect_code_build") {
+      changed = (await env.DB.prepare("UPDATE project_build_jobs SET status='failed',error_code='DELIVERY_EXHAUSTED',note='The build could not be processed.',updated_at=?,completed_at=? WHERE id=? AND owner_id=? AND status IN ('queued','running')")
+        .bind(now(), now(), String(payload.jobId || ""), String(payload.ownerId || "")).run())?.meta?.changes || 0;
+    }
+    logEvent("queue_dead_letter", { type: String(payload.type || "unknown").slice(0, 60), jobId: String(payload.taskId || payload.jobId || "").slice(0, 80), markedFailed: changed > 0 });
+    message.ack();
+  }
+}
+
 async function processArchitectCodeBuild(env,payload) {
   const job=await env.DB.prepare("SELECT * FROM project_build_jobs WHERE id=? AND project_id=? AND owner_id=?").bind(payload.jobId,payload.projectId,payload.ownerId).first();
   if(!job||job.status==="cancelled")return;
@@ -1176,7 +1196,7 @@ async function refreshImmoGRRegistry(env, requestId = "", options = {}) {
      latest?.release?.private!==true||latest?.release?.draft!==true||
      registry?.path!=="data/immogr/registry/properties.jsonl"||
      !Number.isSafeInteger(registry?.assetId)||registry.assetId<=0||
-     !Number.isSafeInteger(registry?.sizeBytes)||registry.sizeBytes<1000||registry.sizeBytes>12*1024*1024||
+     !Number.isSafeInteger(registry?.sizeBytes)||registry.sizeBytes<1000||registry.sizeBytes>MAX_REGISTRY_BYTES||
      !/^sha256:[a-f0-9]{64}$/.test(String(registry?.sha256||""))) {
     throw new Error("IMMOGR_PRIVATE_MANIFEST_VALIDATION_FAILED");
   }
@@ -1199,7 +1219,7 @@ async function refreshImmoGRRegistry(env, requestId = "", options = {}) {
       if(tree?.truncated===true||!Array.isArray(tree?.tree))throw new Error("IMMOGR_PRIVATE_TREE_INVALID");
       const entry=tree.tree.find(item=>item?.path===registry.path&&item?.type==="blob");
       if(!entry||!/^[a-f0-9]{40}$/.test(String(entry.sha||""))||
-         !Number.isSafeInteger(entry.size)||entry.size<1000||entry.size>12*1024*1024) {
+         !Number.isSafeInteger(entry.size)||entry.size<1000||entry.size>MAX_REGISTRY_BYTES) {
         throw new Error("IMMOGR_PRIVATE_REGISTRY_BLOB_INVALID");
       }
       const blobResponse=await githubDiagnosticFetch("https://api.github.com/repos/ecooorg/Mosaic-data/git/blobs/"+entry.sha,{...apiHeaders,Accept:"application/vnd.github.raw"},requestId,"immogr.git_blob");
@@ -1723,6 +1743,7 @@ export default {
     return responseFor(request,new Response(response.body,{status:response.status,headers}));
   },
   async queue(batch, env) {
+    if (batch.queue === "mosaic-dlq-staging") { await settleDeadLetters(batch, env); return; }
     for (const message of batch.messages) {
       const payload=message.body||{};
       if(payload.type==="architect_code_build"){

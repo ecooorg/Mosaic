@@ -18,7 +18,7 @@
       { "binding": "TASKS", "queue": "mosaic-tasks-staging" },
       { "binding": "TASKS_DLQ", "queue": "mosaic-dlq-staging" }
     ],
-    "consumers": [{ "queue": "mosaic-tasks-staging", "max_batch_size": 1, "max_batch_timeout": 1, "max_retries": 3, "max_concurrency": 1, "retry_delay": 30, "dead_letter_queue": "mosaic-dlq-staging" }]
+    "consumers": [{ "queue": "mosaic-tasks-staging", "max_batch_size": 1, "max_batch_timeout": 1, "max_retries": 3, "max_concurrency": 1, "retry_delay": 30, "dead_letter_queue": "mosaic-dlq-staging" }, { "queue": "mosaic-dlq-staging", "max_batch_size": 1, "max_batch_timeout": 5, "max_retries": 3, "retry_delay": 60 }]
   },
   "ratelimits": [{ "name": "GUEST_CHAT_LIMITER", "namespace_id": "8732194503", "simple": { "limit": 8, "period": 60 } }],
   "triggers": { "crons": ["0 */3 * * *"] },
