@@ -64,6 +64,33 @@ describe('eval-harness schema', () => {
   });
 });
 
+
+describe('Mosaic Product Lab scenario contract', () => {
+  const lab = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/product-lab-scenarios.json'), 'utf8'));
+
+  it('defines all four product workspaces with independent rubrics', () => {
+    assert.deepEqual(Object.keys(lab.workspaces).sort(), ['architect', 'expert', 'immogr', 'simple']);
+    for (const [name, workspace] of Object.entries(lab.workspaces)) {
+      assert.ok(Array.isArray(workspace.rubric) && workspace.rubric.length >= 4, name);
+    }
+    assert.ok(lab.workspaces.simple.scenarios.length >= 3);
+    assert.ok(lab.workspaces.expert.scenarios.length >= 2);
+  });
+
+  it('keeps ImmoGR search explicitly locality-scoped and mutation-gated', () => {
+    assert.equal(lab.workspaces.immogr.mutationEndpoint, '/api/immogr/process');
+    assert.equal(lab.workspaces.immogr.defaultLocalityId, null);
+    assert.match(lab.workspaces.immogr.notes, /archive-only/i);
+  });
+
+  it('uses a small app task with explicit functional acceptance', () => {
+    const request = lab.workspaces.architect.scenario.request;
+    for (const term of ['add', 'complete', 'filter', 'delete', 'localStorage']) {
+      assert.ok(request.toLowerCase().includes(term.toLowerCase()), term);
+    }
+  });
+});
+
 describe('numeric equivalence', () => {
   it('decimal comma vs point', () => {
     assert.equal(normalizeNumber('1,7'), 1.7);
