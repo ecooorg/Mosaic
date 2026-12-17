@@ -177,14 +177,10 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
       assert.ok(source.includes("'.github/workflows/immogr-archive-collector.yml'"));
       assert.match(source, /cron: '1,6,11,16,21,26,31,36,41,46,51,56 \* \* \* \*'/);
       assert.match(source, /queue: max/);
-      assert.match(source, /contents: write/);
-      assert.match(source, /github\.token/);
-      assert.match(source, /npm run immogr:export-cards/);
-      assert.match(source, /if: always\(\)/);
-      assert.match(source, /data\/immogr-properties-compact\.html/);
-      assert.match(source, /git fetch origin main/);
-      assert.match(source, /Compact HTML card count differs from canonical registry/);
-      assert.match(source, /\n          NODE\n/);
+      assert.match(source, /contents: read/);
+      assert.match(source, /secrets\.MOSAIC_DATA_REPOSITORY_TOKEN/);
+      assert.match(source, /IMMOGR_GITHUB_REPOSITORY: ecooorg\/Mosaic-data/);
+      assert.doesNotMatch(source, /npm run immogr:export-cards|data\/immogr-properties-compact\.html|git push origin HEAD:main/);
       const collectorRoutes = readFileSync(path.join(root, 'server/immogr/index.ts'), 'utf8');
       assert.doesNotMatch(collectorRoutes, /dispatchArchiveScheduledWorkflow/);
       const server = readFileSync(path.join(root, 'server.ts'), 'utf8');
@@ -196,28 +192,31 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
     } else if (name === 'immogr-archive-processing.yml') {
       // Property extraction has its own ten-minute schedule and retains manual reprocessing.
       assert.deepEqual(events, ['push', 'workflow_dispatch', 'schedule']);
-      assert.ok(source.includes("'data/immogr/registry/properties.jsonl'"));
-      assert.ok(source.includes("'data/immogr/archive/**/properties.jsonl'"));
-      assert.match(source, /github\.actor != 'github-actions\[bot\]'/);
+      assert.ok(source.includes('repository: ecooorg/Mosaic-data'));
+      assert.ok(source.includes('path: private-data'));
+      assert.match(source, /IMMOGR_GITHUB_REPOSITORY: ecooorg\/Mosaic-data/);
       assert.match(source, /cron: '4,14,24,34,44,54 \* \* \* \*'/);
       assert.ok(source.includes('node --import tsx scripts/immogr-archive-process.mjs'));
-      assert.match(source, /\[skip render\] \[skip ci\] ImmoGR: persist enriched canonical residential registry/);
       assert.match(source, /queue: max/);
-      assert.match(source, /contents: write/);
-      assert.match(source, /github\.token/);
+      assert.match(source, /contents: read/);
+      assert.match(source, /secrets\.MOSAIC_DATA_REPOSITORY_TOKEN/);
+      assert.match(source, /rsync -a --delete data\//);
+      assert.match(source, /git -C private-data push origin HEAD:main/);
     } else if (name === 'immogr-compact-render.yml') {
       assert.deepEqual(events, ['push', 'workflow_dispatch']);
       assert.ok(source.includes('branches: [main]'));
-      assert.ok(source.includes("'data/immogr/registry/properties.jsonl'"));
+      assert.ok(source.includes('repository: ecooorg/Mosaic-data'));
       assert.match(source, /npm run immogr:export-cards/);
-      assert.match(source, /group: immogr-archive-main-writer/);
+      assert.match(source, /group: immogr-private-data-writer/);
       assert.match(source, /queue: max/);
-      assert.match(source, /\[skip ci\] ImmoGR: regenerate compact HTML/);
+      assert.match(source, /git -C private-data push origin HEAD:main/);
     } else if (name === 'immogr-gwr-enrichment.yml') {
       assert.deepEqual(events, ['workflow_dispatch', 'schedule', 'push'], 'official public GWR enrichment is scheduled and updates only its data snapshot');
-      assert.match(source, /contents: write/);
+      assert.match(source, /contents: read/);
+      assert.match(source, /secrets\.MOSAIC_DATA_REPOSITORY_TOKEN/);
       assert.ok(source.includes("'scripts/immogr-gwr-enrichment.py'"));
-      assert.match(source, /\[skip render\] \[skip ci\] data\(immogr\): refresh public GWR locality enrichment/);
+      assert.match(source, /private-data\/data/);
+      assert.match(source, /git -C private-data push origin HEAD:main/);
     } else if (name === 'immogr-manual-zip-import.yml') {
       assert.deepEqual(events, ['workflow_dispatch']);
       assert.match(source, /\[skip render\] \[skip ci\] ImmoGR: persist expanded manual_uploads archives/);
