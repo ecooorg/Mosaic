@@ -107,7 +107,7 @@ async function main() {
       const externalResult = await page.locator('[data-testid="immogr-processing-result"]').innerText().catch(() => '');
       const candidates = await page.locator('[data-testid="immogr-external-candidates"] article').count().catch(() => 0);
       report.immogr.external = { status: /External discovery checked|External source collection/i.test(externalResult) ? 'PASS' : 'FAIL',
-        result: externalResult.slice(0, 2000), visibleCandidateCards: candidates };
+        result: externalResult.slice(0, 2000), visibleCandidateCards: candidates, autoImportedIntoCanonicalRegistry: false };
       report.immogr.status = report.immogr.local.status === 'PASS' && report.immogr.external.status === 'PASS' ? 'PASS'
         : report.immogr.external.status === 'PASS' ? 'PARTIAL' : 'FAIL';
     } catch (error) {
