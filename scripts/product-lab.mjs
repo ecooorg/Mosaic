@@ -115,16 +115,36 @@ async function evaluateChatBatch(name, spec, observed) {
     });
     const payload = payloadOf(response.json);
     const raw = String(payload.reply || payload.answer || payload.message || '');
-    const match = raw.match(/\{[\s\S]*\}/);
-    if (!response.ok || !match) return { status: 'NOT_RUN', reason: 'AI judge did not return parseable JSON.', httpStatus: response.status, latencyMs: response.durationMs };
-    const parsed = JSON.parse(match[0]);
+    if (!response.ok) return { status: 'NOT_RUN', reason: 'AI judge request failed.', httpStatus: response.status, latencyMs: response.durationMs };
+    const parseCandidate = value => {
+      const cleaned = String(value || '').replace(/^```(?:json)?/i, '').replace(/```$/i, '').trim();
+      const first = cleaned.indexOf('{'), last = cleaned.lastIndexOf('}');
+      if (first < 0 || last <= first) throw new Error('AI_JUDGE_JSON_OBJECT_MISSING');
+      return JSON.parse(cleaned.slice(first, last + 1));
+    };
+    let parsed;
+    let judgeLatencyMs = response.durationMs;
+    try { parsed = parseCandidate(raw); }
+    catch {
+      // One bounded repair attempt handles models that return almost-valid JSON with quoting errors.
+      const repairPrompt = 'Repair the following evaluator result into valid JSON only. Preserve its scores and evidence; do not add new claims. Required shape: {"overall":"PASS|NEEDS_ATTENTION|INCOMPLETE","scenarios":[{"id":"...","score":0,"criteria":{"accuracy":0,"relevance":0,"clarity":0,"completeness":0,"calibration":0},"strengths":[],"issues":[],"evidence":""}],"criticalIssues":[]}. Invalid response: ' + raw.slice(0, 9000);
+      const repaired = await request(CONFIG.workspaces.expert.endpoint, {
+        method: 'POST', body: { prompt: repairPrompt, history: [{ role: 'user', content: repairPrompt }], brief: { decision: 'Repair evaluator JSON without changing evidence.' }, productMode: 'expert' },
+      });
+      judgeLatencyMs += repaired.durationMs;
+      const repairedPayload = payloadOf(repaired.json);
+      const repairedText = String(repairedPayload.reply || repairedPayload.answer || repairedPayload.message || '');
+      if (!repaired.ok) return { status: 'NOT_RUN', reason: 'AI judge JSON repair request failed.', httpStatus: repaired.status, latencyMs: judgeLatencyMs };
+      try { parsed = parseCandidate(repairedText); }
+      catch { return { status: 'NOT_RUN', reason: 'AI judge and one JSON repair attempt both returned invalid JSON.', latencyMs: judgeLatencyMs }; }
+    }
     const scenarios = Array.isArray(parsed.scenarios) ? parsed.scenarios : [];
     const valid = scenarios.length === observed.length && scenarios.every(item =>
       typeof item.id === 'string' && Number.isFinite(item.score) && item.score >= 0 && item.score <= 4
       && item.criteria && Object.values(item.criteria).every(value => value === null || (Number.isInteger(value) && value >= 0 && value <= 4)));
     if (!valid) return { status: 'NOT_RUN', reason: 'AI judge response did not satisfy the evaluation schema.', latencyMs: response.durationMs, raw: raw.slice(0, 1500) };
     return { status: parsed.overall === 'PASS' || parsed.overall === 'NEEDS_ATTENTION' ? parsed.overall : 'INCOMPLETE',
-      latencyMs: response.durationMs, scenarios, criticalIssues: Array.isArray(parsed.criticalIssues) ? parsed.criticalIssues : [],
+      latencyMs: judgeLatencyMs, scenarios, criticalIssues: Array.isArray(parsed.criticalIssues) ? parsed.criticalIssues : [],
       method: 'Separate AI evaluator pass using the Expert workspace; not an independent human/blinded audit.' };
   } catch (error) { return { status: 'NOT_RUN', reason: safeError(error) }; }
 }
