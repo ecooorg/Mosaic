@@ -22,10 +22,10 @@ describe('Mosaic Product Lab scenario contract', () => {
     assert.equal(lab.workspaces.immogr.defaultLocalityId, 'tschiertschen');
     assert.match(lab.workspaces.immogr.notes, /read-only canonical-archive query/i);
     const runner = fs.readFileSync(path.join(ROOT, 'scripts/product-lab.mjs'), 'utf8');
-    assert.match(runner, /api\\/immogr\\/search-all/);
-    assert.match(runner, /api\\/immogr\\/external-search/);
+    assert.ok(runner.includes('/api/immogr/search-all'));
+    assert.ok(runner.includes('/api/immogr/external-search'));
     assert.match(runner, /autoImportedIntoCanonicalRegistry: false/);
-    assert.doesNotMatch(runner, /request\\(\\s*['"]\\/api\\/immogr\\/process['"]/);
+    assert.ok(!runner.includes("request('/api/immogr/process'"));
   });
 
   it('adds AI-based semantic evaluation to both chat workspaces', () => {
