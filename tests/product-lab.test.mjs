@@ -18,13 +18,21 @@ describe('Mosaic Product Lab scenario contract', () => {
     assert.ok(lab.workspaces.expert.scenarios.length >= 2);
   });
 
-  it('does not invoke the staging ImmoGR current-listing discovery route', () => {
-    assert.equal(lab.workspaces.immogr.mutationEndpoint, null);
-    assert.equal(lab.workspaces.immogr.defaultLocalityId, null);
-    assert.match(lab.workspaces.immogr.notes, /archive-only/i);
-    assert.match(lab.workspaces.immogr.notes, /current-listing discovery/i);
+  it('runs both distinct ImmoGR search modes against one bounded test locality', () => {
+    assert.equal(lab.workspaces.immogr.defaultLocalityId, 'tschiertschen');
+    assert.match(lab.workspaces.immogr.notes, /read-only canonical-archive query/i);
     const runner = fs.readFileSync(path.join(ROOT, 'scripts/product-lab.mjs'), 'utf8');
-    assert.doesNotMatch(runner, /request\(\s*['"]\/api\/immogr\/process['"]/);
+    assert.match(runner, /api\\/immogr\\/search-all/);
+    assert.match(runner, /api\\/immogr\\/external-search/);
+    assert.match(runner, /autoImportedIntoCanonicalRegistry: false/);
+    assert.doesNotMatch(runner, /request\\(\\s*['"]\\/api\\/immogr\\/process['"]/);
+  });
+
+  it('adds AI-based semantic evaluation to both chat workspaces', () => {
+    const runner = fs.readFileSync(path.join(ROOT, 'scripts/product-lab.mjs'), 'utf8');
+    assert.match(runner, /evaluateChatBatch/);
+    assert.match(runner, /independent Mosaic product-quality evaluator/);
+    assert.match(runner, /criticalIssues/);
   });
 
   it('uses a small Architect task with explicit, accessible controls', () => {
