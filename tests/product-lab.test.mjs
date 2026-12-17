@@ -43,7 +43,7 @@ describe('Mosaic Product Lab scenario contract', () => {
     const runner = fs.readFileSync(path.join(ROOT, 'scripts/product-lab.mjs'), 'utf8');
     assert.match(runner, /evaluateChatBatch/);
     assert.match(runner, /separate Mosaic product-quality evaluator/);
-    assert.match(runner, /criticalIssues/);
+    assert.match(runner, /criticalIssues/);\n    assert.match(runner, /Repair the following evaluator result/);
   });
 
   it('uses a small Architect task with explicit, accessible controls', () => {
