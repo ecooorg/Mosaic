@@ -1,3 +1,14 @@
+## 2026-12-17 — P133.100a — Repair diagnostics workflow CI contract
+
+### Change record
+- Core CI and the diagnostics-only workflow both failed because the diagnostics operations test still classified `cloudflare-diagnostics-ci.yml` as manual-only after it gained push-to-main and pull-request triggers.
+- Update the workflow contract regression to assert the actual trigger set and the focused runtime-diagnostics test command; keep the manual-only rule for unrelated workflows.
+
+### Technical record
+- CHANGE: `tests/diagnostics-ops.test.mjs` now explicitly validates `cloudflare-diagnostics-ci.yml` triggers and test invocation.
+- SCOPE: CI/test contract only; no product runtime behavior or CI gate was weakened.
+- VERIFY: awaiting the post-fix Core CI run.
+
 ## 2026-12-17 — P133.100 — Staging diagnostic execution controls
 
 ### Change record
