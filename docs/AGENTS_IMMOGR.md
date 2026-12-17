@@ -24,7 +24,7 @@ Use `docs/DOCUMENTATION_HIERARCHY.md` for the broader subject map and conflict r
 
 | Mode | Trigger / scope | Network policy | Allowed work | Forbidden work |
 |---|---|---|---|---|
-| Code, UI and API | Implementing or using the ImmoGR application, including the **New search** button | No external search-engine/provider calls from the button. The button reads only the selected locality's checked-in archive. | Local archive parsing, validation, persistence, rendering and diagnostics. | DuckDuckGo, Serper, Gemini grounding or shared BiForge carousel from the button; remote fallback when archive is empty. |
+| Code, UI and API | ImmoGR local and external search actions | Local search reads only the saved canonical registry. External search is an explicit separate action that discovers public-web candidates and stages them as unverified leads. | Local registry reads; explicit external discovery; evidence validation and review before any canonical import. | Hidden provider calls from local search; treating snippets as evidence; automatic import of external candidates. |
 | Scheduled archive collection | Approved collector/workflow, separate from the button | Only the source/provider adapters and public endpoints explicitly registered and permitted by the current source strategy/configuration. | Discover/capture sources, persist source/page coverage and extracted evidence; bounded and resumable processing. | Unregistered provider expansion, access-control bypass, unbounded crawling, automated outreach. |
 | Manual public-web enrichment | Explicit Owner request to research/enrich a defined set of current cards or contacts | Open-web search is permitted for the requested manual research, subject to law, privacy, source terms and access controls. | Inspect public pages, property detail pages, official agency/manager pages, public business directories and contact/imprint pages; capture role, directness, provenance and date checked. | Treating snippets as evidence; crawling onward indiscriminately; inferring ownership from a contact; calls/messages/forms/outreach; sensitive or non-public data. |
 | Local archive review / audit | Inspect existing archive, source, card or evidence records | Local/repository data only unless separately authorized as manual enrichment. | Validate provenance, coverage, parser output, conflicts and gaps. | Using benchmark/reference property lists as discovery seeds or enrichment inputs. |
@@ -33,7 +33,9 @@ If the task does not clearly identify a network mode, default to the least netwo
 
 ## 3. Canonical archive and card flow
 
-- The button operates only on the selected locality's checked-in archive. Empty archive means “not yet collected”, never “no properties exist”.
+- **Local search** reads the saved canonical registry for the selected locality only; it does not call external providers or write data. Empty results mean “no saved canonical cards”, not “no properties exist”.
+- **External search** is an explicit, separate action. It stages public-web candidates as unverified discovery leads; it never imports them into the canonical registry automatically.
+- The current local UI action refreshes the canonical registry view; it does not yet process raw captured documents. That extraction remains in the separate scheduled archive-processing workflow.
 - The canonical user-facing property-card registry is `data/immogr/registry/properties.jsonl`. Locality archives are ingestion/provenance material; `excluded-properties.jsonl` is audit metadata only.
 - Selecting a locality loads existing saved cards. New search extracts from already captured documents for that locality, persists evidence and refreshes cards; it does not discover external sources.
 - Scheduled collection and extraction are separate resumable processes. Respect bounded batch, memory, time and cache budgets recorded in the current architecture/operations docs.

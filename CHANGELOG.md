@@ -1,3 +1,18 @@
+## 2026-12-17 — P133.104 — Separate ImmoGR local and external search
+
+### Change record
+- Replace the ambiguous ImmoGR “New search” action with two explicit actions: Local search and External search.
+- Local search refreshes only the saved canonical registry view for the selected locality. It does not call a web-search provider or mutate archive data.
+- External search has its own /api/immogr/external-search route. The legacy /api/immogr/process route now returns 410 and cannot accidentally launch public-web discovery.
+- External discovery uses Tavily first and falls back to Brave when Tavily fails and a Brave key is configured. Candidates remain unverified discovery leads and are not automatically imported into the canonical registry.
+
+### Technical record
+- CHANGE: src/ImmoGR.tsx, cloudflare/worker/worker.js, ImmoGR module contracts/docs, and tests/immogr-mode-separation.test.mjs.
+- LIMITATION: foreground local search currently refreshes the canonical registry view; it does not yet run the raw captured-document extraction processor. That processor remains in the scheduled archive workflow.
+- SAFETY: no production deployment, no private-data repository writes, no automatic external-candidate import, and no secret values read or exposed.
+- VERIFY: hosted CI will validate route separation, provider fallback ordering, TypeScript and Cloudflare tests.
+- VERSION: patch 133.104.
+
 ## 2026-12-17 — P133.103 — Correct Product Lab cron assertion escaping
 
 ### Change record

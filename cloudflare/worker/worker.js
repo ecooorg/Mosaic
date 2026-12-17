@@ -1239,6 +1239,19 @@ async function inspectImmoListing(url) {
     return {sourceStatus:controller.signal.aborted?"fetch_timeout":"fetch_failed",finalUrl:url,errorCode:message.slice(0,80),extracted:{}};
   }finally{clearTimeout(timer);}
 }
+async function immoGRExternalSearchEvidence(env, prompt, requestId = "") {
+  const providers = [{ provider: "tavily", key: env.TAVILY_API_KEY }, { provider: "brave", key: env.BRAVE_SEARCH_API_KEY }].filter(item => Boolean(item.key));
+  if (!providers.length) return { evidence: "", status: "unavailable", provider: "none", failureCode: "SEARCH_KEY_MISSING", durationMs: 0, chain: [] };
+  const chain = []; let last = null;
+  for (const item of providers) {
+    const result = await webSearchEvidence({ ...env, WEB_SEARCH_PROVIDER: item.provider }, prompt, requestId + "-" + item.provider);
+    chain.push({ provider: item.provider, status: result.status, failureCode: result.failureCode || null, resultCount: result.sources?.length || 0, durationMs: result.durationMs || 0 });
+    last = result;
+    if (result.status === "used" && Array.isArray(result.sources) && result.sources.length) return { ...result, chain, fallbackUsed: chain.length > 1 };
+  }
+  return { ...(last || { evidence: "", status: "failed", provider: "none", failureCode: "SEARCH_FAILED", durationMs: 0 }), chain, fallbackUsed: chain.length > 1 };
+}
+
 async function runImmoGRDiscoveryCycle(env, options={}) {
   if(!env.DB?.prepare)return {status:"unavailable",error:"D1 binding unavailable"};
   const startedAt=now(),runId=crypto.randomUUID();
@@ -1262,7 +1275,7 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
     if(!env.TAVILY_API_KEY&&!env.BRAVE_SEARCH_API_KEY)throw new Error("WEB_SEARCH_KEY_UNAVAILABLE");
     const searched=await Promise.all(selected.map(async ([localityId,localityName])=>{
       const query="current residential apartments, houses and rental property listings in "+localityName+", Graubünden, Switzerland site:homegate.ch OR site:immoscout24.ch OR site:newhome.ch OR site:flatfox.ch OR site:comparis.ch";
-      return {localityId,localityName,result:await webSearchEvidence(env,query,runId+"-"+localityId)};
+      return {localityId,localityName,result:await immoGRExternalSearchEvidence(env,query,runId+"-"+localityId)};
     }));
     queries=searched.length;
     const candidates=[];
@@ -1353,9 +1366,13 @@ async function handleApi(request, env, user, url, requestId) {
     return json(apiOk(await getImmoGRStatus(env)));
   }
   if (path === "immogr/process" && method === "POST") {
+    return json({success:false,code:"LEGACY_IMMOGR_ROUTE_DISABLED",error:"This legacy route is disabled. Use the explicit local archive or external discovery action."},410);
+  }
+  if (path === "immogr/external-search" && method === "POST") {
     const body=await request.clone().json().catch(()=>({}));
     const result=await runImmoGRDiscoveryCycle(env,{localityId:body.localityId||undefined});
-    return json(apiOk(result),result.status==="failed"?503:200);
+    const status=result.status==="failed"?503:result.status==="already_running"?409:200;
+    return json(apiOk(result),status);
   }
   if (path === "immogr/search-all" && method === "POST") {
     let object;
@@ -1453,7 +1470,7 @@ export default {
         response = json({success:true});
       } else if (url.pathname.startsWith("/api/")) {
         const user = await currentUser(request,env);
-        const guestRoutes = new Set(["/api/agent/conversational","/api/agent/expert","/api/agent/architect","/api/immogr/process","/api/understand","/api/neutralize","/api/radar","/api/knowledge-map","/api/expand","/api/redteam-pair","/api/redteam","/api/premortem","/api/experiment-draft","/api/forecast-wording","/api/synthesis","/api/review","/api/revise-document"]);
+        const guestRoutes = new Set(["/api/agent/conversational","/api/agent/expert","/api/agent/architect","/api/immogr/external-search","/api/understand","/api/neutralize","/api/radar","/api/knowledge-map","/api/expand","/api/redteam-pair","/api/redteam","/api/premortem","/api/experiment-draft","/api/forecast-wording","/api/synthesis","/api/review","/api/revise-document"]);
         const guestChat = (request.method === "POST" && guestRoutes.has(url.pathname) || request.method === "GET" && url.pathname === "/api/immogr/status") && request.headers.get("X-Mosaic-Guest") === "1";
         if (!user && guestChat) {
           const ip = request.headers.get("CF-Connecting-IP") || "unknown";

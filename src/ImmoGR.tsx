@@ -188,27 +188,31 @@ export default function ImmoGR() {
   link.download='immogr-view-'+new Date().toISOString().replace(/[:.]/g,'-')+'.html';
   document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),30000);
  }
- async function runSearch() {
-  const localityId=selectedLocalities.length===1?selectedLocalities[0]:null;if(!localityId)return;const sequence=++requestSequence.current;
+ async function runLocalSearch() {
+  const localityId=selectedLocalities.length===1?selectedLocalities[0]:null;if(!localityId||busy)return;const sequence=++requestSequence.current;
+  setBusy(true);setLoadingSaved(false);setError('');setProcessingReport(null);
+  try {
+   // Local mode reads only the canonical private-data registry; it never calls web search or writes data.
+   const next=await loadCanonicalArchive();
+   if(sequence===requestSequence.current){setReport(next);try{sessionStorage.setItem(REGISTRY_SNAPSHOT_KEY,JSON.stringify(next));}catch{/* Snapshot caching is best-effort. */}setProcessingReport({mode:'local',status:'completed',cardsFound:next.cards.filter(card=>card.localityId===localityId).length});}
+  } catch(e) { if(sequence===requestSequence.current)setError(e instanceof Error?e.message:'Could not search the local archive'); }
+  finally { if(sequence===requestSequence.current)setBusy(false); }
+ }
+ async function runExternalSearch() {
+  const localityId=selectedLocalities.length===1?selectedLocalities[0]:null;if(!localityId||busy)return;const sequence=++requestSequence.current;
   setBusy(true);setLoadingSaved(false);setError('');setProcessingReport(null);
   try {
    let processing:any=null;
    for(let attempt=0;attempt<19;attempt++){
-    const processed=await fetch('/api/immogr/process',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({localityId})});
-    processing=await processed.json().catch(()=>({}));
-    if(processed.status===409&&processing.retryable&&attempt<18){
-     if(sequence===requestSequence.current)setProcessingReport({status:'waiting',byLocality:{},attempt:attempt+1});
-     await new Promise(resolve=>setTimeout(resolve,10_000));
-     continue;
-    }
-    if(!processed.ok||!processing.success)throw new Error(processing.error||('Archive processing failed ('+processed.status+')'));
+    const response=await fetch('/api/immogr/external-search',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({localityId})});
+    const envelope=await response.json().catch(()=>({}));processing=envelope?.data||envelope;
+    if(response.status===409&&processing.retryable&&attempt<18){if(sequence===requestSequence.current)setProcessingReport({mode:'external',status:'waiting',byLocality:{},attempt:attempt+1});await new Promise(resolve=>setTimeout(resolve,10_000));continue;}
+    if(!response.ok||!envelope.success||!processing)throw new Error(envelope.error||('External search failed ('+response.status+')'));
     break;
    }
-   if(!processing?.success)throw new Error('Timed out waiting for the archive processor. Please retry.');
-   if(sequence===requestSequence.current)setProcessingReport(processing);
-   const next=await loadCanonicalArchive();
-   if(sequence===requestSequence.current){setReport(next);try{sessionStorage.setItem(REGISTRY_SNAPSHOT_KEY,JSON.stringify(next));}catch{/* Snapshot caching is best-effort. */}}
-  } catch(e) { if(sequence===requestSequence.current)setError(e instanceof Error?e.message:'Could not process the archive'); }
+   if(!processing||processing.status==='waiting')throw new Error('Timed out waiting for external search. Please retry.');
+   if(sequence===requestSequence.current)setProcessingReport({...processing,mode:'external'});
+  } catch(e) { if(sequence===requestSequence.current)setError(e instanceof Error?e.message:'Could not complete external search'); }
   finally { if(sequence===requestSequence.current)setBusy(false); }
  }
  const allCards=report?.localityId==='all'?report.cards||[]:[];
@@ -225,7 +229,10 @@ export default function ImmoGR() {
   <style>{'.immogr-toc-list{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:2px}.immogr-toc-list a,.immogr-toc-list a:visited{color:#0000ee;text-decoration:underline;white-space:nowrap}.immogr-toc-list a:hover{text-decoration:none}.immogr-toc-list a:not(:last-child)::after{content:\',\';color:#202124}a,a:visited{color:#0000ee}.immogr-card{color:#000}.immogr-card strong{color:#188038}.immogr-card .immogr-missing{color:#d93025}.immogr-card summary{color:#0000ee;cursor:pointer;text-decoration:underline}.immogr-card-list{display:grid;grid-template-columns:minmax(0,760px);gap:12px;align-items:start}'}</style>
   <section data-testid="immogr-search" style={{position:'sticky',top:0,zIndex:50,display:'flex',flexWrap:'wrap',gap:8,marginBottom:12,padding:'8px 0',background:'#fff',borderBottom:'1px solid #d8e0e8'}}>
    <button type="button" data-testid="immogr-locality-select" aria-label="Show cards" aria-expanded={localityPickerOpen} onClick={()=>setLocalityPickerOpen(value=>!value)} style={{flex:'1 1 190px',minHeight:48,padding:'0 14px',borderRadius:9,border:'1px solid #52708e',background:'#14283e',color:'#eef4ff',fontWeight:700,cursor:'pointer',textAlign:'left'}}>Show cards · {selectedLocalities.length}/45 <span aria-hidden="true" style={{float:'right'}}>▾</span></button>
-   {selectedLocalityId ? <button type="button" data-testid="immogr-source-first-search" onClick={()=>void runSearch()} disabled={busy} style={{flex:'1 1 190px',minHeight:48,padding:'10px 14px',border:0,borderRadius:9,background:busy?'#526b83':'#267db8',color:'white',fontWeight:750,cursor:busy?'wait':'pointer'}}>{busy?'Processing archive…':'New search'}</button> : <button type="button" data-testid="immogr-filter-settings" aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(value=>!value)} style={{flex:'1 1 190px',minHeight:48,padding:'0 14px',border:'1px solid #52708e',borderRadius:9,background:'#14283e',color:'#eef4ff',fontWeight:700,cursor:'pointer'}}>⚙ Settings{Object.values(activeFilters).some(value=>value!=null)?' · active':''}</button>}
+   {selectedLocalityId ? <>
+    <button type="button" data-testid="immogr-source-first-search" title="Read the saved canonical archive only; no internet search or data writes." onClick={()=>void runLocalSearch()} disabled={busy} style={{flex:'1 1 160px',minHeight:48,padding:'10px 14px',border:0,borderRadius:9,background:busy?'#526b83':'#267db8',color:'white',fontWeight:750,cursor:busy?'wait':'pointer'}}>{busy?'Working…':'Local search'}</button>
+    <button type="button" data-testid="immogr-external-search" title="Search the public web for unverified listing candidates; candidates are not imported automatically." onClick={()=>void runExternalSearch()} disabled={busy} style={{flex:'1 1 160px',minHeight:48,padding:'10px 14px',border:0,borderRadius:9,background:busy?'#526b83':'#176b55',color:'white',fontWeight:750,cursor:busy?'wait':'pointer'}}>External search</button>
+   </> : <button type="button" data-testid="immogr-filter-settings" aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(value=>!value)} style={{flex:'1 1 190px',minHeight:48,padding:'0 14px',border:'1px solid #52708e',borderRadius:9,background:'#14283e',color:'#eef4ff',fontWeight:700,cursor:'pointer'}}>⚙ Settings{Object.values(activeFilters).some(value=>value!=null)?' · active':''}</button>}
    <button type="button" data-testid="immogr-save-html" onClick={saveCurrentViewAsHtml} style={{flex:'1 1 140px',minHeight:48,padding:'0 14px',border:'1px solid #52708e',borderRadius:9,background:'#14283e',color:'#eef4ff',fontWeight:700,cursor:'pointer'}}>↓ Save</button>
   </section>
   <section data-testid="immogr-backend-diagnostics" style={{margin:'0 0 14px',padding:12,border:'1px solid #9bb0c4',borderRadius:10,background:'#f2f6fa',color:'#17212b'}}>
@@ -290,8 +297,7 @@ export default function ImmoGR() {
    </section>
   </div>}
   {processingReport&&<p role="status" data-testid="immogr-processing-result" style={{padding:10,marginBottom:12,borderRadius:8,background:'#17334a',color:'#d9edff'}}>
-   {processingReport.status==='waiting'?'The archive is busy; waiting for the background process and retrying…':processingReport.newLeads!=null?'Discovery checked '+Number(processingReport.queries||0)+' locality search(es), found '+Number(processingReport.resultsCount||0)+' listing candidates, added '+Number(processingReport.newLeads||0)+' new and refreshed '+Number(processingReport.updatedLeads||0)+' existing leads.':'Sources checked: discovered '+Number(processingReport.sourceCollection?.discovery?.leadsAdded||0)+', captured documents '+Number(processingReport.sourceCollection?.captured||0)+', processed documents '+Number(processingReport.byLocality?.[selectedLocalityId||'']?.documents||0)+', candidates '+Number(processingReport.byLocality?.[selectedLocalityId||'']?.candidates||0)+', new cards '+Number(processingReport.byLocality?.[selectedLocalityId||'']?.newCards||0)+', enriched cards '+Number(processingReport.byLocality?.[selectedLocalityId||'']?.updatedCards||0)+'.'}
-   {processingReport.status==='idle'?' No new cards found.':''}
+   {processingReport.mode==='local'?'Local archive refreshed. '+Number(processingReport.cardsFound||0)+' saved canonical cards found for the selected locality. This mode does not process source documents or access the public web.':processingReport.status==='waiting'?'External search is busy; waiting for the current run…':processingReport.newLeads!=null?'External discovery checked '+Number(processingReport.queries||0)+' locality search(es), found '+Number(processingReport.resultsCount||0)+' listing candidates, staged '+Number(processingReport.newLeads||0)+' new and refreshed '+Number(processingReport.updatedLeads||0)+' existing leads. Candidates remain unverified and are not imported into the canonical registry.':'External source collection: discovered '+Number(processingReport.sourceCollection?.discovery?.leadsAdded||0)+', captured documents '+Number(processingReport.sourceCollection?.captured||0)+', processed documents '+Number(processingReport.byLocality?.[selectedLocalityId||'']?.documents||0)+', candidates '+Number(processingReport.byLocality?.[selectedLocalityId||'']?.candidates||0)+', new cards '+Number(processingReport.byLocality?.[selectedLocalityId||'']?.newCards||0)+', enriched cards '+Number(processingReport.byLocality?.[selectedLocalityId||'']?.updatedCards||0)+'.'}{processingReport.status==='idle'?' No new cards found.':''}
   </p>}
   {report?.collection&&<p role="status" data-testid="immogr-auto-discovery-status" style={{padding:10,marginBottom:12,borderRadius:8,background:'#edf6ff',border:'1px solid #c8dced',color:'#17334a'}}>
    Automatic discovery: <strong>{report.collection.status}</strong> · {Number(report.collection.totalLeads||0)} discovery leads · {report.collection.cadence||'scheduled'}.
