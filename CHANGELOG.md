@@ -1,3 +1,9 @@
+## 2026-12-17 — P133.121a — First Drive export recorded
+
+### Technical record
+- CHANGE: `CURRENT_STATE.md` records the first live export (run 50131492780).
+- VERIFY: documentation integrity.
+
 ## 2026-12-17 — P133.121 — ImmoGR listings in Google Drive
 
 ### Change record
