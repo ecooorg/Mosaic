@@ -41,8 +41,8 @@ function manifest() {
     source:{repository:'ecooorg/Mosaic',commit:'b'.repeat(40)},
   };
 }
-function request() {
-  return new Request('https://mosaic-api-staging.ecooorg.workers.dev/api/diagnostics',{
+function request(path='/api/diagnostics') {
+  return new Request('https://mosaic-api-staging.ecooorg.workers.dev'+path,{
     method:'GET',
     headers:{Authorization:'Bearer '+sessionToken},
   });
@@ -95,5 +95,34 @@ test('runtime diagnostics exposes sanitized GitHub 403 reason in the report',asy
     assert.equal(check.githubMessage,'Resource not accessible by personal access token');
     assert.equal(check.githubRequestId,'REQ-TEST-403');
     assert.doesNotMatch(JSON.stringify(body),/not-a-real-github-token-diagnostics-fixture|configured-test-key|diagnostics-session-token/);
+  }finally{globalThis.fetch=originalFetch;}
+});
+
+test('deep ImmoGR refresh sends a User-Agent and surfaces the private-source failure',async()=>{
+  const originalFetch=globalThis.fetch;
+  const env=envFor();
+  const githubCalls=[];
+  globalThis.fetch=async (url,options={})=>{
+    const target=String(url);
+    const headers=options.headers||{};
+    githubCalls.push({target,headers});
+    if(target==='https://api.github.com/user')return new Response(JSON.stringify({id:1,login:'tester'}),{status:200});
+    if(target.includes('/contents/migration/public-mosaic/latest.json'))return new Response(JSON.stringify({
+      message:'Request forbidden by administrative rules. Please make sure your request has a User-Agent header.',
+      documentation_url:'https://docs.github.com/rest',
+    }),{status:403,headers:{'x-github-request-id':'REQ-TEST-UA','x-ratelimit-remaining':'4999'}});
+    throw new Error('Unexpected external request '+target);
+  };
+  try{
+    const response=await worker.fetch(request('/api/diagnostics/immogr'),env);
+    assert.equal(response.status,200);
+    const body=await response.json();
+    const manifestCalls=githubCalls.filter(call=>call.target.includes('/contents/migration/public-mosaic/latest.json'));
+    assert.equal(manifestCalls.length,2,'diagnostic probe and forced refresh both check the private manifest');
+    assert.ok(manifestCalls.every(call=>call.headers['User-Agent']==='Mosaic-Workspace/1.0'));
+    const refresh=body.data.checks.find(x=>x.name==='immogr.full_refresh');
+    assert.equal(refresh.status,'failed');
+    assert.match(refresh.githubMessage,/User-Agent header/);
+    assert.equal(refresh.githubRequestId,'REQ-TEST-UA');
   }finally{globalThis.fetch=originalFetch;}
 });
