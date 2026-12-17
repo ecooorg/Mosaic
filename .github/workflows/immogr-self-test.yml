@@ -64,7 +64,12 @@ jobs:
       - name: Verify script allowlist
         run: npm run scripts:integrity
       - name: Test ImmoGR archive extraction, locality targeting, incremental processing and display model
-        run: npm run test:immogr:archive
+        run: |
+          if ! npm run test:immogr:archive > "$RUNNER_TEMP/immogr-self-test-private.log" 2>&1; then
+            echo "::error::Private ImmoGR self-test failed; record-level output was withheld."
+            exit 1
+          fi
+          echo "Private ImmoGR self-test passed; record-level output was withheld."
       - name: Type-check the application
         run: npm run typecheck
       - name: Remove private test data before production build
