@@ -30,6 +30,17 @@ jobs:
         with:
           ref: main # queued runs must use the current collector, not a stale event SHA
           persist-credentials: false
+      - name: Checkout private ImmoGR data for the local contact audit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ecooorg/Mosaic-data
+          ref: main
+          path: private-data
+          token: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+          lfs: true
+          persist-credentials: false
+      - name: Load private data for local audit
+        run: cp -a private-data/data ./data
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
