@@ -180,22 +180,8 @@ async function runImmoGR() {
     result.evidence.status = payloadOf(status.json);
     result.status = 'OBSERVED';
   } catch (error) { result.status = 'BLOCKED'; result.error = safeError(error); return result; }
-  if (args.has('--immogr-search')) {
-    if (env.PRODUCT_LAB_ALLOW_IMMOGR_MUTATION !== '1' || !env.PRODUCT_LAB_SESSION_TOKEN || !env.PRODUCT_LAB_LOCALITY_ID) {
-      result.searchStatus = 'BLOCKED';
-      result.searchReason = 'Search mutates the staging archive-derived register; requires session token, locality id and PRODUCT_LAB_ALLOW_IMMOGR_MUTATION=1.';
-      return result;
-    }
-    try {
-      const search = await request('/api/immogr/process', {
-        method: 'POST', timeoutMs: Math.max(TIMEOUT, 600000),
-        body: { localityId: env.PRODUCT_LAB_LOCALITY_ID },
-      });
-      result.searchStatus = search.ok ? 'OBSERVED' : 'FAIL';
-      result.evidence.search = payloadOf(search.json);
-      result.evidence.searchHttpStatus = search.status;
-    } catch (error) { result.searchStatus = 'FAIL'; result.searchError = safeError(error); }
-  }
+  result.searchStatus = 'BLOCKED';
+  result.searchReason = 'The current staging Worker /api/immogr/process performs external current-listing discovery via Tavily/Brave. The ImmoGR New search contract is archive-only locality extraction. This endpoint was deliberately not invoked; correct the route before live search acceptance.';
   result.qualityAssessment = 'NOT_RUN — requires locality archive coverage and property-card evidence review under IMMOGR_ACCEPTANCE_CRITERIA.md.';
   return result;
 }
