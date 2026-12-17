@@ -1,3 +1,14 @@
+## 2026-12-17 — P133.116c — Remove ImmoGR data from public history
+
+### Change record
+- Public Git history was rewritten at the owner's request. Commit hashes recorded before this entry no longer resolve.
+
+### Technical record
+- CHANGE: removed `data/`, the 401-card test fixture, the data-bearing migration 061 and the old contact-enrichment script from all history; re-added the script and a no-op migration without contact data. Inputs and a full pre-rewrite backup are in `ecooorg/Mosaic-data`.
+- VERSION: unchanged.
+- LIMITS: GitHub keeps pull-request refs and cached commits until GitHub Support purges them.
+- VERIFY: history scan for contact patterns; test suite; CI.
+
 ## 2026-12-17 — P133.116b — Full audit and documentation of the real state
 
 ### Change record
