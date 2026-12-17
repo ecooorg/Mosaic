@@ -1,3 +1,14 @@
+## 2026-12-17 — P133.102 — Align CI workflow contract with scheduled Product Lab
+
+### Change record
+- Core CI and project diagnostics failed on a stale workflow-policy assertion: the test treated every unrecognized workflow as manual-only, but Product Lab is intentionally both manually dispatchable and weekly scheduled.
+- Add an explicit Product Lab workflow contract assertion for its trigger set, weekly schedule, session-token gate, guest-mode flag and read-only Actions permission. Keep the manual-only default for all other unrecognized workflows.
+
+### Technical record
+- CHANGE: `tests/diagnostics-ops.test.mjs`; no product runtime behavior or CI safety gate changed.
+- VERSION: patch 133.102; package and lock metadata synchronized.
+- NOT_RUN: post-fix hosted CI; awaiting verification on main.
+
 ## 2026-12-17 — P133.101 — Mosaic Product Lab foundation
 
 ### Change record
