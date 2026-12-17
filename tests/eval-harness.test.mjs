@@ -79,9 +79,12 @@ describe('Mosaic Product Lab scenario contract', () => {
   });
 
   it('keeps ImmoGR search explicitly locality-scoped and mutation-gated', () => {
-    assert.equal(lab.workspaces.immogr.mutationEndpoint, '/api/immogr/process');
+    assert.equal(lab.workspaces.immogr.mutationEndpoint, null);
     assert.equal(lab.workspaces.immogr.defaultLocalityId, null);
     assert.match(lab.workspaces.immogr.notes, /archive-only/i);
+    const runner = fs.readFileSync(path.join(ROOT, 'scripts/product-lab.mjs'), 'utf8');
+    assert.doesNotMatch(runner, /\/api\/immogr\/process/);
+    assert.match(lab.workspaces.immogr.notes, /current-listing discovery/i);
   });
 
   it('uses a small app task with explicit functional acceptance', () => {
