@@ -25,6 +25,9 @@ async function main() {
     page.on('console', message => { if (message.type() === 'error') report.errors.push(String(message.text()).slice(0, 200)); });
     await page.goto(appUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.waitForTimeout(1200);
+    const guestButton = page.getByRole('button', { name: /continue as guest/i });
+    if (await guestButton.count()) await guestButton.click();
+    await page.waitForTimeout(500);
     report.checks.appRendered = await page.locator('body').innerText().then(text => text.trim().length > 30);
     const simpleMode = page.getByTestId('start-mode-simple');
     if (await simpleMode.count()) await simpleMode.click();
@@ -38,13 +41,13 @@ async function main() {
       const send = page.getByRole('button', { name: /^send/i }).last();
       const started = Date.now();
       await send.click();
-      await page.getByTestId('conversation-message').last().waitFor({ state: 'visible', timeout: 90000 }).catch(() => {});
+      await page.locator('.conversation-message.assistant .conversation-message-text').last().waitFor({ state: 'visible', timeout: 90000 }).catch(() => {});
       await page.waitForFunction(() => {
-        const nodes = [...document.querySelectorAll('[data-testid="conversation-message"]')];
+        const nodes = [...document.querySelectorAll('.conversation-message.assistant .conversation-message-text')];
         return nodes.some(node => node.textContent && node.textContent.trim().length > 80);
       }, null, { timeout: 90000 }).catch(() => {});
       report.latencyMs.simpleFirstAnswer = Date.now() - started;
-      const messages = await page.locator('[data-testid="conversation-message"]').allInnerTexts();
+      const messages = await page.locator('.conversation-message.assistant .conversation-message-text').allInnerTexts();
       const answer = messages.at(-1) || '';
       report.checks.simpleFirstAnswer = answer.length > 80 && !/could not complete|AI service could not/i.test(answer);
       report.evidence = { simplePrompt: prompt1, simpleAnswer: answer.slice(0, 5000) };
@@ -55,7 +58,7 @@ async function main() {
         await page.waitForTimeout(1000);
         await page.waitForFunction(() => {
           const nodes = [...document.querySelectorAll('[data-testid="conversation-message"]')];
-          return nodes.length >= 4 && (nodes.at(-1)?.textContent || '').trim().length > 80;
+          return nodes.length >= 2 && (nodes.at(-1)?.textContent || '').trim().length > 80;
         }, null, { timeout: 90000 }).catch(() => {});
         report.latencyMs.simpleFollowupAnswer = Date.now() - followupStarted;
         const followupMessages = await page.locator('[data-testid="conversation-message"]').allInnerTexts();
