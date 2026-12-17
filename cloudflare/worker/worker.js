@@ -8,6 +8,12 @@ const REASONING_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const WORKSPACES = new Set(["simple", "expert", "architect", "immogr"]);
 const now = () => new Date().toISOString();
 const logEvent = (event, fields = {}) => console.info(JSON.stringify({ event, at: now(), ...fields }));
+function constantTimeStringEqual(left, right) {
+  if (typeof left !== "string" || typeof right !== "string" || left.length !== right.length) return false;
+  let difference = 0;
+  for (let index = 0; index < left.length; index++) difference |= left.charCodeAt(index) ^ right.charCodeAt(index);
+  return difference === 0;
+}
 
 // Structured diagnostics. Credentials, prompts, request bodies and private records are never logged.
 const diagnosticSafeText = (value, limit = 240) => String(value || "")
@@ -1407,7 +1413,18 @@ export default {
     const requestStartedAt = Date.now();
     logEvent("request_started",{requestId,path:url.pathname,method:request.method,environment:env.ENVIRONMENT||"unset"});
     try {
-      if (request.method === "GET" && url.pathname === "/health") {
+      if (request.method === "GET" && url.pathname === "/__ops/immogr-diagnostics") {
+        const suppliedKey = url.searchParams.get("key") || "";
+        const expectedKey = String(env.MOSAIC_DIAGNOSTICS_TRIGGER_TOKEN || "");
+        if (env.ENVIRONMENT !== "staging" || !constantTimeStringEqual(suppliedKey, expectedKey) || !expectedKey) {
+          response = json({ success: false, error: "Not found." }, 404);
+        } else {
+          stage = "staging_diagnostic_trigger";
+          const report = await runRuntimeDiagnostics(env, requestId, { deep: true });
+          response = json(apiOk(report));
+          logEvent("immogr_one_time_diagnostic_trigger_completed", { requestId, overall: report.overall, failedCount: report.failedCount, durationMs: report.durationMs });
+        }
+      } else if (request.method === "GET" && url.pathname === "/health") {
         response = json({ok:true,service:"mosaic-api",environment:env.ENVIRONMENT,requestId,bindings:{database:Boolean(env.DB),taskQueue:Boolean(env.TASKS),deadLetterQueue:Boolean(env.TASKS_DLQ),objectStorage:Boolean(env.RESULTS),ai:Boolean(env.AI)}});
       } else if (url.pathname === "/api/login" && request.method === "POST") {
         stage = "read_login_payload";
