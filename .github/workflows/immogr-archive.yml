@@ -34,7 +34,7 @@ jobs:
           lfs: true
           persist-credentials: false
       - name: Load private data fixtures for regression tests
-        run: cp -a private-data/data ./data
+        run: rm -rf data && cp -a private-data/data ./data
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
