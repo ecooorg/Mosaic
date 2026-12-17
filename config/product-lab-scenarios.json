@@ -123,8 +123,8 @@
         "no_url_as_property_count"
       ],
       "defaultLocalityId": null,
-      "mutationEndpoint": "/api/immogr/process",
-      "notes": "The application New search is archive-only and may update the staging registry. A live run requires explicit PRODUCT_LAB_ALLOW_IMMOGR_MUTATION=1 and PRODUCT_LAB_LOCALITY_ID."
+      "mutationEndpoint": null,
+      "notes": "The UI New search route currently maps to a staging Worker handler that performs external current-listing discovery. This conflicts with the binding archive-only contract. Product Lab must not invoke it until the handler is corrected."
     }
   }
 }
