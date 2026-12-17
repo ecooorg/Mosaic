@@ -50,7 +50,7 @@ jobs:
           node --check scripts/product-lab.mjs
           node --check scripts/product-lab-score.mjs
           node --check scripts/product-lab-architect-browser.mjs
-          node --test tests/product-lab.test.mjs
+          MODEL_MIN_INTERVAL_MS=0 node --import tsx --test --test-timeout=60000 tests/product-lab.test.mjs
           npm run product-lab
       - name: Repository copy and language policy
         run: npm run lint:copy
