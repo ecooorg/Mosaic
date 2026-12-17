@@ -202,3 +202,11 @@ test("Guest mode can use rate-limited conversational AI but cannot access projec
     assert.equal(limited.status,429);
   } finally { globalThis.fetch=originalFetch; }
 });
+
+test("Cloudflare frontend adapter exposes the Worker-approved guest external-search action", () => {
+  const adapter = fs.readFileSync('src/platform/cloudflareApiAdapter.ts', 'utf8');
+  const worker = fs.readFileSync('cloudflare/worker/worker.js', 'utf8');
+  assert.match(adapter, /immogr\/external-search/);
+  assert.match(worker, /immogr\/external-search/);
+  assert.match(worker, /guestRoutes\.has\(url\.pathname\)/);
+});
