@@ -953,7 +953,7 @@ async function refreshImmoGRRegistry(env) {
       if(!blobResponse.ok)throw new Error("IMMOGR_PRIVATE_BLOB_HTTP_"+blobResponse.status);
       bytes=new Uint8Array(await blobResponse.arrayBuffer());
       if(bytes.byteLength!==entry.size)throw new Error("IMMOGR_PRIVATE_BLOB_SIZE_MISMATCH");
-      const blobHeader=new TextEncoder().encode("blob "+bytes.byteLength+"\\0");
+      const blobHeader=new TextEncoder().encode("blob "+bytes.byteLength+"\0");
       const gitBlobPayload=new Uint8Array(blobHeader.byteLength+bytes.byteLength);
       gitBlobPayload.set(blobHeader,0);gitBlobPayload.set(bytes,blobHeader.byteLength);
       const gitBlobSha=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-1",gitBlobPayload)),b=>b.toString(16).padStart(2,"0")).join("");
