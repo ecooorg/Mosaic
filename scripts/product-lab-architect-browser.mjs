@@ -78,7 +78,8 @@ async function main() {
     report.checks.build = { status: 'NOT_RUN', reason: 'package.json missing.' };
   }
 
-  const siteRoot = fs.existsSync(path.join(appRoot, 'dist', 'index.html')) ? path.join(appRoot, 'dist') : appRoot;
+  const siteRoot = fs.existsSync(path.join(appRoot, 'dist', 'index.html')) ? path.join(appRoot, 'dist')
+    : fs.existsSync(path.join(appRoot, 'index.html')) ? appRoot : path.dirname(path.join(projectRoot, indexFile.name));
   const mime = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.jpg': 'image/jpeg' };
   const server = http.createServer((req, res) => {
     if (req.method !== 'GET') { res.writeHead(405); res.end(); return; }
@@ -126,6 +127,9 @@ async function main() {
       report.checks.completeTask = await checkbox.isChecked().catch(() => false);
     } else report.checks.completeTask = false;
 
+    await page.reload({ waitUntil: 'domcontentloaded' });
+    report.checks.persistenceAfterReload = report.checks.addTask
+      && await page.getByText(taskText, { exact: true }).first().isVisible().catch(() => false);
     const completedFilter = page.getByRole('button', { name: /completed|done|заверш/i }).first();
     if (report.checks.completeTask && await completedFilter.count()) {
       await completedFilter.click();
@@ -153,7 +157,7 @@ async function main() {
     report.checks.persistenceAfterDelete = !(await page.getByText(taskText, { exact: true }).first().isVisible().catch(() => false));
     await page.screenshot({ path: path.join(outputDir, 'architect-browser.png'), fullPage: true }).catch(() => {});
     report.errors = [...new Set(report.errors)].slice(0, 30);
-    const required = ['pageRendered', 'addTask', 'completeTask', 'completedFilter', 'activeFilter', 'deleteTask', 'persistenceAfterDelete'];
+    const required = ['pageRendered', 'addTask', 'completeTask', 'persistenceAfterReload', 'completedFilter', 'activeFilter', 'deleteTask', 'persistenceAfterDelete'];
     const passed = required.filter(key => report.checks[key] === true).length;
     report.status = passed === required.length && report.errors.length === 0 ? 'PASS' : report.checks.pageRendered ? 'PARTIAL' : 'FAIL';
     report.checks.functionalPassCount = passed;
