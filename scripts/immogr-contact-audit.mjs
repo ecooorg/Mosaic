@@ -92,7 +92,7 @@ export async function runContactCoverageAudit() {
     '',
     'This audit only flags contact details visible in archived source text near a matching listing. It does not infer missing details from a property name or use unrelated footer contacts.'
   ].join('\n');
-  const redacted = process.env.IMMOGR_CONTACT_AUDIT_REDACTED === '1';
+  const redacted = process.env.IMMOGR_CONTACT_AUDIT_REDACTED === '1' || process.env.GITHUB_ACTIONS === 'true';
   const safeReport = {
     generatedAt: report.generatedAt,
     checkedLocalities: report.checkedLocalities,
