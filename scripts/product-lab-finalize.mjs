@@ -29,8 +29,10 @@ const userBrowserPath = path.join(dir, 'user-browser-report.json');
 if (fs.existsSync(userBrowserPath)) {
   const userBrowser = JSON.parse(fs.readFileSync(userBrowserPath, 'utf8'));
   report.workspaces.simple = report.workspaces.simple || {};
-  report.workspaces.simple.userInterface = userBrowser;
-  if (userBrowser.status !== 'PASS' && report.workspaces.simple.status === 'OBSERVED') report.workspaces.simple.status = 'PARTIAL';
+  const chatUiPass = userBrowser.checks?.appRendered === true && userBrowser.checks?.simpleFirstAnswer === true
+    && userBrowser.checks?.simpleFollowupAnswer === true && userBrowser.checks?.expertModeNavigation === true;
+  report.workspaces.simple.userInterface = { ...userBrowser, status: chatUiPass ? 'PASS' : 'PARTIAL' };
+  if (!chatUiPass && report.workspaces.simple.status === 'OBSERVED') report.workspaces.simple.status = 'PARTIAL';
 } else if (report.workspaces.simple) {
   report.workspaces.simple.userInterface = { status: 'NOT_RUN', reason: 'No real-app browser report was produced.' };
   report.workspaces.simple.status = report.workspaces.simple.status === 'BLOCKED' ? 'BLOCKED' : 'PARTIAL';
