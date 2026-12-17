@@ -8,6 +8,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
+import { productLabAuthorizationHeader } from './product-lab-auth.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONFIG = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/product-lab-scenarios.json'), 'utf8'));
@@ -62,7 +63,8 @@ async function request(route, { method = 'GET', body, timeoutMs = TIMEOUT } = {}
   const timer = setTimeout(() => controller.abort(), timeoutMs);
   const headers = { accept: 'application/json' };
   if (body !== undefined) headers['content-type'] = 'application/json';
-  if (env.PRODUCT_LAB_SESSION_TOKEN) headers.authorization = `Bearer ${env.PRODUCT_LAB_SESSION_TOKEN}`;
+  const privileged = route === '/api/projects' || route.startsWith('/api/projects/') || route.startsWith('/api/immogr/search-all');
+  if (privileged) headers.authorization = await productLabAuthorizationHeader();
   else if (env.PRODUCT_LAB_GUEST !== '0') headers['X-Mosaic-Guest'] = '1';
   try {
     const started = Date.now();
@@ -192,10 +194,6 @@ function percentile(values, p) {
 
 async function runArchitect() {
   const result = { status: 'BLOCKED', rubric: CONFIG.workspaces.architect.rubric, evidence: {}, limitations: [] };
-  if (!env.PRODUCT_LAB_SESSION_TOKEN) {
-    result.limitations.push('Architect project/build APIs require an authenticated user session; set PRODUCT_LAB_SESSION_TOKEN from the isolated staging test account.');
-    return result;
-  }
   try {
     const created = await request('/api/projects', { method: 'POST', body: {
       name: `product-lab-${Date.now()}`,
@@ -230,7 +228,7 @@ async function runArchitect() {
       const controller = new AbortController();
       const timer = setTimeout(() => controller.abort(), TIMEOUT);
       try {
-        const headers = env.PRODUCT_LAB_SESSION_TOKEN ? { authorization: `Bearer ${env.PRODUCT_LAB_SESSION_TOKEN}` } : {};
+        const headers = { authorization: await productLabAuthorizationHeader() };
         const downloaded = await fetch(url, { headers, signal: controller.signal });
         if (!downloaded.ok) throw new Error(`architect_artifact_http_${downloaded.status}`);
         const bytes = await downloaded.arrayBuffer();
@@ -274,7 +272,6 @@ async function runImmoGR() {
   } catch (error) { result.status = 'BLOCKED'; result.error = safeError(error); return result; }
   if (!localityId) { result.status = 'BLOCKED'; result.error = 'PRODUCT_LAB_IMMOGR_LOCALITY_NOT_CONFIGURED'; return result; }
   try {
-    if (!env.PRODUCT_LAB_SESSION_TOKEN) throw new Error('IMMOGR_LOCAL_SEARCH_REQUIRES_PRODUCT_LAB_SESSION_TOKEN');
     let offset = 0, pages = 0, totalBytes = 0; const cards = [];
     while (pages < 128) {
       const page = await request('/api/immogr/search-all?offset=' + offset, { method: 'POST', body: {} });
