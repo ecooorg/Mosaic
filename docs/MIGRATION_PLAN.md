@@ -1424,3 +1424,18 @@ Authenticated Cloudflare access is available and has been used to inspect the ac
 - No Worker deployment, OAuth setup, secret changes, DNS changes, production routing or BiForge changes have occurred.
 
 Next: owner smoke-test the Pages-to-Worker integration, then complete the durable queue consumer and remaining Architect/ImmoGR operations. No production traffic is to be routed to staging.
+
+
+## Current architecture reconciliation — 2026-12-17
+
+This status note supersedes stale implementation descriptions in earlier migration work-log sections where they imply that the interactive GitHub Actions backend is still the selected target. The current target is Cloudflare Workers + Queues + D1 + R2, with GitHub Pages/Actions for the static frontend and CI/CD; see CLOUDFLARE_GITHUB_ARCHITECTURE.md.
+
+The repository now contains a Cloudflare staging Worker with D1/R2/Queues, Workers AI, Chat/Expert/Architect routes and a separate ImmoGR path. The Pages workflow is configured to build against that staging Worker and the auth-broker URL. However:
+- the legacy Node/Express/PostgreSQL backend remains present;
+- the Worker login route currently validates a GitHub fine-grained PAT against private ecooorg/Mosaic-data, rather than completing the target GitHub App OAuth browser flow;
+- external AI-provider fallback and full provider parity are not implemented in the Worker;
+- Architect ZIP generation has static checks but no Worker-side execution/runtime validation;
+- real signed-in browser acceptance and four-workspace parity are not established;
+- no production cutover from ecooorg/bf is authorized or established.
+
+Accordingly, migration stages for backend, data, task execution, authentication, Pages runtime and product parity remain IN PROGRESS until their individual gates have current evidence. The current source-backed summary and ImmoGR registry counters are in CURRENT_STATE.md. A successful individual scheduled ImmoGR workflow is not a substitute for Core CI, Pages deployment or product acceptance.
