@@ -1,0 +1,75 @@
+import { describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+import { scoreProductLabReview } from '../scripts/product-lab-score.mjs';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const lab = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/product-lab-scenarios.json'), 'utf8'));
+
+describe('Mosaic Product Lab scenario contract', () => {
+  it('defines all four workspaces with independent rubrics and bounded scenarios', () => {
+    assert.deepEqual(Object.keys(lab.workspaces).sort(), ['architect', 'expert', 'immogr', 'simple']);
+    for (const [name, workspace] of Object.entries(lab.workspaces)) {
+      assert.ok(Array.isArray(workspace.rubric) && workspace.rubric.length >= 4, name);
+    }
+    assert.ok(lab.workspaces.simple.scenarios.length >= 3);
+    assert.ok(lab.workspaces.expert.scenarios.length >= 2);
+  });
+
+  it('does not invoke the staging ImmoGR current-listing discovery route', () => {
+    assert.equal(lab.workspaces.immogr.mutationEndpoint, null);
+    assert.equal(lab.workspaces.immogr.defaultLocalityId, null);
+    assert.match(lab.workspaces.immogr.notes, /archive-only/i);
+    assert.match(lab.workspaces.immogr.notes, /current-listing discovery/i);
+    const runner = fs.readFileSync(path.join(ROOT, 'scripts/product-lab.mjs'), 'utf8');
+    assert.doesNotMatch(runner, /request\(\s*['"]\/api\/immogr\/process['"]/);
+  });
+
+  it('uses a small Architect task with explicit, accessible controls', () => {
+    const request = lab.workspaces.architect.scenario.request;
+    for (const term of ['Add button', 'checkbox', 'All, Active, and Completed', 'Delete button', 'localStorage']) {
+      assert.ok(request.toLowerCase().includes(term.toLowerCase()), term);
+    }
+  });
+
+  it('runs generated Architect code only in a no-network browser sandbox', () => {
+    const browserRunner = fs.readFileSync(path.join(ROOT, 'scripts/product-lab-architect-browser.mjs'), 'utf8');
+    assert.match(browserRunner, /--network=none/);
+    assert.match(browserRunner, /blockedExternalRequests/);
+    assert.match(browserRunner, /persistenceAfterReload/);
+    const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/product-lab-live.yml'), 'utf8');
+    assert.match(workflow, /product-lab:architect-browser/);
+    assert.match(workflow, /playwright install --with-deps chromium/);
+  });
+});
+
+describe('Product Lab reviewer scoring', () => {
+  it('passes only when every criterion is scored and mean is at least 3/4', () => {
+    const result = scoreProductLabReview({
+      runId: 'review-1',
+      reviews: [{ workspace: 'simple', scenarioId: 'S1', criteria: [
+        { criterion: 'accuracy', score: 3 }, { criterion: 'clarity', score: 4 },
+      ] }],
+    });
+    assert.equal(result.status, 'PASS');
+    assert.equal(result.workspaces.simple.meanScore, 3.5);
+  });
+
+  it('keeps incomplete reviewer evidence incomplete', () => {
+    const result = scoreProductLabReview({
+      reviews: [{ workspace: 'expert', scenarioId: 'E1', criteria: [
+        { criterion: 'depth', score: 4 }, { criterion: 'accuracy', score: null },
+      ] }],
+    });
+    assert.equal(result.status, 'INCOMPLETE');
+    assert.equal(result.workspaces.expert.status, 'INCOMPLETE');
+  });
+
+  it('rejects scores outside the declared 0-4 scale', () => {
+    assert.throws(() => scoreProductLabReview({
+      reviews: [{ workspace: 'simple', criteria: [{ criterion: 'accuracy', score: 5 }] }],
+    }), /SCORE_MUST_BE_INTEGER_0_TO_4_OR_NULL/);
+  });
+});
