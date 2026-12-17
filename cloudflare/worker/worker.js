@@ -910,8 +910,13 @@ async function refreshImmoGRRegistry(env) {
     latest=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(decoded));
   } catch { throw new Error("IMMOGR_PRIVATE_MANIFEST_INVALID"); }
   const registry=latest?.registry;
+  const runtimeReady=latest?.runtime?.status==="private_working_tree_ready"&&
+    latest?.runtime?.repository==="ecooorg/Mosaic-data"&&
+    latest?.runtime?.branch==="main"&&
+    latest?.runtime?.registryPath==="data/immogr/registry/properties.jsonl";
   if(latest?.schemaVersion!==1||latest?.kind!=="mosaic.private.public-data-preservation"||
-     latest?.status!=="preserved_pending_runtime_cutover"||latest?.source?.repository!=="ecooorg/Mosaic"||
+     !["preserved_pending_runtime_cutover","private_working_tree_ready_pending_writer_cutover","private_runtime_cutover_verified"].includes(latest?.status)||
+     latest?.source?.repository!=="ecooorg/Mosaic"||
      !/^[a-f0-9]{40}$/.test(String(latest?.source?.commit||""))||
      latest?.release?.private!==true||latest?.release?.draft!==true||
      registry?.path!=="data/immogr/registry/properties.jsonl"||
@@ -920,38 +925,78 @@ async function refreshImmoGRRegistry(env) {
      !/^sha256:[a-f0-9]{64}$/.test(String(registry?.sha256||""))) {
     throw new Error("IMMOGR_PRIVATE_MANIFEST_VALIDATION_FAILED");
   }
-  let source;
-  try {
-    source=await fetch("https://api.github.com/repos/ecooorg/Mosaic-data/releases/assets/"+registry.assetId,{
-      headers:{...apiHeaders,Accept:"application/octet-stream"},
-      redirect:"follow"
-    });
-  } catch {
-    if(isPrivateCache&&object)return object;
-    throw new Error("IMMOGR_PRIVATE_ASSET_UNAVAILABLE");
+  let bytes,sourceCommit=latest.source.commit,sourceAssetId=String(registry.assetId);
+  if(runtimeReady) {
+    try {
+      const refResponse=await fetch("https://api.github.com/repos/ecooorg/Mosaic-data/git/ref/heads/main",{headers:apiHeaders});
+      if(!refResponse.ok)throw new Error("IMMOGR_PRIVATE_REF_HTTP_"+refResponse.status);
+      const ref=await refResponse.json();
+      if(ref?.object?.type!=="commit"||!/^[a-f0-9]{40}$/.test(String(ref?.object?.sha||"")))throw new Error("IMMOGR_PRIVATE_REF_INVALID");
+      sourceCommit=ref.object.sha;
+      const commitResponse=await fetch("https://api.github.com/repos/ecooorg/Mosaic-data/git/commits/"+sourceCommit,{headers:apiHeaders});
+      if(!commitResponse.ok)throw new Error("IMMOGR_PRIVATE_COMMIT_HTTP_"+commitResponse.status);
+      const commit=await commitResponse.json();
+      const treeSha=String(commit?.tree?.sha||"");
+      if(!/^[a-f0-9]{40}$/.test(treeSha))throw new Error("IMMOGR_PRIVATE_TREE_INVALID");
+      const treeResponse=await fetch("https://api.github.com/repos/ecooorg/Mosaic-data/git/trees/"+treeSha+"?recursive=1",{headers:apiHeaders});
+      if(!treeResponse.ok)throw new Error("IMMOGR_PRIVATE_TREE_HTTP_"+treeResponse.status);
+      const tree=await treeResponse.json();
+      if(tree?.truncated===true||!Array.isArray(tree?.tree))throw new Error("IMMOGR_PRIVATE_TREE_INVALID");
+      const entry=tree.tree.find(item=>item?.path===registry.path&&item?.type==="blob");
+      if(!entry||!/^[a-f0-9]{40}$/.test(String(entry.sha||""))||
+         !Number.isSafeInteger(entry.size)||entry.size<1000||entry.size>12*1024*1024) {
+        throw new Error("IMMOGR_PRIVATE_REGISTRY_BLOB_INVALID");
+      }
+      const blobResponse=await fetch("https://api.github.com/repos/ecooorg/Mosaic-data/git/blobs/"+entry.sha,{
+        headers:{...apiHeaders,Accept:"application/vnd.github.raw"}
+      });
+      if(!blobResponse.ok)throw new Error("IMMOGR_PRIVATE_BLOB_HTTP_"+blobResponse.status);
+      bytes=new Uint8Array(await blobResponse.arrayBuffer());
+      if(bytes.byteLength!==entry.size)throw new Error("IMMOGR_PRIVATE_BLOB_SIZE_MISMATCH");
+      const blobHeader=new TextEncoder().encode("blob "+bytes.byteLength+"\\0");
+      const gitBlobPayload=new Uint8Array(blobHeader.byteLength+bytes.byteLength);
+      gitBlobPayload.set(blobHeader,0);gitBlobPayload.set(bytes,blobHeader.byteLength);
+      const gitBlobSha=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-1",gitBlobPayload)),b=>b.toString(16).padStart(2,"0")).join("");
+      if(gitBlobSha!==entry.sha)throw new Error("IMMOGR_PRIVATE_BLOB_INTEGRITY_FAILED");
+      sourceAssetId="gitblob:"+entry.sha;
+    } catch(error) {
+      if(isPrivateCache&&object)return object;
+      throw error instanceof Error?error:new Error("IMMOGR_PRIVATE_WORKING_TREE_UNAVAILABLE");
+    }
+  } else {
+    let source;
+    try {
+      source=await fetch("https://api.github.com/repos/ecooorg/Mosaic-data/releases/assets/"+registry.assetId,{
+        headers:{...apiHeaders,Accept:"application/octet-stream"},
+        redirect:"follow"
+      });
+    } catch {
+      if(isPrivateCache&&object)return object;
+      throw new Error("IMMOGR_PRIVATE_ASSET_UNAVAILABLE");
+    }
+    if(!source.ok) {
+      if(isPrivateCache&&object)return object;
+      throw new Error("IMMOGR_PRIVATE_ASSET_HTTP_"+source.status);
+    }
+    bytes=new Uint8Array(await source.arrayBuffer());
+    if(bytes.byteLength!==registry.sizeBytes)throw new Error("IMMOGR_PRIVATE_ASSET_SIZE_MISMATCH");
+    const preservedDigest="sha256:"+Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");
+    if(preservedDigest!==registry.sha256)throw new Error("IMMOGR_PRIVATE_ASSET_INTEGRITY_FAILED");
   }
-  if(!source.ok) {
-    if(isPrivateCache&&object)return object;
-    throw new Error("IMMOGR_PRIVATE_ASSET_HTTP_"+source.status);
-  }
-  const bytes=new Uint8Array(await source.arrayBuffer());
   const actualDigest="sha256:"+Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),(byte)=>byte.toString(16).padStart(2,"0")).join("");
-  if(bytes.byteLength!==registry.sizeBytes||actualDigest!==registry.sha256) {
-    throw new Error("IMMOGR_PRIVATE_ASSET_INTEGRITY_FAILED");
-  }
   await env.RESULTS.put(key,bytes,{
     httpMetadata:{contentType:"application/x-ndjson; charset=utf-8"},
     customMetadata:{
       sourceRepository:"ecooorg/Mosaic-data",
       sourcePath:registry.path,
-      sourceCommit:latest.source.commit,
-      sourceAssetId:String(registry.assetId),
-      sourceSha256:registry.sha256,
+      sourceCommit,
+      sourceAssetId,
+      sourceSha256:actualDigest,
       readOnlySource:"true",
       syncedAt:now()
     }
   });
-  logEvent("immogr_registry_synced",{repository:"ecooorg/Mosaic-data",bytes:bytes.byteLength,sha256Verified:true});
+  logEvent("immogr_registry_synced",{repository:"ecooorg/Mosaic-data",bytes:bytes.byteLength,sha256Verified:true,sourceCommit});
   return await env.RESULTS.get(key);
 }
 function immoMeta(html,key) {
