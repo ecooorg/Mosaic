@@ -33,7 +33,7 @@ export function scoreProductLabReview(review) {
   const workspaces = {};
   for (const workspace of [...new Set(rows.map(row => row.workspace))]) {
     const subset = rows.filter(row => row.workspace === workspace);
-    const values = subset.flatMap(row => row.criteriaMean == null && row.mean != null ? [row.mean] : []);
+    const values = subset.filter(row => row.mean !== null).map(row => row.mean);
     const rated = subset.filter(row => row.mean !== null);
     const allComplete = subset.length > 0 && subset.every(row => row.complete);
     const mean = values.length ? Math.round(values.reduce((sum, value) => sum + value, 0) / values.length * 100) / 100 : null;
