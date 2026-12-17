@@ -180,6 +180,7 @@ async function runImmoGR() {
     result.evidence.status = payloadOf(status.json);
     result.status = 'OBSERVED';
   } catch (error) { result.status = 'BLOCKED'; result.error = safeError(error); return result; }
+  result.status = 'PARTIAL';
   result.searchStatus = 'BLOCKED';
   result.searchReason = 'The current staging Worker /api/immogr/process performs external current-listing discovery via Tavily/Brave. The ImmoGR New search contract is archive-only locality extraction. This endpoint was deliberately not invoked; correct the route before live search acceptance.';
   result.qualityAssessment = 'NOT_RUN — requires locality archive coverage and property-card evidence review under IMMOGR_ACCEPTANCE_CRITERIA.md.';
