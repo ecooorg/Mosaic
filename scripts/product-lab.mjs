@@ -298,7 +298,8 @@ async function runImmoGR() {
     result.localSearchStatus = 'OBSERVED';
     result.localQuality = { scoreableCards: localCards.length, sourceCoverage: localCards.length ? sourced.length / localCards.length : 0,
       rentalEvidenceCoverage: localCards.length ? rentalEvidence.length / localCards.length : 0,
-      identityIntegrity: ids.length === uniqueIds.size ? 'PASS' : 'NEEDS_ATTENTION',
+      identityIntegrity: localCards.length ? (ids.length === uniqueIds.size ? 'PASS' : 'NEEDS_ATTENTION') : 'NOT_SCORABLE',
+      sampleStatus: localCards.length ? 'SCORED' : 'NO_CARDS_TO_SCORE',
       interpretation: 'Archive-card evidence metrics only; completeness cannot be inferred from an empty or partial archive.' };
   } catch (error) { result.localSearchStatus = 'BLOCKED'; result.evidence.local = { error: safeError(error) }; }
   result.externalSearchStatus = 'DEFERRED_TO_USER_BROWSER';
