@@ -1501,7 +1501,11 @@ export default {
         const productLabRoute = url.pathname === "/api/projects" || url.pathname.startsWith("/api/projects/") || url.pathname === "/api/immogr/search-all";
         const productLabClaims = !user && productLabRoute ? await verifyProductLabOidc(request,env) : false;
         if (productLabClaims) {
-          user = { id: "product-lab:" + String(productLabClaims.run_id || "unknown").slice(0,80), github_user_id: "product-lab", github_login: "ProductLab" };
+          const serviceUserId = "product-lab:ecooorg/Mosaic";
+          const stamp = now();
+          await env.DB.prepare("INSERT INTO users(id,github_user_id,github_login,created_at,updated_at) VALUES(?,?,?,?,?) ON CONFLICT(github_user_id) DO UPDATE SET github_login=excluded.github_login,updated_at=excluded.updated_at")
+            .bind(serviceUserId,"product-lab","ProductLab",stamp,stamp).run();
+          user = { id: serviceUserId, github_user_id: "product-lab", github_login: "ProductLab" };
           logEvent("product_lab_oidc_authenticated", { requestId, path: url.pathname, method: request.method, runId: String(productLabClaims.run_id || "").slice(0,80) });
         }
         const guestRoutes = new Set(["/api/agent/conversational","/api/agent/expert","/api/agent/architect","/api/immogr/external-search","/api/understand","/api/neutralize","/api/radar","/api/knowledge-map","/api/expand","/api/redteam-pair","/api/redteam","/api/premortem","/api/experiment-draft","/api/forecast-wording","/api/synthesis","/api/review","/api/revise-document"]);
