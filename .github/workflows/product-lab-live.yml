@@ -1,6 +1,8 @@
 name: Mosaic Product Lab — Live Evaluation
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '30 4 * * 1'
 permissions:
   contents: read
   actions: read
