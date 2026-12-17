@@ -48,7 +48,7 @@ async function runRuntimeDiagnostics(env, requestId, options = {}) {
   const add = (name, status, details = {}) => checks.push({ name, status, ...details });
   const timed = async (name, fn) => {
     const start = Date.now();
-    try { add(name, "ok", { durationMs: Date.now()-start, ...await fn() }); }
+    try { const details = await fn(); add(name, "ok", { durationMs: Date.now()-start, ...details }); }
     catch (error) { add(name, "failed", { durationMs: Date.now()-start, code: diagnosticSafeText(error?.message || "CHECK_FAILED", 120) }); }
   };
   add("runtime", "ok", { environment: String(env.ENVIRONMENT || "unset") });
@@ -1053,17 +1053,17 @@ async function refreshImmoGRRegistry(env, requestId = "") {
   let bytes,sourceCommit=latest.source.commit,sourceAssetId=String(registry.assetId);
   if(runtimeReady) {
     try {
-      const refResponse=await fetch("https://api.github.com/repos/ecooorg/Mosaic-data/git/ref/heads/main",{headers:apiHeaders});
+      const refResponse=await githubDiagnosticFetch("https://api.github.com/repos/ecooorg/Mosaic-data/git/ref/heads/main",apiHeaders,requestId,"immogr.git_ref");
       if(!refResponse.ok)throw new Error("IMMOGR_PRIVATE_REF_HTTP_"+refResponse.status);
       const ref=await refResponse.json();
       if(ref?.object?.type!=="commit"||!/^[a-f0-9]{40}$/.test(String(ref?.object?.sha||"")))throw new Error("IMMOGR_PRIVATE_REF_INVALID");
       sourceCommit=ref.object.sha;
-      const commitResponse=await fetch("https://api.github.com/repos/ecooorg/Mosaic-data/git/commits/"+sourceCommit,{headers:apiHeaders});
+      const commitResponse=await githubDiagnosticFetch("https://api.github.com/repos/ecooorg/Mosaic-data/git/commits/"+sourceCommit,apiHeaders,requestId,"immogr.git_commit");
       if(!commitResponse.ok)throw new Error("IMMOGR_PRIVATE_COMMIT_HTTP_"+commitResponse.status);
       const commit=await commitResponse.json();
       const treeSha=String(commit?.tree?.sha||"");
       if(!/^[a-f0-9]{40}$/.test(treeSha))throw new Error("IMMOGR_PRIVATE_TREE_INVALID");
-      const treeResponse=await fetch("https://api.github.com/repos/ecooorg/Mosaic-data/git/trees/"+treeSha+"?recursive=1",{headers:apiHeaders});
+      const treeResponse=await githubDiagnosticFetch("https://api.github.com/repos/ecooorg/Mosaic-data/git/trees/"+treeSha+"?recursive=1",apiHeaders,requestId,"immogr.git_tree");
       if(!treeResponse.ok)throw new Error("IMMOGR_PRIVATE_TREE_HTTP_"+treeResponse.status);
       const tree=await treeResponse.json();
       if(tree?.truncated===true||!Array.isArray(tree?.tree))throw new Error("IMMOGR_PRIVATE_TREE_INVALID");
@@ -1072,9 +1072,7 @@ async function refreshImmoGRRegistry(env, requestId = "") {
          !Number.isSafeInteger(entry.size)||entry.size<1000||entry.size>12*1024*1024) {
         throw new Error("IMMOGR_PRIVATE_REGISTRY_BLOB_INVALID");
       }
-      const blobResponse=await fetch("https://api.github.com/repos/ecooorg/Mosaic-data/git/blobs/"+entry.sha,{
-        headers:{...apiHeaders,Accept:"application/vnd.github.raw"}
-      });
+      const blobResponse=await githubDiagnosticFetch("https://api.github.com/repos/ecooorg/Mosaic-data/git/blobs/"+entry.sha,{...apiHeaders,Accept:"application/vnd.github.raw"},requestId,"immogr.git_blob");
       if(!blobResponse.ok)throw new Error("IMMOGR_PRIVATE_BLOB_HTTP_"+blobResponse.status);
       bytes=new Uint8Array(await blobResponse.arrayBuffer());
       if(bytes.byteLength!==entry.size)throw new Error("IMMOGR_PRIVATE_BLOB_SIZE_MISMATCH");
