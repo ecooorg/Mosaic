@@ -1,4 +1,4 @@
-name: ImmoGR public GWR enrichment
+name: ImmoGR official GWR enrichment
 
 on:
   workflow_dispatch:
@@ -12,10 +12,10 @@ on:
       - '.github/workflows/immogr-gwr-enrichment.yml'
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
-  group: immogr-archive-main-writer
+  group: immogr-private-data-writer
   cancel-in-progress: false
 
 jobs:
@@ -23,23 +23,40 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
-      - name: Checkout main
+      - name: Checkout Mosaic source code
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
+          persist-credentials: false
+      - name: Checkout private ImmoGR data
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ecooorg/Mosaic-data
+          ref: main
+          path: private-data
+          token: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+          lfs: true
+          persist-credentials: true
+      - name: Load private working tree
+        run: |
+          test -s private-data/data/immogr/archive/locality-index.json
+          rm -rf data
+          cp -a private-data/data data
       - name: Test GWR parsing and request construction
         run: python3 tests/immogr-gwr-enrichment.test.py
       - name: Download public GWR level-A records
         run: python3 scripts/immogr-gwr-enrichment.py
-      - name: Commit official enrichment snapshot to main
+      - name: Commit official enrichment snapshot only to Mosaic-data
         run: |
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/immogr/enrichment/official/gwr-units.jsonl.gz data/immogr/enrichment/official/manifest.json data/immogr/enrichment/review/gwr-property-candidates.jsonl
-          git rm --ignore-unmatch data/immogr/enrichment/official/gwr-units.jsonl
-          if git diff --cached --quiet; then
+          set -euo pipefail
+          rsync -a --delete data/ private-data/data/
+          git -C private-data add -f data/immogr/enrichment/official/gwr-units.jsonl.gz data/immogr/enrichment/official/manifest.json data/immogr/enrichment/review/gwr-property-candidates.jsonl
+          git -C private-data rm --ignore-unmatch data/immogr/enrichment/official/gwr-units.jsonl
+          if git -C private-data diff --cached --quiet; then
             echo "Official GWR enrichment is unchanged."
             exit 0
           fi
-          git commit -m "[skip render] [skip ci] data(immogr): refresh public GWR locality enrichment"
-          git push origin HEAD:main
+          git -C private-data config user.name "github-actions[bot]"
+          git -C private-data config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C private-data commit -m "data: refresh private official GWR enrichment"
+          git -C private-data push origin HEAD:main
