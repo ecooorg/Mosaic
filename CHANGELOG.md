@@ -1,3 +1,14 @@
+## 2026-12-17 — P133.117 — Files, Expert analysis and document export on the Cloudflare backend
+
+### Change record
+- Attached files are read and reach the model; Expert step screens receive structured results; Word and PDF downloads work.
+
+### Technical record
+- CHANGE: the Expert stage handlers, file readers and document builders moved into shared modules used by both the Node server and the Worker (`cloudflare/worker/expert-files.js`). Images and scans are kept in R2 for 24 hours. PDF fonts are pinned DejaVu files, checksum-verified and cached in R2.
+- WHY: the Worker returned an empty generic answer for Expert steps and 501 for upload and export.
+- LIMITS: uploads need a signed-in session.
+- VERIFY: full test suite; local `workerd` run of upload and export; staging deploy.
+
 ## 2026-12-17 — P133.116c — Remove ImmoGR data from public history
 
 ### Change record

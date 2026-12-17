@@ -1,4 +1,5 @@
 import { parse as parseJavaScript } from "acorn";
+import { EXPERT_STAGE_ROUTES, chatAttachments, handleAttach, handleExpertStage, handleExportDocument, purgeExpiredAttachments } from "./expert-files.js";
 const ALLOWED_ORIGINS = new Set([
   "https://ecooorg.github.io",
   "http://localhost:5173",
@@ -19,7 +20,7 @@ async function callGemini(model, key, { messages, maxTokens, temperature, json: 
   const timer = setTimeout(() => controller.abort("model timeout"), 90000);
   try {
     const system = messages.filter(m => m.role === "system").map(m => m.content).join("\n\n");
-    const contents = messages.filter(m => m.role !== "system").map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }] }));
+    const contents = messages.filter(m => m.role !== "system").map(m => ({ role: m.role === "assistant" ? "model" : "user", parts: [{ text: m.content }, ...(m.parts || [])] }));
     const response = await fetch("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent", {
       method: "POST", signal: controller.signal,
       headers: { "content-type": "application/json", "x-goog-api-key": key },
@@ -220,11 +221,11 @@ function responseFor(request, response) {
   if (ALLOWED_ORIGINS.has(origin) || /^http:\/\/(?:localhost|127\.0\.0\.1):\d+$/.test(origin)) {
     headers.set("Access-Control-Allow-Origin", origin);
     headers.set("Access-Control-Allow-Methods", "GET,POST,PUT,DELETE,OPTIONS");
-    headers.set("Access-Control-Allow-Headers", "Authorization,Content-Type,X-Request-Id,X-Idempotency-Key,X-Model-Preference,X-Mosaic-Guest");
+    headers.set("Access-Control-Allow-Headers", "Authorization,Content-Type,X-Request-Id,X-Idempotency-Key,X-Model-Preference,X-Mosaic-Guest,X-File-Name,X-Byok-Key");
     headers.set("Access-Control-Max-Age", "86400");
     headers.append("Vary", "Origin");
   }
-  headers.set("Access-Control-Expose-Headers", "X-Request-Id,Retry-After");
+  headers.set("Access-Control-Expose-Headers", "X-Request-Id,Retry-After,Content-Disposition");
   return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
 }
 async function authenticateGitHub(token, requestId = "") {
@@ -431,7 +432,7 @@ async function persistSearchDiagnostic(env, record) {
     logEvent("search_diagnostic_persist_failed", { requestId: record.requestId, code: String(error?.message || "D1_WRITE_FAILED").slice(0, 100) });
   }
 }
-async function generate(env, { workspace, prompt, history = [], modelPreference = "", requestId = "", search: allowSearch = true, maxTokens = 0, json: jsonOutput = false, maxPromptChars = 12000 }) {
+async function generate(env, { workspace, prompt, history = [], modelPreference = "", requestId = "", search: allowSearch = true, maxTokens = 0, json: jsonOutput = false, files,maxPromptChars = 12000 }) {
   if (!geminiKeys(env).length) throw new Error("AI_KEY_UNAVAILABLE");
   const start = Date.now();
   const weatherRequested = /(?:\b(?:what(?:'s| is)?\s+(?:the\s+)?weather|current\s+weather|weather\s+(?:in|for)|forecast\s+(?:in|for)|temperature\s+(?:in|for|now)|is\s+it\s+raining|will\s+it\s+(?:rain|snow))\b|(?:\u043a\u0430\u043a\u0430\u044f(?:\s+\u0441\u0435\u0439\u0447\u0430\u0441)?\s+\u043f\u043e\u0433\u043e\u0434\u0430|\u043f\u043e\u0433\u043e\u0434\u0430\s+(?:\u0441\u0435\u0439\u0447\u0430\u0441|\u0432|\u043d\u0430)|\u043f\u0440\u043e\u0433\u043d\u043e\u0437\s+\u043f\u043e\u0433\u043e\u0434\u044b|\u0442\u0435\u043c\u043f\u0435\u0440\u0430\u0442\u0443\u0440[\u0430\u044b\u0443\u0435]\s+(?:\u0441\u0435\u0439\u0447\u0430\u0441|\u0432|\u043d\u0430)))/iu.test(prompt);
@@ -461,7 +462,7 @@ async function generate(env, { workspace, prompt, history = [], modelPreference 
       messages.push({ role: item.role, content: item.content.slice(0, 6000) });
     }
   }
-  messages.push({ role: "user", content: prompt.slice(0, maxPromptChars) });
+  messages.push({ role: "user", content: prompt.slice(0, maxPromptChars) + (files?.block ? "\n\n" + files.block : ""), ...(files?.extraParts?.length ? { parts: files.extraParts } : {}) });
   const cascade = workspace === "simple" && !searchRequested ? "light" : "strong";
   const input = { messages, maxTokens: maxTokens || (cascade === "light" ? 2048 : 8192), temperature: 0.25, json: jsonOutput };
   const first = await runCascade(env, cascade, input, { workspace, requestId });
@@ -1548,7 +1549,8 @@ async function handleApi(request, env, user, url, requestId) {
       : path.endsWith("/architect") || body.productMode === "architect" ? "architect" : "simple";
     if (!WORKSPACES.has(workspace)) workspace = "simple";
     try {
-      const out = await generate(env,{workspace,prompt,history,modelPreference:request.headers.get("X-Model-Preference")||"",requestId});
+      const files = await chatAttachments(env,user,body.attachments);
+      const out = await generate(env,{workspace,prompt,history,files,modelPreference:request.headers.get("X-Model-Preference")||"",requestId});
       const previousState = body.state && typeof body.state === "object" ? body.state : {};
       return json(apiOk({reply:out.reply,question:"",contextSufficiency:"sufficient",triage:null,gain:null,options:[],newOptions:[],newOptionTypes:[],nextStep:"",factsToCheck:[],document:null,attachmentNotes:[],state:{...previousState,lastAssistantText:out.reply}}, {provider:out.provider,model:out.model,durationMs:out.durationMs,weatherEvidence:out.weatherEvidence,searchStatus:out.searchStatus,searchProvider:out.searchProvider,searchDurationMs:out.searchDurationMs,searchSources:out.searchSources,citationRepairAttempted:out.citationRepairAttempted,citationRepairSucceeded:out.citationRepairSucceeded,fallbackUsed:out.fallbackUsed,requestId}));
     } catch(error) {
@@ -1604,14 +1606,9 @@ async function handleApi(request, env, user, url, requestId) {
     return json(apiOk(report));
   }
   if (path.startsWith("diagnostics/")) return json({success:false,error:"Unknown diagnostics endpoint.",code:"DIAGNOSTICS_ROUTE_NOT_FOUND",requestId},404);
-  if (["understand","neutralize","radar","knowledge-map","expand","redteam-pair","redteam","premortem","experiment-draft","forecast-wording","synthesis","review","revise-document"].includes(path) && method === "POST") {
-    const body = await request.json();
-    const prompt = String(body.prompt || body.question || body.text || body.goal || JSON.stringify(body)).slice(0,12000);
-    try {
-      const out = await generate(env,{workspace:"expert",prompt,requestId});
-      return json(apiOk({text:out.reply,reply:out.reply,analysis:out.reply,items:[],recommendations:[],risks:[],questions:[]},{provider:out.provider,model:out.model,durationMs:out.durationMs,requestId}));
-    } catch(error) { return json({success:false,error:"Expert service unavailable.",code:String(error?.message||"AI_UNAVAILABLE"),retryable:true},503); }
-  }
+  if (EXPERT_STAGE_ROUTES.includes(path) && method === "POST") return handleExpertStage(request,env,path,requestId,runCascade);
+  if (path === "attach" && method === "POST") return handleAttach(request,env,user,requestId);
+  if (path === "export-document" && method === "POST") return handleExportDocument(request,env,requestId);
   return json({success:false,error:"API route is not implemented in Cloudflare staging.",code:"ROUTE_NOT_IMPLEMENTED",route:path},501);
 }
 export default {
@@ -1679,7 +1676,7 @@ export default {
           user = { id: serviceUserId, github_user_id: "product-lab", github_login: "ProductLab" };
           logEvent("product_lab_oidc_authenticated", { requestId, path: url.pathname, method: request.method, runId: String(productLabClaims.run_id || "").slice(0,80) });
         }
-        const guestRoutes = new Set(["/api/agent/conversational","/api/agent/expert","/api/agent/architect","/api/immogr/external-search","/api/understand","/api/neutralize","/api/radar","/api/knowledge-map","/api/expand","/api/redteam-pair","/api/redteam","/api/premortem","/api/experiment-draft","/api/forecast-wording","/api/synthesis","/api/review","/api/revise-document"]);
+        const guestRoutes = new Set(["/api/agent/conversational","/api/agent/expert","/api/agent/architect","/api/immogr/external-search","/api/understand","/api/neutralize","/api/radar","/api/knowledge-map","/api/expand","/api/redteam-pair","/api/redteam","/api/premortem","/api/experiment-draft","/api/forecast-wording","/api/synthesis","/api/review","/api/revise-document","/api/export-document"]);
         const guestChat = (request.method === "POST" && guestRoutes.has(url.pathname) || request.method === "GET" && url.pathname === "/api/immogr/status") && request.headers.get("X-Mosaic-Guest") === "1";
         if (!user && guestChat) {
           const ip = request.headers.get("CF-Connecting-IP") || "unknown";
@@ -1798,6 +1795,7 @@ export default {
     }
   },
   async scheduled(controller, env, ctx) {
+    ctx.waitUntil(purgeExpiredAttachments(env).catch(error => logEvent("attachment_purge_failed", { code: diagnosticSafeText(error?.message, 120) })));
     if (controller.cron === "* * * * *") {
       ctx.waitUntil((async()=>{
         const requestId = "scheduled-diagnostic-" + crypto.randomUUID();

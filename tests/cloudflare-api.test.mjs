@@ -215,3 +215,91 @@ test("Cloudflare frontend adapter exposes the Worker-approved guest external-sea
   assert.match(worker, /immogr\/external-search/);
   assert.match(worker, /guestRoutes\.has\(url\.pathname\)/);
 });
+
+// Signed-in session and in-memory R2 for the file, analysis and export routes.
+async function signedIn() {
+  const e = env();
+  const objects = new Map();
+  e.RESULTS = {
+    put: async (key, bytes, options = {}) => { objects.set(key, { bytes: Buffer.from(bytes), options, uploaded: new Date() }); },
+    get: async key => { const o = objects.get(key); return o ? { size: o.bytes.length, customMetadata: o.options.customMetadata, arrayBuffer: async () => o.bytes } : null; },
+    list: async ({ prefix }) => ({ objects: [...objects].filter(([key]) => key.startsWith(prefix)).map(([key, o]) => ({ key, uploaded: o.uploaded })), truncated: false }),
+    delete: async keys => { for (const key of keys) objects.delete(key); },
+  };
+  const modelBodies = [];
+  globalThis.fetch = modelFetch((...a) => e.model.run(...a), async url => String(url).endsWith('/user')
+    ? new Response(JSON.stringify({ id: 12345, login: 'test-owner' }), { status: 200 })
+    : new Response(JSON.stringify({ id: 1497525425, private: true, permissions: { push: true } }), { status: 200 }));
+  const inner = globalThis.fetch;
+  globalThis.fetch = async (url, init) => { if (String(url).includes(':generateContent')) modelBodies.push(JSON.parse(init.body)); return inner(url, init); };
+  const login = await worker.fetch(request('/api/login', 'POST', {}, 'github_pat_abcdefghijklmnopqrstuvwxyz1234567890'), e);
+  const { token } = await login.json();
+  const upload = (name, bytes) => worker.fetch(new Request('https://mosaic-api-staging.ecooorg.workers.dev/api/attach', {
+    method: 'POST', headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/octet-stream', 'X-File-Name': encodeURIComponent(name) }, body: bytes,
+  }), e);
+  return { e, token, objects, modelBodies, upload };
+}
+
+test('Cloudflare Expert steps return the structured result of the shared stage handlers', async () => {
+  const { e, token, modelBodies } = await signedIn();
+  const map = { items: [{ id: 'n1', original: 'I have decided', kind: 'NEUTRALIZE', neutralQuestion: 'What supports it?' }], thirdPersonText: 'A person is deciding.' };
+  e.model.run = async () => ({ response: JSON.stringify(map) });
+  const response = await worker.fetch(request('/api/neutralize', 'POST', { brief: { decision: 'Move to Chur?' }, attachments: [{ name: 'rent.txt', kind: 'text', text: 'Rent is 1850 CHF.' }] }, token), e);
+  assert.equal(response.status, 200);
+  const result = await response.json();
+  assert.deepEqual(result.data, map);
+  assert.equal(result.meta.stage, 'neutralize');
+  assert.match(modelBodies.at(-1).contents[0].parts[0].text, /Step neutralize[\s\S]*FILE 1: rent\.txt[\s\S]*1850 CHF/);
+
+  const empty = await worker.fetch(request('/api/neutralize', 'POST', { brief: {} }, token), e);
+  assert.equal(empty.status, 400);
+
+  e.model.run = async () => ({ response: 'not json' });
+  const invalid = await worker.fetch(request('/api/neutralize', 'POST', { brief: { decision: 'Move?' } }, token), e);
+  assert.equal(invalid.status, 500);
+  assert.equal((await invalid.json()).success, false);
+});
+
+test('Cloudflare chat reads attached files and keeps images private to their owner for one day', async () => {
+  const { e, token, objects, modelBodies, upload } = await signedIn();
+  const text = await (await upload('notes.md', Buffer.from('The flat has 72 square metres.'))).json();
+  assert.equal(text.data.kind, 'text');
+  assert.match(text.data.text, /72 square metres/);
+  const png = Buffer.from('89504e470d0a1a0a0000000d49484452', 'hex');
+  const image = await (await upload('plan.png', png)).json();
+  assert.equal(image.data.native, true);
+  const rejected = await upload('old.doc', Buffer.from('d0cf11e0a1b11ae100', 'hex'));
+  assert.equal(rejected.status, 415);
+
+  const response = await worker.fetch(request('/api/agent/conversational', 'POST', { brief: { decision: 'What is in my files?' }, attachments: [text.data, image.data] }, token), e);
+  assert.equal(response.status, 200);
+  const parts = modelBodies.at(-1).contents.at(-1).parts;
+  assert.match(parts[0].text, /notes\.md[\s\S]*72 square metres/);
+  assert.equal(parts.find(part => part.inlineData)?.inlineData.data, png.toString('base64'));
+
+  const [key] = [...objects.keys()].filter(name => name.startsWith('attachments/'));
+  assert.match(key, /^attachments\/gh:12345\//);
+  objects.get(key).uploaded = new Date(Date.now() - 25 * 60 * 60 * 1000);
+  const pending = [];
+  await worker.scheduled({ cron: '0 */3 * * *' }, e, { waitUntil: promise => pending.push(promise) });
+  await Promise.all(pending);
+  assert.equal(objects.has(key), false);
+});
+
+test('Cloudflare exports Word and PDF files with a readable file name', async () => {
+  const { e, token } = await signedIn();
+  const fonts = new URL('../node_modules/dejavu-fonts-ttf/ttf/', import.meta.url);
+  const previous = globalThis.fetch;
+  globalThis.fetch = async (url, init) => String(url).includes('cdn.jsdelivr.net')
+    ? new Response(fs.readFileSync(new URL(String(url).split('/').pop(), fonts)))
+    : previous(url, init);
+  const document = { title: 'Отчёт', blocks: [{ type: 'paragraph', text: 'Grüße aus Chur.' }] };
+  for (const [format, magic] of [['docx', 'PK'], ['pdf', '%PDF']]) {
+    const response = await worker.fetch(request('/api/export-document', 'POST', { format, document }, token), e);
+    assert.equal(response.status, 200, format);
+    assert.equal(response.headers.get('Content-Disposition'), `attachment; filename="otchet.${format}"`);
+    assert.equal(Buffer.from(await response.arrayBuffer()).subarray(0, magic.length).toString(), magic);
+  }
+  const unknown = await worker.fetch(request('/api/export-document', 'POST', { format: 'exe', document }, token), e);
+  assert.equal(unknown.status, 400);
+});

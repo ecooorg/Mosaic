@@ -22,6 +22,7 @@ export function serverSources() {
     read('server/opsRoutes.ts'),
     read('server/compatibilityRoutes.ts'),
     read('server/healthRoutes.ts'),
+    read('server/expertStages.ts'),
   ].join('\n');
 }
 

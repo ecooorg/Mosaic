@@ -3,6 +3,9 @@
   "name": "mosaic-api-staging",
   "main": "worker.js",
   "compatibility_date": "2026-12-16",
+  "compatibility_flags": ["nodejs_compat"],
+  // pdfkit builds a URL from import.meta.url when it loads; workerd does not provide one.
+  "define": { "import.meta.url": "\"file:///worker/bundle.js\"" },
   "workers_dev": true,
   "preview_urls": false,
   "keep_vars": true,

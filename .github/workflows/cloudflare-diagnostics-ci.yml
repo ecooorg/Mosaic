@@ -3,12 +3,14 @@ on:
   push:
     branches: [main]
     paths:
-      - 'cloudflare/worker/worker.js'
+      - 'cloudflare/worker/**'
+      - 'server/**'
       - 'tests/cloudflare-runtime-diagnostics.test.mjs'
       - '.github/workflows/cloudflare-diagnostics-ci.yml'
   pull_request:
     paths:
-      - 'cloudflare/worker/worker.js'
+      - 'cloudflare/worker/**'
+      - 'server/**'
       - 'tests/cloudflare-runtime-diagnostics.test.mjs'
       - '.github/workflows/cloudflare-diagnostics-ci.yml'
 permissions:
@@ -28,4 +30,4 @@ jobs:
       - name: Install locked dependencies (the Worker imports a parser)
         run: npm ci --ignore-scripts --no-audit --no-fund
       - name: Run isolated Worker diagnostics regression tests
-        run: node --test --test-timeout=60000 tests/cloudflare-runtime-diagnostics.test.mjs
+        run: node --import tsx --test --test-timeout=60000 tests/cloudflare-runtime-diagnostics.test.mjs

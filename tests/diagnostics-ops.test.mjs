@@ -256,7 +256,7 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
       assert.deepEqual(events, ['push', 'pull_request']);
       assert.ok(source.includes('branches: [main]'));
       assert.match(source, /tests\/cloudflare-runtime-diagnostics\.test\.mjs/);
-      assert.match(source, /node --test --test-timeout=60000 tests\/cloudflare-runtime-diagnostics\.test\.mjs/);
+      assert.match(source, /node --import tsx --test --test-timeout=60000 tests\/cloudflare-runtime-diagnostics\.test\.mjs/);
     } else if (name === 'product-lab-live.yml') {
       assert.deepEqual(events, ['workflow_dispatch', 'push', 'workflow_run', 'schedule']);
       assert.match(source, /cron: '30 4 \* \* 1'/);
