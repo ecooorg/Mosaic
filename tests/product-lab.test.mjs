@@ -28,7 +28,7 @@ describe('Mosaic Product Lab scenario contract', () => {
     const userBrowser = fs.readFileSync(path.join(ROOT, 'scripts/product-lab-user-browser.mjs'), 'utf8');
     assert.ok(userBrowser.includes('immogr-external-search'));
     assert.ok(!runner.includes("request('/api/immogr/external-search'"));
-    assert.match(runner, /autoImportedIntoCanonicalRegistry: false/);
+    assert.match(userBrowser, /autoImportedIntoCanonicalRegistry: false/);
     assert.ok(!runner.includes("request('/api/immogr/process'"));
   });
 
