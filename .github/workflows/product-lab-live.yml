@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'scripts/product-lab*.mjs'
+      - 'tests/product-lab.test.mjs'
+      - 'tests/diagnostics-ops.test.mjs'
       - 'config/product-lab-scenarios.json'
       - '.github/workflows/product-lab-live.yml'
       - 'src/App.tsx'
