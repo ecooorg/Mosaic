@@ -51,7 +51,7 @@
             },
             {
               "role": "user",
-              "content": "Which of these are usually easiest to optimize without reducing quality?"
+              "content": "Of the three fixed-cost categories you listed—rent, fixed staff salaries, and basic utilities—which one is usually easiest to optimize first without reducing customer experience? Give one practical example."
             }
           ],
           "checks": {
@@ -115,7 +115,7 @@
       ],
       "scenario": {
         "id": "architect-mini-task-manager",
-        "request": "Build a small responsive task manager web app. Users can add tasks through a labeled text input and an Add button, mark tasks complete using an accessible checkbox, filter using buttons labeled All, Active, and Completed, delete tasks using a labeled Delete button, and retain tasks after reload using localStorage. Include accessible labels, an empty state, and a concise README. No external services."
+        "request": "Build a complete, working, responsive task manager as a dependency-free static web app using index.html, styles.css, and app.js. It MUST implement all features in real JavaScript (not just describe them): (1) one labeled task text input and exactly one Add button beside it; (2) each task has a checkbox that toggles completion and immediately saves to localStorage; (3) All, Active, Completed filters that ONLY change the visible list and NEVER delete or mutate the underlying tasks; (4) every task has its own visible, accessible Delete button that deletes only that task and saves; (5) tasks and completion state survive reload; (6) empty state; (7) responsive layout; (8) README with accurate instructions. Use stable unique IDs, safe DOM textContent (no unsafe HTML interpolation), and event handlers that update localStorage after every mutation. Do not claim any feature that is not implemented. No external services, frameworks, npm dependencies, or build tools are required."
       }
     },
     "immogr": {
