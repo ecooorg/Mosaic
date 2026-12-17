@@ -225,6 +225,38 @@ async function currentUser(request, env) {
   await env.DB.prepare("UPDATE sessions SET last_seen_at=? WHERE id=?").bind(now(), row.session_id).run();
   return row;
 }
+let productLabJwksCache = null;
+let productLabJwksFetchedAt = 0;
+async function verifyProductLabOidc(request, env) {
+  if (env.ENVIRONMENT !== "staging") return false;
+  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "").trim();
+  const parts = token.split(".");
+  if (parts.length !== 3 || token.length > 12000) return false;
+  try {
+    const decode = value => Uint8Array.from(atob(value.replace(/-/g, "+").replace(/_/g, "/").padEnd(Math.ceil(value.length / 4) * 4, "=")), c => c.charCodeAt(0));
+    const claims = JSON.parse(new TextDecoder().decode(decode(parts[1])));
+    const nowSeconds = Math.floor(Date.now() / 1000);
+    if (claims.iss !== "https://token.actions.githubusercontent.com" ||
+        !(claims.aud === "mosaic-product-lab" || Array.isArray(claims.aud) && claims.aud.includes("mosaic-product-lab")) ||
+        claims.repository !== "ecooorg/Mosaic" || claims.ref !== "refs/heads/main" ||
+        claims.workflow_ref !== "ecooorg/Mosaic/.github/workflows/product-lab-live.yml@refs/heads/main" ||
+        !["workflow_dispatch", "schedule", "push"].includes(claims.event_name) ||
+        Number(claims.exp) <= nowSeconds || Number(claims.nbf || 0) > nowSeconds + 30) return false;
+    const header = JSON.parse(new TextDecoder().decode(decode(parts[0])));
+    if (header.alg !== "RS256" || !header.kid) return false;
+    if (!productLabJwksCache || Date.now() - productLabJwksFetchedAt > 10 * 60 * 1000) {
+      const response = await fetch("https://token.actions.githubusercontent.com/.well-known/jwks");
+      if (!response.ok) return false;
+      productLabJwksCache = await response.json();
+      productLabJwksFetchedAt = Date.now();
+    }
+    const jwk = (productLabJwksCache.keys || []).find(key => key.kid === header.kid && key.kty === "RSA");
+    if (!jwk) return false;
+    const key = await crypto.subtle.importKey("jwk", jwk, { name: "RSASSA-PKCS1-v1_5", hash: "SHA-256" }, false, ["verify"]);
+    const valid = await crypto.subtle.verify("RSASSA-PKCS1-v1_5", key, decode(parts[2]), new TextEncoder().encode(parts[0] + "." + parts[1]));
+    return Boolean(valid);
+  } catch { return false; }
+}
 async function weatherEvidence(text) {
   const match = text.match(/(?:weather|forecast|rain(?:ing)?|snow(?:ing)?|temperature|current conditions|\u043f\u043e\u0433\u043e\u0434[\u0430\u044b\u0443\u0435]|\u0442\u0435\u043c\u043f\u0435\u0440\u0430\u0442\u0443\u0440[\u0430\u044b\u0443\u0435]|\u0434\u043e\u0436\u0434[\u044c\u044f\u0438])\s+(?:in|for|\u0432|\u043d\u0430)\s+([\p{L}][\p{L}\s.'-]{1,50})/iu);
   if (!match) return "";
@@ -1465,7 +1497,12 @@ export default {
         if (token) await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await hash(token)).run();
         response = json({success:true});
       } else if (url.pathname.startsWith("/api/")) {
-        const user = await currentUser(request,env);
+        let user = await currentUser(request,env);
+        const productLabRoute = url.pathname === "/api/projects" || url.pathname.startsWith("/api/projects/") || url.pathname === "/api/immogr/search-all";
+        if (!user && productLabRoute && await verifyProductLabOidc(request,env)) {
+          user = { id: "product-lab:ecooorg/Mosaic", github_user_id: "product-lab", github_login: "ProductLab" };
+          logEvent("product_lab_oidc_authenticated", { requestId, path: url.pathname, method: request.method });
+        }
         const guestRoutes = new Set(["/api/agent/conversational","/api/agent/expert","/api/agent/architect","/api/immogr/external-search","/api/understand","/api/neutralize","/api/radar","/api/knowledge-map","/api/expand","/api/redteam-pair","/api/redteam","/api/premortem","/api/experiment-draft","/api/forecast-wording","/api/synthesis","/api/review","/api/revise-document"]);
         const guestChat = (request.method === "POST" && guestRoutes.has(url.pathname) || request.method === "GET" && url.pathname === "/api/immogr/status") && request.headers.get("X-Mosaic-Guest") === "1";
         if (!user && guestChat) {
