@@ -874,24 +874,84 @@ async function refreshImmoGRRegistry(env) {
   if(!env.RESULTS?.put)return await env.RESULTS.get(key);
   let object=await env.RESULTS.get(key);
   const metadata=object?.customMetadata||{};
+  const isPrivateCache=metadata.sourceRepository==="ecooorg/Mosaic-data";
   const syncedAt=Date.parse(metadata.syncedAt||"");
-  if(object&&metadata.sourceRepository==="ecooorg/Mosaic"&&Number.isFinite(syncedAt)&&Date.now()-syncedAt<10*60*1000)return object;
-  const headers={Accept:"text/plain"};
-  if(metadata.sourceRepository==="ecooorg/Mosaic"&&metadata.sourceEtag)headers["If-None-Match"]=metadata.sourceEtag;
-  let source;
-  try { source=await fetch("https://raw.githubusercontent.com/ecooorg/Mosaic/main/data/immogr/registry/properties.jsonl",{headers,redirect:"follow"}); }
-  catch(error) { if(object)return object; throw error; }
-  if(source.status===304&&object)return object;
-  if(!source.ok) {
-    if(object)return object;
-    source=await fetch("https://raw.githubusercontent.com/ecooorg/bf/main/data/immogr/registry/properties.jsonl",{headers:{Accept:"text/plain"}});
-    if(!source.ok)throw new Error("IMMOGR_SOURCE_HTTP_"+source.status);
+  if(isPrivateCache&&Number.isFinite(syncedAt)&&Date.now()-syncedAt<10*60*1000)return object;
+  const token=String(env.MOSAIC_DATA_GITHUB_TOKEN||"").trim();
+  if(!token) {
+    if(isPrivateCache&&object)return object;
+    throw new Error("IMMOGR_PRIVATE_SOURCE_NOT_CONFIGURED");
   }
-  if(!source.body){if(object)return object;throw new Error("IMMOGR_SOURCE_BODY_MISSING");}
-  const bytes=await source.arrayBuffer();
-  if(bytes.byteLength<1000||bytes.byteLength>12*1024*1024){if(object)return object;throw new Error("IMMOGR_SOURCE_SIZE_INVALID");}
-  await env.RESULTS.put(key,bytes,{httpMetadata:{contentType:"application/x-ndjson; charset=utf-8"},customMetadata:{sourceRepository:source.url.includes("/ecooorg/Mosaic/")||source.url.includes("ecooorg/Mosaic")?"ecooorg/Mosaic":"ecooorg/bf",sourcePath:"data/immogr/registry/properties.jsonl",sourceEtag:source.headers.get("etag")||"",readOnlySource:"true",syncedAt:now()}});
-  logEvent("immogr_registry_synced",{repository:"ecooorg/Mosaic",bytes:bytes.byteLength,etagPresent:Boolean(source.headers.get("etag"))});
+  const apiHeaders={
+    Accept:"application/vnd.github+json",
+    Authorization:"Bearer "+token,
+    "X-GitHub-Api-Version":"2022-11-28"
+  };
+  let latestResponse;
+  try {
+    latestResponse=await fetch("https://api.github.com/repos/ecooorg/Mosaic-data/contents/migration/public-mosaic/latest.json?ref=main",{headers:apiHeaders});
+  } catch {
+    if(isPrivateCache&&object)return object;
+    throw new Error("IMMOGR_PRIVATE_MANIFEST_UNAVAILABLE");
+  }
+  if(!latestResponse.ok) {
+    if(isPrivateCache&&object)return object;
+    throw new Error("IMMOGR_PRIVATE_MANIFEST_HTTP_"+latestResponse.status);
+  }
+  let latestFile;
+  try { latestFile=await latestResponse.json(); }
+  catch { throw new Error("IMMOGR_PRIVATE_MANIFEST_INVALID"); }
+  if(latestFile?.type!=="file"||latestFile?.encoding!=="base64"||typeof latestFile.content!=="string") {
+    throw new Error("IMMOGR_PRIVATE_MANIFEST_INVALID");
+  }
+  let latest;
+  try {
+    const decoded=Uint8Array.from(atob(latestFile.content.replace(/\s/g,"")),(character)=>character.charCodeAt(0));
+    latest=JSON.parse(new TextDecoder("utf-8",{fatal:true}).decode(decoded));
+  } catch { throw new Error("IMMOGR_PRIVATE_MANIFEST_INVALID"); }
+  const registry=latest?.registry;
+  if(latest?.schemaVersion!==1||latest?.kind!=="mosaic.private.public-data-preservation"||
+     latest?.status!=="preserved_pending_runtime_cutover"||latest?.source?.repository!=="ecooorg/Mosaic"||
+     !/^[a-f0-9]{40}$/.test(String(latest?.source?.commit||""))||
+     latest?.release?.private!==true||latest?.release?.draft!==true||
+     registry?.path!=="data/immogr/registry/properties.jsonl"||
+     !Number.isSafeInteger(registry?.assetId)||registry.assetId<=0||
+     !Number.isSafeInteger(registry?.sizeBytes)||registry.sizeBytes<1000||registry.sizeBytes>12*1024*1024||
+     !/^sha256:[a-f0-9]{64}$/.test(String(registry?.sha256||""))) {
+    throw new Error("IMMOGR_PRIVATE_MANIFEST_VALIDATION_FAILED");
+  }
+  let source;
+  try {
+    source=await fetch("https://api.github.com/repos/ecooorg/Mosaic-data/releases/assets/"+registry.assetId,{
+      headers:{...apiHeaders,Accept:"application/octet-stream"},
+      redirect:"follow"
+    });
+  } catch {
+    if(isPrivateCache&&object)return object;
+    throw new Error("IMMOGR_PRIVATE_ASSET_UNAVAILABLE");
+  }
+  if(!source.ok) {
+    if(isPrivateCache&&object)return object;
+    throw new Error("IMMOGR_PRIVATE_ASSET_HTTP_"+source.status);
+  }
+  const bytes=new Uint8Array(await source.arrayBuffer());
+  const actualDigest="sha256:"+Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),(byte)=>byte.toString(16).padStart(2,"0")).join("");
+  if(bytes.byteLength!==registry.sizeBytes||actualDigest!==registry.sha256) {
+    throw new Error("IMMOGR_PRIVATE_ASSET_INTEGRITY_FAILED");
+  }
+  await env.RESULTS.put(key,bytes,{
+    httpMetadata:{contentType:"application/x-ndjson; charset=utf-8"},
+    customMetadata:{
+      sourceRepository:"ecooorg/Mosaic-data",
+      sourcePath:registry.path,
+      sourceCommit:latest.source.commit,
+      sourceAssetId:String(registry.assetId),
+      sourceSha256:registry.sha256,
+      readOnlySource:"true",
+      syncedAt:now()
+    }
+  });
+  logEvent("immogr_registry_synced",{repository:"ecooorg/Mosaic-data",bytes:bytes.byteLength,sha256Verified:true});
   return await env.RESULTS.get(key);
 }
 function immoMeta(html,key) {
@@ -1104,7 +1164,7 @@ async function handleApi(request, env, user, url, requestId) {
     let object;
     try { object=await refreshImmoGRRegistry(env); }
     catch(error) { logEvent("immogr_registry_refresh_failed",{requestId,code:String(error?.message||"REGISTRY_REFRESH_FAILED").slice(0,100)}); }
-    if(!object)return json({success:false,error:"The canonical ImmoGR registry could not be read from the public Mosaic registry or the read-only legacy source.",code:"IMMOGR_SOURCE_UNAVAILABLE"},503);
+    if(!object)return json({success:false,error:"The canonical ImmoGR registry could not be read from the private Mosaic-data source.",code:"IMMOGR_SOURCE_UNAVAILABLE"},503);
     const offset=Math.max(0,Math.floor(Number(url.searchParams.get("offset")||0)));
     if(offset>=object.size)return json({success:true,localityId:"all",mode:"canonical-registry",cards:[],page:{offset,nextOffset:null,totalBytes:object.size}});
     let length=Math.min(256*1024,object.size-offset),raw="",isLast=false,lastNewline=-1,chunk=null;
@@ -1178,7 +1238,7 @@ export default {
         response = json({success:true});
       } else if (url.pathname.startsWith("/api/")) {
         const user = await currentUser(request,env);
-        const guestRoutes = new Set(["/api/agent/conversational","/api/agent/expert","/api/agent/architect","/api/immogr/search-all","/api/immogr/process","/api/understand","/api/neutralize","/api/radar","/api/knowledge-map","/api/expand","/api/redteam-pair","/api/redteam","/api/premortem","/api/experiment-draft","/api/forecast-wording","/api/synthesis","/api/review","/api/revise-document"]);
+        const guestRoutes = new Set(["/api/agent/conversational","/api/agent/expert","/api/agent/architect","/api/immogr/process","/api/understand","/api/neutralize","/api/radar","/api/knowledge-map","/api/expand","/api/redteam-pair","/api/redteam","/api/premortem","/api/experiment-draft","/api/forecast-wording","/api/synthesis","/api/review","/api/revise-document"]);
         const guestChat = (request.method === "POST" && guestRoutes.has(url.pathname) || request.method === "GET" && url.pathname === "/api/immogr/status") && request.headers.get("X-Mosaic-Guest") === "1";
         if (!user && guestChat) {
           const ip = request.headers.get("CF-Connecting-IP") || "unknown";
