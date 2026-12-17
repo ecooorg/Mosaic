@@ -132,3 +132,49 @@ test('ImmoGR registry is loaded only from the verified private Mosaic-data asset
     globalThis.fetch = originalFetch;
   }
 });
+
+test('ImmoGR registry follows the live private Mosaic-data Git tree after hydration', async () => {
+  const bytes = Buffer.from(JSON.stringify({ propertyId: 'private-live', filler: 'x'.repeat(1200) }) + '\n');
+  const blobHeader = Buffer.from('blob ' + bytes.length + String.fromCharCode(0));
+  const blobSha = createHash('sha1').update(Buffer.concat([blobHeader, bytes])).digest('hex');
+  const commitSha = 'a'.repeat(40);
+  const treeSha = 'b'.repeat(40);
+  const latest = {
+    schemaVersion: 1, kind: 'mosaic.private.public-data-preservation',
+    status: 'private_working_tree_ready_pending_writer_cutover',
+    source: { repository: 'ecooorg/Mosaic', commit: '90902f9a210d173aaf1a6fc1ff9db089b14f88c2' },
+    release: { private: true, draft: true },
+    registry: { path: 'data/immogr/registry/properties.jsonl', assetId: 12345, sizeBytes: bytes.length, sha256: 'sha256:' + createHash('sha256').update(bytes).digest('hex') },
+    runtime: { status: 'private_working_tree_ready', repository: 'ecooorg/Mosaic-data', branch: 'main', registryPath: 'data/immogr/registry/properties.jsonl' },
+  };
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  const objects = new Map();
+  globalThis.fetch = async (url, init = {}) => {
+    const target = String(url); calls.push(target);
+    if (target.includes('/contents/migration/public-mosaic/latest.json')) return manifestResponse(latest);
+    if (target.endsWith('/git/ref/heads/main')) return new Response(JSON.stringify({ object: { type: 'commit', sha: commitSha } }), { status: 200 });
+    if (target.endsWith('/git/commits/' + commitSha)) return new Response(JSON.stringify({ tree: { sha: treeSha } }), { status: 200 });
+    if (target.endsWith('/git/trees/' + treeSha + '?recursive=1')) return new Response(JSON.stringify({ truncated: false, tree: [{ path: 'data/immogr/registry/properties.jsonl', type: 'blob', sha: blobSha, size: bytes.length }] }), { status: 200 });
+    if (target.endsWith('/git/blobs/' + blobSha)) { assert.equal(init.headers.Accept, 'application/vnd.github.raw'); return new Response(bytes, { status: 200 }); }
+    throw new Error('Unexpected external source: ' + target);
+  };
+  const RESULTS = {
+    get: async key => { const value = objects.get(key); return value ? { size: value.bytes.length, customMetadata: value.metadata } : null; },
+    put: async (key, value, options = {}) => objects.set(key, { bytes: new Uint8Array(value), metadata: options.customMetadata || {} }),
+  };
+  try {
+    const response = await worker.fetch(authRequest(), { DB: sessionDb(), RESULTS, MOSAIC_DATA_GITHUB_TOKEN: 'private-read-token' });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.success, true);
+    assert.equal(body.page.totalBytes, bytes.length);
+    assert.ok(calls.some(url => url.includes('/git/blobs/' + blobSha)));
+    assert.ok(!calls.some(url => url.includes('/releases/assets/')));
+    const stored = objects.get('immogr/properties.jsonl');
+    assert.equal(stored.metadata.sourceRepository, 'ecooorg/Mosaic-data');
+    assert.equal(stored.metadata.sourceCommit, commitSha);
+    assert.equal(stored.metadata.sourceAssetId, 'gitblob:' + blobSha);
+    assert.equal(stored.metadata.sourceSha256, 'sha256:' + createHash('sha256').update(bytes).digest('hex'));
+  } finally { globalThis.fetch = originalFetch; }
+});
