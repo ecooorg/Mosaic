@@ -1,0 +1,29 @@
+name: Cloudflare runtime diagnostics tests
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'cloudflare/worker/worker.js'
+      - 'tests/cloudflare-runtime-diagnostics.test.mjs'
+      - '.github/workflows/cloudflare-diagnostics-ci.yml'
+  pull_request:
+    paths:
+      - 'cloudflare/worker/worker.js'
+      - 'tests/cloudflare-runtime-diagnostics.test.mjs'
+      - '.github/workflows/cloudflare-diagnostics-ci.yml'
+permissions:
+  contents: read
+concurrency:
+  group: cloudflare-diagnostics-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  runtime-diagnostics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
+        with:
+          node-version: 22
+      - name: Run isolated Worker diagnostics regression tests
+        run: node --test --test-timeout=60000 tests/cloudflare-runtime-diagnostics.test.mjs
