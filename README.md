@@ -28,7 +28,7 @@ Follow [AGENTS.md](AGENTS.md) for repository rules, security boundaries, and con
 ## Migration and BiForge preservation
 
 - Target repository: `ecooorg/Mosaic`.
-- Private data boundary: `ecooorg/Mosaic-data` (private repository). The private operational copy of ImmoGR archives, source evidence, contacts, canonical registry, GWR enrichment and compact HTML is stored there. The public repository now contains application code and workflows only; all ImmoGR operational data and derived registry files are stored in the private `ecooorg/Mosaic-data` repository. CI checks out private data only in ephemeral runners, and Pages removes it before building. Public workflows check out the private tree into ephemeral runners; the Pages workflow removes it before building and rejects any private registry or compact HTML in the public artifact.
+- Private data boundary: `ecooorg/Mosaic-data` (private repository). ImmoGR archives, source evidence, contacts, canonical registry, GWR enrichment and compact HTML are stored there. The public `Mosaic` working tree contains application code and workflows only. CI checks out private data only in ephemeral runners; Pages removes it before building and fails if registry files or compact ImmoGR HTML appear in the public artifact.
 - Reference application and live service: `ecooorg/bf`.
 
 **`ecooorg/bf` and the working BiForge service are frozen and must not be modified, reconfigured, migrated, or switched off during Mosaic development.** BiForge remains available for side-by-side comparison until Mosaic has passed full four-workspace end-to-end acceptance and the owner separately authorizes any cutover.
