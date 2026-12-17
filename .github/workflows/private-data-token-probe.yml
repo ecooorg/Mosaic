@@ -1,0 +1,36 @@
+name: Verify private Mosaic data repository access
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/private-data-token-probe.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify the private repository token without exposing it
+        env:
+          TOKEN: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+        run: |
+          set -euo pipefail
+          if [ -z "${TOKEN:-}" ]; then
+            echo "::error::MOSAIC_DATA_REPOSITORY_TOKEN is not configured."
+            exit 1
+          fi
+          status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' \
+            --header "Authorization: Bearer ${TOKEN}" \
+            --header "Accept: application/vnd.github+json" \
+            --header "X-GitHub-Api-Version: 2022-11-28" \
+            https://api.github.com/repos/ecooorg/Mosaic-data)"
+          if [ "$status" != "200" ]; then
+            echo "::error::Private Mosaic-data access check failed (HTTP $status). Check repository selection and Contents permissions."
+            exit 1
+          fi
+          echo "Private repository access verified (HTTP 200); token value was not printed."
