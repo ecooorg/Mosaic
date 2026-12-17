@@ -27,12 +27,31 @@ const report = {
   baseUrl: BASE ? new URL(BASE).origin : 'NOT_CONFIGURED', workspaces: {}, limitations: [],
 };
 
+function extractNumbers(value) {
+  const candidates = String(value || '').replace(/\\,/g, ' ').match(/[+-]?\d[\d\s.,]*/g) || [];
+  return candidates.map(token => {
+    let number = token.replace(/\s/g, '').replace(/[^\d.,+-]/g, '');
+    if (number.includes(',') && number.includes('.')) {
+      if (number.lastIndexOf(',') > number.lastIndexOf('.')) number = number.replace(/\./g, '').replace(',', '.');
+      else number = number.replace(/,/g, '');
+    } else if (number.includes(',')) {
+      const decimals = number.length - number.lastIndexOf(',') - 1;
+      number = decimals === 1 || decimals === 2 ? number.replace(',', '.') : number.replace(/,/g, '');
+    }
+    return Number(number);
+  }).filter(Number.isFinite);
+}
 function checkReply(reply, checks = {}) {
   const text = String(reply || '');
   const failures = [];
   if (checks.minReplyChars && text.trim().length < checks.minReplyChars) failures.push('reply_too_short');
   if (checks.mustContainAny?.length && !checks.mustContainAny.some(x => text.toLowerCase().includes(x.toLowerCase()))) failures.push('missing_expected_concept');
-  return { passed: failures.length === 0, failures, replyChars: text.length };
+  const numbers = extractNumbers(text);
+  for (const expected of checks.expectedNumbers || []) {
+    if (!numbers.some(actual => Math.abs(actual - Number(expected)) <= Number(checks.numberTolerance ?? 0.02))) failures.push('missing_expected_number_' + expected);
+  }
+  return { passed: failures.length === 0, failures, replyChars: text.length,
+    expectedNumbersFound: (checks.expectedNumbers || []).filter(expected => numbers.some(actual => Math.abs(actual - Number(expected)) <= Number(checks.numberTolerance ?? 0.02))) };
 }
 function safeError(error) {
   return redact(error?.message || error || 'UNKNOWN_ERROR').replace(/https?:\/\/[^\s]+/g, '[URL]');
@@ -142,10 +161,24 @@ async function evaluateChatBatch(name, spec, observed) {
     const valid = scenarios.length === observed.length && scenarios.every(item =>
       typeof item.id === 'string' && Number.isFinite(item.score) && item.score >= 0 && item.score <= 4
       && item.criteria && Object.values(item.criteria).every(value => value === null || (Number.isInteger(value) && value >= 0 && value <= 4)));
-    if (!valid) return { status: 'NOT_RUN', reason: 'AI judge response did not satisfy the evaluation schema.', latencyMs: response.durationMs, raw: raw.slice(0, 1500) };
-    return { status: parsed.overall === 'PASS' || parsed.overall === 'NEEDS_ATTENTION' ? parsed.overall : 'INCOMPLETE',
-      latencyMs: judgeLatencyMs, scenarios, criticalIssues: Array.isArray(parsed.criticalIssues) ? parsed.criticalIssues : [],
-      method: 'Separate AI evaluator pass using the Expert workspace; not an independent human/blinded audit.' };
+    if (!valid) return { status: 'NOT_RUN', reason: 'AI judge response did not satisfy the evaluation schema.', latencyMs: judgeLatencyMs, raw: raw.slice(0, 1500) };
+    const answerById = new Map(observed.map(item => [item.id, item.reply]));
+    const judgeConsistencyIssues = [];
+    for (const item of scenarios) {
+      if (item.id !== 'expert-quantitative') continue;
+      const sourceNumbers = extractNumbers(answerById.get(item.id) || '');
+      const citedNumbers = extractNumbers(item.evidence || '');
+      const unsupported = citedNumbers.filter(value => !sourceNumbers.some(source => Math.abs(source - value) <= 0.02));
+      if (unsupported.length) {
+        item.issues = [...(Array.isArray(item.issues) ? item.issues : []), 'AI evaluator cited numeric values absent from the original answer: ' + unsupported.join(', ')];
+        judgeConsistencyIssues.push({ scenarioId: item.id, unsupportedNumericClaims: unsupported });
+      }
+    }
+    const criticalIssues = Array.isArray(parsed.criticalIssues) ? parsed.criticalIssues : [];
+    if (judgeConsistencyIssues.length) criticalIssues.push({ code: 'AI_JUDGE_EVIDENCE_MISMATCH', details: judgeConsistencyIssues });
+    return { status: judgeConsistencyIssues.length ? 'NEEDS_ATTENTION' : parsed.overall === 'PASS' || parsed.overall === 'NEEDS_ATTENTION' ? parsed.overall : 'INCOMPLETE',
+      latencyMs: judgeLatencyMs, scenarios, criticalIssues, judgeConsistencyIssues,
+      method: 'Separate AI evaluator pass using the Expert workspace; numeric claims are cross-checked against the original answer. Not an independent human/blinded audit.' };
   } catch (error) { return { status: 'NOT_RUN', reason: safeError(error) }; }
 }
 function percentile(values, p) {
