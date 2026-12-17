@@ -130,6 +130,25 @@ export default function ImmoGR() {
  const [report,setReport]=useState<ArchiveReport|null>(null),[error,setError]=useState('');
  const [processingReport,setProcessingReport]=useState<Record<string,any>|null>(null);
  const requestSequence=useRef(0);
+ const [diagnostics,setDiagnostics]=useState<any|null>(null),[diagnosticsBusy,setDiagnosticsBusy]=useState(false),[diagnosticsError,setDiagnosticsError]=useState("");
+ async function runBackendDiagnostics(){
+  if(diagnosticsBusy)return;
+  setDiagnosticsBusy(true);setDiagnosticsError("");
+  try{
+   const response=await fetch('/api/diagnostics/immogr',{method:'GET',credentials:'same-origin',headers:{'Accept':'application/json'}});
+   const payload=await response.json().catch(()=>({}));
+   if(!response.ok||!payload.success)throw new Error(payload.error||payload.code||('Diagnostics failed ('+response.status+')'));
+   setDiagnostics(payload.data||payload);
+  }catch(error){setDiagnosticsError(error instanceof Error?error.message:'Backend diagnostics could not be completed.');}
+  finally{setDiagnosticsBusy(false);}
+ }
+ function downloadBackendDiagnostics(){
+  if(!diagnostics)return;
+  const blob=new Blob([JSON.stringify(diagnostics,null,2)],{type:'application/json;charset=utf-8'});
+  const url=URL.createObjectURL(blob),link=document.createElement('a');link.href=url;
+  link.download='mosaic-runtime-diagnostics-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json';
+  document.body.appendChild(link);link.click();link.remove();setTimeout(()=>URL.revokeObjectURL(url),1500);
+ }
  useEffect(()=>{
   let active=true;const sequence=++requestSequence.current;
   let cached:ArchiveReport|null=null;
@@ -208,6 +227,35 @@ export default function ImmoGR() {
    <button type="button" data-testid="immogr-locality-select" aria-label="Show cards" aria-expanded={localityPickerOpen} onClick={()=>setLocalityPickerOpen(value=>!value)} style={{flex:'1 1 190px',minHeight:48,padding:'0 14px',borderRadius:9,border:'1px solid #52708e',background:'#14283e',color:'#eef4ff',fontWeight:700,cursor:'pointer',textAlign:'left'}}>Show cards · {selectedLocalities.length}/45 <span aria-hidden="true" style={{float:'right'}}>▾</span></button>
    {selectedLocalityId ? <button type="button" data-testid="immogr-source-first-search" onClick={()=>void runSearch()} disabled={busy} style={{flex:'1 1 190px',minHeight:48,padding:'10px 14px',border:0,borderRadius:9,background:busy?'#526b83':'#267db8',color:'white',fontWeight:750,cursor:busy?'wait':'pointer'}}>{busy?'Processing archive…':'New search'}</button> : <button type="button" data-testid="immogr-filter-settings" aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(value=>!value)} style={{flex:'1 1 190px',minHeight:48,padding:'0 14px',border:'1px solid #52708e',borderRadius:9,background:'#14283e',color:'#eef4ff',fontWeight:700,cursor:'pointer'}}>⚙ Settings{Object.values(activeFilters).some(value=>value!=null)?' · active':''}</button>}
    <button type="button" data-testid="immogr-save-html" onClick={saveCurrentViewAsHtml} style={{flex:'1 1 140px',minHeight:48,padding:'0 14px',border:'1px solid #52708e',borderRadius:9,background:'#14283e',color:'#eef4ff',fontWeight:700,cursor:'pointer'}}>↓ Save</button>
+  </section>
+  <section data-testid="immogr-backend-diagnostics" style={{margin:'0 0 14px',padding:12,border:'1px solid #9bb0c4',borderRadius:10,background:'#f2f6fa',color:'#17212b'}}>
+   <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,flexWrap:'wrap'}}>
+    <div><strong>Backend diagnostics</strong><div style={{fontSize:12,color:'#526273'}}>Live GitHub, private manifest, D1, R2 and Worker checks. Secret values are never shown.</div></div>
+    <div style={{display:'flex',gap:8,flexWrap:'wrap'}}>
+     <button type="button" data-testid="immogr-run-diagnostics" onClick={()=>void runBackendDiagnostics()} disabled={diagnosticsBusy} style={{minHeight:40,padding:'8px 12px',border:0,borderRadius:8,background:diagnosticsBusy?'#71869a':'#176b9b',color:'#fff',fontWeight:750,cursor:diagnosticsBusy?'wait':'pointer'}}>{diagnosticsBusy?'Running full checks…':'Run full diagnostics'}</button>
+     {diagnostics&&<button type="button" onClick={downloadBackendDiagnostics} style={{minHeight:40,padding:'8px 12px',border:'1px solid #8da2b6',borderRadius:8,background:'#fff',color:'#17212b',fontWeight:650,cursor:'pointer'}}>Export JSON</button>}
+    </div>
+   </div>
+   {diagnosticsError&&<p role="alert" style={{margin:'10px 0 0',color:'#b42318',overflowWrap:'anywhere'}}>{diagnosticsError}</p>}
+   {diagnostics&&<div role="status" style={{marginTop:10}}>
+    <div style={{display:'flex',gap:14,flexWrap:'wrap',fontSize:13}}><strong>Overall: {diagnostics.overall}</strong><span>Checks: {diagnostics.checks?.length||0}</span><span>Failed: {diagnostics.failedCount||0}</span><span>Duration: {diagnostics.durationMs||0} ms</span><span>Generated: {diagnostics.generatedAt||'—'}</span></div>
+    <div style={{display:'grid',gridTemplateColumns:'repeat(auto-fit,minmax(230px,1fr))',gap:7,marginTop:10}}>
+     {(diagnostics.checks||[]).map((check:any,index:number)=><div key={check.name||index} style={{padding:'8px 10px',border:'1px solid #d1dce6',borderRadius:7,background:'#fff',fontSize:12,overflowWrap:'anywhere'}}>
+      <div style={{display:'flex',justifyContent:'space-between',gap:8}}><strong>{check.name}</strong><strong style={{color:['ok','configured'].includes(check.status)?'#18794e':check.status==='not_configured'?'#64748b':'#b42318'}}>{check.status}</strong></div>
+      {check.code&&<div style={{marginTop:4,color:'#b42318'}}>{check.code}</div>}
+      {check.githubMessage&&<div style={{marginTop:4}}><strong>GitHub:</strong> {check.githubMessage}</div>}
+      {check.documentationUrl&&<div style={{marginTop:4}}><a href={check.documentationUrl} target="_blank" rel="noopener noreferrer">GitHub documentation</a></div>}
+      {check.httpStatus&&<div style={{marginTop:4}}>HTTP {check.httpStatus} · {check.durationMs||0} ms</div>}
+      {check.githubRequestId&&<div style={{marginTop:4}}>GitHub request ID: {check.githubRequestId}</div>}
+      {check.ssoHeader&&<div style={{marginTop:4}}>SSO: {check.ssoHeader}</div>}
+      {check.rateLimitRemaining&&<div style={{marginTop:4}}>GitHub API quota remaining: {check.rateLimitRemaining}</div>}
+      {check.sourceRepository&&<div style={{marginTop:4}}>Source: {check.sourceRepository}</div>}
+      {check.sizeBytes!=null&&<div style={{marginTop:4}}>Size: {check.sizeBytes.toLocaleString()} bytes</div>}
+     </div>)}
+    </div>
+    <details style={{marginTop:10}}><summary style={{cursor:'pointer',fontWeight:700}}>Full diagnostic JSON</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',maxHeight:420,overflow:'auto',padding:10,background:'#fff',borderRadius:7,fontSize:11}}>{JSON.stringify(diagnostics,null,2)}</pre></details>
+    <div style={{marginTop:7,fontSize:11,color:'#526273'}}>Request ID: {diagnostics.requestId||'—'}</div>
+   </div>}
   </section>
   {localityPickerOpen&&<div role="dialog" aria-modal="true" aria-label="Show cards by locality" data-testid="immogr-locality-picker" style={{position:'fixed',inset:0,zIndex:1000,background:'rgba(8,20,34,.58)',display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
    <section style={{width:'min(100%,520px)',maxHeight:'90vh',overflowY:'auto',background:'#fff',color:'#17212b',borderRadius:14,padding:20,boxShadow:'0 18px 60px rgba(0,0,0,.28)'}}>
