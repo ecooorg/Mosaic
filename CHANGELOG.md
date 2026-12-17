@@ -1,3 +1,12 @@
+## 2026-12-17 — P133.120 — Safer sign-in
+
+### Change record
+- A session ends after two hours without activity (and after 12 hours in any case). The published page runs only Mosaic's own scripts and Google sign-in and sends data only to the services Mosaic uses. Google Drive turns on when the repository variable `GOOGLE_CLIENT_ID` is set.
+
+### Technical record
+- CHANGE: idle timeout in the Worker session lookup; build-time Content-Security-Policy in `vite.config.ts`; `VITE_GOOGLE_CLIENT_ID` passed by the Pages workflow.
+- VERIFY: full test suite; local browser run of the built page with the policy (no violations; injected script and foreign request refused).
+
 ## 2026-12-17 — P133.119 — Cancel a build, and check every function on staging
 
 ### Change record

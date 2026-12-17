@@ -11,8 +11,8 @@ class FakeDB {
     const stmt = { bind: (...args) => { values = args; return stmt; },
       first: async () => {
         if (sql.includes('FROM sessions s JOIN users u')) {
-          const [tokenHash, expires] = values;
-          const s = [...this.sessions.values()].find(x => x.token_hash === tokenHash && x.expires_at > expires);
+          const [tokenHash, expires, activeSince] = values;
+          const s = [...this.sessions.values()].find(x => x.token_hash === tokenHash && x.expires_at > expires && x.last_seen_at > activeSince);
           if (!s) return null;
           const u = [...this.users.values()].find(x => x.id === s.user_id);
           return u ? {id:u.id,github_user_id:u.github_user_id,github_login:u.github_login,session_id:s.id} : null;
@@ -332,4 +332,12 @@ test('Cloudflare coding tasks require a confirmed description and never claim Gi
   assert.equal((await refused.json()).code, 'PASSPORT_NOT_CONFIRMED');
   const gates = await (await worker.fetch(request(path + '/tasks/t1/gates', 'GET', undefined, token), e)).json();
   assert.deepEqual(gates.data, { commit: null, gates: null });
+});
+
+test('A session that was idle for more than two hours no longer signs in', async () => {
+  const { e, token } = await signedIn();
+  const check = async () => (await (await worker.fetch(request('/api/session', 'GET', undefined, token), e)).json()).authenticated;
+  assert.equal(await check(), true);
+  for (const session of e.DB.sessions.values()) session.last_seen_at = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString();
+  assert.equal(await check(), false);
 });

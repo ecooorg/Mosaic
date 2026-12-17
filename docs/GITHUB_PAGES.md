@@ -18,7 +18,9 @@ The user access token is held in memory; PKCE state/verifier are held in session
 
 ## Build configuration
 
-`.github/workflows/pages.yml` sets the public values: the staging API URL, the authorization broker URL and the GitHub App client ID (read from the repository secret `APP_CLIENT_ID`). `VITE_GOOGLE_CLIENT_ID` is not set, so Google Drive is unavailable on the published site.
+`.github/workflows/pages.yml` sets the public values: the staging API URL, the authorization broker URL and the GitHub App client ID (read from the repository secret `APP_CLIENT_ID`). `VITE_GOOGLE_CLIENT_ID` is read from the repository variable `GOOGLE_CLIENT_ID`; while the variable is empty, Google Drive is unavailable on the published site. The Google OAuth client must list `https://ecooorg.github.io` as an authorized JavaScript origin.
+
+The built page carries a Content-Security-Policy (`vite.config.ts`): a new external service must be added there.
 
 The GitHub App callback URL must equal `https://ecooorg.github.io/Mosaic/auth/callback`. Never put the App client secret or provider keys into the Pages build.
 

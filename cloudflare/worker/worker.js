@@ -278,13 +278,15 @@ async function authenticateGitHub(token, requestId = "") {
   logEvent("auth_stage", { requestId, stage: "github_auth_complete", status: "ok" });
   return { githubUserId: String(user.id), login: String(user.login) };
 }
+// A session ends 12 hours after sign-in, or earlier after two hours without a request.
+const SESSION_IDLE_MS = 2 * 60 * 60 * 1000;
 async function currentUser(request, env) {
   const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
   if (!token) return null;
   const tokenHash = await hash(token);
   const row = await env.DB.prepare(
-    "SELECT u.id, u.github_user_id, u.github_login, s.id AS session_id FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? LIMIT 1"
-  ).bind(tokenHash, now()).first();
+    "SELECT u.id, u.github_user_id, u.github_login, s.id AS session_id FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.token_hash=? AND s.expires_at>? AND s.last_seen_at>? LIMIT 1"
+  ).bind(tokenHash, now(), new Date(Date.now() - SESSION_IDLE_MS).toISOString()).first();
   if (!row) return null;
   await env.DB.prepare("UPDATE sessions SET last_seen_at=? WHERE id=?").bind(now(), row.session_id).run();
   return row;

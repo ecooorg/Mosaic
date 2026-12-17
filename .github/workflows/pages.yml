@@ -67,6 +67,7 @@ jobs:
           VITE_GITHUB_ONLY_MODE: 'true'
           VITE_CLOUDFLARE_API_URL: https://mosaic-api-staging.ecooorg.workers.dev
           VITE_GITHUB_APP_CLIENT_ID: ${{ secrets.APP_CLIENT_ID }}
+          VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}
           VITE_GITHUB_AUTH_BROKER_URL: https://mosaic-github-auth-broker.ecooorg.workers.dev
         run: |
           set -euo pipefail

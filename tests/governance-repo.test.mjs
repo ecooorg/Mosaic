@@ -178,3 +178,13 @@ test('direct-to-main product patch policy is binding', () => {
  assert.match(agents, /CHANGELOG entry is mandatory/);
  assert.match(moduleAgents, /Commit ImmoGR product changes directly to GitHub `main`/);
 });
+
+test('The published page restricts scripts and connections and can receive the Drive client ID', async () => {
+  const { readFileSync } = await import('node:fs');
+  const config = readFileSync(new URL('../vite.config.ts', import.meta.url), 'utf8');
+  assert.match(config, /Content-Security-Policy/);
+  assert.match(config, /"object-src 'none'"/);
+  assert.doesNotMatch(config, /'unsafe-eval'|script-src[^\n]*'unsafe-inline'/);
+  const pages = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
+  assert.match(pages, /VITE_GOOGLE_CLIENT_ID: \$\{\{ vars\.GOOGLE_CLIENT_ID \}\}/);
+});
