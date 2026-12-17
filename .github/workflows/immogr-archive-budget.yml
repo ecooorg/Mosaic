@@ -23,7 +23,12 @@ jobs:
         with:
           node-version: '24'
       - name: Check archive byte budget and data integrity
-        run: node scripts/immogr-archive-budget.mjs
+        run: |
+          if ! node scripts/immogr-archive-budget.mjs > "$RUNNER_TEMP/immogr-archive-budget-private.log" 2>&1; then
+            echo "::error::Private ImmoGR archive integrity audit failed; detailed output was withheld."
+            exit 1
+          fi
+          echo "Private ImmoGR archive integrity audit passed; detailed output was withheld."
       - name: Remove private data from the runner workspace
         if: always()
         run: rm -rf data private-data
