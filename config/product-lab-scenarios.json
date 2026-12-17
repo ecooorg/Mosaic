@@ -91,7 +91,13 @@
               "3 600",
               "12 150"
             ],
-            "minReplyChars": 250
+            "minReplyChars": 250,
+            "expectedNumbers": [
+              11700,
+              3600,
+              12461.54
+            ],
+            "numberTolerance": 0.02
           }
         }
       ]
