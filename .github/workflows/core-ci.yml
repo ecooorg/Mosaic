@@ -50,6 +50,7 @@ jobs:
           node --check scripts/product-lab.mjs
           node --check scripts/product-lab-score.mjs
           node --check scripts/product-lab-architect-browser.mjs
+          node --test tests/product-lab.test.mjs
           npm run product-lab
       - name: Repository copy and language policy
         run: npm run lint:copy
