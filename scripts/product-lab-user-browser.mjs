@@ -15,11 +15,12 @@ async function main() {
   const browser = await chromium.launch({ headless: true, args: ['--disable-dev-shm-usage'] });
   try {
     const context = await browser.newContext({ viewport: { width: 1365, height: 900 } });
-    await context.addInitScript(() => {
+    await context.addInitScript((token) => {
       localStorage.setItem('mosaic-guest-mode', '1');
       sessionStorage.setItem('mosaic-guest-mode', '1');
       sessionStorage.setItem('biforge-start-mode', 'Simple');
-    });
+      if (token) sessionStorage.setItem('mosaic_cloudflare_session_v1', token);
+    }, process.env.PRODUCT_LAB_SESSION_TOKEN || '');
     const page = await context.newPage();
     page.on('pageerror', error => report.errors.push(String(error.message).slice(0, 200)));
     page.on('console', message => { if (message.type() === 'error') report.errors.push(String(message.text()).slice(0, 200)); });
@@ -78,6 +79,40 @@ async function main() {
       if (await expert.count()) { await expert.click(); await page.waitForTimeout(700); }
       report.checks.expertModeNavigation = await page.locator('body').innerText().then(text => /Expert|Understand|Explore/i.test(text));
     } else report.checks.expertModeNavigation = false;
+    report.immogr = { status: 'NOT_RUN', localityId: 'tschiertschen' };
+    if (process.env.PRODUCT_LAB_SESSION_TOKEN) {
+      try {
+        const immogrUrl = new URL('immogr/', appUrl).toString();
+        await page.goto(immogrUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
+        await page.locator('[data-testid="immogr-root"]').waitFor({ state: 'visible', timeout: 30000 });
+        await page.waitForTimeout(1200);
+        await page.getByTestId('immogr-locality-select').click();
+        await page.getByTestId('immogr-locality-clear-all').click();
+        const localityLabel = page.locator('[data-testid="immogr-locality-picker"] label').filter({ hasText: 'Tschiertschen' }).first();
+        await localityLabel.locator('input').check();
+        await page.getByTestId('immogr-locality-apply').click();
+        await page.getByTestId('immogr-source-first-search').click();
+        await page.locator('[data-testid="immogr-processing-result"]').waitFor({ state: 'visible', timeout: 90000 });
+        const localResult = await page.locator('[data-testid="immogr-processing-result"]').innerText();
+        report.immogr.local = { status: /Local archive refreshed/i.test(localResult) ? 'PASS' : 'FAIL', result: localResult.slice(0, 1500) };
+        await page.getByTestId('immogr-external-search').click();
+        await page.waitForFunction(() => {
+          const node = document.querySelector('[data-testid="immogr-processing-result"]');
+          return Boolean(node && /External discovery checked|External source collection/i.test(node.textContent || ''));
+        }, null, { timeout: 360000 }).catch(() => {});
+        const externalResult = await page.locator('[data-testid="immogr-processing-result"]').innerText().catch(() => '');
+        const candidates = await page.locator('[data-testid="immogr-external-candidates"] article').count().catch(() => 0);
+        report.immogr.external = { status: /External discovery checked|External source collection/i.test(externalResult) ? 'PASS' : 'FAIL',
+          result: externalResult.slice(0, 2000), visibleCandidateCards: candidates };
+        report.immogr.status = report.immogr.local.status === 'PASS' && report.immogr.external.status === 'PASS' ? 'PASS' : 'PARTIAL';
+      } catch (error) {
+        report.immogr.status = 'FAIL';
+        report.immogr.error = String(error.message || error).slice(0, 300);
+      }
+    } else {
+      report.immogr.status = 'BLOCKED';
+      report.immogr.reason = 'PRODUCT_LAB_SESSION_TOKEN is required to test ImmoGR user-interface actions.';
+    }
     await page.screenshot({ path: path.join(out, 'mosaic-user-browser.png'), fullPage: true }).catch(() => {});
     report.errors = [...new Set(report.errors)].slice(0, 30);
     const required = ['appRendered', 'simpleFirstAnswer', 'simpleFollowupAnswer', 'expertModeNavigation'];
