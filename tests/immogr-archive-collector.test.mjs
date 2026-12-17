@@ -942,6 +942,7 @@ test('private locality archives never fall back to unauthenticated raw GitHub',a
  const {readArchiveRepositoryText}=await import('../server/immogr/locality-archive.ts');
  const previousFetch=global.fetch;
  const previousToken=process.env.IMMOGR_GITHUB_TOKEN;
+ const previousMosaicToken=process.env.MOSAIC_DATA_GITHUB_TOKEN;
  const previousRepo=process.env.IMMOGR_GITHUB_REPOSITORY;
  delete process.env.IMMOGR_GITHUB_TOKEN;
  delete process.env.MOSAIC_DATA_GITHUB_TOKEN;
@@ -952,6 +953,7 @@ test('private locality archives never fall back to unauthenticated raw GitHub',a
  }finally{
   global.fetch=previousFetch;
   if(previousToken===undefined)delete process.env.IMMOGR_GITHUB_TOKEN;else process.env.IMMOGR_GITHUB_TOKEN=previousToken;
+  if(previousMosaicToken===undefined)delete process.env.MOSAIC_DATA_GITHUB_TOKEN;else process.env.MOSAIC_DATA_GITHUB_TOKEN=previousMosaicToken;
   if(previousRepo===undefined)delete process.env.IMMOGR_GITHUB_REPOSITORY;else process.env.IMMOGR_GITHUB_REPOSITORY=previousRepo;
  }
 });
@@ -973,8 +975,10 @@ test('New Search invalidates the selected locality remote archive cache before U
  const {readArchiveRepositoryText,invalidateLocalityArchiveCache}=await import('../server/immogr/locality-archive.ts');
  const previousFetch=global.fetch;
  const previousToken=process.env.IMMOGR_GITHUB_TOKEN;
+ const previousMosaicToken=process.env.MOSAIC_DATA_GITHUB_TOKEN;
  const previousRepo=process.env.IMMOGR_GITHUB_REPOSITORY;
  process.env.IMMOGR_GITHUB_TOKEN='unit-test-token';
+ process.env.MOSAIC_DATA_GITHUB_TOKEN='unit-test-token';
  process.env.IMMOGR_GITHUB_REPOSITORY='ecooorg/Mosaic-data';
  const unique='cache-invalidation-'+Date.now()+'.txt';
  let reads=0;
