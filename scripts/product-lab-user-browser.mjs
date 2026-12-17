@@ -16,9 +16,8 @@ async function main() {
   const browser = await chromium.launch({ headless: true, args: ['--disable-dev-shm-usage'] });
   try {
     const context = await browser.newContext({ viewport: { width: 1365, height: 900 } });
-    const localArchiveAuthorization = await productLabAuthorizationHeader();
-    await context.route('**/api/immogr/search-all*', route => route.continue({
-      headers: { ...route.request().headers(), authorization: localArchiveAuthorization },
+    await context.route('**/api/immogr/search-all*', async route => route.continue({
+      headers: { ...route.request().headers(), authorization: await productLabAuthorizationHeader() },
     }));
     await context.addInitScript(() => {
       localStorage.setItem('mosaic-guest-mode', '1');
