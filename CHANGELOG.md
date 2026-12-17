@@ -1,3 +1,14 @@
+## 2026-12-17 — P133.110 — Update source-first ImmoGR UI contract
+
+### Change record
+- Update the source-first isolation regression to expect the explicit Local search and External search actions and their dedicated external-search endpoint, replacing the final stale “New search” assertion.
+- Preserve the existing archive-only server-route and private archive evidence assertions.
+
+### Technical record
+- CHANGE: tests/immogr-source-first-isolation.test.mjs and synchronized package/lock patch metadata.
+- VERSION: patch 133.110.
+- VERIFY: Core CI, full verification and Pages build rerun on main.
+
 ## 2026-12-17 — P133.109 — Update ImmoGR visual contract assertion
 
 ### Change record

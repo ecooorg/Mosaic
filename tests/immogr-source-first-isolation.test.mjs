@@ -34,7 +34,9 @@ test('ImmoGR button searches only the canonical residential registry', async () 
   assert.ok(ui.includes("fetch('/api/immogr/search-all?offset='"));
   assert.ok(ui.includes('immogr-filter-settings'));
   assert.ok(ui.includes('Settings'));
-  assert.ok(ui.includes('New search'));
+  assert.ok(ui.includes('Local search'));
+  assert.ok(ui.includes('External search'));
+  assert.ok(ui.includes('/api/immogr/external-search'));
   assert.ok(ui.includes('immogr-candidate-cards'));
   for (const label of ['Address:', 'Number of rooms:', 'Price:', 'Description:', 'Additional details', 'Sources:']) assert.ok(ui.includes(label));
   assert.ok(ui.includes('#0000ee'));
