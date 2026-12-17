@@ -17,7 +17,7 @@ const PRINT_DEBT = process.argv.includes('--print-debt');
 const LANGUAGE_ALLOWLIST = new Set([
   'server/intentFlags.ts', 'server/webSearch.ts', 'server/queryFidelity.ts', 'src/support.ts', 'src/libraryExport.ts',
   'src/numberValidator.ts', 'server/conversationMode.ts', 'server/turnFocus.ts',
-  'server/documents.ts', 'src/ui.ts', 'server.ts', 'server/codeExecutor.ts',
+  'server/documents.ts', 'src/ui.ts', 'server.ts', 'server/documentSpec.ts', 'server/expertStages.ts', 'server/codeExecutor.ts',
   'server/reasoningState.ts', 'server/appBuilderIr.ts', 'server/epistemicVerifier.ts',
   'server/keepAlive.ts', 'src/projectAppBuilder.ts', 'src/ExpertStepScreens.tsx',
   // P126: Russian explicit-search trigger patterns (user-language detection, same class as intentFlags/webSearch).
