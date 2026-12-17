@@ -1,6 +1,16 @@
 name: Mosaic Product Lab — Live Evaluation
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'scripts/product-lab*.mjs'
+      - 'config/product-lab-scenarios.json'
+      - '.github/workflows/product-lab-live.yml'
+      - 'src/App.tsx'
+      - 'src/ImmoGR.tsx'
+      - 'src/ProjectMode.tsx'
+      - 'cloudflare/worker/worker.js'
   schedule:
     - cron: '30 4 * * 1'
 permissions:
