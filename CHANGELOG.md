@@ -1,3 +1,13 @@
+## 2026-12-17 — P133.116a — Install dependencies in the Worker diagnostics workflow
+
+### Change record
+- Restores the green diagnostics check.
+
+### Technical record
+- CHANGE: `cloudflare-diagnostics-ci.yml` runs `npm ci` because the Worker now imports `acorn`.
+- VERSION: unchanged (CI only).
+- VERIFY: workflow run on `main`.
+
 ## 2026-12-17 — P133.116 — Check generated source for syntax errors before delivering it
 
 ### Change record
