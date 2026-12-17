@@ -1,13 +1,7 @@
 name: Export ImmoGR listings to Google Drive
 
+# Switched off by owner decision (2026-12-17): the compact HTML in Mosaic-data is the delivered card list.
 on:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/immogr-drive-export.mjs'
-      - '.github/workflows/immogr-drive-export.yml'
-  schedule:
-    - cron: '23 4 * * *'
   workflow_dispatch:
 
 permissions:

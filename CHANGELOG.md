@@ -1,3 +1,12 @@
+## 2026-12-17 — P133.122 — Drive export switched off
+
+### Change record
+- The daily copy of ImmoGR cards into Google Drive no longer runs. The card list is the compact HTML file in the private data repository, as in later BiForge versions.
+
+### Technical record
+- CHANGE: `immogr-drive-export.yml` is manual-only; the script and its tests stay for later use.
+- VERIFY: full test suite; 563 cards in the compact HTML for 563 registry records.
+
 ## 2026-12-17 — P133.121a — First Drive export recorded
 
 ### Technical record

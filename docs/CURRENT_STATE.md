@@ -36,7 +36,8 @@ The Workers AI binding `AI` is declared but not used for inference.
 | Architect source build: queue, ZIP, syntax and browser check; cancellation stays cancelled | OBSERVED: Product Lab, `build_cancel` |
 | Diagnostics with real checks and recorded errors | OBSERVED: `diagnostics` |
 | ImmoGR registry, external search, collection and enrichment into `Mosaic-data` | OBSERVED: audit of 2026-12-17 |
-| ImmoGR registry copied into the owner's Google Sheet (service account) | OBSERVED: workflow run 50131492780, 563 records; the Google Doc was not in the folder, so only the Sheet was written |
+| All registry cards in one compact HTML file in `Mosaic-data` | OBSERVED: 563 cards for 563 records, regenerated with the registry |
+| ImmoGR Drive export (service account) | OBSERVED once (run 50131492780, Sheet only); switched off by owner decision of 2026-12-17 |
 | D1 point-in-time recovery (Time Travel) | OBSERVED: a bookmark 24 hours back is available; a restore was not performed |
 
 ## 3. Open items
@@ -44,7 +45,7 @@ The Workers AI binding `AI` is declared but not used for inference.
 | # | Item | User effect | Needs |
 |---|---|---|---|
 | O1 | No repository connection for projects: returning code, refresh, commit, gates and review answer `GITHUB_NOT_CONFIGURED` or `NOT_DELIVERED` | Delivery ends at the downloaded task package | Design of per-project repository access |
-| O2 | Repository variable `GOOGLE_CLIENT_ID` is not set | Saving your own files to Google Drive from the app is unavailable (the ImmoGR Sheet export does not need it) | Owner: the OAuth client ID BiForge used (`VITE_GOOGLE_CLIENT_ID` on Render), with `https://ecooorg.github.io` as an allowed origin |
+| O2 | Repository variable `GOOGLE_CLIENT_ID` is not set | Saving your own files to Google Drive from the app is unavailable | Deferred by the owner (2026-12-17) |
 | O3 | The session token is in `sessionStorage`. A `HttpOnly` cookie would be a third-party cookie between `github.io` and `workers.dev`, which browsers block; it needs a common custom domain. Mitigation: two-hour idle and 12-hour hard expiry, Content-Security-Policy | Sign-in is lost when the tab closes | Owner: custom domain, if wanted |
 | O4 | Git history was rewritten on 2026-12-17 to remove `data/`. Old commits stay reachable by SHA and through `refs/pull/*` until GitHub purges them | Privacy exposure | Owner: GitHub Support request |
 | O5 | `ecooorg/bf` is public and holds the same data | Privacy exposure | Owner decision |
