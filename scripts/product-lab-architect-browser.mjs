@@ -115,7 +115,7 @@ async function main() {
     if (!(await inputBox.count())) inputBox = page.locator('input:not([type=checkbox]):not([type=radio]), textarea').first();
     if (await inputBox.count()) {
       await inputBox.fill(taskText);
-      const addButton = page.getByRole('button', { name: /add|create|добав|созда/i }).first();
+      const addButton = page.getByRole('button', { name: /add|create/i }).first();
       if (await addButton.count()) await addButton.click(); else await inputBox.press('Enter');
       await page.waitForTimeout(300);
       report.checks.addTask = await page.getByText(taskText, { exact: true }).first().isVisible().catch(() => false);
@@ -132,24 +132,24 @@ async function main() {
     report.checks.persistenceAfterReload = report.checks.addTask
       && await page.getByText(taskText, { exact: true }).first().isVisible().catch(() => false)
       && await persistedCheckbox.isChecked().catch(() => false);
-    const completedFilter = page.getByRole('button', { name: /completed|done|заверш/i }).first();
+    const completedFilter = page.getByRole('button', { name: /completed|done/i }).first();
     if (report.checks.completeTask && await completedFilter.count()) {
       await completedFilter.click();
       report.checks.completedFilter = await page.getByText(taskText, { exact: true }).first().isVisible().catch(() => false);
     } else report.checks.completedFilter = false;
 
-    const activeFilter = page.getByRole('button', { name: /active|open|актив/i }).first();
+    const activeFilter = page.getByRole('button', { name: /active|open/i }).first();
     if (await activeFilter.count()) {
       await activeFilter.click();
       report.checks.activeFilter = !(await page.getByText(taskText, { exact: true }).first().isVisible().catch(() => false));
     } else report.checks.activeFilter = false;
 
-    const allFilter = page.getByRole('button', { name: /^all$|все/i }).first();
+    const allFilter = page.getByRole('button', { name: /^all$/i }).first();
     if (await allFilter.count()) await allFilter.click();
     const task = page.getByText(taskText, { exact: true }).first();
     if (await task.count()) {
       const container = task.locator('xpath=ancestor::*[self::li or self::article or self::div][.//button][1]');
-      const remove = container.getByRole('button', { name: /delete|remove|удал/i }).first();
+      const remove = container.getByRole('button', { name: /delete|remove/i }).first();
       if (await remove.count()) {
         await remove.click();
         report.checks.deleteTask = !(await page.getByText(taskText, { exact: true }).first().isVisible().catch(() => false));
