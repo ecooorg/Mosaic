@@ -1,3 +1,16 @@
+## 2026-12-17 — P133.101 — Mosaic Product Lab foundation
+
+### Change record
+- Add a bounded end-to-end evaluation harness for the Simple chat, Expert chat, Architect and ImmoGR workspaces, with realistic starter scenarios and separate quality rubrics.
+- Capture request latency, provider/model metadata, responses, deterministic checks and structured JSON/Markdown evidence. Semantic quality is explicitly left unscored until independent review.
+- Keep risky operations gated: Architect requires an authenticated staging session; ImmoGR search additionally requires an explicit locality and mutation opt-in.
+
+### Technical record
+- CHANGE: `config/product-lab-scenarios.json`, `scripts/product-lab.mjs`, `npm run product-lab`, evaluation category regression tests and canonical acceptance/evidence docs.
+- SAFETY: ImmoGR is read-only unless explicitly opted in; generated code is not executed on the application host; credentials are read only from process environment and are not written to reports.
+- NOT_RUN: live staging scenarios, semantic blind review, Architect browser/runtime execution and ImmoGR locality search. CI verifies the scenario contract only.
+- LIMITATION: isolated generated-app execution and independent semantic judging remain follow-up implementation gaps.
+
 ## 2026-12-17 — P133.100a — Repair diagnostics workflow CI contract
 
 ### Change record
