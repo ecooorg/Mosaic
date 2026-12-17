@@ -21,8 +21,9 @@ function sessionDb() {
   };
 }
 
-function authRequest({ guest = false } = {}) {
-  const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token };
+function authRequest({ guest = false, authenticated = true } = {}) {
+  const headers = { 'Content-Type': 'application/json' };
+  if (authenticated) headers.Authorization = 'Bearer ' + token;
   if (guest) headers['X-Mosaic-Guest'] = '1';
   return new Request('https://mosaic-api-staging.ecooorg.workers.dev' + path, {
     method: 'POST',
@@ -44,12 +45,12 @@ test('ImmoGR canonical registry is no longer available through guest access', as
   const originalFetch = globalThis.fetch;
   globalThis.fetch = async () => { called = true; throw new Error('unexpected network request'); };
   try {
-    const response = await worker.fetch(authRequest({ guest: true }), {
+    const response = await worker.fetch(authRequest({ guest: true, authenticated: false }), {
       DB: sessionDb(),
       RESULTS: { get: async () => null, put: async () => {} },
       GUEST_CHAT_LIMITER: { limit: async () => ({ success: true }) },
     });
-    assert.equal(response.status, 200); // valid session remains authenticated
+    assert.equal(response.status, 401); // guest access is denied for the private property registry
     assert.equal(called, false);
   } finally {
     globalThis.fetch = originalFetch;
