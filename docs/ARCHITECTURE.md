@@ -94,3 +94,16 @@ See `docs/generated-module-map.json`, `docs/generated-route-inventory.json`, `do
 ## Historical architecture notes
 
 Older architecture discussions and audit findings were consolidated during documentation inventory work. Their historical claims are not current guarantees unless confirmed by current source, tests, or a new evidence record.
+
+
+## Current implementation delta — 2026-12-17
+
+The repository now contains two deliberately distinct runtime layers during migration:
+
+- Existing application: React/Vite frontend plus the Node/Express backend and PostgreSQL adapter remain in the repository (server.ts, server/, appBuilder/, pg dependency). Their presence is not evidence that the target migration is complete.
+- Cloudflare staging path: cloudflare/worker/worker.js is the deployable Worker entry point; cloudflare/worker/src/index.ts is a typecheck shim. The Pages build is configured with VITE_GITHUB_ONLY_MODE=true, the staging Worker API URL and the GitHub auth-broker URL. The Worker uses D1, R2, Queues and Workers AI as documented in CLOUDFLARE_GITHUB_ARCHITECTURE.md and cloudflare/worker/README.md.
+- Authentication status: the current staging Worker's /api/login validates a GitHub fine-grained PAT against private ecooorg/Mosaic-data and does not persist the PAT. Do not describe this route as completed GitHub App OAuth sign-in. The separate broker and Pages client integration do not, by themselves, prove real browser sign-in acceptance.
+- Architect: staging plan generation is goal/name-scoped and creates a PENDING_APPROVAL plan; owner approval precedes runnable tasks. Build requires a confirmed project passport and carries its constraints into the queued build. Static ZIP checks do not constitute runtime validation; generated builds remain PARTIAL pending human execution and validation.
+- ImmoGR: canonical property cards are read from data/immogr/registry/properties.jsonl; locality archives are ingestion/provenance material, not a UI fallback. See IMMOGR_ARCHITECTURE.md and CURRENT_STATE.md for the 2026-12-17 snapshot.
+
+The Cloudflare runtime is a staging/migration path. The Node/PostgreSQL backend has not been removed, and no full four-workspace parity or production cutover is established by source presence alone.
