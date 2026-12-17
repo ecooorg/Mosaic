@@ -28,7 +28,7 @@ Follow [AGENTS.md](AGENTS.md) for repository rules, security boundaries, and con
 ## Migration and BiForge preservation
 
 - Target repository: `ecooorg/Mosaic`.
-- Private data boundary: `ecooorg/Mosaic-data` (private repository). The private operational copy of ImmoGR archives, source evidence, contacts, canonical registry, GWR enrichment and compact HTML is stored there. The public `data/` tree remains temporarily as a rollback copy until all writer and runtime acceptance checks pass. Public workflows check out the private tree into ephemeral runners; the Pages workflow removes it before building and rejects any private registry or compact HTML in the public artifact.
+- Private data boundary: `ecooorg/Mosaic-data` (private repository). The private operational copy of ImmoGR archives, source evidence, contacts, canonical registry, GWR enrichment and compact HTML is stored there. The public repository now contains application code and workflows only; all ImmoGR operational data and derived registry files are stored in the private `ecooorg/Mosaic-data` repository. CI checks out private data only in ephemeral runners, and Pages removes it before building. Public workflows check out the private tree into ephemeral runners; the Pages workflow removes it before building and rejects any private registry or compact HTML in the public artifact.
 - Reference application and live service: `ecooorg/bf`.
 
 **`ecooorg/bf` and the working BiForge service are frozen and must not be modified, reconfigured, migrated, or switched off during Mosaic development.** BiForge remains available for side-by-side comparison until Mosaic has passed full four-workspace end-to-end acceptance and the owner separately authorizes any cutover.
@@ -39,3 +39,6 @@ The currently published Mosaic runtime is transitional. GitHub Actions is not th
 ## Verified implementation status
 
 The current source-backed snapshot, including the distinction between the legacy Node/PostgreSQL application and the Cloudflare staging runtime, is maintained in [CURRENT_STATE.md](docs/CURRENT_STATE.md). It records the Architect approval gate, ImmoGR canonical registry counts, and verification limits as of 2026-12-17. Treat it as an implementation snapshot, not a production-readiness claim.
+
+
+**Public history note:** the current public working tree no longer contains the ImmoGR data, but older Git commits have not been rewritten. Historical copies may remain accessible until a separate, explicitly authorized history-cleanup operation.
