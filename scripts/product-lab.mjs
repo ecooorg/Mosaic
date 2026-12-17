@@ -146,7 +146,7 @@ async function runArchitect() {
         const bytes = await downloaded.arrayBuffer();
         const zip = await JSZip.loadAsync(bytes, { checkCRC32: true });
         const entries = Object.values(zip.files).filter(file => !file.dir);
-        const unsafe = entries.filter(file => file.name.startsWith('/') || file.name.includes('\\\\') || file.name.split('/').includes('..'));
+        const unsafe = entries.filter(file => file.name.startsWith('/') || file.name.includes('\\') || file.name.split('/').includes('..'));
         archive = { status: unsafe.length ? 'FAIL' : 'OBSERVED', bytes: bytes.byteLength,
           fileCount: entries.length, unsafePathCount: unsafe.length,
           paths: entries.slice(0, 100).map(file => file.name) };
