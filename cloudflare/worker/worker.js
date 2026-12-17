@@ -1553,6 +1553,19 @@ export default {
     }
   },
   async scheduled(controller, env, ctx) {
+    if (controller.cron === "* * * * *") {
+      ctx.waitUntil((async()=>{
+        const requestId = "scheduled-diagnostic-" + crypto.randomUUID();
+        const report = await runRuntimeDiagnostics(env, requestId, { deep: true });
+        logEvent("immogr_scheduled_diagnostics_completed", {
+          requestId, overall: report.overall, checkCount: report.checks.length,
+          failedCount: report.failedCount, durationMs: report.durationMs, checks: report.checks
+        });
+      })().catch(error => logEvent("immogr_scheduled_diagnostics_failed", {
+        code: diagnosticSafeText(error?.message || "DIAGNOSTICS_FAILED", 120)
+      })));
+      return;
+    }
     ctx.waitUntil((async()=>{
       let registryStatus="not_configured";
       try { await refreshImmoGRRegistry(env); registryStatus="refreshed_or_cached"; }
