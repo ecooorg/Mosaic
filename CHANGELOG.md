@@ -11,6 +11,7 @@
 - NOT_RUN: live staging scenarios, semantic blind review, Architect browser/runtime execution and ImmoGR locality search. CI verifies the scenario contract only.
 - BLOCKED: ImmoGR New search acceptance until staging route is changed from current-listing web discovery to the documented archive-only locality processor.
 - CHANGE: a separate ephemeral GitHub Actions step installs dependencies without lifecycle scripts, builds in a resource-limited no-network Docker container and runs Playwright interaction checks with external requests blocked.
+- CHANGE: live evaluation is manually dispatchable and scheduled weekly (bounded guest chat calls plus read-only ImmoGR status; no ImmoGR search invocation).
 - LIMITATION: the sandbox has not yet been exercised by a live Architect build; independent semantic judging remains a review step.
 
 ## 2026-12-17 — P133.100a — Repair diagnostics workflow CI contract
