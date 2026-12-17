@@ -36,42 +36,31 @@ async function callGemini(model, key, { messages, maxTokens, temperature, json: 
   } finally { clearTimeout(timer); }
 }
 // Models in cascade order; a rejected or rate-limited key is rotated before moving to the next model.
+// Overload (503) and rate limits are usually short, so the whole cascade is retried after a pause.
 async function runCascade(env, kind, input, logContext = {}) {
   const keys = geminiKeys(env);
   if (!keys.length) throw new Error("AI_KEY_UNAVAILABLE");
   const models = GEMINI_CASCADES[kind];
-  for (let index = 0; index < models.length; index += 1) {
-    const model = models[index];
-    for (let slot = 0; slot < keys.length; slot += 1) {
-      try {
-        return { reply: await callGemini(model, keys[slot], input), model, fallbackUsed: index > 0 };
-      } catch (error) {
-        const status = Number(error?.status || 0);
-        logEvent("ai_model_attempt_failed", { ...logContext, model, keySlot: slot, code: String(error?.message || "AI_FAILED").slice(0, 120) });
-        if (![401, 403, 429].includes(status)) break;
+  const pause = Number(env.AI_RETRY_DELAY_MS ?? 4000);
+  for (let round = 0; round < 3; round += 1) {
+    let transient = false;
+    for (let index = 0; index < models.length; index += 1) {
+      const model = models[index];
+      for (let slot = 0; slot < keys.length; slot += 1) {
+        try {
+          return { reply: await callGemini(model, keys[slot], input), model, fallbackUsed: index > 0 };
+        } catch (error) {
+          const status = Number(error?.status || 0);
+          if ([429, 500, 503].includes(status)) transient = true;
+          logEvent("ai_model_attempt_failed", { ...logContext, model, keySlot: slot, round, code: String(error?.message || "AI_FAILED").slice(0, 120) });
+          if (![401, 403, 429].includes(status)) break;
+        }
       }
     }
+    if (!transient || round === 2) break;
+    await new Promise(resolve => setTimeout(resolve, pause * (round + 1)));
   }
   throw new Error("AI_ALL_MODELS_FAILED");
-}
-const WORKSPACES = new Set(["simple", "expert", "architect", "immogr"]);
-const now = () => new Date().toISOString();
-const logEvent = (event, fields = {}) => console.info(JSON.stringify({ event, at: now(), ...fields }));
-function constantTimeStringEqual(left, right) {
-  if (typeof left !== "string" || typeof right !== "string" || left.length !== right.length) return false;
-  let difference = 0;
-  for (let index = 0; index < left.length; index++) difference |= left.charCodeAt(index) ^ right.charCodeAt(index);
-  return difference === 0;
-}
-
-// Structured diagnostics. Credentials, prompts, request bodies and private records are never logged.
-const diagnosticSafeText = (value, limit = 240) => String(value || "")
-  .replace(/Bearer\s+[^\s"'<>]+/gi, "Bearer [REDACTED]")
-  .replace(/(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})/g, "[REDACTED_TOKEN]")
-  .replace(/([?&](?:token|key|secret|authorization|signature)=)[^&\s]+/gi, "$1[REDACTED]")
-  .replace(/[\r\n\t]+/g, " ").trim().slice(0, limit);
-function diagnosticLog(requestId, stage, outcome, fields = {}) {
-  logEvent("diagnostic_stage", { requestId, stage, outcome, ...fields });
 }
 async function githubDiagnosticFetch(url, headers, requestId, stage) {
   const startedAt = Date.now();

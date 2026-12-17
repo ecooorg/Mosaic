@@ -55,6 +55,9 @@ describe('Mosaic Product Lab scenario contract', () => {
     assert.match(auth, /ACTIONS_ID_TOKEN_REQUEST_URL/);
     assert.match(auth, /mosaic-product-lab/);
     assert.match(auth, /workflow_dispatch/);
+    // Both sides must accept the post-deploy trigger.
+    assert.match(auth, /"push", "workflow_run"/);
+    assert.match(worker, /"push", "workflow_run"/);
     assert.match(worker, /verifyProductLabOidc/);
     assert.match(worker, /claims\.repository !== "ecooorg\/Mosaic"/);
     assert.match(worker, /claims\.ref !== "refs\/heads\/main"/);

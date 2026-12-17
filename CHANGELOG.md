@@ -1,3 +1,14 @@
+## 2026-12-17 — P133.114 — Ride out short model overloads and fix the post-deploy Product Lab run
+
+### Change record
+- A chat no longer fails at once when both models are briefly overloaded or rate-limited.
+- The Product Lab run that follows a deploy can sign in again.
+
+### Technical record
+- CHANGE: the Worker retries the same owner cascade up to three rounds on 429/500/503; `product-lab-auth.mjs` accepts the `workflow_run` event.
+- VERSION: patch 133.114.
+- VERIFY: full test suite, deploy and Product Lab on staging.
+
 ## 2026-12-17 — P133.113 — Show only listings that are still online in external ImmoGR search
 
 ### Change record

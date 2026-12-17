@@ -21,7 +21,7 @@ export async function productLabAuthorizationHeader() {
   const claims = decodeJwtPayload(payload.value);
   if (claims.repository !== "ecooorg/Mosaic" || claims.ref !== "refs/heads/main" ||
       claims.workflow_ref !== "ecooorg/Mosaic/.github/workflows/product-lab-live.yml@refs/heads/main" ||
-      !["workflow_dispatch", "schedule", "push"].includes(claims.event_name)) {
+      !["workflow_dispatch", "schedule", "push", "workflow_run"].includes(claims.event_name)) {
     throw new Error("PRODUCT_LAB_OIDC_CLAIMS_REJECTED");
   }
   cachedToken = payload.value;

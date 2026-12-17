@@ -63,6 +63,28 @@ test('Simple chat uses the light cascade and rotates to the next key when rate-l
   }
 });
 
+test('an overloaded cascade is retried after a pause and keeps the owner models', async () => {
+  const env = { ...makeEnv(), AI_RETRY_DELAY_MS: 1 };
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async url => {
+    calls.push(geminiModel(url));
+    return calls.length < 3 ? new Response('overloaded', { status: 503 }) : geminiReply('Recovered.');
+  };
+  try {
+    const request = new Request('https://mosaic-api-staging.ecooorg.workers.dev/api/agent/conversational', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'X-Mosaic-Guest': '1', 'CF-Connecting-IP': '203.0.113.6' },
+      body: JSON.stringify({ brief: { decision: 'Say hello' }, history: [] })
+    });
+    const response = await worker.fetch(request, env);
+    assert.equal(response.status, 200);
+    assert.deepEqual(calls, ['gemini-3.1-flash-lite', 'gemini-3.5-flash-lite', 'gemini-3.1-flash-lite']);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('general weather education does not trigger a live weather lookup', async () => {
   const env = makeEnv();
   let externalCalls = 0;
