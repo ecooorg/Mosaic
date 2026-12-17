@@ -43,7 +43,7 @@ if (fs.existsSync(immogrUiPath)) {
   const ui = JSON.parse(fs.readFileSync(immogrUiPath, 'utf8')).immogr;
   if (ui && report.workspaces.immogr) {
     report.workspaces.immogr.userInterface = ui;
-    if (ui.local?.status === 'PASS') report.workspaces.immogr.localSearchStatus = 'OBSERVED';
+    if (ui.local?.status === 'OBSERVED' || ui.local?.status === 'PASS') report.workspaces.immogr.localSearchStatus = 'OBSERVED';
     if (ui.external?.status === 'OBSERVED') report.workspaces.immogr.externalSearchStatus = 'OBSERVED';
     report.workspaces.immogr.status = ui.status === 'PASS' && report.workspaces.immogr.localSearchStatus === 'OBSERVED' ? 'OBSERVED' : 'PARTIAL';
   }
