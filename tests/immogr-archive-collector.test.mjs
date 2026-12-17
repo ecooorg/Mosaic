@@ -992,6 +992,7 @@ test('New Search invalidates the selected locality remote archive cache before U
  }finally{
   global.fetch=previousFetch;
   if(previousToken===undefined)delete process.env.IMMOGR_GITHUB_TOKEN;else process.env.IMMOGR_GITHUB_TOKEN=previousToken;
+  if(previousMosaicToken===undefined)delete process.env.MOSAIC_DATA_GITHUB_TOKEN;else process.env.MOSAIC_DATA_GITHUB_TOKEN=previousMosaicToken;
   if(previousRepo===undefined)delete process.env.IMMOGR_GITHUB_REPOSITORY;else process.env.IMMOGR_GITHUB_REPOSITORY=previousRepo;
  }
 });
