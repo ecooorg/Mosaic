@@ -907,7 +907,7 @@ test('locality archive reads current GitHub files instead of relying on stale Re
  const previousToken=process.env.IMMOGR_GITHUB_TOKEN;
  const previousRepo=process.env.IMMOGR_GITHUB_REPOSITORY;
  process.env.IMMOGR_GITHUB_TOKEN='unit-test-token';
- process.env.IMMOGR_GITHUB_REPOSITORY='ecooorg/bf';
+ process.env.IMMOGR_GITHUB_REPOSITORY='ecooorg/Mosaic-data';
  const property={propertyId:'remote-card-1',localityId:'chur',displayName:'Remote archive card',unitType:'apartment',evidence:[]};
  const files=new Map([
   ['manifest.json',JSON.stringify({schemaVersion:1,localityId:'chur',totals:{propertyRecords:1}})],
@@ -916,7 +916,7 @@ test('locality archive reads current GitHub files instead of relying on stale Re
   ['properties.jsonl',JSON.stringify(property)]
  ]);
  global.fetch=async(input,init)=>{
-  assert.ok(String(input).includes('api.github.com/repos/ecooorg/bf/contents/data/immogr/archive/chur/') || String(input).includes('api.github.com/repos/ecooorg/bf/contents/data/immogr/registry/'));
+  assert.ok(String(input).includes('api.github.com/repos/ecooorg/Mosaic-data/contents/data/immogr/archive/chur/') || String(input).includes('api.github.com/repos/ecooorg/Mosaic-data/contents/data/immogr/registry/'));
   assert.equal(init.headers.Authorization,'Bearer unit-test-token');
   const file=String(input).split('/').pop().split('?')[0];
   return new Response(files.get(file)||'',{status:200,headers:{'content-type':'application/vnd.github.raw; charset=utf-8'}});
@@ -935,28 +935,23 @@ test('locality archive reads current GitHub files instead of relying on stale Re
 });
 
 
-test('public locality archives remain readable from raw GitHub when Render has no token',async()=>{
+test('private locality archives never fall back to unauthenticated raw GitHub',async()=>{
  const {readArchiveRepositoryText}=await import('../server/immogr/locality-archive.ts');
  const previousFetch=global.fetch;
  const previousToken=process.env.IMMOGR_GITHUB_TOKEN;
  const previousRepo=process.env.IMMOGR_GITHUB_REPOSITORY;
  delete process.env.IMMOGR_GITHUB_TOKEN;
- process.env.IMMOGR_GITHUB_REPOSITORY='ecooorg/bf';
- const unique='raw-fallback-'+Date.now()+'.txt';
- global.fetch=async(input,init)=>{
-  assert.ok(String(input).includes('raw.githubusercontent.com/ecooorg/bf/main/data/immogr/archive/chur/'));
-  assert.equal(init.headers.Authorization,undefined);
-  return new Response('public-raw-content',{status:200,headers:{'content-type':'text/plain; charset=utf-8'}});
- };
+ delete process.env.MOSAIC_DATA_GITHUB_TOKEN;
+ process.env.IMMOGR_GITHUB_REPOSITORY='ecooorg/Mosaic-data';
+ global.fetch=async()=>{throw new Error('Unauthenticated raw GitHub fallback must not be attempted');};
  try{
-  assert.equal(await readArchiveRepositoryText('data/immogr/archive/chur/'+unique),'public-raw-content');
+  assert.equal(await readArchiveRepositoryText('data/immogr/archive/chur/private-no-token-'+Date.now()+'.txt'),null);
  }finally{
   global.fetch=previousFetch;
   if(previousToken===undefined)delete process.env.IMMOGR_GITHUB_TOKEN;else process.env.IMMOGR_GITHUB_TOKEN=previousToken;
   if(previousRepo===undefined)delete process.env.IMMOGR_GITHUB_REPOSITORY;else process.env.IMMOGR_GITHUB_REPOSITORY=previousRepo;
  }
 });
-
 
 test('tourism rental portal pages yield named property cards without confusing neighboring localities',()=>{
  const doc={localityId:'lenzerheide',sourceFamily:'rental_portals',title:'Ferienwohnungen in Lenzerheide | Schweiz Tourismus'};
@@ -976,8 +971,8 @@ test('New Search invalidates the selected locality remote archive cache before U
  const previousFetch=global.fetch;
  const previousToken=process.env.IMMOGR_GITHUB_TOKEN;
  const previousRepo=process.env.IMMOGR_GITHUB_REPOSITORY;
- delete process.env.IMMOGR_GITHUB_TOKEN;
- process.env.IMMOGR_GITHUB_REPOSITORY='ecooorg/bf';
+ process.env.IMMOGR_GITHUB_TOKEN='unit-test-token';
+ process.env.IMMOGR_GITHUB_REPOSITORY='ecooorg/Mosaic-data';
  const unique='cache-invalidation-'+Date.now()+'.txt';
  let reads=0;
  global.fetch=async()=>new Response('archive-v'+(++reads),{status:200,headers:{'content-type':'text/plain'}});
