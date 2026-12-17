@@ -60,4 +60,10 @@ jobs:
         env:
           IMMOGR_GITHUB_TOKEN: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
           IMMOGR_GITHUB_REPOSITORY: ecooorg/Mosaic-data
-        run: node --import tsx scripts/immogr-archive-collect.mjs
+        run: |
+          set -euo pipefail
+          if ! node --import tsx scripts/immogr-archive-collect.mjs > "$RUNNER_TEMP/immogr-collector-private.log" 2>&1; then
+            echo "::error::Private ImmoGR source collection failed; record-level logs were withheld."
+            exit 1
+          fi
+          echo "Private ImmoGR source collection completed; record-level logs were withheld."
