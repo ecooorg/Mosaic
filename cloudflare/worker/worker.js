@@ -8,6 +8,140 @@ const REASONING_MODEL = "@cf/google/gemma-4-26b-a4b-it";
 const WORKSPACES = new Set(["simple", "expert", "architect", "immogr"]);
 const now = () => new Date().toISOString();
 const logEvent = (event, fields = {}) => console.info(JSON.stringify({ event, at: now(), ...fields }));
+
+// Structured diagnostics. Credentials, prompts, request bodies and private records are never logged.
+const diagnosticSafeText = (value, limit = 240) => String(value || "")
+  .replace(/Bearer\s+[^\s"'<>]+/gi, "Bearer [REDACTED]")
+  .replace(/(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})/g, "[REDACTED_TOKEN]")
+  .replace(/([?&](?:token|key|secret|authorization|signature)=)[^&\s]+/gi, "$1[REDACTED]")
+  .replace(/[\r\n\t]+/g, " ").trim().slice(0, limit);
+function diagnosticLog(requestId, stage, outcome, fields = {}) {
+  logEvent("diagnostic_stage", { requestId, stage, outcome, ...fields });
+}
+async function githubDiagnosticFetch(url, headers, requestId, stage) {
+  const startedAt = Date.now();
+  let response;
+  try { response = await fetch(url, { headers, redirect: "follow" }); }
+  catch (error) {
+    diagnosticLog(requestId, stage, "network_error", { durationMs: Date.now()-startedAt, errorName: String(error?.name || "Error"), error: diagnosticSafeText(error?.message, 160) });
+    throw new Error(stage.toUpperCase() + "_NETWORK");
+  }
+  const meta = {
+    httpStatus: response.status, durationMs: Date.now()-startedAt,
+    githubRequestId: response.headers.get("x-github-request-id") || undefined,
+    contentType: response.headers.get("content-type") || undefined,
+    rateLimitRemaining: response.headers.get("x-ratelimit-remaining") || undefined,
+    rateLimitResource: response.headers.get("x-ratelimit-resource") || undefined,
+    rateLimitReset: response.headers.get("x-ratelimit-reset") || undefined,
+    retryAfter: response.headers.get("retry-after") || undefined,
+    ssoHeader: diagnosticSafeText(response.headers.get("x-github-sso"), 160) || undefined
+  };
+  if (!response.ok) {
+    const payload = await response.clone().json().catch(() => ({}));
+    const bodyText = await response.clone().text().catch(() => "");
+    const detail = {
+      ...meta,
+      githubMessage: diagnosticSafeText(payload?.message || bodyText.replace(/<[^>]*>/g, " "), 300) || undefined,
+      documentationUrl: diagnosticSafeText(payload?.documentation_url, 240) || undefined
+    };
+    diagnosticLog(requestId, stage, "http_error", detail);
+    const error = new Error(stage.toUpperCase() + "_HTTP_" + response.status);
+    error.diagnostic = detail;
+    throw error;
+  } else diagnosticLog(requestId, stage, "ok", meta);
+  return response;
+}
+async function runRuntimeDiagnostics(env, requestId, options = {}) {
+  const startedAt = Date.now(), checks = [];
+  const add = (name, status, details = {}) => checks.push({ name, status, ...details });
+  const timed = async (name, fn) => {
+    const start = Date.now();
+    try { const details = await fn(); add(name, "ok", { durationMs: Date.now()-start, ...details }); }
+    catch (error) { add(name, "failed", { durationMs: Date.now()-start, code: diagnosticSafeText(error?.message || "CHECK_FAILED", 120), ...(error?.diagnostic || {}) }); }
+  };
+  add("runtime", "ok", { environment: String(env.ENVIRONMENT || "unset") });
+  add("binding.DB", env.DB?.prepare ? "ok" : "missing");
+  add("binding.RESULTS", env.RESULTS?.get && env.RESULTS?.put ? "ok" : "missing");
+  add("binding.TASKS", env.TASKS?.send ? "ok" : "missing");
+  add("binding.TASKS_DLQ", env.TASKS_DLQ?.send ? "ok" : "missing");
+  add("binding.AI", env.AI?.run ? "ok" : "missing", { note: "Presence only; no billable inference triggered." });
+  const privateToken = typeof env.MOSAIC_DATA_GITHUB_TOKEN === "string" ? env.MOSAIC_DATA_GITHUB_TOKEN.trim() : "";
+  const tokenLengthValid = privateToken.length >= 20 && privateToken.length <= 4096 && !/\s/.test(privateToken);
+  add("secret.MOSAIC_DATA_GITHUB_TOKEN", !privateToken ? "missing" : tokenLengthValid ? "configured" : "misconfigured", {
+    lengthValid: tokenLengthValid,
+    tokenFamily: privateToken.startsWith("github_pat_") ? "fine_grained_pat" : privateToken.startsWith("ghp_") ? "classic_pat" : "other_or_unrecognized",
+    tokenValueExposed: false
+  });
+  add("secret.TAVILY_API_KEY", env.TAVILY_API_KEY ? "configured" : "not_configured");
+  add("secret.BRAVE_SEARCH_API_KEY", env.BRAVE_SEARCH_API_KEY ? "configured" : "not_configured");
+  const configuredSearchProvider = String(env.WEB_SEARCH_PROVIDER || "").toLowerCase();
+  const selectedSearchProvider = configuredSearchProvider === "brave" || (!env.TAVILY_API_KEY && env.BRAVE_SEARCH_API_KEY) ? "brave" : "tavily";
+  const selectedSearchKey = selectedSearchProvider === "brave" ? env.BRAVE_SEARCH_API_KEY : env.TAVILY_API_KEY;
+  add("search.provider", selectedSearchKey ? "configured" : "not_configured", { selected: selectedSearchProvider, tavilyAvailable: Boolean(env.TAVILY_API_KEY), braveAvailable: Boolean(env.BRAVE_SEARCH_API_KEY), requiredForImmoGRRegistry: false });
+  await timed("d1.query", async () => {
+    if (!env.DB?.prepare) throw new Error("D1_BINDING_MISSING");
+    const row = await env.DB.prepare("SELECT 1 AS ok").first();
+    if (row?.ok !== 1) throw new Error("D1_PROBE_INVALID");
+    return { query: "SELECT 1", result: "ok" };
+  });
+  await timed("r2.immogr_object", async () => {
+    if (!env.RESULTS?.get) throw new Error("R2_BINDING_MISSING");
+    const object = await env.RESULTS.get("immogr/properties.jsonl");
+    if (!object) return { exists: false };
+    const metadata = object.customMetadata || {}, syncedAt = Date.parse(metadata.syncedAt || "");
+    return { exists: true, sizeBytes: object.size, sourceRepository: metadata.sourceRepository || "unknown",
+      sourcePath: metadata.sourcePath || "unknown", sourceCommit: metadata.sourceCommit || "unknown",
+      sha256Present: /^sha256:[a-f0-9]{64}$/.test(String(metadata.sourceSha256 || "")),
+      syncedAt: metadata.syncedAt || null, ageSeconds: Number.isFinite(syncedAt) ? Math.max(0, Math.round((Date.now()-syncedAt)/1000)) : null,
+      trustedPrivateCache: metadata.sourceRepository === "ecooorg/Mosaic-data" };
+  });
+  const token = privateToken;
+  if (token) {
+    const headers = { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "Mosaic-Workspace-Diagnostics/1.0" };
+    await timed("github.identity", async () => {
+      const response = await githubDiagnosticFetch("https://api.github.com/user", headers, requestId, "github.identity");
+      if (!response.ok) throw new Error("GITHUB_IDENTITY_HTTP_" + response.status);
+      const user = await response.json();
+      if (!user?.id || !user?.login) throw new Error("GITHUB_IDENTITY_PAYLOAD_INVALID");
+      return { authenticated: true, login: String(user.login), userId: String(user.id) };
+    });
+    await timed("github.private_manifest", async () => {
+      const response = await githubDiagnosticFetch("https://api.github.com/repos/ecooorg/Mosaic-data/contents/migration/public-mosaic/latest.json?ref=main", headers, requestId, "github.private_manifest");
+      if (!response.ok) throw new Error("GITHUB_PRIVATE_MANIFEST_HTTP_" + response.status);
+      const file = await response.json();
+      if (file?.type !== "file" || file?.encoding !== "base64" || typeof file?.content !== "string") throw new Error("GITHUB_PRIVATE_MANIFEST_PAYLOAD_INVALID");
+      const decoded = Uint8Array.from(atob(file.content.replace(/\s/g, "")), c => c.charCodeAt(0));
+      const manifest = JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(decoded));
+      const registry = manifest?.registry || {};
+      const valid = manifest?.schemaVersion === 1 && manifest?.runtime?.repository === "ecooorg/Mosaic-data" &&
+        manifest?.runtime?.branch === "main" && manifest?.runtime?.registryPath === "data/immogr/registry/properties.jsonl" &&
+        registry.path === "data/immogr/registry/properties.jsonl" && Number.isSafeInteger(registry.sizeBytes) &&
+        /^sha256:[a-f0-9]{64}$/.test(String(registry.sha256 || ""));
+      if (!valid) throw new Error("GITHUB_PRIVATE_MANIFEST_SCHEMA_INVALID");
+      return { valid: true, manifestStatus: manifest.status, runtimeStatus: manifest.runtime.status,
+        registryPath: registry.path, registrySizeBytes: registry.sizeBytes, registrySha256: registry.sha256, sourceCommit: manifest.source?.commit || null };
+    });
+  } else {
+    add("github.identity", "blocked", { code: "MOSAIC_DATA_GITHUB_TOKEN_MISSING" });
+    add("github.private_manifest", "blocked", { code: "MOSAIC_DATA_GITHUB_TOKEN_MISSING" });
+  }
+  if (options.deep === true) await timed("immogr.full_refresh", async () => {
+    const object = await refreshImmoGRRegistry(env, requestId, { forceRefresh: true });
+    if (!object) throw new Error("IMMOGR_REFRESH_RETURNED_EMPTY");
+    return { refreshed: true, sizeBytes: object.size, sourceRepository: object.customMetadata?.sourceRepository || "unknown",
+      sourceCommit: object.customMetadata?.sourceCommit || null, sha256: object.customMetadata?.sourceSha256 || null };
+  });
+  const failed = checks.filter(item => ["failed","missing","blocked","misconfigured"].includes(item.status));
+  const result = { requestId, generatedAt: now(), durationMs: Date.now()-startedAt, overall: failed.length ? "degraded" : "healthy",
+    checks, failedCount: failed.length, notes: [
+      "Secret values are never returned or logged; only presence and live authentication results are reported.",
+      "AI inference and queue messages are not triggered by diagnostics.",
+      options.deep === true ? "Deep mode ran the normal ImmoGR refresh path and may update the R2 cache." : "Use deep=1 to execute the full ImmoGR source-to-R2 refresh path."
+    ] };
+  logEvent("runtime_diagnostics_completed", { requestId, overall: result.overall, checkCount: checks.length, failedCount: failed.length, durationMs: result.durationMs });
+  return result;
+}
+
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), {
   status, headers: { "content-type": "application/json; charset=utf-8", "cache-control": "no-store", ...headers },
 });
@@ -868,7 +1002,7 @@ function isImmoListingResult(source,localityName) {
   const localitySignal=!locality||text.includes(locality)||path.includes(locality.normalize("NFKD").replace(/[^a-z0-9]+/g,"-"));
   return housing&&localitySignal&&path.split("/").filter(Boolean).length>=2;
 }
-async function refreshImmoGRRegistry(env) {
+async function refreshImmoGRRegistry(env, requestId = "", options = {}) {
   if(!env.RESULTS?.get)return null;
   const key="immogr/properties.jsonl";
   if(!env.RESULTS?.put)return await env.RESULTS.get(key);
@@ -876,7 +1010,7 @@ async function refreshImmoGRRegistry(env) {
   const metadata=object?.customMetadata||{};
   const isPrivateCache=metadata.sourceRepository==="ecooorg/Mosaic-data";
   const syncedAt=Date.parse(metadata.syncedAt||"");
-  if(isPrivateCache&&Number.isFinite(syncedAt)&&Date.now()-syncedAt<10*60*1000)return object;
+  if(!options.forceRefresh&&isPrivateCache&&Number.isFinite(syncedAt)&&Date.now()-syncedAt<10*60*1000)return object;
   const token=String(env.MOSAIC_DATA_GITHUB_TOKEN||"").trim();
   if(!token) {
     if(isPrivateCache&&object)return object;
@@ -889,13 +1023,19 @@ async function refreshImmoGRRegistry(env) {
   };
   let latestResponse;
   try {
-    latestResponse=await fetch("https://api.github.com/repos/ecooorg/Mosaic-data/contents/migration/public-mosaic/latest.json?ref=main",{headers:apiHeaders});
-  } catch {
-    if(isPrivateCache&&object)return object;
-    throw new Error("IMMOGR_PRIVATE_MANIFEST_UNAVAILABLE");
+    latestResponse=await githubDiagnosticFetch("https://api.github.com/repos/ecooorg/Mosaic-data/contents/migration/public-mosaic/latest.json?ref=main",apiHeaders,requestId,"immogr.manifest");
+  } catch(error) {
+    if(isPrivateCache&&object&&!options.forceRefresh) {
+      logEvent("immogr_registry_cache_fallback",{requestId,stage:"manifest_network",cacheAgeSeconds:Number.isFinite(syncedAt)?Math.max(0,Math.round((Date.now()-syncedAt)/1000)):null,code:String(error?.message||"NETWORK").slice(0,100)});
+      return object;
+    }
+    throw error instanceof Error?error:new Error("IMMOGR_PRIVATE_MANIFEST_UNAVAILABLE");
   }
   if(!latestResponse.ok) {
-    if(isPrivateCache&&object)return object;
+    if(isPrivateCache&&object&&!options.forceRefresh) {
+      logEvent("immogr_registry_cache_fallback",{requestId,stage:"manifest_http",httpStatus:latestResponse.status,githubRequestId:latestResponse.headers.get("x-github-request-id")||undefined,cacheAgeSeconds:Number.isFinite(syncedAt)?Math.max(0,Math.round((Date.now()-syncedAt)/1000)):null});
+      return object;
+    }
     throw new Error("IMMOGR_PRIVATE_MANIFEST_HTTP_"+latestResponse.status);
   }
   let latestFile;
@@ -928,17 +1068,17 @@ async function refreshImmoGRRegistry(env) {
   let bytes,sourceCommit=latest.source.commit,sourceAssetId=String(registry.assetId);
   if(runtimeReady) {
     try {
-      const refResponse=await fetch("https://api.github.com/repos/ecooorg/Mosaic-data/git/ref/heads/main",{headers:apiHeaders});
+      const refResponse=await githubDiagnosticFetch("https://api.github.com/repos/ecooorg/Mosaic-data/git/ref/heads/main",apiHeaders,requestId,"immogr.git_ref");
       if(!refResponse.ok)throw new Error("IMMOGR_PRIVATE_REF_HTTP_"+refResponse.status);
       const ref=await refResponse.json();
       if(ref?.object?.type!=="commit"||!/^[a-f0-9]{40}$/.test(String(ref?.object?.sha||"")))throw new Error("IMMOGR_PRIVATE_REF_INVALID");
       sourceCommit=ref.object.sha;
-      const commitResponse=await fetch("https://api.github.com/repos/ecooorg/Mosaic-data/git/commits/"+sourceCommit,{headers:apiHeaders});
+      const commitResponse=await githubDiagnosticFetch("https://api.github.com/repos/ecooorg/Mosaic-data/git/commits/"+sourceCommit,apiHeaders,requestId,"immogr.git_commit");
       if(!commitResponse.ok)throw new Error("IMMOGR_PRIVATE_COMMIT_HTTP_"+commitResponse.status);
       const commit=await commitResponse.json();
       const treeSha=String(commit?.tree?.sha||"");
       if(!/^[a-f0-9]{40}$/.test(treeSha))throw new Error("IMMOGR_PRIVATE_TREE_INVALID");
-      const treeResponse=await fetch("https://api.github.com/repos/ecooorg/Mosaic-data/git/trees/"+treeSha+"?recursive=1",{headers:apiHeaders});
+      const treeResponse=await githubDiagnosticFetch("https://api.github.com/repos/ecooorg/Mosaic-data/git/trees/"+treeSha+"?recursive=1",apiHeaders,requestId,"immogr.git_tree");
       if(!treeResponse.ok)throw new Error("IMMOGR_PRIVATE_TREE_HTTP_"+treeResponse.status);
       const tree=await treeResponse.json();
       if(tree?.truncated===true||!Array.isArray(tree?.tree))throw new Error("IMMOGR_PRIVATE_TREE_INVALID");
@@ -947,9 +1087,7 @@ async function refreshImmoGRRegistry(env) {
          !Number.isSafeInteger(entry.size)||entry.size<1000||entry.size>12*1024*1024) {
         throw new Error("IMMOGR_PRIVATE_REGISTRY_BLOB_INVALID");
       }
-      const blobResponse=await fetch("https://api.github.com/repos/ecooorg/Mosaic-data/git/blobs/"+entry.sha,{
-        headers:{...apiHeaders,Accept:"application/vnd.github.raw"}
-      });
+      const blobResponse=await githubDiagnosticFetch("https://api.github.com/repos/ecooorg/Mosaic-data/git/blobs/"+entry.sha,{...apiHeaders,Accept:"application/vnd.github.raw"},requestId,"immogr.git_blob");
       if(!blobResponse.ok)throw new Error("IMMOGR_PRIVATE_BLOB_HTTP_"+blobResponse.status);
       bytes=new Uint8Array(await blobResponse.arrayBuffer());
       if(bytes.byteLength!==entry.size)throw new Error("IMMOGR_PRIVATE_BLOB_SIZE_MISMATCH");
@@ -960,22 +1098,28 @@ async function refreshImmoGRRegistry(env) {
       if(gitBlobSha!==entry.sha)throw new Error("IMMOGR_PRIVATE_BLOB_INTEGRITY_FAILED");
       sourceAssetId="gitblob:"+entry.sha;
     } catch(error) {
-      if(isPrivateCache&&object)return object;
+      if(isPrivateCache&&object&&!options.forceRefresh) {
+        logEvent("immogr_registry_cache_fallback",{requestId,stage:"private_git_tree_or_blob",code:String(error?.message||"PRIVATE_TREE_FAILED").slice(0,120),cacheAgeSeconds:Number.isFinite(syncedAt)?Math.max(0,Math.round((Date.now()-syncedAt)/1000)):null});
+        return object;
+      }
       throw error instanceof Error?error:new Error("IMMOGR_PRIVATE_WORKING_TREE_UNAVAILABLE");
     }
   } else {
     let source;
     try {
-      source=await fetch("https://api.github.com/repos/ecooorg/Mosaic-data/releases/assets/"+registry.assetId,{
-        headers:{...apiHeaders,Accept:"application/octet-stream"},
-        redirect:"follow"
-      });
-    } catch {
-      if(isPrivateCache&&object)return object;
-      throw new Error("IMMOGR_PRIVATE_ASSET_UNAVAILABLE");
+      source=await githubDiagnosticFetch("https://api.github.com/repos/ecooorg/Mosaic-data/releases/assets/"+registry.assetId,{...apiHeaders,Accept:"application/octet-stream"},requestId,"immogr.release_asset");
+    } catch(error) {
+      if(isPrivateCache&&object&&!options.forceRefresh) {
+        logEvent("immogr_registry_cache_fallback",{requestId,stage:"release_asset_network",code:String(error?.message||"ASSET_NETWORK").slice(0,120)});
+        return object;
+      }
+      throw error instanceof Error?error:new Error("IMMOGR_PRIVATE_ASSET_UNAVAILABLE");
     }
     if(!source.ok) {
-      if(isPrivateCache&&object)return object;
+      if(isPrivateCache&&object&&!options.forceRefresh) {
+        logEvent("immogr_registry_cache_fallback",{requestId,stage:"release_asset_http",httpStatus:source.status});
+        return object;
+      }
       throw new Error("IMMOGR_PRIVATE_ASSET_HTTP_"+source.status);
     }
     bytes=new Uint8Array(await source.arrayBuffer());
@@ -1207,8 +1351,8 @@ async function handleApi(request, env, user, url, requestId) {
   }
   if (path === "immogr/search-all" && method === "POST") {
     let object;
-    try { object=await refreshImmoGRRegistry(env); }
-    catch(error) { logEvent("immogr_registry_refresh_failed",{requestId,code:String(error?.message||"REGISTRY_REFRESH_FAILED").slice(0,100)}); }
+    try { object=await refreshImmoGRRegistry(env,requestId); }
+    catch(error) { logEvent("immogr_registry_refresh_failed",{requestId,code:String(error?.message||"REGISTRY_REFRESH_FAILED").slice(0,160),stage:"canonical_registry_refresh"}); }
     if(!object)return json({success:false,error:"The canonical ImmoGR registry could not be read from the private Mosaic-data source.",code:"IMMOGR_SOURCE_UNAVAILABLE"},503);
     const offset=Math.max(0,Math.floor(Number(url.searchParams.get("offset")||0)));
     if(offset>=object.size)return json({success:true,localityId:"all",mode:"canonical-registry",cards:[],page:{offset,nextOffset:null,totalBytes:object.size}});
@@ -1235,7 +1379,12 @@ async function handleApi(request, env, user, url, requestId) {
     const status=await getImmoGRStatus(env);
     return json({success:true,mode:"canonical-registry+automatic-discovery",localityId:"all",localityName:"All localities",cards,summary:{pageCards:cards.length,canonicalCards:cards.length-leads.length,discoveryLeads:leads.length,totalDiscoveryLeads:status.totalLeads},collection:status,documentMatches:[],coverage:[],completeness:{source:"Mosaic canonical registry, refreshed from main; new discovery leads are separate and unverified",totalBytes:object.size},disclaimer:"Canonical records and automated discovery leads are shown separately. Automated leads are not verified property facts; open the original source and confirm identity, address, availability and terms before relying on them.",page:{offset,nextOffset:nextOffset>=object.size?null:nextOffset,totalBytes:object.size}});
   }
-  if (path.startsWith("diagnostics/")) return json(apiOk({events:[],backend:"cloudflare",requestId}));
+  if ((path === "diagnostics" || path === "diagnostics/run" || path === "diagnostics/immogr") && method === "GET") {
+    const deep = url.searchParams.get("deep") === "1" || path === "diagnostics/immogr";
+    const report = await runRuntimeDiagnostics(env, requestId, { deep });
+    return json(apiOk(report));
+  }
+  if (path.startsWith("diagnostics/")) return json({success:false,error:"Unknown diagnostics endpoint.",code:"DIAGNOSTICS_ROUTE_NOT_FOUND",requestId},404);
   if (["understand","neutralize","radar","knowledge-map","expand","redteam-pair","redteam","premortem","experiment-draft","forecast-wording","synthesis","review","revise-document"].includes(path) && method === "POST") {
     const body = await request.json();
     const prompt = String(body.prompt || body.question || body.text || body.goal || JSON.stringify(body)).slice(0,12000);
@@ -1253,6 +1402,8 @@ export default {
     if (request.method === "OPTIONS") return responseFor(request,new Response(null,{status:204}));
     let response;
     let stage = "route_dispatch";
+    const requestStartedAt = Date.now();
+    logEvent("request_started",{requestId,path:url.pathname,method:request.method,environment:env.ENVIRONMENT||"unset"});
     try {
       if (request.method === "GET" && url.pathname === "/health") {
         response = json({ok:true,service:"mosaic-api",environment:env.ENVIRONMENT,requestId,bindings:{database:Boolean(env.DB),taskQueue:Boolean(env.TASKS),deadLetterQueue:Boolean(env.TASKS_DLQ),objectStorage:Boolean(env.RESULTS),ai:Boolean(env.AI)}});
@@ -1318,6 +1469,7 @@ export default {
     }
     const headers = new Headers(response.headers);
     headers.set("x-request-id",requestId);
+    logEvent("request_completed",{requestId,path:url.pathname,method:request.method,status:response.status,durationMs:Date.now()-requestStartedAt,stage});
     return responseFor(request,new Response(response.body,{status:response.status,headers}));
   },
   async queue(batch, env) {
