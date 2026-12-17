@@ -1,3 +1,14 @@
+## 2026-12-17 — P133.106 — Update ImmoGR archive UI acceptance assertion
+
+### Change record
+- Update the archive-collector UI regression to assert the explicit Local search and External search actions instead of the retired single “New search” label.
+- This aligns the private-data archive acceptance suite with the new UI mode split.
+
+### Technical record
+- CHANGE: tests/immogr-archive-collector.test.mjs and synchronized package/lock patch metadata.
+- VERSION: patch 133.106.
+- VERIFY: ImmoGR archive regression, Core CI and Pages build rerun on main.
+
 ## 2026-12-17 — P133.105 — Consolidate ImmoGR mode tests
 
 ### Change record

@@ -127,7 +127,8 @@ test('ImmoGR loads cards exclusively from the canonical registry before manual s
   assert.match(ui,/selectedLocalities\.includes/);
   assert.doesNotMatch(ui,/data-testid="immogr-locality-dropdown"/);
  assert.doesNotMatch(ui,/selectorOpen|setSelectorOpen/);
- assert.match(ui,/New search/);
+ assert.match(ui,/Local search/);
+ assert.match(ui,/External search/);
  assert.match(routes,/canonical_residential_property_registry/);
  assert.doesNotMatch(routes,/readSavedImmoGRCardsFromGitHub\(\{ localityId \}\)/);
  assert.doesNotMatch(routes,/mergeSavedImmoGRCardsIntoArchiveResults/);
