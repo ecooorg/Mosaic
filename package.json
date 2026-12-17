@@ -42,6 +42,7 @@
     "test:project-user-value": "node scripts/project-user-value-eval.mjs",
     "test:project-user-value-live": "node scripts/project-user-value-live.mjs",
     "product-lab": "node scripts/product-lab.mjs",
+    "product-lab:score": "node scripts/product-lab-score.mjs",
     "check": "node scripts/run-dag.mjs --profile check",
     "test": "npm run test:core",
     "version:sync": "node scripts/version-metadata.mjs --write",
