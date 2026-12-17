@@ -39,7 +39,15 @@ async function githubDiagnosticFetch(url, headers, requestId, stage) {
   if (!response.ok) {
     const payload = await response.clone().json().catch(() => ({}));
     const bodyText = await response.clone().text().catch(() => "");
-    diagnosticLog(requestId, stage, "http_error", { ...meta, githubMessage: diagnosticSafeText(payload?.message || bodyText.replace(/<[^>]*>/g, " "), 300) || undefined, documentationUrl: diagnosticSafeText(payload?.documentation_url, 240) || undefined });
+    const detail = {
+      ...meta,
+      githubMessage: diagnosticSafeText(payload?.message || bodyText.replace(/<[^>]*>/g, " "), 300) || undefined,
+      documentationUrl: diagnosticSafeText(payload?.documentation_url, 240) || undefined
+    };
+    diagnosticLog(requestId, stage, "http_error", detail);
+    const error = new Error(stage.toUpperCase() + "_HTTP_" + response.status);
+    error.diagnostic = detail;
+    throw error;
   } else diagnosticLog(requestId, stage, "ok", meta);
   return response;
 }
@@ -49,7 +57,7 @@ async function runRuntimeDiagnostics(env, requestId, options = {}) {
   const timed = async (name, fn) => {
     const start = Date.now();
     try { const details = await fn(); add(name, "ok", { durationMs: Date.now()-start, ...details }); }
-    catch (error) { add(name, "failed", { durationMs: Date.now()-start, code: diagnosticSafeText(error?.message || "CHECK_FAILED", 120) }); }
+    catch (error) { add(name, "failed", { durationMs: Date.now()-start, code: diagnosticSafeText(error?.message || "CHECK_FAILED", 120), ...(error?.diagnostic || {}) }); }
   };
   add("runtime", "ok", { environment: String(env.ENVIRONMENT || "unset") });
   add("binding.DB", env.DB?.prepare ? "ok" : "missing");
@@ -57,8 +65,11 @@ async function runRuntimeDiagnostics(env, requestId, options = {}) {
   add("binding.TASKS", env.TASKS?.send ? "ok" : "missing");
   add("binding.TASKS_DLQ", env.TASKS_DLQ?.send ? "ok" : "missing");
   add("binding.AI", env.AI?.run ? "ok" : "missing", { note: "Presence only; no billable inference triggered." });
-  add("secret.MOSAIC_DATA_GITHUB_TOKEN", env.MOSAIC_DATA_GITHUB_TOKEN ? "configured" : "missing", {
-    lengthValid: typeof env.MOSAIC_DATA_GITHUB_TOKEN === "string" && env.MOSAIC_DATA_GITHUB_TOKEN.trim().length >= 20 && env.MOSAIC_DATA_GITHUB_TOKEN.trim().length <= 4096,
+  const privateToken = typeof env.MOSAIC_DATA_GITHUB_TOKEN === "string" ? env.MOSAIC_DATA_GITHUB_TOKEN.trim() : "";
+  const tokenLengthValid = privateToken.length >= 20 && privateToken.length <= 4096 && !/\s/.test(privateToken);
+  add("secret.MOSAIC_DATA_GITHUB_TOKEN", !privateToken ? "missing" : tokenLengthValid ? "configured" : "misconfigured", {
+    lengthValid: tokenLengthValid,
+    tokenFamily: privateToken.startsWith("github_pat_") ? "fine_grained_pat" : privateToken.startsWith("ghp_") ? "classic_pat" : "other_or_unrecognized",
     tokenValueExposed: false
   });
   add("secret.TAVILY_API_KEY", env.TAVILY_API_KEY ? "configured" : "missing");
@@ -80,7 +91,7 @@ async function runRuntimeDiagnostics(env, requestId, options = {}) {
       syncedAt: metadata.syncedAt || null, ageSeconds: Number.isFinite(syncedAt) ? Math.max(0, Math.round((Date.now()-syncedAt)/1000)) : null,
       trustedPrivateCache: metadata.sourceRepository === "ecooorg/Mosaic-data" };
   });
-  const token = String(env.MOSAIC_DATA_GITHUB_TOKEN || "").trim();
+  const token = privateToken;
   if (token) {
     const headers = { Authorization: "Bearer " + token, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28", "User-Agent": "Mosaic-Workspace-Diagnostics/1.0" };
     await timed("github.identity", async () => {
