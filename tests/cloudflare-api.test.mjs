@@ -303,3 +303,33 @@ test('Cloudflare exports Word and PDF files with a readable file name', async ()
   const unknown = await worker.fetch(request('/api/export-document', 'POST', { format: 'exe', document }, token), e);
   assert.equal(unknown.status, 400);
 });
+
+test('Cloudflare diagnostics report real check results and redact secrets', async () => {
+  const { e, token } = await signedIn();
+  const stored = [];
+  const base = e.DB.prepare.bind(e.DB);
+  e.DB.prepare = sql => {
+    if (sql.includes('INSERT INTO diagnostic_events')) return { bind: (...values) => ({ run: async () => { stored.push(values); return {}; } }) };
+    if (sql === 'SELECT 1 AS ok') return { bind: () => ({ all: async () => { throw new Error('D1_DOWN'); } }) };
+    return base(sql);
+  };
+  const report = await (await worker.fetch(request('/api/projects/diagnostics/system', 'GET', undefined, token), e)).json();
+  assert.equal(report.data.overall, 'FAIL');
+  assert.equal(report.data.checks.find(check => check.name === 'database').status, 'FAIL');
+  const accepted = await (await worker.fetch(request('/api/projects/diagnostics/client-events', 'POST', { events: [{ level: 'error', event: 'render', message: 'ghp_abcdefghijklmnopqrstuvwxyz123456' }] }, token), e)).json();
+  assert.equal(accepted.accepted, 1);
+  assert.doesNotMatch(JSON.stringify(stored), /ghp_abcdef/);
+});
+
+test('Cloudflare coding tasks require a confirmed description and never claim GitHub access', async () => {
+  const { e, token } = await signedIn();
+  const session = await (await worker.fetch(request('/api/session', 'GET', undefined, token), e)).json();
+  assert.equal(session.capabilities.manualDelivery.githubRead, false);
+  const project = await (await worker.fetch(request('/api/projects', 'POST', { name: 'Delivery' }, token), e)).json();
+  const path = `/api/projects/${project.data.id}`;
+  const refused = await worker.fetch(request(path + '/code/manual', 'POST', { goal: 'Add a health page' }, token), e);
+  assert.equal(refused.status, 409);
+  assert.equal((await refused.json()).code, 'PASSPORT_NOT_CONFIRMED');
+  const gates = await (await worker.fetch(request(path + '/tasks/t1/gates', 'GET', undefined, token), e)).json();
+  assert.deepEqual(gates.data, { commit: null, gates: null });
+});

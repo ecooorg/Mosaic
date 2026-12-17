@@ -1,3 +1,13 @@
+## 2026-12-17 — P133.118 — Coding task packages and real diagnostics
+
+### Change record
+- A hand-off coding task can be created, downloaded as PACKAGE.md, approved and closed. Diagnostics report real checks and events instead of a fixed PASS.
+
+### Technical record
+- CHANGE: `cloudflare/worker/delivery.js`, `cloudflare/worker/diagnostics-api.js`, D1 migration `0005` (applied to staging).
+- LIMITS: the backend has no GitHub repository connection, so returning a result, automatic checks and review are not available and say so.
+- VERIFY: full test suite; local `workerd` with real D1; staging deploy.
+
 ## 2026-12-17 — P133.117 — Files, Expert analysis and document export on the Cloudflare backend
 
 ### Change record

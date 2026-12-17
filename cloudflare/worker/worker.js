@@ -1,4 +1,6 @@
 import { parse as parseJavaScript } from "acorn";
+import { handleDelivery } from "./delivery.js";
+import { handleDiagnostics, purgeOldEvents, recordEvent } from "./diagnostics-api.js";
 import { EXPERT_STAGE_ROUTES, chatAttachments, handleAttach, handleExpertStage, handleExportDocument, purgeExpiredAttachments } from "./expert-files.js";
 const ALLOWED_ORIGINS = new Set([
   "https://ecooorg.github.io",
@@ -11,6 +13,9 @@ const GEMINI_CASCADES = Object.freeze({
   light: Object.freeze(["gemini-3.1-flash-lite", "gemini-3.5-flash-lite"]),
   strong: Object.freeze(["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"])
 });
+function diagnosticKeys(env) {
+  return { ai: geminiKeys(env).length, search: Boolean(env.TAVILY_API_KEY || env.BRAVE_API_KEY || env.BRAVE_SEARCH_API_KEY) };
+}
 function geminiKeys(env) {
   const names = ["GEMINI_API_KEY", ...Array.from({ length: 10 }, (_, i) => "GEMINI_API_KEY_" + (i + 1))];
   return [...new Set(names.map(name => String(env[name] || "").trim()).filter(Boolean))];
@@ -754,21 +759,14 @@ async function handleProject(request, env, user, url, requestId = "") {
     return json(apiOk({id,name,status:"active",state,state_version:1,updated_at:stamp}),201);
   }
   if(parts[0]==="diagnostics"){
-    if(parts[1]==="client-events"&&method==="POST")return json(apiOk({accepted:0}));
-    if(parts[1]==="system"||parts[1]==="operations"||parts[1]==="runtime")return json(apiOk({overall:"PASS",timestamp:now(),runtime:{backend:"cloudflare-workers",queue:Boolean(env.TASKS),database:Boolean(env.DB),artifactStorage:Boolean(env.RESULTS)},checks:[{name:"Cloudflare Worker",status:"PASS",evidence:"Authenticated request"},{name:"D1 persistence",status:"PASS",evidence:"Project tables available"},{name:"R2 artifacts",status:env.RESULTS?"PASS":"WARN",evidence:env.RESULTS?"Object storage binding available":"Object storage unavailable"},{name:"Background queue",status:env.TASKS?"PASS":"FAIL",evidence:env.TASKS?"Architect task/build queue binding available":"Queue binding unavailable"}],events:[]}));
-    if(parts[1]==="session-log")return new Response("Mosaic Architect staging diagnostics\\nNo raw prompts or credentials are included.\\n",{headers:{"content-type":"text/plain; charset=utf-8"}});
-    if(parts[1]==="export"){
-      const events=await env.DB.prepare("SELECT project_id,event_type,details_json,created_at FROM project_events WHERE owner_id=? ORDER BY created_at DESC LIMIT 500").bind(user.id).all();
-      const builds=await env.DB.prepare("SELECT id,project_id,status,outcome,error_code,note,created_at,updated_at FROM project_build_jobs WHERE owner_id=? ORDER BY created_at DESC LIMIT 100").bind(user.id).all();
-      const payload={generatedAt:now(),privacy:"No prompts, answers, access tokens or provider secrets are exported.",events:(events.results||[]).map(e=>({...e,details:parseJson(e.details_json,{})})),buildJobs:builds.results||[]};
-      const archive=buildStoredZip({"diagnostics.json":JSON.stringify(payload,null,2),"README.txt":"Mosaic Architect diagnostic export. This archive intentionally excludes prompts, answers, tokens and provider secrets.\\n"});
-      return new Response(archive,{headers:{"content-type":"application/zip","content-disposition":'attachment; filename="mosaic-diagnostics.zip"',"cache-control":"no-store"}});
-    }
-    return json({success:false,error:"Unknown diagnostics operation.",code:"DIAGNOSTIC_OPERATION_UNKNOWN"},404);
+    const answer=await handleDiagnostics(request,env,user,parts.slice(1).join("/"),requestId,diagnosticKeys(env));
+    return answer||json({success:false,error:"Unknown diagnostics operation.",code:"DIAGNOSTIC_OPERATION_UNKNOWN"},404);
   }
   const id=parts[0];
   const row=await env.DB.prepare("SELECT id,name,project_json,version,updated_at FROM projects WHERE id=? AND owner_id=?").bind(id,user.id).first();
   if(!row)return json({success:false,error:"Project not found.",code:"NOT_FOUND"},404);
+  const delivery=await handleDelivery(request,env,user,row,parts);
+  if(delivery)return delivery;
   if(parts.length===1&&method==="GET")return json(apiOk({id:row.id,name:row.name,status:"active",state:parseJson(row.project_json,{}),state_version:Number(row.version),updated_at:row.updated_at}));
   if(parts.length===1&&method==="DELETE"){
     const objects=await env.DB.prepare("SELECT object_key FROM project_artifacts WHERE project_id=? AND owner_id=?").bind(id,user.id).all();
@@ -1556,6 +1554,7 @@ async function handleApi(request, env, user, url, requestId) {
     } catch(error) {
       const code = String(error?.message || "AI_UNAVAILABLE");
       console.error(JSON.stringify({event:"agent_generation_failed",requestId,workspace,code}));
+      await recordEvent(env,user.id,{level:"error",component:"conversation",event:"agent_generation_failed",message:workspace+" "+code,requestId});
       return json({success:false,error:code==="AI_KEY_UNAVAILABLE"?"AI is not configured on this Worker.":"The AI service could not complete the request. Check the Gemini key limits and Worker logs.",code,retryable:true},503);
     }
   }
@@ -1605,8 +1604,16 @@ async function handleApi(request, env, user, url, requestId) {
     const report = await runRuntimeDiagnostics(env, requestId, { deep });
     return json(apiOk(report));
   }
+  if (path.startsWith("diagnostics/")) {
+    const answer = await handleDiagnostics(request,env,user,path.slice("diagnostics/".length),requestId,diagnosticKeys(env));
+    if (answer) return answer;
+  }
   if (path.startsWith("diagnostics/")) return json({success:false,error:"Unknown diagnostics endpoint.",code:"DIAGNOSTICS_ROUTE_NOT_FOUND",requestId},404);
-  if (EXPERT_STAGE_ROUTES.includes(path) && method === "POST") return handleExpertStage(request,env,path,requestId,runCascade);
+  if (EXPERT_STAGE_ROUTES.includes(path) && method === "POST") {
+    const answer = await handleExpertStage(request,env,path,requestId,runCascade);
+    if (answer.status >= 500) await recordEvent(env,user.id,{level:"error",component:"expert",event:"expert_step_failed",message:path+" "+answer.status,requestId});
+    return answer;
+  }
   if (path === "attach" && method === "POST") return handleAttach(request,env,user,requestId);
   if (path === "export-document" && method === "POST") return handleExportDocument(request,env,requestId);
   return json({success:false,error:"API route is not implemented in Cloudflare staging.",code:"ROUTE_NOT_IMPLEMENTED",route:path},501);
@@ -1654,7 +1661,8 @@ export default {
         response = json({success:true,authenticated:true,token,login:identity.login,requestId});
       } else if (url.pathname === "/api/session" && request.method === "GET") {
         const user = await currentUser(request,env);
-        response = json({success:true,authenticated:Boolean(user),required:true,projectModeEnabled:Boolean(user)});
+        response = json({success:true,authenticated:Boolean(user),required:true,projectModeEnabled:Boolean(user),
+          ...(user?{capabilities:{analysis:true,plans:true,programZip:true,manualDelivery:{githubRead:false},githubWrite:false}}:{})});
       } else if (url.pathname === "/api/logout" && request.method === "POST") {
         const token = (request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"").trim();
         if (token) await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await hash(token)).run();
@@ -1795,6 +1803,7 @@ export default {
     }
   },
   async scheduled(controller, env, ctx) {
+    ctx.waitUntil(purgeOldEvents(env).catch(error => logEvent("diagnostic_purge_failed", { code: diagnosticSafeText(error?.message, 120) })));
     ctx.waitUntil(purgeExpiredAttachments(env).catch(error => logEvent("attachment_purge_failed", { code: diagnosticSafeText(error?.message, 120) })));
     if (controller.cron === "* * * * *") {
       ctx.waitUntil((async()=>{
