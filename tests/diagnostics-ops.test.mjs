@@ -219,7 +219,9 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
       assert.match(source, /git -C private-data push origin HEAD:main/);
     } else if (name === 'immogr-manual-zip-import.yml') {
       assert.deepEqual(events, ['workflow_dispatch']);
-      assert.match(source, /\[skip render\] \[skip ci\] ImmoGR: persist expanded manual_uploads archives/);
+      assert.match(source, /actions: write/);
+      assert.match(source, /gh workflow run immogr-archive-processing\.yml/);
+      assert.doesNotMatch(source, /git add data\/immogr|git push/);
     } else if (name === 'pages.yml') {
       assert.deepEqual(events, ['push', 'pull_request', 'schedule', 'workflow_dispatch']);
       assert.match(source, /cron: '17,47 \* \* \* \*'/);
