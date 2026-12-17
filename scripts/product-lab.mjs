@@ -176,9 +176,10 @@ async function evaluateChatBatch(name, spec, observed) {
       }
     }
     const criticalIssues = Array.isArray(parsed.criticalIssues) ? parsed.criticalIssues : [];
+    const meanScore = scenarios.length ? Math.round(scenarios.reduce((sum, item) => sum + item.score, 0) / scenarios.length * 100) / 100 : null;
     if (judgeConsistencyIssues.length) criticalIssues.push({ code: 'AI_JUDGE_EVIDENCE_MISMATCH', details: judgeConsistencyIssues });
     return { status: judgeConsistencyIssues.length ? 'NEEDS_ATTENTION' : parsed.overall === 'PASS' || parsed.overall === 'NEEDS_ATTENTION' ? parsed.overall : 'INCOMPLETE',
-      latencyMs: judgeLatencyMs, scenarios, criticalIssues, judgeConsistencyIssues,
+      latencyMs: judgeLatencyMs, scenarios, meanScore, scoreScale: '0-4', scoreCoverage: scenarios.length / observed.length, criticalIssues, judgeConsistencyIssues,
       method: 'Separate AI evaluator pass using the Expert workspace; numeric claims are cross-checked against the original answer. Not an independent human/blinded audit.' };
   } catch (error) { return { status: 'NOT_RUN', reason: safeError(error) }; }
 }
