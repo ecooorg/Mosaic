@@ -87,6 +87,16 @@ describe('Mosaic Product Lab scenario contract', () => {
     assert.match(lab.workspaces.immogr.notes, /current-listing discovery/i);
   });
 
+  it('executes generated Architect apps only in a network-isolated browser sandbox', () => {
+    const browserRunner = fs.readFileSync(path.join(ROOT, 'scripts/product-lab-architect-browser.mjs'), 'utf8');
+    assert.match(browserRunner, /--network=none/);
+    assert.match(browserRunner, /blockedExternalRequests/);
+    assert.match(browserRunner, /persistenceAfterReload/);
+    const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/product-lab-live.yml'), 'utf8');
+    assert.match(workflow, /product-lab:architect-browser/);
+    assert.match(workflow, /playwright install --with-deps chromium/);
+  });
+
   it('uses a small app task with explicit functional acceptance', () => {
     const request = lab.workspaces.architect.scenario.request;
     for (const term of ['add', 'complete', 'filter', 'delete', 'localStorage']) {
