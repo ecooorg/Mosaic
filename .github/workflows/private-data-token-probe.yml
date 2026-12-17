@@ -1,10 +1,6 @@
 name: Verify private Mosaic data repository access
 
 on:
-  push:
-    branches: [main]
-    paths:
-      - '.github/workflows/private-data-token-probe.yml'
   workflow_dispatch:
 
 permissions:
