@@ -5,7 +5,7 @@
   "defaults": {
     "timeoutMs": 180000,
     "requestGapMs": 1500,
-    "maxChatScenarios": 4,
+    "maxChatScenarios": 5,
     "architectBuildsPerRun": 1,
     "immogrRunsPerRun": 1
   },
