@@ -270,4 +270,9 @@ REPORT["cards"] = total_cards
 REPORT["localities"] = total_localities
 report_path=ARCHIVE/"second-pass-enrichment-report.json"
 report_path.write_text(json.dumps(REPORT,ensure_ascii=False,indent=2)+"\\n",encoding="utf-8")
-print(json.dumps(REPORT,ensure_ascii=False))
+print(json.dumps(
+    {key: value for key, value in REPORT.items()
+     if isinstance(value, (int, float, bool)) or (key in ("status", "generatedAt") and isinstance(value, str))}
+    if os.environ.get("GITHUB_ACTIONS") == "true" else REPORT,
+    ensure_ascii=False
+))
