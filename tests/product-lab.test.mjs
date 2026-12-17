@@ -73,7 +73,7 @@ describe('Mosaic Product Lab scenario contract', () => {
 
   it('uses a small Architect task with explicit, accessible controls', () => {
     const request = lab.workspaces.architect.scenario.request;
-    for (const term of ['Add button', 'checkbox', 'All, Active, and Completed', 'Delete button', 'localStorage']) {
+    for (const term of ['Add button', 'checkbox', 'All, Active, Completed filters', 'Delete button', 'localStorage']) {
       assert.ok(request.toLowerCase().includes(term.toLowerCase()), term);
     }
   });

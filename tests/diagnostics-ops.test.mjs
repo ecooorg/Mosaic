@@ -254,7 +254,8 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
     } else if (name === 'product-lab-live.yml') {
       assert.deepEqual(events, ['workflow_dispatch', 'push', 'schedule']);
       assert.match(source, /cron: '30 4 \* \* 1'/);
-      assert.match(source, /PRODUCT_LAB_SESSION_TOKEN/);
+      assert.match(source, /id-token: write/);
+      assert.doesNotMatch(source, /PRODUCT_LAB_SESSION_TOKEN/);
       assert.match(source, /PRODUCT_LAB_GUEST/);
       assert.match(source, /actions: read/);
     } else assert.deepEqual(events, ['workflow_dispatch'], name + ' must remain manual-only');

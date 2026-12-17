@@ -1,3 +1,12 @@
+## 2026-12-17 — P133.110a — Align diagnostics tests with the OIDC Product Lab
+
+### Change record
+- Fix red Core CI and Pages builds: two tests still described the pre-OIDC Product Lab workflow and the previous Architect task wording.
+
+### Technical record
+- CHANGE: tests/diagnostics-ops.test.mjs now requires `id-token: write` and rejects `PRODUCT_LAB_SESSION_TOKEN`; tests/product-lab.test.mjs matches the current Architect request; synchronized patch metadata.
+- VERIFY: local test:core with private data, typecheck, docs/copy integrity, verification DAG and production build.
+
 ## 2026-12-17 — P133.110 — Update source-first ImmoGR UI contract
 
 ### Change record
