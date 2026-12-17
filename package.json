@@ -73,7 +73,8 @@
     "test:github-pat-auth": "node --import tsx --test tests/github-pat-auth.test.mjs",
     "test:github-dataset-client": "node --import tsx --test --test-timeout=60000 tests/github-dataset-client.test.mjs",
     "typecheck:cloudflare": "node --stack-size=4000 node_modules/typescript/bin/tsc -p cloudflare/worker/tsconfig.json",
-    "test:cloudflare": "node --test tests/cloudflare-scaffold.test.mjs tests/cloudflare-api.test.mjs tests/cloudflare-ai-fallback.test.mjs tests/cloudflare-web-search.test.mjs tests/cloudflare-private-immogr-source.test.mjs tests/cloudflare-runtime-diagnostics.test.mjs tests/cloudflare-architect-immogr.test.mjs"
+    "test:cloudflare": "node --test tests/cloudflare-scaffold.test.mjs tests/cloudflare-api.test.mjs tests/cloudflare-ai-fallback.test.mjs tests/cloudflare-web-search.test.mjs tests/cloudflare-private-immogr-source.test.mjs tests/cloudflare-runtime-diagnostics.test.mjs tests/cloudflare-architect-immogr.test.mjs",
+    "product-lab:user-browser": "node scripts/product-lab-user-browser.mjs"
   },
   "dependencies": {
     "@google/genai": "^2.4.0",
