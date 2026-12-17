@@ -35,6 +35,16 @@ if (fs.existsSync(userBrowserPath)) {
   report.workspaces.simple.userInterface = { status: 'NOT_RUN', reason: 'No real-app browser report was produced.' };
   report.workspaces.simple.status = report.workspaces.simple.status === 'BLOCKED' ? 'BLOCKED' : 'PARTIAL';
 }
+const immogrUiPath = path.join(dir, 'user-browser-report.json');
+if (fs.existsSync(immogrUiPath)) {
+  const ui = JSON.parse(fs.readFileSync(immogrUiPath, 'utf8')).immogr;
+  if (ui && report.workspaces.immogr) {
+    report.workspaces.immogr.userInterface = ui;
+    if (ui.local?.status === 'PASS') report.workspaces.immogr.localSearchStatus = 'OBSERVED';
+    if (ui.external?.status === 'PASS') report.workspaces.immogr.externalSearchStatus = 'OBSERVED';
+    report.workspaces.immogr.status = ui.status === 'PASS' && report.workspaces.immogr.localSearchStatus === 'OBSERVED' ? 'OBSERVED' : 'PARTIAL';
+  }
+}
 report.finishedAt = new Date().toISOString();
 fs.writeFileSync(reportPath, JSON.stringify(report, null, 2));
 const summaryPath = path.join(dir, reportPath.replace(/\.json$/, '.md').split('/').at(-1));
