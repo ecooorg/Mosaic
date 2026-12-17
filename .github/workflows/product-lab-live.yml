@@ -19,6 +19,7 @@ on:
 permissions:
   contents: read
   actions: read
+  id-token: write
 concurrency:
   group: mosaic-product-lab-${{ github.ref }}
   cancel-in-progress: false
