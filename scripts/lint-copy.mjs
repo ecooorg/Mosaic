@@ -30,6 +30,7 @@ const LANGUAGE_ALLOWLIST = new Set([
   'config/eval-questions.json',
   'config/product-lab-scenarios.json',
   'scripts/product-lab-features.mjs',
+  'src/immogr/english-notes.ts',
   'scripts/baseline-eval.mjs',
   'docs/EXPERIMENTS.md',
   // ImmoGR Russian-language API messages, locality label and user-facing review labels.

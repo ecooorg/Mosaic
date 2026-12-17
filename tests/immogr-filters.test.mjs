@@ -50,7 +50,8 @@ test('ImmoGR all-locality screen exposes settings, apply and reset controls', ()
   assert.doesNotMatch(ui, /[\u0400-\u04FF]/);
   assert.match(ui, /background:'#14283e',color:'#eef4ff',fontWeight:700/);
   assert.match(ui, /saveCurrentViewAsHtml/);
-  assert.match(ui, /position:'sticky',top:0/);
+  assert.match(ui, /position:'sticky',top:'var\(--top-bar-height, 0px\)'/); // stays below the shared top bar
+  assert.match(ui, /<TopBar currentLabel="ImmoGR"/);
   assert.match(ui, /text\/html;charset=utf-8/);
   assert.match(ui, /getComputedStyle\(node\)/);
   assert.match(ui, /data-testid="immogr-filter-dialog"/);

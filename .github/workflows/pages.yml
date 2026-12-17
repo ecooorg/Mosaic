@@ -104,6 +104,16 @@ jobs:
           MOSAIC_LIVE_SEARCH_SMOKE: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[live-search-smoke]') && '1' || '0' }}
           MOSAIC_IMMOGR_DISCOVERY_SMOKE: ${{ github.event_name == 'push' && contains(github.event.head_commit.message, '[immogr-discovery-smoke]') && '1' || '0' }}
         run: node scripts/pages-browser-smoke.mjs
+      - name: Check every agent screen as a signed-in user sees it (synthetic data, desktop and phone)
+        run: node scripts/pages-screens-check.mjs
+      - name: Keep the screen pictures
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: screens
+          path: artifacts/screens
+          if-no-files-found: ignore
+          retention-days: 14
       - name: Upload Pages build artifact
         uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
         with:

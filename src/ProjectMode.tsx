@@ -544,7 +544,7 @@ export default function ProjectMode() {
             const ok = window.confirm('Return to mode selection?\n\nYour projects stay on the server.');
             if (!ok) return;
             try { sessionStorage.removeItem('biforge-start-mode'); } catch {}
-            window.location.href = '/';
+            window.location.href = appPath('/');
           }}
         />
         <button
@@ -566,7 +566,7 @@ export default function ProjectMode() {
         >
           <Plus size={14} /> <span className="lbl">New</span>
         </button>
-        <button type="button" className="ghost" data-testid="architect-conversation-history" title="Open conversation history in the conversation workspace" onClick={() => { try { sessionStorage.setItem('biforge-start-mode', 'Simple'); sessionStorage.setItem('biforge-open-history', '1'); } catch {} window.location.href = '/'; }}>
+        <button type="button" className="ghost" data-testid="architect-conversation-history" title="Open conversation history in the conversation workspace" onClick={() => { try { sessionStorage.setItem('biforge-start-mode', 'Simple'); sessionStorage.setItem('biforge-open-history', '1'); } catch {} window.location.href = appPath('/'); }}>
           <HistoryIcon size={14} /> <span className="lbl">History</span>
         </button>
         <button
@@ -589,7 +589,7 @@ export default function ProjectMode() {
               <button type="button" className="ghost" role="menuitem" onClick={() => { setMoreOpen(false); setShowUserGuide(true); }}>
                 <CircleHelp size={14} /> User guide
               </button>
-              <button type="button" className="ghost" role="menuitem" data-testid="architect-conversation-tools" onClick={() => { setMoreOpen(false); try { sessionStorage.setItem('biforge-start-mode', 'Simple'); } catch {} window.location.href = '/'; }}>
+              <button type="button" className="ghost" role="menuitem" data-testid="architect-conversation-tools" onClick={() => { setMoreOpen(false); try { sessionStorage.setItem('biforge-start-mode', 'Simple'); } catch {} window.location.href = appPath('/'); }}>
                 Conversation tools (import, export, saved texts, AI key)
               </button>
               {isDriveConfigured() && (

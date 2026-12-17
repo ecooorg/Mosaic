@@ -6,7 +6,7 @@ The Vite project is built for the project site path `/Mosaic/`. `src/platform/ap
 
 ## Runtime preview
 
-The Pages site root (`/Mosaic/`) serves the full Mosaic application, including the Simple, Expert, Architect/Project, and ImmoGR workspaces. The limited GitHub-only runtime preview is available only at `/Mosaic/runtime`; the OAuth callback is handled at `/Mosaic/auth/callback`. It supports Simple, Expert and Project task submission:
+The Pages site root (`/Mosaic/`) serves the full Mosaic application, including the Simple, Expert, Architect/Project, and ImmoGR workspaces. Every Pages build also opens each agent screen as a signed-in user sees it (`scripts/pages-screens-check.mjs`: mocked backend, synthetic data, desktop and phone width) and fails on a missing top-bar control, unreadable or non-English text, sideways scrolling or a page error; the pictures are kept as the `screens` artifact of the run. The limited GitHub-only runtime preview is available only at `/Mosaic/runtime`; the OAuth callback is handled at `/Mosaic/auth/callback`. It supports Simple, Expert and Project task submission:
 1. The browser starts GitHub App OAuth with PKCE.
 2. The Cloudflare broker exchanges the code server-side and verifies the user and private Mosaic-data repository.
 3. The browser uploads the request envelope through the broker to a private draft Release asset.

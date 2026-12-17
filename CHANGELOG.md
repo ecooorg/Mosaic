@@ -1,3 +1,13 @@
+## 2026-12-17 — P133.123 — Top bar on ImmoGR and a check of what the user sees
+
+### Change record
+- ImmoGR has the same top bar as the other agents (agent switcher, New, History, More). Unreadable headings and buttons are fixed, and stored Russian research notes are shown in English. Leaving Project for another agent no longer opens a missing page.
+
+### Technical record
+- CHANGE: `src/TopBar.tsx`; the global button colour skips `.own-colors` screens; notes are translated when shown and in the compact HTML, stored records are unchanged; Project uses the Pages base path.
+- CHANGE: the Pages build runs `scripts/pages-screens-check.mjs` (10 screens, 2 widths, synthetic data).
+- VERIFY: screens check and full local checks. KNOWN: ImmoGR has no Drive button because it has nothing to back up to Drive.
+
 ## 2026-12-17 — P133.122 — Drive export switched off
 
 ### Change record

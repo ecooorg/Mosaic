@@ -223,7 +223,8 @@ input,textarea,select,.input,.field input,.addrow input,.forecast-inputs input,.
 }
 
 /* UI / SERVICE: buttons, labels, navigation, controls and structural accents. */
-button,
+/* Screens with their own button colours (.own-colors, e.g. the light ImmoGR page) are left alone. */
+button:not(:where(.own-colors button)),
 .ghost,
 .primary,
 .danger,
@@ -345,7 +346,8 @@ select:focus{
 }
 
 /* Interface labels/navigation/controls use a visibly brighter blue. */
-button,
+/* Screens with their own button colours (.own-colors, e.g. the light ImmoGR page) are left alone. */
+button:not(:where(.own-colors button)),
 .ghost,
 .primary,
 .danger,

@@ -2,6 +2,8 @@
  * Canonical user-facing ImmoGR property card model.
  * Full evidence remains in the registry; this module defines the canonical compact screen and HTML presentation contract.
  */
+import { toEnglishNotes } from './english-notes.ts';
+
 export type PropertyCardInput = {
   id: string;
   title: string;
@@ -576,7 +578,8 @@ export function renderPropertyCardsHtml(
   const sections = groups.map(group => '<section class="locality" id="locality-' + htmlEscape(group.id) + '">' +
     '<h2>' + htmlEscape(group.name) + ' <span>(' + group.cards.length + ')</span></h2>' +
     (group.cards.length ? group.cards.map(renderCard).join('') : '<p class="empty">No properties yet.</p>') + '</section>').join('');
-  return '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
+  // Stored research notes may be in Russian; the exported page is English.
+  return toEnglishNotes('<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">' +
     '<meta name="description" content="Compact catalogue of canonical ImmoGR properties.">' +
     '<title>ImmoGR — Compact Property Register</title><style>' +
     '*{box-sizing:border-box}html{scroll-behavior:smooth}body{margin:0;background:#f4f6f8;color:#000;font:14px/1.5 system-ui,-apple-system,"Segoe UI",sans-serif}' +
@@ -590,7 +593,7 @@ export function renderPropertyCardsHtml(
     '.raw pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:520px;overflow:auto;background:#f6f7f8;padding:8px;border-radius:6px;font-size:11px} .empty{color:#000}' +
     '@media(max-width:480px){.wrap{padding:10px}}' +
     '</style></head><body><main class="wrap"><nav class="toc" aria-label="Locality index"><h1>Locality index</h1><div class="toc-list">' + toc + '</div></nav><div id="property-cards">' +
-    sections + '</div></main></body></html>';
+    sections + '</div></main></body></html>');
 }
 
 

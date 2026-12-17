@@ -3,7 +3,7 @@
   "description": "Mosaic",
   "private": true,
   "version": "133",
-  "patch": "133.122",
+  "patch": "133.123",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -63,6 +63,7 @@
     "immogr:independent-benchmark": "node --import tsx scripts/immogr-independent-benchmark.mjs",
     "immogr:archive-budget": "node scripts/immogr-archive-budget.mjs",
     "test:immogr:archive": "node --import tsx --test --test-timeout=60000 tests/immogr-archive-collector.test.mjs tests/immogr-batch-processing.test.mjs tests/immogr-canonical-registry.test.mjs tests/immogr-manual-research-fields.test.mjs",
+    "screens:check": "node scripts/pages-screens-check.mjs",
     "immogr:export-cards": "node --import tsx scripts/immogr-property-card-export.mjs",
     "test:github-data": "node --import tsx --test --test-timeout=60000 tests/github-data-store.test.mjs",
     "test:github-app-auth": "node --import tsx --test --test-timeout=60000 tests/github-app-auth.test.mjs",

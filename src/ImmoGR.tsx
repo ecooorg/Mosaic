@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { TopBar } from './TopBar';
+import { toEnglishDeep, toEnglishNotes } from './immogr/english-notes';
 import { PROPERTY_CARD_DISPLAY_LIMITS, compactDisplayText, compactPropertyCharacteristics, filterPropertyCards, toPropertyDisplayModel, type PropertyCardFilters, type PropertyCardInput } from './immogr/property-display-model';
 type ArchiveCard = PropertyCardInput & {
   supportingDocuments?: Array<{ id: string; title: string; url: string; excerpt?: string; sourceFamily?: string; pageCount?: number; sha256?: string }>;
@@ -59,8 +61,9 @@ const LOCALITIES = [
 ] as const;
 const rowStyle = { margin: '5px 0', lineHeight: 1.5, fontSize: 14, overflowWrap: 'anywhere' as const } as const;
 function Missing({children}:{children:string}) { return <span className="immogr-missing">{children}</span>; }
-function PropertyCard({card}:{card:ArchiveCard}) {
- const model=toPropertyDisplayModel(card);
+function PropertyCard({card:stored}:{card:ArchiveCard}) {
+ // The model is built from the stored values; only what is shown is translated.
+ const model=toEnglishDeep(toPropertyDisplayModel(stored)),card=toEnglishDeep(stored);
  const contacts=model.contacts;
  const renderContact=(item:typeof contacts[number])=>{
   const value=compactDisplayText(item.value,PROPERTY_CARD_DISPLAY_LIMITS.contactValue);
@@ -179,6 +182,7 @@ export default function ImmoGR() {
    if(node instanceof HTMLSelectElement&&copy instanceof HTMLSelectElement)copy.value=node.value;
    if(node instanceof HTMLDetailsElement&&copy instanceof HTMLDetailsElement)copy.open=node.open;
   });
+  clone.querySelector<HTMLElement>('[data-testid="immogr-search"]')?.style.setProperty('top','0px'); // no top bar in the saved file
   clone.querySelectorAll('[data-testid="immogr-save-html"]').forEach(button=>button.remove());
   const styles:string[]=[];
   for(const sheet of Array.from(document.styleSheets)){try{styles.push(Array.from(sheet.cssRules).map(rule=>rule.cssText).join('\n'));}catch{/* Computed styles are embedded inline below. */}}
@@ -225,9 +229,16 @@ export default function ImmoGR() {
  const sections=SORTED_LOCALITIES.filter(([id])=>selectedLocalities.includes(id)).map(([id,name])=>({
   id,name,cards:filteredCards.filter(card=>(card.localityId||String(card.id||'').split(':')[0])===id).sort((a,b)=>a.title.localeCompare(b.title,'de-CH'))
  }));
- return <main data-testid="immogr-root" style={{maxWidth:1180,margin:'0 auto',padding:'16px',fontFamily:'system-ui,sans-serif',fontSize:14,lineHeight:1.5}}>
+ function startOver(){
+  setSelectedLocalities(LOCALITIES.map(([id])=>id));setLocalityPickerOpen(false);setFiltersOpen(false);
+  setFilterDraft({minRooms:'',maxRooms:'',minPrice:'',maxPrice:'',minArea:'',maxArea:''});setActiveFilters({});
+  setProcessingReport(null);setExternalCandidates([]);setError('');window.scrollTo(0,0);
+ }
+ return <div style={{background:'#fff',minHeight:'100dvh'}}>
+ <TopBar currentLabel="ImmoGR" onNew={startOver} newTitle="Start over: all localities, no filters"/>
+ <main className="own-colors" data-testid="immogr-root" style={{maxWidth:1180,margin:'0 auto',background:'#fff',color:'#202124',padding:'16px',fontFamily:'system-ui,sans-serif',fontSize:14,lineHeight:1.5}}>
   <style>{'.immogr-toc-list{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:2px}.immogr-toc-list a,.immogr-toc-list a:visited{color:#0000ee;text-decoration:underline;white-space:nowrap}.immogr-toc-list a:hover{text-decoration:none}.immogr-toc-list a:not(:last-child)::after{content:\',\';color:#202124}a,a:visited{color:#0000ee}.immogr-card{color:#000}.immogr-card strong{color:#188038}.immogr-card .immogr-missing{color:#d93025}.immogr-card summary{color:#0000ee;cursor:pointer;text-decoration:underline}.immogr-card-list{display:grid;grid-template-columns:minmax(0,760px);gap:12px;align-items:start}'}</style>
-  <section data-testid="immogr-search" style={{position:'sticky',top:0,zIndex:50,display:'flex',flexWrap:'wrap',gap:8,marginBottom:12,padding:'8px 0',background:'#fff',borderBottom:'1px solid #d8e0e8'}}>
+  <section data-testid="immogr-search" style={{position:'sticky',top:'var(--top-bar-height, 0px)',zIndex:10,display:'flex',flexWrap:'wrap',gap:8,marginBottom:12,padding:'8px 0',background:'#fff',borderBottom:'1px solid #d8e0e8'}}>
    <button type="button" data-testid="immogr-locality-select" aria-label="Show cards" aria-expanded={localityPickerOpen} onClick={()=>setLocalityPickerOpen(value=>!value)} style={{flex:'1 1 190px',minHeight:48,padding:'0 14px',borderRadius:9,border:'1px solid #52708e',background:'#14283e',color:'#eef4ff',fontWeight:700,cursor:'pointer',textAlign:'left'}}>Show cards · {selectedLocalities.length}/45 <span aria-hidden="true" style={{float:'right'}}>▾</span></button>
    {selectedLocalityId ? <>
     <button type="button" data-testid="immogr-source-first-search" title="Read the saved canonical archive only; no internet search or data writes." onClick={()=>void runLocalSearch()} disabled={busy} style={{flex:'1 1 160px',minHeight:48,padding:'10px 14px',border:0,borderRadius:9,background:busy?'#526b83':'#267db8',color:'white',fontWeight:750,cursor:busy?'wait':'pointer'}}>{busy?'Working…':'Local search'}</button>
@@ -328,5 +339,6 @@ export default function ImmoGR() {
     </div>:<p style={{color:'#000'}}>No properties yet.</p>}
    </section>)}
   </section>
- </main>;
+ </main>
+ </div>;
 }

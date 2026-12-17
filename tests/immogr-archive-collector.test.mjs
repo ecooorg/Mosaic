@@ -1192,7 +1192,7 @@ test('ImmoGR UI uses the shared display model and Russian presentation labels',a
  const exporter=await readFile(new URL('../scripts/immogr-property-card-export.mjs',import.meta.url),'utf8');
  const collector=await readFile(new URL('../server/immogr/archive-collector.ts',import.meta.url),'utf8');
  const canonical=await readFile(new URL('../server/immogr/canonical-registry.ts',import.meta.url),'utf8');
- assert.match(ui,/toPropertyDisplayModel\(card\)/);
+ assert.match(ui,/toEnglishDeep\(toPropertyDisplayModel\(stored\)\)/);
  assert.doesNotMatch(ui,/card\.roles\.map\(role=>role\.name\)/);
  assert.match(ui,/Address:/);
  assert.match(ui,/Type and characteristics:/);

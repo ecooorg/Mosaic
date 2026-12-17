@@ -656,3 +656,11 @@ test('contact routes, named roles, confidence and provenance are visible on the 
  assert.match(additional,/agency\.example\/contact/);
  assert.match(primary,/\(provisional\)/);
 });
+
+test('P133.123 stored Russian research notes are shown in English without changing the record', () => {
+ const card={id:'igis:1',title:'T',locality:'Igis',priceText:"CHF 1'140 / \u043c\u0435\u0441\u044f\u0446 (\u0446\u0435\u043d\u0430 \u0442\u0440\u0435\u0431\u0443\u0435\u0442 \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043d\u0438\u044f)",contacts:[{type:'website',value:'https://example.test',role:'x',directness:'y'}]};
+ const html=renderPropertyCardsHtml([card],[{id:'igis',name:'Igis'}]);
+ assert.match(html,/month \(price needs confirmation\)/);
+ assert.doesNotMatch(html,/[\u0400-\u04FF]/);
+ assert.match(card.priceText,/\u043c\u0435\u0441\u044f\u0446/);
+});
