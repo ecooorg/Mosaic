@@ -7,7 +7,7 @@ import JSZip from 'jszip';
 import { parsePatch, comparePatch, versionErrors } from './check-version.mjs';
 
 export const ALLOWED_TOP = ['server', 'src', 'tests', 'scripts', 'docs', 'migrations', 'public', 'archive', 'ARCHIVE', 'CONCEPTS', 'appBuilder', 'config', '.github', 'data', 'cloudflare'];
-const IGNORED = [/^node_modules\//, /^dist\//, /^dist-server\//, /^\.git\//, /^artifacts\//, /^perf-report\.json$/, /^[^/]+\.zip$/, /^patch-report\.md$/, /^patch-logs\//, /^ci-[a-z]+\.log$/, /\.tsbuildinfo$/];
+const IGNORED = [/^node_modules\//, /^dist\//, /^dist-server\//, /^\.git\//, /^private-data\//, /^artifacts\//, /^perf-report\.json$/, /^[^/]+\.zip$/, /^patch-report\.md$/, /^patch-logs\//, /^ci-[a-z]+\.log$/, /\.tsbuildinfo$/];
 export const isIgnored = (rel) => IGNORED.some((re) => re.test(rel));
 /** Repository data files are payloads, not language-governed source artifacts. */
 export const isRepositoryDataPath = (rel) => rel.split('/')[0] === 'data' && rel.includes('/');
