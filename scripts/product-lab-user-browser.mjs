@@ -92,8 +92,10 @@ async function main() {
     } else report.checks.expertModeNavigation = false;
     report.immogr = { status: 'NOT_RUN', localityId: 'tschiertschen' };
     try {
-      const immogrUrl = new URL('immogr', appUrl).toString();
-      await page.goto(immogrUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
+      await page.goto(appUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
+      const startImmoGR = page.getByTestId('start-immogr');
+      await startImmoGR.waitFor({ state: 'visible', timeout: 30000 });
+      await startImmoGR.click();
       await page.locator('[data-testid="immogr-root"]').waitFor({ state: 'visible', timeout: 30000 });
       await page.waitForTimeout(1200);
       await page.getByTestId('immogr-locality-select').click();
