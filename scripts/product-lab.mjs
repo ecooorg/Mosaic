@@ -178,8 +178,10 @@ async function evaluateChatBatch(name, spec, observed) {
     const criticalIssues = Array.isArray(parsed.criticalIssues) ? parsed.criticalIssues : [];
     const meanScore = scenarios.length ? Math.round(scenarios.reduce((sum, item) => sum + item.score, 0) / scenarios.length * 100) / 100 : null;
     if (judgeConsistencyIssues.length) criticalIssues.push({ code: 'AI_JUDGE_EVIDENCE_MISMATCH', details: judgeConsistencyIssues });
-    return { status: judgeConsistencyIssues.length ? 'NEEDS_ATTENTION' : parsed.overall === 'PASS' || parsed.overall === 'NEEDS_ATTENTION' ? parsed.overall : 'INCOMPLETE',
-      latencyMs: judgeLatencyMs, scenarios, meanScore, scoreScale: '0-4', scoreCoverage: scenarios.length / observed.length, criticalIssues, judgeConsistencyIssues,
+    const criteriaComplete = scenarios.every(item => Object.values(item.criteria).every(value => Number.isInteger(value)));
+    const criteriaNeedAttention = scenarios.some(item => item.score < 3 || Object.values(item.criteria).some(value => value < 3));
+    const status = !criteriaComplete ? 'INCOMPLETE' : (criteriaNeedAttention || criticalIssues.length) ? 'NEEDS_ATTENTION' : 'PASS';
+    return { status, latencyMs: judgeLatencyMs, scenarios, meanScore, scoreScale: '0-4', scoreCoverage: scenarios.length / observed.length, criticalIssues, judgeConsistencyIssues,
       method: 'Separate AI evaluator pass using the Expert workspace; numeric claims are cross-checked against the original answer. Not an independent human/blinded audit.' };
   } catch (error) { return { status: 'NOT_RUN', reason: safeError(error) }; }
 }
