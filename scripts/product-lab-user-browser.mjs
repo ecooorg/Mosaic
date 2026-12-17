@@ -57,11 +57,11 @@ async function main() {
         await send.click();
         await page.waitForTimeout(1000);
         await page.waitForFunction(() => {
-          const nodes = [...document.querySelectorAll('[data-testid="conversation-message"]')];
+          const nodes = [...document.querySelectorAll('.conversation-message.assistant .conversation-message-text')];
           return nodes.length >= 2 && (nodes.at(-1)?.textContent || '').trim().length > 80;
         }, null, { timeout: 90000 }).catch(() => {});
         report.latencyMs.simpleFollowupAnswer = Date.now() - followupStarted;
-        const followupMessages = await page.locator('[data-testid="conversation-message"]').allInnerTexts();
+        const followupMessages = await page.locator('.conversation-message.assistant .conversation-message-text').allInnerTexts();
         const followup = followupMessages.at(-1) || '';
         report.checks.simpleFollowupAnswer = followup.length > 80;
         report.evidence.simpleFollowup = followup.slice(0, 5000);
