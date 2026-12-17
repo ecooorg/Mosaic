@@ -1103,10 +1103,7 @@ async function refreshImmoGRRegistry(env, requestId = "", options = {}) {
   } else {
     let source;
     try {
-      source=await fetch("https://api.github.com/repos/ecooorg/Mosaic-data/releases/assets/"+registry.assetId,{
-        headers:{...apiHeaders,Accept:"application/octet-stream"},
-        redirect:"follow"
-      });
+      source=await githubDiagnosticFetch("https://api.github.com/repos/ecooorg/Mosaic-data/releases/assets/"+registry.assetId,{...apiHeaders,Accept:"application/octet-stream"},requestId,"immogr.release_asset");
     } catch(error) {
       if(isPrivateCache&&object&&!options.forceRefresh) {
         logEvent("immogr_registry_cache_fallback",{requestId,stage:"release_asset_network",code:String(error?.message||"ASSET_NETWORK").slice(0,120)});
