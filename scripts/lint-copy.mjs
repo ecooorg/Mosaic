@@ -28,6 +28,7 @@ const LANGUAGE_ALLOWLIST = new Set([
   'scripts/golden-tasks.json',
   // P127: eval instrument — multilingual dev questions + abstention fixtures (RU/DE/FR)
   'config/eval-questions.json',
+  'config/product-lab-scenarios.json',
   'scripts/baseline-eval.mjs',
   'docs/EXPERIMENTS.md',
   // ImmoGR Russian-language API messages, locality label and user-facing review labels.
