@@ -49,7 +49,13 @@ jobs:
         if: github.event_name != 'pull_request'
         env:
           MOSAIC_DATA_GITHUB_TOKEN: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
-        run: npm run typecheck && npm run test:core
+        run: |
+          npm run typecheck
+          if ! npm run test:core > "$RUNNER_TEMP/pages-core-tests-private.log" 2>&1; then
+            echo "::error::Core tests failed; detailed output was withheld because private ImmoGR fixtures were loaded."
+            exit 1
+          fi
+          echo "Core tests passed; detailed test output was withheld."
       - name: Typecheck for pull requests
         if: github.event_name == 'pull_request'
         run: npm run typecheck
