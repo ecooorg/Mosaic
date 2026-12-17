@@ -169,7 +169,7 @@ async function runArchitect() {
     result.evidence = { projectId, jobId, buildStatus: job.status, outcome: job.outcome || null,
       fileCount: Array.isArray(job.files) ? job.files.length : null, report: job.report || null, archive };
     result.status = job.status === 'done' && archive.status === 'OBSERVED' ? 'PARTIAL' : job.status === 'done' ? 'PARTIAL' : 'FAIL';
-    result.limitations.push('Dependency installation, production build and browser interaction require a disposable isolated execution worker. Generated code is never executed on the application host.');
+    result.limitations.push('The follow-on Product Lab workflow runs dependency installation without lifecycle scripts, builds inside a no-network Docker container and tests the app in Chromium with all external requests blocked. Generated code is never executed on the application host.');
   } catch (error) { result.status = 'FAIL'; result.error = safeError(error); }
   return result;
 }
