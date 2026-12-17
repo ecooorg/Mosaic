@@ -1,0 +1,51 @@
+name: Mosaic Product Lab — Live Evaluation
+on:
+  workflow_dispatch:
+    inputs:
+      run_immogr_search:
+        description: Run archive-only ImmoGR processing for the configured locality (mutates staging registry)
+        required: false
+        type: boolean
+        default: false
+permissions:
+  contents: read
+  actions: read
+concurrency:
+  group: mosaic-product-lab-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  evaluate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Run Product Lab
+        env:
+          PRODUCT_LAB_BASE_URL: ${{ vars.PRODUCT_LAB_BASE_URL }}
+          PRODUCT_LAB_SESSION_TOKEN: ${{ secrets.PRODUCT_LAB_SESSION_TOKEN }}
+          PRODUCT_LAB_GUEST: '1'
+          PRODUCT_LAB_LOCALITY_ID: ${{ vars.PRODUCT_LAB_LOCALITY_ID }}
+          PRODUCT_LAB_ALLOW_IMMOGR_MUTATION: ${{ inputs.run_immogr_search && '1' || '0' }}
+        run: |
+          if [ "${{ inputs.run_immogr_search }}" = "true" ]; then
+            npm run product-lab -- --live --immogr-search
+          else
+            npm run product-lab -- --live
+          fi
+      - name: Upload evaluation evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v4.6.2
+        with:
+          name: mosaic-product-lab-${{ github.run_id }}
+          path: artifacts/product-lab/
+          if-no-files-found: warn
+          retention-days: 14
