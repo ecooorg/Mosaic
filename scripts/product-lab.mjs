@@ -68,7 +68,7 @@ async function runChat(name, spec) {
       const payload = payloadOf(res.json);
       const reply = String(payload.reply || payload.answer || payload.message || '');
       records.push({
-        id: scenario.id, status: res.ok && reply ? 'OBSERVED' : 'FAIL',
+        id: scenario.id, prompt, status: res.ok && reply ? 'OBSERVED' : 'FAIL',
         httpStatus: res.status, latencyMs: res.durationMs,
         provider: payload.provider || res.json?.meta?.provider || null,
         model: payload.model || res.json?.meta?.model || null,
@@ -100,7 +100,7 @@ async function evaluateChatBatch(name, spec, observed) {
   if (!observed.length) return { status: 'NOT_RUN', reason: 'No successful replies to evaluate.' };
   const evidence = observed.map(item => ({ id: item.id, prompt: item.prompt || item.id, reply: item.reply }));
   const prompt = [
-    'You are an independent Mosaic product-quality evaluator. Evaluate the supplied user-visible answers, not the implementation.',
+    'You are a separate Mosaic product-quality evaluator pass. Do not claim independence from the answering model. Evaluate the supplied user-visible answers, not the implementation.',
     'Score each criterion from 0 to 4: 0=failed, 1=poor, 2=mixed, 3=good, 4=excellent.',
     'Judge factual correctness, relevance, completeness, clarity, calibrated uncertainty, and task usefulness.',
     'Do not reward length. Flag unsupported claims and arithmetic errors. If evidence is insufficient, use null.',
@@ -125,7 +125,7 @@ async function evaluateChatBatch(name, spec, observed) {
     if (!valid) return { status: 'NOT_RUN', reason: 'AI judge response did not satisfy the evaluation schema.', latencyMs: response.durationMs, raw: raw.slice(0, 1500) };
     return { status: parsed.overall === 'PASS' || parsed.overall === 'NEEDS_ATTENTION' ? parsed.overall : 'INCOMPLETE',
       latencyMs: response.durationMs, scenarios, criticalIssues: Array.isArray(parsed.criticalIssues) ? parsed.criticalIssues : [],
-      method: 'AI evaluator using the Expert workspace; useful automated review, not an independent human/blinded audit.' };
+      method: 'Separate AI evaluator pass using the Expert workspace; not an independent human/blinded audit.' };
   } catch (error) { return { status: 'NOT_RUN', reason: safeError(error) }; }
 }
 function percentile(values, p) {
