@@ -86,9 +86,9 @@ jobs:
         run: |
           set -o pipefail
           start=$SECONDS
-          node scripts/run-dag.mjs --profile ci 2>&1 | tee artifacts/ci-checks/02-verification-dag.log
-          status=${PIPESTATUS[0]}
-          echo "Verification DAG duration: $((SECONDS-start))s; exit: ${status}" | tee -a artifacts/ci-checks/02-verification-dag.log
+          node scripts/run-dag.mjs --profile ci > artifacts/ci-checks/02-verification-dag.log 2>&1
+          status=$?
+          echo "Verification DAG duration: $((SECONDS-start))s; exit: ${status}; detailed private-data test output withheld from public logs."
           exit "$status"
         env:
           DAG_ALLOW_UNSAFE: 'true'
@@ -183,6 +183,7 @@ jobs:
           path: |
             artifacts/ci-checks/ASSISTANT_SUMMARY.md
             artifacts/ci-checks/*.log
+            !artifacts/ci-checks/02-verification-dag.log
           if-no-files-found: error
           compression-level: 0
           retention-days: 30
