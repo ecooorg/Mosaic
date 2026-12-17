@@ -43,6 +43,25 @@ describe('Mosaic Product Lab scenario contract', () => {
     assert.match(workflow, /product-lab-user-browser/);
   });
 
+
+  it('uses short-lived GitHub OIDC for staging-only privileged Product Lab access', () => {
+    const runner = fs.readFileSync(path.join(ROOT, 'scripts/product-lab.mjs'), 'utf8');
+    const auth = fs.readFileSync(path.join(ROOT, 'scripts/product-lab-auth.mjs'), 'utf8');
+    const worker = fs.readFileSync(path.join(ROOT, 'cloudflare/worker/worker.js'), 'utf8');
+    const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/product-lab-live.yml'), 'utf8');
+    assert.match(runner, /productLabAuthorizationHeader/);
+    assert.doesNotMatch(runner, /PRODUCT_LAB_SESSION_TOKEN/);
+    assert.match(auth, /ACTIONS_ID_TOKEN_REQUEST_URL/);
+    assert.match(auth, /mosaic-product-lab/);
+    assert.match(auth, /workflow_dispatch/);
+    assert.match(worker, /verifyProductLabOidc/);
+    assert.match(worker, /claims\.repository !== "ecooorg\/Mosaic"/);
+    assert.match(worker, /claims\.ref !== "refs\/heads\/main"/);
+    assert.match(worker, /claims\.workflow_ref !== "ecooorg\/Mosaic\/.github\/workflows\/product-lab-live\.yml@refs\/heads\/main"/);
+    assert.match(workflow, /id-token: write/);
+    assert.doesNotMatch(workflow, /PRODUCT_LAB_SESSION_TOKEN/);
+  });
+
   it('adds AI-based semantic evaluation to both chat workspaces', () => {
     const runner = fs.readFileSync(path.join(ROOT, 'scripts/product-lab.mjs'), 'utf8');
     assert.match(runner, /evaluateChatBatch/);
