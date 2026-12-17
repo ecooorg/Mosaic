@@ -128,8 +128,10 @@ async function main() {
     } else report.checks.completeTask = false;
 
     await page.reload({ waitUntil: 'domcontentloaded' });
+    const persistedCheckbox = page.getByRole('checkbox').first();
     report.checks.persistenceAfterReload = report.checks.addTask
-      && await page.getByText(taskText, { exact: true }).first().isVisible().catch(() => false);
+      && await page.getByText(taskText, { exact: true }).first().isVisible().catch(() => false)
+      && await persistedCheckbox.isChecked().catch(() => false);
     const completedFilter = page.getByRole('button', { name: /completed|done|заверш/i }).first();
     if (report.checks.completeTask && await completedFilter.count()) {
       await completedFilter.click();
