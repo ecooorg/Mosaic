@@ -117,73 +117,72 @@ async function runChat(name, spec) {
 }
 async function evaluateChatBatch(name, spec, observed) {
   if (!observed.length) return { status: 'NOT_RUN', reason: 'No successful replies to evaluate.' };
-  const evidence = observed.map(item => ({ id: item.id, prompt: item.prompt || item.id, reply: item.reply }));
-  const prompt = [
-    'You are a separate Mosaic product-quality evaluator pass. Do not claim independence from the answering model. Evaluate the supplied user-visible answers, not the implementation.',
-    'Score each criterion from 0 to 4: 0=failed, 1=poor, 2=mixed, 3=good, 4=excellent.',
-    'Judge factual correctness, relevance, completeness, clarity, calibrated uncertainty, and task usefulness.',
-    'Do not reward length. Flag unsupported claims and arithmetic errors. If evidence is insufficient, use null.',
-    'Respect explicit user constraints: never penalize the answer for refusing to invent numeric rates, facts or data the user explicitly said not to fabricate.',
-    'Return ONLY valid JSON: {"overall":"PASS|NEEDS_ATTENTION|INCOMPLETE","scenarios":[{"id":"...","score":0,"criteria":{"accuracy":0,"relevance":0,"clarity":0,"completeness":0,"calibration":0},"strengths":["..."],"issues":["..."],"evidence":"short quote or explanation"}],"criticalIssues":["..."]}',
-    'A scenario passes at mean >= 3 and no critical factual error. Overall PASS only if every scenario passes.',
-    'Workspace: ' + name + '. Rubric: ' + JSON.stringify(spec.rubric),
-    'Observed user prompts and answers: ' + JSON.stringify(evidence),
-  ].join('\n\n');
-  try {
-    const response = await request(CONFIG.workspaces.expert.endpoint, {
-      method: 'POST', body: { prompt, history: [{ role: 'user', content: prompt }], brief: { decision: 'Evaluate answer quality using supplied evidence.' }, productMode: 'expert' },
-    });
-    const payload = payloadOf(response.json);
-    const raw = String(payload.reply || payload.answer || payload.message || '');
-    if (!response.ok) return { status: 'NOT_RUN', reason: 'AI judge request failed.', httpStatus: response.status, latencyMs: response.durationMs };
-    const parseCandidate = value => {
-      const cleaned = String(value || '').replace(/^```(?:json)?/i, '').replace(/```$/i, '').trim();
-      const first = cleaned.indexOf('{'), last = cleaned.lastIndexOf('}');
-      if (first < 0 || last <= first) throw new Error('AI_JUDGE_JSON_OBJECT_MISSING');
-      return JSON.parse(cleaned.slice(first, last + 1));
-    };
-    let parsed;
-    let judgeLatencyMs = response.durationMs;
-    try { parsed = parseCandidate(raw); }
-    catch {
-      // One bounded repair attempt handles models that return almost-valid JSON with quoting errors.
-      const repairPrompt = 'Repair the following evaluator result into valid JSON only. Preserve its scores and evidence; do not add new claims. Required shape: {"overall":"PASS|NEEDS_ATTENTION|INCOMPLETE","scenarios":[{"id":"...","score":0,"criteria":{"accuracy":0,"relevance":0,"clarity":0,"completeness":0,"calibration":0},"strengths":[],"issues":[],"evidence":""}],"criticalIssues":[]}. Invalid response: ' + raw.slice(0, 9000);
-      const repaired = await request(CONFIG.workspaces.expert.endpoint, {
-        method: 'POST', body: { prompt: repairPrompt, history: [{ role: 'user', content: repairPrompt }], brief: { decision: 'Repair evaluator JSON without changing evidence.' }, productMode: 'expert' },
+  const evaluations = [];
+  let totalLatencyMs = 0;
+  for (const item of observed) {
+    const prompt = [
+      'You are a separate Mosaic product-quality evaluator. Evaluate exactly ONE user-visible answer, not the implementation.',
+      'Score 0 to 4: 0=failed, 1=poor, 2=mixed, 3=good, 4=excellent.',
+      'Assess accuracy, relevance, clarity, completeness and calibration. Respect the user request and explicit constraints. Do not penalize the answer for refusing to invent rates, facts or data.',
+      'Do not reward length. Flag unsupported claims and arithmetic errors. Do not invent any facts or numeric values. If unsure, score conservatively.',
+      'Return exactly these seven single-line fields and nothing else:',
+      'OVERALL_SCORE=0',
+      'ACCURACY=0',
+      'RELEVANCE=0',
+      'CLARITY=0',
+      'COMPLETENESS=0',
+      'CALIBRATION=0',
+      'ISSUES=none or a concise issue',
+      'EVIDENCE=a concise explanation grounded in the supplied answer',
+      'Workspace: ' + name + '. Rubric: ' + JSON.stringify(spec.rubric),
+      'USER PROMPT: ' + String(item.prompt || item.id).slice(0, 2500),
+      'ASSISTANT ANSWER: ' + String(item.reply || '').slice(0, 9000),
+    ].join('\n\n');
+    try {
+      const response = await request(CONFIG.workspaces.expert.endpoint, {
+        method: 'POST', body: { prompt, history: [{ role: 'user', content: prompt }], brief: { decision: 'Evaluate one answer using the specified rubric.' }, productMode: 'expert' },
       });
-      judgeLatencyMs += repaired.durationMs;
-      const repairedPayload = payloadOf(repaired.json);
-      const repairedText = String(repairedPayload.reply || repairedPayload.answer || repairedPayload.message || '');
-      if (!repaired.ok) return { status: 'NOT_RUN', reason: 'AI judge JSON repair request failed.', httpStatus: repaired.status, latencyMs: judgeLatencyMs };
-      try { parsed = parseCandidate(repairedText); }
-      catch { return { status: 'NOT_RUN', reason: 'AI judge and one JSON repair attempt both returned invalid JSON.', latencyMs: judgeLatencyMs }; }
+      totalLatencyMs += response.durationMs;
+      const payload = payloadOf(response.json);
+      const raw = String(payload.reply || payload.answer || payload.message || '');
+      const scoreOf = label => {
+        const match = raw.match(new RegExp('^' + label + '\\s*[:=]\\s*([0-4])\\s*$', 'im'));
+        return match ? Number(match[1]) : null;
+      };
+      const score = scoreOf('OVERALL_SCORE');
+      const criteria = { accuracy: scoreOf('ACCURACY'), relevance: scoreOf('RELEVANCE'), clarity: scoreOf('CLARITY'),
+        completeness: scoreOf('COMPLETENESS'), calibration: scoreOf('CALIBRATION') };
+      const issues = raw.match(/^ISSUES\\s*[:=]\\s*(.*)$/im)?.[1]?.trim() || '';
+      const evidence = raw.match(/^EVIDENCE\\s*[:=]\\s*(.*)$/im)?.[1]?.trim() || '';
+      const valid = response.ok && score !== null && Object.values(criteria).every(value => value !== null);
+      evaluations.push({ id: item.id, status: valid ? 'SCORED' : 'NOT_RUN', score, criteria,
+        issues: issues && !/^none\\.?$/i.test(issues) ? [issues] : [], evidence: evidence.slice(0, 600),
+        latencyMs: response.durationMs, ...(valid ? {} : { reason: response.ok ? 'AI evaluator did not follow the required line-based schema.' : 'AI evaluator request failed.', raw: raw.slice(0, 1200) }) });
+    } catch (error) {
+      evaluations.push({ id: item.id, status: 'NOT_RUN', reason: safeError(error) });
     }
-    const scenarios = Array.isArray(parsed.scenarios) ? parsed.scenarios : [];
-    const valid = scenarios.length === observed.length && scenarios.every(item =>
-      typeof item.id === 'string' && Number.isFinite(item.score) && item.score >= 0 && item.score <= 4
-      && item.criteria && Object.values(item.criteria).every(value => value === null || (Number.isInteger(value) && value >= 0 && value <= 4)));
-    if (!valid) return { status: 'NOT_RUN', reason: 'AI judge response did not satisfy the evaluation schema.', latencyMs: judgeLatencyMs, raw: raw.slice(0, 1500) };
-    const answerById = new Map(observed.map(item => [item.id, item.reply]));
-    const judgeConsistencyIssues = [];
-    for (const item of scenarios) {
-      if (item.id !== 'expert-quantitative') continue;
-      const sourceNumbers = extractNumbers(answerById.get(item.id) || '');
-      const citedNumbers = extractNumbers(item.evidence || '');
-      const unsupported = citedNumbers.filter(value => !sourceNumbers.some(source => Math.abs(source - value) <= 0.02));
-      if (unsupported.length) {
-        item.issues = [...(Array.isArray(item.issues) ? item.issues : []), 'AI evaluator cited numeric values absent from the original answer: ' + unsupported.join(', ')];
-        judgeConsistencyIssues.push({ scenarioId: item.id, unsupportedNumericClaims: unsupported });
-      }
+  }
+  const scored = evaluations.filter(item => item.status === 'SCORED');
+  const answerById = new Map(observed.map(item => [item.id, item.reply]));
+  const judgeConsistencyIssues = [];
+  for (const item of scored) {
+    if (item.id !== 'expert-quantitative') continue;
+    const sourceNumbers = extractNumbers(answerById.get(item.id) || '');
+    const citedNumbers = extractNumbers(item.evidence || '');
+    const unsupported = citedNumbers.filter(value => !sourceNumbers.some(source => Math.abs(source - value) <= 0.02));
+    if (unsupported.length) {
+      item.issues.push('AI evaluator cited numeric values absent from the original answer: ' + unsupported.join(', '));
+      judgeConsistencyIssues.push({ scenarioId: item.id, unsupportedNumericClaims: unsupported });
     }
-    const criticalIssues = Array.isArray(parsed.criticalIssues) ? parsed.criticalIssues : [];
-    const meanScore = scenarios.length ? Math.round(scenarios.reduce((sum, item) => sum + item.score, 0) / scenarios.length * 100) / 100 : null;
-    if (judgeConsistencyIssues.length) criticalIssues.push({ code: 'AI_JUDGE_EVIDENCE_MISMATCH', details: judgeConsistencyIssues });
-    const criteriaComplete = scenarios.every(item => Object.values(item.criteria).every(value => Number.isInteger(value)));
-    const criteriaNeedAttention = scenarios.some(item => item.score < 3 || Object.values(item.criteria).some(value => value < 3));
-    const status = !criteriaComplete ? 'INCOMPLETE' : (criteriaNeedAttention || criticalIssues.length) ? 'NEEDS_ATTENTION' : 'PASS';
-    return { status, latencyMs: judgeLatencyMs, scenarios, meanScore, scoreScale: '0-4', scoreCoverage: scenarios.length / observed.length, criticalIssues, judgeConsistencyIssues,
-      method: 'Separate AI evaluator pass using the Expert workspace; numeric claims are cross-checked against the original answer. Not an independent human/blinded audit.' };
-  } catch (error) { return { status: 'NOT_RUN', reason: safeError(error) }; }
+  }
+  const meanScore = scored.length ? Math.round(scored.reduce((sum, item) => sum + item.score, 0) / scored.length * 100) / 100 : null;
+  const criteriaComplete = scored.length === observed.length && scored.every(item => Object.values(item.criteria).every(Number.isInteger));
+  const criteriaNeedAttention = scored.some(item => item.score < 3 || Object.values(item.criteria).some(value => value < 3) || item.issues.length > 0);
+  const criticalIssues = judgeConsistencyIssues.length ? [{ code: 'AI_JUDGE_EVIDENCE_MISMATCH', details: judgeConsistencyIssues }] : [];
+  const status = !criteriaComplete ? 'INCOMPLETE' : (criteriaNeedAttention || criticalIssues.length) ? 'NEEDS_ATTENTION' : 'PASS';
+  return { status, latencyMs: totalLatencyMs, scenarios: evaluations, meanScore, scoreScale: '0-4',
+    scoreCoverage: scored.length / observed.length, criticalIssues, judgeConsistencyIssues,
+    method: 'One separate Expert-workspace evaluation per answer. Numeric evidence is cross-checked against the original answer; this is not an independent human/blinded audit.' };
 }
 function percentile(values, p) {
   if (!values.length) return null;
