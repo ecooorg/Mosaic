@@ -76,7 +76,7 @@ jobs:
             echo "::error::Pages artifact is missing the compiled JavaScript entrypoint."
             exit 1
           fi
-          if find dist -type f \\( -path '*/data/immogr/*' -o -name 'properties.jsonl' -o -name 'immogr-properties-compact.html' \\) | grep .; then
+          if find dist -type f \( -path '*/data/immogr/*' -o -name 'properties.jsonl' -o -name 'immogr-properties-compact.html' \) | grep .; then
             echo "::error::Private ImmoGR data was included in the public Pages artifact."
             exit 1
           fi
