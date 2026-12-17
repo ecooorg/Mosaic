@@ -1,3 +1,14 @@
+## 2026-12-17 — P133.108 — Update ImmoGR agent contract test
+
+### Change record
+- Update the agent-contract regression to expect both explicit ImmoGR search actions and the dedicated external-search endpoint instead of the retired “New search” label.
+- Keep the existing server archive-only and ImmoFinder isolation assertions unchanged.
+
+### Technical record
+- CHANGE: tests/agents-contract.test.mjs and synchronized package/lock patch metadata.
+- VERSION: patch 133.108.
+- VERIFY: Core CI, full verification and Pages build rerun on main.
+
 ## 2026-12-17 — P133.108 — Keep external leads out of local archive results
 
 ### Change record

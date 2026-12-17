@@ -82,7 +82,9 @@ test('ImmoGR foreground button is bound only to the checked-in locality archive'
   assert.match(app, /data-testid="start-immogr"/);
   assert.match(main, /path === '\/immogr'/);
   assert.match(page, /data-testid="immogr-source-first-search"/);
-  assert.match(page, /New search/);
+  assert.match(page, /Local search/);
+  assert.match(page, /External search/);
+  assert.match(page, /\/api\/immogr\/external-search/);
   assert.match(page, /fetch\('\/api\/immogr\/search-all\?offset='/);
   assert.match(page, /immogr-candidate-cards/);
   assert.match(server, /registerImmoGRRoutes\(app,/);
