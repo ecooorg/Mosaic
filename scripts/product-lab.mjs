@@ -222,7 +222,7 @@ async function main() {
     '- Rule checks are smoke assertions, not an independent semantic quality score.',
     '- Semantic quality remains NOT_RUN until a blinded evaluator or human reviewer scores the raw answers.',
     '- Architect runtime execution is intentionally isolated from the application host.',
-    '- ImmoGR search is never triggered unless the explicit mutation gate and locality are supplied.',
+    '- ImmoGR live search is deliberately blocked until the staging route conforms to the archive-only product contract.',
     '',
     `JSON evidence: ${jsonPath}`,
   ].join('\n');
