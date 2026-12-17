@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Third-pass ImmoGR contact enrichment v1.7 from property-specific evidence and verified agency contacts."""
 from __future__ import annotations
-import json, re, unicodedata
+import json, os, re, unicodedata
 from pathlib import Path
 from datetime import datetime, timezone
 
