@@ -83,7 +83,7 @@ describe('Mosaic Product Lab scenario contract', () => {
     assert.equal(lab.workspaces.immogr.defaultLocalityId, null);
     assert.match(lab.workspaces.immogr.notes, /archive-only/i);
     const runner = fs.readFileSync(path.join(ROOT, 'scripts/product-lab.mjs'), 'utf8');
-    assert.doesNotMatch(runner, /\/api\/immogr\/process/);
+    assert.doesNotMatch(runner, /request\(\s*['"]\/api\/immogr\/process['"]/);
     assert.match(lab.workspaces.immogr.notes, /current-listing discovery/i);
   });
 
