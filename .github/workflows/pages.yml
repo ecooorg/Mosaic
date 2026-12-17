@@ -47,6 +47,8 @@ jobs:
         run: npm ci
       - name: Typecheck and core tests with private regression data
         if: github.event_name != 'pull_request'
+        env:
+          MOSAIC_DATA_GITHUB_TOKEN: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
         run: npm run typecheck && npm run test:core
       - name: Typecheck for pull requests
         if: github.event_name == 'pull_request'
