@@ -1,0 +1,133 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
+import worker from '../cloudflare/worker/worker.js';
+
+const token = 'mosaic-session-token';
+const path = '/api/immogr/search-all?offset=99999999';
+
+function sessionDb() {
+  return {
+    prepare(sql) {
+      return {
+        bind() {
+          return {
+            first: async () => ({ id: 'gh:42', github_user_id: '42', github_login: 'owner', session_id: 'session-1' }),
+            run: async () => ({ success: true }),
+          };
+        },
+      };
+    },
+  };
+}
+
+function authRequest({ guest = false } = {}) {
+  const headers = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + token };
+  if (guest) headers['X-Mosaic-Guest'] = '1';
+  return new Request('https://mosaic-api-staging.ecooorg.workers.dev' + path, {
+    method: 'POST',
+    headers,
+    body: '{}',
+  });
+}
+
+function manifestResponse(latest) {
+  return new Response(JSON.stringify({
+    type: 'file',
+    encoding: 'base64',
+    content: Buffer.from(JSON.stringify(latest)).toString('base64'),
+  }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+}
+
+test('ImmoGR canonical registry is no longer available through guest access', async () => {
+  let called = false;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => { called = true; throw new Error('unexpected network request'); };
+  try {
+    const response = await worker.fetch(authRequest({ guest: true }), {
+      DB: sessionDb(),
+      RESULTS: { get: async () => null, put: async () => {} },
+      GUEST_CHAT_LIMITER: { limit: async () => ({ success: true }) },
+    });
+    assert.equal(response.status, 200); // valid session remains authenticated
+    assert.equal(called, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('private ImmoGR source fails closed when the Worker secret is missing', async () => {
+  const originalFetch = globalThis.fetch;
+  let called = false;
+  globalThis.fetch = async () => { called = true; throw new Error('unexpected network request'); };
+  try {
+    const response = await worker.fetch(authRequest(), {
+      DB: sessionDb(),
+      RESULTS: { get: async () => null, put: async () => {} },
+    });
+    assert.equal(response.status, 503);
+    const body = await response.json();
+    assert.equal(body.code, 'IMMOGR_SOURCE_UNAVAILABLE');
+    assert.equal(called, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('ImmoGR registry is loaded only from the verified private Mosaic-data asset', async () => {
+  const bytes = Buffer.from(JSON.stringify({ propertyId: 'opaque', filler: 'x'.repeat(1200) }) + '\n');
+  const digest = 'sha256:' + createHash('sha256').update(bytes).digest('hex');
+  const latest = {
+    schemaVersion: 1,
+    kind: 'mosaic.private.public-data-preservation',
+    status: 'preserved_pending_runtime_cutover',
+    source: { repository: 'ecooorg/Mosaic', commit: '90902f9a210d173aaf1a6fc1ff9db089b14f88c2' },
+    release: { private: true, draft: true },
+    registry: { path: 'data/immogr/registry/properties.jsonl', assetId: 12345, sizeBytes: bytes.length, sha256: digest },
+  };
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  const objects = new Map();
+  globalThis.fetch = async (url, init = {}) => {
+    calls.push(String(url));
+    if (String(url).includes('/contents/migration/public-mosaic/latest.json')) {
+      assert.equal(init.headers.Authorization, 'Bearer private-read-token');
+      return manifestResponse(latest);
+    }
+    if (String(url).includes('/releases/assets/12345')) {
+      assert.equal(init.headers.Accept, 'application/octet-stream');
+      return new Response(bytes, { status: 200 });
+    }
+    throw new Error('Unexpected external source: ' + String(url));
+  };
+  const RESULTS = {
+    get: async (key) => {
+      const value = objects.get(key);
+      return value ? { size: value.bytes.length, customMetadata: value.metadata } : null;
+    },
+    put: async (key, value, options = {}) => objects.set(key, {
+      bytes: new Uint8Array(value),
+      metadata: options.customMetadata || {},
+    }),
+  };
+  try {
+    const response = await worker.fetch(authRequest(), {
+      DB: sessionDb(),
+      RESULTS,
+      MOSAIC_DATA_GITHUB_TOKEN: 'private-read-token',
+    });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.success, true);
+    assert.equal(body.page.totalBytes, bytes.length);
+    assert.deepEqual(calls, [
+      'https://api.github.com/repos/ecooorg/Mosaic-data/contents/migration/public-mosaic/latest.json?ref=main',
+      'https://api.github.com/repos/ecooorg/Mosaic-data/releases/assets/12345',
+    ]);
+    const stored = objects.get('immogr/properties.jsonl');
+    assert.equal(stored.metadata.sourceRepository, 'ecooorg/Mosaic-data');
+    assert.equal(stored.metadata.sourceSha256, digest);
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
