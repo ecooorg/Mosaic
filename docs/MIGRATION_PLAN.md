@@ -1439,3 +1439,22 @@ The repository now contains a Cloudflare staging Worker with D1/R2/Queues, Worke
 - no production cutover from ecooorg/bf is authorized or established.
 
 Accordingly, migration stages for backend, data, task execution, authentication, Pages runtime and product parity remain IN PROGRESS until their individual gates have current evidence. The current source-backed summary and ImmoGR registry counters are in CURRENT_STATE.md. A successful individual scheduled ImmoGR workflow is not a substitute for Core CI, Pages deployment or product acceptance.
+
+
+## 2026-12-17 — private Mosaic data preservation and ImmoGR source cutover gate
+
+A private preservation run was added and executed in `ecooorg/Mosaic-data` against the immutable public Mosaic source commit `90902f9a210d173aaf1a6fc1ff9db089b14f88c2`.
+
+- Private workflow run: `49982930487` — **SUCCESS**.
+- Source scope: all 424 tracked files under `data/`, 39,087,938 source bytes.
+- Private draft Release: `mosaic-public-data-preservation-49982930487-1` (ID `485876370`).
+- Archive asset: ID `894151837`, 9,623,017 bytes, SHA-256 `09da615884131009ca9a1b875aaeeea3502213a546a095773e08d34469b2fbd0`.
+- Standalone canonical ImmoGR registry asset: ID `894151838`, 7,827,851 bytes, SHA-256 `576919d1a825bbc49c421b5b9ed38575701eb9ad9d9cc8a8611b61fa9051a9f4`.
+- The workflow downloaded the private assets again, verified the archive checksum/size, extracted the archive, checked every per-file SHA-256 entry, and byte-compared the standalone registry asset with the pinned public source file. No row payloads or contact values were emitted to workflow logs.
+- Machine-readable pointer: `ecooorg/Mosaic-data:migration/public-mosaic/latest.json`. Status remains `preserved_pending_runtime_cutover`.
+
+The public Cloudflare Worker source has now been changed to read the canonical ImmoGR registry from that private manifest and Release asset, validate its fixed path, asset ID, byte size and SHA-256, and cache the verified bytes in private R2. The old public Mosaic URL and `ecooorg/bf` fallback were removed. The property registry route was removed from guest access because the dataset includes property addresses and contact details. Regression tests were added for guest denial, missing-secret fail-closed behavior, and private asset verification.
+
+**Cutover is not complete yet.** Before deployment, configure Cloudflare Worker secret `MOSAIC_DATA_GITHUB_TOKEN` with a fine-grained token restricted to `ecooorg/Mosaic-data` and `Contents: Read-only`. Then deploy `mosaic-api-staging` and verify authenticated ImmoGR reads, guest denial, registry row counts, R2 cache metadata, and Pages/browser behavior.
+
+Do not delete the public `data/` tree yet. Existing scheduled ImmoGR collection, archive, enrichment and compact-render workflows still operate on public repository paths; those writers and their credentials must be moved to the private data plane before public cleanup. The public copy is retained as a rollback source until that migration and staging acceptance pass. Git history rewrite/purge is a separate, owner-approved operation and has not been performed. The earlier PostgreSQL classified export remains a separate preservation bundle with its own `preserved_pending_runtime_import` status; it is not interchangeable with this ImmoGR file archive.
