@@ -1,3 +1,11 @@
+## 2026-12-17 — P133.128 — Single-file page in the build archive
+
+### Change record
+- Opening the generated index.html alone from a phone file manager showed an unstyled page, because its style and script files were not next to it. The archive now also holds standalone.html with everything inside, which works on its own.
+
+### Technical record
+- CHANGE: `cloudflare/worker/worker.js` standalonePage inlines local stylesheet and script links into standalone.html (not listed as a source file). VERIFY: generated Tetris page run in a browser from one file (start, move, pause, no errors).
+
 ## 2026-12-17 — P133.127 — Build confirmation text
 
 ### Change record

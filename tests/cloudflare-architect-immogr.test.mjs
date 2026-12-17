@@ -381,3 +381,17 @@ test('The build confirmation text uses real line breaks', () => {
   const line = source.split('\n').find((text) => text.includes('humanBrief:"Project: "'));
   assert.ok(line && !line.includes('\\\\n'));
 });
+
+test('The build archive gets a single-file page with styles and script inside', () => {
+  const source = readFileSync(new URL('../cloudflare/worker/worker.js', import.meta.url), 'utf8');
+  const body = /function standalonePage[\s\S]*?\n}\n/.exec(source)[0];
+  const standalonePage = new Function(`${body}; return standalonePage;`)();
+  const html = standalonePage({
+    'index.html': '<html><head><link rel="stylesheet" href="styles.css"></head><body><script src="app.js"></script></body></html>',
+    'styles.css': 'body{color:red}',
+    'app.js': 'window.ok=1;',
+  });
+  assert.ok(html.includes('body{color:red}') && html.includes('window.ok=1;'));
+  assert.ok(!html.includes('href="styles.css"') && !html.includes('src="app.js"'));
+  assert.equal(standalonePage({ 'index.html': '<p>x</p>' }), '');
+});

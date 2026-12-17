@@ -678,6 +678,13 @@ async function settleDeadLetters(batch, env) {
   }
 }
 
+function standalonePage(files){
+  const page=files["index.html"];if(typeof page!=="string")return "";
+  let out=page,changed=false;
+  out=out.replace(/<link\b[^>]*rel=["']stylesheet["'][^>]*>/gi,tag=>{const m=/href=["']([^"']+)["']/i.exec(tag),css=m&&files[m[1].replace(/^\.\//,"")];if(typeof css!=="string")return tag;changed=true;return "<style>\n"+css.replace(/<\/style/gi,"<\\/style")+"\n</style>";});
+  out=out.replace(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>\s*<\/script>/gi,(tag,src)=>{const js=files[src.replace(/^\.\//,"")];if(typeof js!=="string")return tag;changed=true;return "<script>\n"+js.replace(/<\/script/gi,"<\\/script")+"\n</script>";});
+  return changed?out:"";
+}
 async function processArchitectCodeBuild(env,payload) {
   const job=await env.DB.prepare("SELECT * FROM project_build_jobs WHERE id=? AND project_id=? AND owner_id=?").bind(payload.jobId,payload.projectId,payload.ownerId).first();
   if(!job||job.status==="cancelled")return;
@@ -743,6 +750,8 @@ async function processArchitectCodeBuild(env,payload) {
   const report={status:"PARTIAL",outcome:"PARTIAL",goalImplemented:false,checksDeclared:checks,checksRun:checks,checksNotRun:["runtime_execution","browser_smoke","dependency_install"],failureReason:!structured?"model_file_manifest_unavailable_fallback_scaffold":syntaxErrors.length?"syntax_errors":"runtime_validation_not_performed",syntaxErrors,syntaxRepaired,humanBrief:"A source archive was produced. Static path and secret checks ran; generated code was not executed or browser-tested. Review and run it locally before deployment.",fileCount:fileEntries.length,model:generated.model,provider:generated.provider};
   files["build-report.json"]=JSON.stringify(report,null,2)+"\n";
   files["BIFORGE-README.txt"]="Generated source archive for Mosaic Architect. No generated code was executed on the server. Review README.md and validate locally before deployment.\n";
+  const standalone=standalonePage(files);
+  if(standalone){files["standalone.html"]=standalone;files["BIFORGE-README.txt"]+="Open standalone.html directly on a phone or from a file manager: it holds the page, styles and script in one file. Other files need the whole folder unzipped.\n";}
   const zip=buildStoredZip(files);
   if(zip.byteLength>5*1024*1024)throw new Error("BUILD_ARCHIVE_TOO_LARGE");
   const artifactKey="project-artifacts/"+payload.ownerId+"/"+payload.projectId+"/"+artifactId+"/v1";
