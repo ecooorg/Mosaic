@@ -905,8 +905,10 @@ test('locality archive reads current GitHub files instead of relying on stale Re
  const {readLocalityArchive,invalidateLocalityArchiveCache}=await import('../server/immogr/locality-archive.ts');
  const previousFetch=global.fetch;
  const previousToken=process.env.IMMOGR_GITHUB_TOKEN;
+ const previousMosaicToken=process.env.MOSAIC_DATA_GITHUB_TOKEN;
  const previousRepo=process.env.IMMOGR_GITHUB_REPOSITORY;
  process.env.IMMOGR_GITHUB_TOKEN='unit-test-token';
+ process.env.MOSAIC_DATA_GITHUB_TOKEN='unit-test-token';
  process.env.IMMOGR_GITHUB_REPOSITORY='ecooorg/Mosaic-data';
  const property={propertyId:'remote-card-1',localityId:'chur',displayName:'Remote archive card',unitType:'apartment',evidence:[]};
  const files=new Map([
@@ -930,6 +932,7 @@ test('locality archive reads current GitHub files instead of relying on stale Re
   invalidateLocalityArchiveCache('chur');
   global.fetch=previousFetch;
   if(previousToken===undefined)delete process.env.IMMOGR_GITHUB_TOKEN;else process.env.IMMOGR_GITHUB_TOKEN=previousToken;
+  if(previousMosaicToken===undefined)delete process.env.MOSAIC_DATA_GITHUB_TOKEN;else process.env.MOSAIC_DATA_GITHUB_TOKEN=previousMosaicToken;
   if(previousRepo===undefined)delete process.env.IMMOGR_GITHUB_REPOSITORY;else process.env.IMMOGR_GITHUB_REPOSITORY=previousRepo;
  }
 });
