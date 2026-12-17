@@ -52,6 +52,8 @@ jobs:
       - name: TypeScript typecheck
         run: npm run typecheck
       - name: Core tests
+        env:
+          MOSAIC_DATA_GITHUB_TOKEN: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
         run: npm run test:core
       - name: PGlite migration and pool-adapter compatibility
         run: npm install --no-save --package-lock=false @electric-sql/pglite@0.6.3 && node --import tsx tests/pglite-migration-compatibility.run.mjs && node --import tsx --test tests/pglite-pool-adapter.test.mjs
