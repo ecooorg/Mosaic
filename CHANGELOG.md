@@ -2,7 +2,7 @@
 
 ### Change record
 - Add a bounded end-to-end evaluation harness for the Simple chat, Expert chat, Architect and ImmoGR workspaces, with realistic starter scenarios and separate quality rubrics.
-- Capture request latency, provider/model metadata, responses, deterministic checks and structured JSON/Markdown evidence. Semantic quality is explicitly left unscored until independent review.
+- Capture request latency, provider/model metadata, responses, deterministic checks and structured JSON/Markdown evidence. Generate a reviewer template and aggregate independent 0–4 rubric scores without inventing semantic quality.
 - Keep risky operations gated: Architect requires an authenticated staging session; ImmoGR search additionally requires an explicit locality and mutation opt-in.
 
 ### Technical record
