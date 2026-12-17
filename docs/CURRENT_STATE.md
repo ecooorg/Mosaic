@@ -2,7 +2,7 @@
 
 **Snapshot:** 2026-12-17  
 **Repository:** `ecooorg/Mosaic` · default branch `main`  
-**Inspected HEAD:** `e2e7f08e1dcb3badb19efdadd4ad05fefe00bd8b`  
+**Inspected HEAD:** `27854eea854a7683d9fcb6e1f0844b70877a8788`  
 **Purpose:** concise implementation snapshot. This file reports what is present in the repository; it does not replace product contracts, architecture decisions, or runtime acceptance evidence.
 
 ## 1. Product shape
