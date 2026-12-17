@@ -206,11 +206,11 @@ export default function ImmoGR() {
    for(let attempt=0;attempt<19;attempt++){
     const response=await fetch('/api/immogr/external-search',{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({localityId})});
     const envelope=await response.json().catch(()=>({}));processing=envelope?.data||envelope;
-    if(response.status===409&&processing.retryable&&attempt<18){if(sequence===requestSequence.current)setProcessingReport({mode:'external',status:'waiting',byLocality:{},attempt:attempt+1});await new Promise(resolve=>setTimeout(resolve,10_000));continue;}
+    if(response.status===409&&(processing.retryable||processing.status==='already_running')&&attempt<18){if(sequence===requestSequence.current)setProcessingReport({mode:'external',status:'waiting',byLocality:{},attempt:attempt+1});await new Promise(resolve=>setTimeout(resolve,10_000));continue;}
     if(!response.ok||!envelope.success||!processing)throw new Error(envelope.error||('External search failed ('+response.status+')'));
     break;
    }
-   if(!processing||processing.status==='waiting')throw new Error('Timed out waiting for external search. Please retry.');
+   if(!processing||processing.status==='waiting'||processing.status==='already_running')throw new Error('External discovery is still running. Please retry in a moment.');
    if(sequence===requestSequence.current)setProcessingReport({...processing,mode:'external'});
   } catch(e) { if(sequence===requestSequence.current)setError(e instanceof Error?e.message:'Could not complete external search'); }
   finally { if(sequence===requestSequence.current)setBusy(false); }

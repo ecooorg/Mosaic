@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../cloudflare/worker/worker.js';
+import { readFileSync } from 'node:fs';
 
 const digest = async value => {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
@@ -220,4 +221,29 @@ test('ImmoGR scheduled discovery rotates localities, stores deduplicated leads a
     assert.equal(state.last_status,'completed');
     assert.equal(state.total_leads,1);
   }finally{globalThis.fetch=originalFetch;}
+});
+
+test('ImmoGR local and external search actions remain isolated', () => {
+  const workerSource = readFileSync(new URL('../cloudflare/worker/worker.js', import.meta.url), 'utf8');
+  const uiSource = readFileSync(new URL('../src/ImmoGR.tsx', import.meta.url), 'utf8');
+  assert.match(uiSource, /data-testid="immogr-source-first-search"[^]*?runLocalSearch/);
+  assert.match(uiSource, /data-testid="immogr-external-search"[^]*?runExternalSearch/);
+  const localHandler = uiSource.slice(uiSource.indexOf('async function runLocalSearch'), uiSource.indexOf('async function runExternalSearch'));
+  assert.match(localHandler, /loadCanonicalArchive\(\)/);
+  assert.doesNotMatch(localHandler, /external-search|webSearch|immogr\/process/);
+  const externalHandler = uiSource.slice(uiSource.indexOf('async function runExternalSearch'), uiSource.indexOf('const allCards='));
+  assert.match(externalHandler, /\/api\/immogr\/external-search/);
+  const legacyRoute = workerSource.slice(workerSource.indexOf('path === "immogr/process"'), workerSource.indexOf('path === "immogr/external-search"'));
+  assert.match(legacyRoute, /LEGACY_IMMOGR_ROUTE_DISABLED/);
+  assert.doesNotMatch(legacyRoute, /runImmoGRDiscoveryCycle/);
+  const externalRoute = workerSource.slice(workerSource.indexOf('path === "immogr/external-search"'), workerSource.indexOf('path === "immogr/search-all"'));
+  assert.match(externalRoute, /runImmoGRDiscoveryCycle/);
+});
+
+test('ImmoGR external discovery prefers Tavily and falls back to Brave', () => {
+  const workerSource = readFileSync(new URL('../cloudflare/worker/worker.js', import.meta.url), 'utf8');
+  const helper = workerSource.slice(workerSource.indexOf('async function immoGRExternalSearchEvidence'), workerSource.indexOf('async function runImmoGRDiscoveryCycle'));
+  assert.ok(helper.indexOf('provider: "tavily"') < helper.indexOf('provider: "brave"'));
+  assert.match(helper, /fallbackUsed/);
+  assert.match(workerSource, /immoGRExternalSearchEvidence\(env,query/);
 });

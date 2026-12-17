@@ -19,7 +19,7 @@
 | `diagnostics-ops.test.mjs` | All Logs, health commit, diagnostics API | Logging / ops handoff |
 | `security-redact.test.mjs` / `security-headers.test.mjs` | Secrets & headers | Security |
 | `immogr-foundation.test.mjs`, `immogr-acquisition-contract.test.mjs`, `immogr-probe-policy.test.mjs`, `immogr-local-page-inspector.test.mjs`, `immogr-local-page-fetch.test.mjs`, `immogr-archive-collector.test.mjs` | ImmoGR data boundary, acquisition/probe gates, archive queue filtering, collector and manual-PDF property extraction | ImmoGR contracts, archive relevance/junk filtering, queue gating and owner-upload processing |
-| `immogr-canonical-registry.test.mjs` | Canonical property identity, recovery, contact attribution and card presentation | Registry aggregation/deduplication, card field budgets and compact export |
+| `immogr-canonical-registry.test.mjs`, `cloudflare-architect-immogr.test.mjs` | Canonical property identity, recovery, contact attribution, Cloudflare ImmoGR discovery, and local/external route separation | Registry aggregation/deduplication, card field budgets, provider fallback and explicit search-mode boundaries |
 | `governance-repo.test.mjs` | Version, TEST_MAP, AGENTS, script layout | Repo process |
 | `governance-workflow-pins.test.mjs` | GitHub Actions SHA pins | Workflow pin changes |
 | `eval-harness.test.mjs` | Baseline evaluation and Mosaic Product Lab scenario contracts | Evaluation schemas, workspace coverage, mutation gates and scoring harness |

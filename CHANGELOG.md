@@ -1,3 +1,14 @@
+## 2026-12-17 — P133.105 — Consolidate ImmoGR mode tests
+
+### Change record
+- Move the new ImmoGR mode-separation regression checks into the existing Cloudflare ImmoGR category suite, in accordance with the repository test-map rule. Remove the standalone per-change test file.
+- Make the external-search UI retry the explicit already-running response and show a clear retry message if the bounded wait expires.
+
+### Technical record
+- CHANGE: tests/cloudflare-architect-immogr.test.mjs, docs/TEST_MAP.md, src/ImmoGR.tsx, package and lock patch metadata.
+- VERSION: patch 133.105.
+- VERIFY: hosted CI rerun on main.
+
 ## 2026-12-17 — P133.104 — Separate ImmoGR local and external search
 
 ### Change record
