@@ -139,3 +139,13 @@ The table below is generated from `docs/generated-route-inventory.json`. It prev
 | `GET` | `/ops` | `server/opsRoutes.ts` | Source inventory only; detailed request/response schema pending |
 | `GET` | `/ready` | `server/healthRoutes.ts` | Source inventory only; detailed request/response schema pending |
 <!-- END GENERATED ROUTE INDEX -->
+
+
+## Authenticated Worker runtime diagnostics (P133.97)
+
+The Cloudflare Worker exposes the following read-only diagnostic endpoints behind the existing authenticated-session boundary:
+
+- `GET /api/diagnostics` and `GET /api/diagnostics/run` — inspect Worker bindings, D1 query availability, ImmoGR R2 cache metadata, configured secret presence, GitHub token identity and private manifest readability.
+- `GET /api/diagnostics/immogr` — run the same checks and force the full private ImmoGR source-to-R2 refresh path. This can update the existing staging R2 cache but does not modify the private GitHub source repository.
+
+Each response includes a request ID, generation time, duration, overall health, per-check status and bounded diagnostic metadata. GitHub failures include HTTP status, sanitized response message, documentation URL, request ID, SSO and rate-limit metadata where supplied. Never return token values, Authorization headers, session material, request bodies, prompts or private registry records. Diagnostics must not enqueue jobs or invoke AI inference. Missing authentication returns the normal API authorization error; diagnostics are not guest-accessible.
