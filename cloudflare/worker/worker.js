@@ -1043,7 +1043,7 @@ async function handleProject(request, env, user, url, requestId = "") {
     if(!goal)return json({success:false,error:"Describe the program goal first.",code:"GOAL_REQUIRED"},400);
     const passport=parseJson(row.project_json,{}).passport;
     if(passport?.status!=="confirmed")return json({success:false,error:"Confirm the project description before creating software.",code:"PASSPORT_NOT_CONFIRMED"},409);
-    return json(apiOk({title:goal.slice(0,100),stack:"auto",humanBrief:"Project: "+row.name+"\\nGoal: "+goal+"\\n\\nThe build will produce source files and a ZIP. Generated code is never executed on the server. Static path and secret checks run; browser/runtime validation remains a human step."}));
+    return json(apiOk({title:goal.slice(0,100),stack:"auto",humanBrief:"Project: "+row.name+"\nGoal: "+goal+"\n\nThe build will produce source files and a ZIP. Generated code is never executed on the server. Static path and secret checks run; browser/runtime validation remains a human step."}));
   }
   const isBuildPost=parts[1]==="code"&&parts[2]==="build"&&parts.length===3&&method==="POST";
   const isContinuePost=parts[1]==="code"&&parts[2]==="continue"&&parts.length===3&&method==="POST";

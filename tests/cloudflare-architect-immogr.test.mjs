@@ -375,3 +375,9 @@ test('Every setting the Worker reads is listed in its README', () => {
     .flatMap((file) => [...readFileSync(new URL(file, folder), 'utf8').matchAll(/\benv\??\.([A-Z][A-Z0-9_]+)/g)].map((match) => match[1]));
   assert.deepEqual([...new Set(names)].filter((name) => !readme.includes(name)), []);
 });
+
+test('The build confirmation text uses real line breaks', () => {
+  const source = readFileSync(new URL('../cloudflare/worker/worker.js', import.meta.url), 'utf8');
+  const line = source.split('\n').find((text) => text.includes('humanBrief:"Project: "'));
+  assert.ok(line && !line.includes('\\\\n'));
+});

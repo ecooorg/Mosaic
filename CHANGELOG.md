@@ -1,3 +1,11 @@
+## 2026-12-17 — P133.127 — Build confirmation text
+
+### Change record
+- The text asking you to confirm a build showed the characters "\n" instead of line breaks. It is now laid out in lines.
+
+### Technical record
+- CHANGE: `cloudflare/worker/worker.js` preview brief. VERIFY: the generated Tetris archive from 2026-12-17 was run in a browser (pieces fall, move, rotate, drop, pause, next piece, no errors).
+
 ## 2026-12-17 — P133.126 — The error screen shows the error
 
 ### Change record
