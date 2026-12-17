@@ -1,0 +1,40 @@
+#!/usr/bin/env node
+import fs from 'node:fs';
+import path from 'node:path';
+
+const dir = path.resolve(process.env.PRODUCT_LAB_OUT_DIR || 'artifacts/product-lab');
+if (!fs.existsSync(dir)) process.exit(0);
+const reports = fs.readdirSync(dir).filter(name => /^[0-9a-f-]{36}\.json$/i.test(name)).sort();
+if (!reports.length) process.exit(0);
+const reportPath = path.join(dir, reports.at(-1));
+const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
+const browserPath = path.join(dir, 'architect-browser-report.json');
+if (fs.existsSync(browserPath)) {
+  const browser = JSON.parse(fs.readFileSync(browserPath, 'utf8'));
+  const architect = report.workspaces?.architect;
+  if (architect) {
+    architect.browser = browser;
+    architect.status = architect.status === 'FAIL' || browser.status === 'FAIL' ? 'FAIL'
+      : architect.status === 'BLOCKED' || browser.status === 'NOT_RUN' ? 'PARTIAL'
+      : architect.status === 'OBSERVED' && browser.status === 'PASS' ? 'PASS' : 'PARTIAL';
+    architect.qualityAssessment = browser.status === 'PASS'
+      ? 'Archive integrity, isolated build and browser user flows passed. AI code review and broader cross-browser coverage remain separate evidence.'
+      : 'Browser evidence did not pass all user flows; inspect browser report and build evidence.';
+  }
+} else if (report.workspaces?.architect) {
+  report.workspaces.architect.browser = { status: 'NOT_RUN', reason: 'No Architect browser report was produced.' };
+  report.workspaces.architect.status = report.workspaces.architect.status === 'FAIL' ? 'FAIL' : 'PARTIAL';
+}
+report.finishedAt = new Date().toISOString();
+fs.writeFileSync(reportPath, JSON.stringify(report, null, 2));
+const summaryPath = path.join(dir, reportPath.replace(/\.json$/, '.md').split('/').at(-1));
+if (fs.existsSync(summaryPath)) {
+  let summary = fs.readFileSync(summaryPath, 'utf8');
+  summary = summary.replace(/\| architect \| [^\n]+/, `| architect | ${report.workspaces.architect.status} | archive + browser: ${report.workspaces.architect.browser?.status || 'NOT_RUN'} |`);
+  summary += '\n\n## Final user-outcome evidence\n\n';
+  summary += Object.entries(report.workspaces).map(([name, value]) => `- **${name}:** ${value.status}`).join('\n') + '\n';
+  fs.writeFileSync(summaryPath, summary);
+}
+console.log('PRODUCT_LAB_FINAL_REPORT_JSON=' + JSON.stringify(report));
+if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '\n## Final Product Lab statuses\n\n' +
+  Object.entries(report.workspaces).map(([name, value]) => `- **${name}:** ${value.status}`).join('\n') + '\n');
