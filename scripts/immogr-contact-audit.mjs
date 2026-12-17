@@ -92,9 +92,20 @@ export async function runContactCoverageAudit() {
     '',
     'This audit only flags contact details visible in archived source text near a matching listing. It does not infer missing details from a property name or use unrelated footer contacts.'
   ].join('\n');
-  console.log(JSON.stringify(report,null,2));
+  const redacted = process.env.IMMOGR_CONTACT_AUDIT_REDACTED === '1';
+  const safeReport = {
+    generatedAt: report.generatedAt,
+    checkedLocalities: report.checkedLocalities,
+    checkedCards: report.checkedCards,
+    cardsWithoutAnyContactData: report.cardsWithoutAnyContactData,
+    cardsWithoutPhoneOrEmail: report.cardsWithoutPhoneOrEmail,
+    findingsCount: report.findings.length,
+    byLocality: report.byLocality,
+    coverageByLocality: report.coverageByLocality,
+  };
+  console.log(JSON.stringify(redacted ? safeReport : report,null,2));
   if(process.env.GITHUB_STEP_SUMMARY)await appendFile(process.env.GITHUB_STEP_SUMMARY,summary+'\n');
-  for(const row of report.findings.slice(0,30))console.log('::warning::'+row.localityId+' / '+String(row.displayName||row.propertyId).replace(/[\r\n]/g,' ')+' missing '+row.missing.join(', '));
+  if (!redacted) for(const row of report.findings.slice(0,30))console.log('::warning::'+row.localityId+' / '+String(row.displayName||row.propertyId).replace(/[\r\n]/g,' ')+' missing '+row.missing.join(', '));
   return report;
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) await runContactCoverageAudit();
