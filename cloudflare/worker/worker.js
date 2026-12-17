@@ -80,11 +80,7 @@ async function runRuntimeDiagnostics(env, requestId, options = {}) {
     tokenValueExposed: false
   });
   add("secret.TAVILY_API_KEY", env.TAVILY_API_KEY ? "configured" : "not_configured");
-  add("secret.BRAVE_SEARCH_API_KEY", env.BRAVE_SEARCH_API_KEY ? "configured" : "not_configured");
-  const configuredSearchProvider = String(env.WEB_SEARCH_PROVIDER || "").toLowerCase();
-  const selectedSearchProvider = configuredSearchProvider === "brave" || (!env.TAVILY_API_KEY && env.BRAVE_SEARCH_API_KEY) ? "brave" : "tavily";
-  const selectedSearchKey = selectedSearchProvider === "brave" ? env.BRAVE_SEARCH_API_KEY : env.TAVILY_API_KEY;
-  add("search.provider", selectedSearchKey ? "configured" : "not_configured", { selected: selectedSearchProvider, tavilyAvailable: Boolean(env.TAVILY_API_KEY), braveAvailable: Boolean(env.BRAVE_SEARCH_API_KEY), requiredForImmoGRRegistry: false });
+  add("search.provider", env.TAVILY_API_KEY ? "configured" : "not_configured", { selected: "tavily", tavilyAvailable: Boolean(env.TAVILY_API_KEY), requiredForImmoGRRegistry: false });
   await timed("d1.query", async () => {
     if (!env.DB?.prepare) throw new Error("D1_BINDING_MISSING");
     const row = await env.DB.prepare("SELECT 1 AS ok").first();
