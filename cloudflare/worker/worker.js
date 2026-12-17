@@ -1,5 +1,5 @@
 import { parse as parseJavaScript } from "acorn";
-import { handleDelivery } from "./delivery.js";
+import { handleDelivery, repositoryCapabilities } from "./delivery.js";
 import { handleDiagnostics, purgeOldEvents, recordEvent } from "./diagnostics-api.js";
 import { EXPERT_STAGE_ROUTES, chatAttachments, handleAttach, handleExpertStage, handleExportDocument, purgeExpiredAttachments } from "./expert-files.js";
 const ALLOWED_ORIGINS = new Set([
@@ -1664,7 +1664,7 @@ export default {
       } else if (url.pathname === "/api/session" && request.method === "GET") {
         const user = await currentUser(request,env);
         response = json({success:true,authenticated:Boolean(user),required:true,projectModeEnabled:Boolean(user),
-          ...(user?{capabilities:{analysis:true,plans:true,programZip:true,manualDelivery:{githubRead:false},githubWrite:false}}:{})});
+          ...(user?{capabilities:{analysis:true,plans:true,programZip:true,...repositoryCapabilities(env)}}:{})});
       } else if (url.pathname === "/api/logout" && request.method === "POST") {
         const token = (request.headers.get("Authorization")||"").replace(/^Bearer\s+/i,"").trim();
         if (token) await env.DB.prepare("DELETE FROM sessions WHERE token_hash=?").bind(await hash(token)).run();

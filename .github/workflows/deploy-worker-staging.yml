@@ -43,6 +43,11 @@ jobs:
           GEMINI_API_KEY_3: ${{ secrets.GEMINI_API_KEY_3 }}
           GEMINI_API_KEY_4: ${{ secrets.GEMINI_API_KEY_4 }}
           GEMINI_API_KEY_5: ${{ secrets.GEMINI_API_KEY_5 }}
+          # Optional: the one repository that coding tasks can return results to.
+          CODE_APP_ID: ${{ secrets.CODE_APP_ID }}
+          CODE_APP_PRIVATE_KEY: ${{ secrets.CODE_APP_PRIVATE_KEY }}
+          CODE_REPOSITORY: ${{ vars.CODE_REPOSITORY }}
+          CODE_REPOSITORY_WRITE: ${{ vars.CODE_REPOSITORY_WRITE }}
         shell: bash
         run: |
           set -euo pipefail
@@ -54,7 +59,7 @@ jobs:
               exit 1
             fi
           done
-          for name in GEMINI_API_KEY GEMINI_API_KEY_1 GEMINI_API_KEY_2 GEMINI_API_KEY_3 GEMINI_API_KEY_4 GEMINI_API_KEY_5; do
+          for name in GEMINI_API_KEY GEMINI_API_KEY_1 GEMINI_API_KEY_2 GEMINI_API_KEY_3 GEMINI_API_KEY_4 GEMINI_API_KEY_5 CODE_APP_ID CODE_APP_PRIVATE_KEY CODE_REPOSITORY CODE_REPOSITORY_WRITE; do
             if [ -n "${!name:-}" ]; then
               printf '%s' "${!name}" | $WRANGLER secret put "$name" --config "$CONFIG"
             fi

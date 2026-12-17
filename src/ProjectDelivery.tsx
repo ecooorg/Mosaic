@@ -178,7 +178,7 @@ export default function ProjectDelivery({ projectId, capabilities, passportConfi
 
   return <section aria-label="Code package" style={{ margin: '16px 0' }}>
     <h3 style={{ marginBottom: 4 }}>Code package</h3>
-    <p style={S.muted}>Give a coding task to any tool, then bring the result back here. Mosaic never merges and never writes to GitHub.</p>
+    <p style={S.muted}>Give a coding task to any tool, then bring the result back here. {capabilities?.githubWrite ? 'Mosaic writes only to the task branch and never merges.' : 'Mosaic never merges and never writes to GitHub.'}</p>
     <div style={{ ...S.box, background: '#0b2545' }}>
       <strong style={{ fontSize: 13 }}>How code package works (4 steps)</strong>
       <ol style={{ margin: '8px 0 0', paddingLeft: 20, fontSize: 13, color: '#c5d4e8', lineHeight: 1.55 }}>

@@ -8,6 +8,8 @@ export interface GitHubAppConfig {
   owner: string;
   repository: string;
   apiBaseUrl?: string;
+  /** Ask GitHub for a token limited to this repository and to the permissions of the operation, whatever else the app holds. */
+  scopeToken?: boolean;
 }
 export type GitHubCheckResult =
   | { status: 'OK'; permissions: Record<string, string>; repository: string }
@@ -251,11 +253,15 @@ type Fetcher = typeof fetch;
 const apiBase = (c: GitHubAppConfig) => (c.apiBaseUrl || 'https://api.github.com').replace(/\/$/, '');
 const repoPath = (c: GitHubAppConfig) => `/repos/${encodeURIComponent(c.owner)}/${encodeURIComponent(c.repository)}`;
 
+const tokenRequest = (config: GitHubAppConfig, writeEnabled: boolean): string => config.scopeToken
+  ? JSON.stringify({ repositories: [config.repository], permissions: { ...BASE_PERMISSIONS, ...(writeEnabled ? WRITE_PERMISSIONS : {}) } })
+  : '{}';
+
 /** Installation tokens are issued per call and never stored (E.5). Permissions are checked against the manifest every time. */
 async function installationToken(config: GitHubAppConfig, fetcher: Fetcher, writeEnabled: boolean): Promise<string> {
   const jwt = createGitHubAppJwt(config.appId, config.privateKey);
   const res = await fetcher(`${apiBase(config)}/app/installations/${encodeURIComponent(config.installationId)}/access_tokens`, {
-    method: 'POST', headers: { ...GH_HEADERS, Authorization: `Bearer ${jwt}`, 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(10_000),
+    method: 'POST', headers: { ...GH_HEADERS, Authorization: `Bearer ${jwt}`, 'Content-Type': 'application/json' }, body: tokenRequest(config, writeEnabled), signal: AbortSignal.timeout(10_000),
   });
   if (!res.ok) throw new Error(`github_token_http_${res.status}`);
   const data = await res.json() as { token?: string; permissions?: Record<string, string> };

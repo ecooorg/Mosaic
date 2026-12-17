@@ -38,7 +38,7 @@ Status on 2026-12-17 after P133.120. Evidence and open items (O1–O7) are in [C
 | 2 | Copy BiForge in full | Source, workflows, tests, configuration and required data transferred; exclusions documented | DONE — selective transfer |
 | 3 | Inventory all Render and Neon dependencies | Full inventory of hosting, database, env vars, routes, providers, storage, workflows, secrets | PARTIAL — recorded in the work log; classification of all variables and routes not finished |
 | 4 | Design the new architecture | ADRs for backend, data model, tasks, Pages, auth, security, limits, recovery | PARTIAL — Cloudflare + GitHub ADR adopted; limits not written |
-| 5 | Build the backend | Core APIs, persistence and execution implemented and tested without Render/Neon | DONE on staging except repository delivery (O1) |
+| 5 | Build the backend | Core APIs, persistence and execution implemented and tested without Render/Neon | DONE on staging; repository delivery waits for its settings (O1) |
 | 6 | Transfer database and storage | Required data migrated with integrity, concurrency and recovery tests | DONE for required data; the PostgreSQL export is deliberately not imported (owner, 2026-12-17); no restore rehearsal |
 | 7 | Transfer background tasks | Durable queue, bounded consumers, retries and recovery | PARTIAL — builds and plan tasks run live, cancel verified; dead-letter not verified live |
 | 8 | Publish the interface through GitHub Pages | Reproducible build/deploy; routing, assets and browser flows work | DONE on staging; Drive needs configuration (O2) |

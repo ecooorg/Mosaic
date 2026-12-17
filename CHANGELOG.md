@@ -1,3 +1,12 @@
+## 2026-12-17 — P133.124 — Code can come back from a connected repository
+
+### Change record
+- A coding task can now return to the app as a pull request, a branch or a diff from one connected GitHub repository, with automatic checks, review, your decision and a repair attempt. Nothing is merged. It stays off until the repository settings are added.
+
+### Technical record
+- CHANGE: `cloudflare/worker/delivery.js`, migration `0006_code_delivery.sql` (additive); GitHub App tokens are limited to the one repository and to the operation; optional `CODE_APP_ID`, `CODE_APP_PRIVATE_KEY`, `CODE_REPOSITORY`, `CODE_REPOSITORY_WRITE`.
+- VERIFY: simulated-GitHub scenarios on SQLite; App signing in local workerd. KNOWN: not yet run against a real repository.
+
 ## 2026-12-17 — P133.123 — Top bar on ImmoGR and a check of what the user sees
 
 ### Change record

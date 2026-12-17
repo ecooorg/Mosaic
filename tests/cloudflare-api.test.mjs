@@ -3,6 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import worker from '../cloudflare/worker/worker.js';
 import { modelFetch } from './_gemini.mjs';
+import { DatabaseSync } from 'node:sqlite';
+import { generateKeyPairSync } from 'node:crypto';
+import { readdirSync, readFileSync } from 'node:fs';
+import { handleDelivery } from '../cloudflare/worker/delivery.js';
 
 class FakeDB {
   users = new Map(); sessions = new Map(); projects = new Map();
@@ -340,4 +344,150 @@ test('A session that was idle for more than two hours no longer signs in', async
   assert.equal(await check(), true);
   for (const session of e.DB.sessions.values()) session.last_seen_at = new Date(Date.now() - 3 * 60 * 60 * 1000).toISOString();
   assert.equal(await check(), false);
+});
+
+// Coding-task delivery against a real SQLite database built from the migrations, with GitHub simulated.
+function sqliteD1() {
+  const db = new DatabaseSync(':memory:');
+  db.exec(readFileSync('cloudflare/migrations/0001_initial.sql', 'utf8'));
+  for (const name of readdirSync('cloudflare/worker/migrations').sort()) db.exec(readFileSync(`cloudflare/worker/migrations/${name}`, 'utf8'));
+  return { db, prepare(sql) {
+    let values = [];
+    const statement = { bind: (...args) => { values = args; return statement; },
+      first: async () => db.prepare(sql).get(...values) ?? null,
+      all: async () => ({ results: db.prepare(sql).all(...values) }),
+      run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...values).changes) } }) };
+    return statement;
+  } };
+}
+function fakeRepository(files, { checks = 'success' } = {}) {
+  const calls = [];
+  const head = 'a'.repeat(40);
+  const answer = (body, status = 200) => new Response(JSON.stringify(body), { status });
+  const fetcher = async (url, init = {}) => {
+    const { pathname, search } = new URL(url);
+    const method = init.method || 'GET';
+    calls.push({ method, path: pathname + search, body: init.body, agent: init.headers?.['User-Agent'] });
+    if (pathname === '/repos/owner/app/installation') return answer({ id: 77 });
+    if (pathname.endsWith('/access_tokens')) return answer({ token: 't', permissions: JSON.parse(init.body).permissions });
+    if (pathname === '/repos/owner/app/pulls/5') return answer({ state: 'open', merged: false, head: { sha: head, ref: fetcher.branch }, base: { ref: 'main' }, html_url: 'https://github.com/owner/app/pull/5' });
+    if (pathname.startsWith('/repos/owner/app/compare/')) return answer({ commits: [{ sha: head }], files });
+    if (pathname.endsWith('/check-runs')) return answer({ check_runs: [{ id: 1, name: 'test', status: 'completed', conclusion: checks }, { id: 2, name: 'build', status: 'completed', conclusion: 'success' }] });
+    return answer({}, 404);
+  };
+  return Object.assign(fetcher, { calls, head });
+}
+async function deliverySetup(extraEnv = {}) {
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs1', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
+  const DB = sqliteD1();
+  DB.db.exec("INSERT INTO users(id,github_user_id,github_login,created_at,updated_at) VALUES('gh:1','1','owner','t','t')");
+  DB.db.exec("INSERT INTO projects(id,owner_id,name,state,version,project_json,created_at,updated_at) VALUES('p1','gh:1','P','active',1,'{}','t','t')");
+  const env = { DB, CODE_APP_ID: '123', CODE_APP_PRIVATE_KEY: privateKey, CODE_REPOSITORY: 'owner/app', ...extraEnv };
+  const user = { id: 'gh:1', login: 'owner' };
+  const project = { id: 'p1', project_json: JSON.stringify({ passport: { status: 'confirmed', executor: 'manual' } }) };
+  const run = async (fetcher, method, path, body) => {
+    const response = await handleDelivery(new Request('https://w.test', { method, ...(body ? { body: JSON.stringify(body) } : {}) }), env, user, project, ['p1', ...path.split('/')], fetcher);
+    return { status: response.status, ...(await response.json()) };
+  };
+  const created = await run(null, 'POST', 'code/manual', { goal: 'Add a health page' });
+  const task = created.data.codeTask;
+  const root = `tasks/${task.taskId}/code/${task.id}`;
+  return { env, run, task, root };
+}
+const changed = (filename) => ({ filename, status: 'added', additions: 3, deletions: 0, patch: '@@' });
+
+test('A returned pull request is checked, reviewed and accepted on the connected repository', async () => {
+  const { run, task, root } = await deliverySetup();
+  const repository = fakeRepository([changed('src/health.js')]);
+  repository.branch = task.expectedBranch;
+  assert.equal((await run(repository, 'POST', root + '/result', { kind: 'pr', pr_number: 5 })).code, 'APPROVAL_REQUIRED');
+  await run(repository, 'POST', root + '/approve', {});
+  const delivered = await run(repository, 'POST', root + '/result', { kind: 'pr', pr_number: 5 });
+  assert.equal(delivered.data.status, 'DELIVERED');
+  assert.equal(delivered.data.headSha, repository.head);
+  const gates = await run(repository, 'GET', `tasks/${task.taskId}/gates`);
+  assert.equal(gates.data.gates.test.status, 'PASS');
+  assert.equal(gates.data.gates.build.status, 'PASS');
+  assert.equal(gates.data.gates.test_integrity.status, 'PASS');
+  assert.equal(gates.data.gates.review.status, 'NOT_RUN');
+  assert.equal((await run(repository, 'POST', root + '/review', {})).data.reviewFindings.commitSha, repository.head);
+  const accepted = await run(repository, 'POST', root + '/decide', { decision: 'accept', reason: 'checked' });
+  assert.equal(accepted.data.decision, 'accept');
+  assert.equal((await run(repository, 'GET', `tasks/${task.taskId}/gates`)).data.gates.review.status, 'PASS');
+  assert.equal((await run(repository, 'POST', root + '/decide', { decision: 'reject', reason: 'x' })).code, 'DECISION_EXISTS');
+  // Read-only use never asks for write permission, sends a User-Agent and writes nothing to the repository.
+  for (const call of repository.calls.filter((c) => c.path.endsWith('/access_tokens'))) assert.doesNotMatch(call.body, /write/);
+  assert.ok(repository.calls.every((c) => c.agent));
+  assert.ok(repository.calls.every((c) => c.method === 'GET' || c.path.endsWith('/access_tokens')));
+});
+
+test('A result that changes protected files is blocked, and writing stays off unless it is switched on', async () => {
+  const { run, task, root } = await deliverySetup();
+  const repository = fakeRepository([changed('.github/workflows/x.yml')]);
+  repository.branch = task.expectedBranch;
+  await run(repository, 'POST', root + '/approve', {});
+  const blocked = await run(repository, 'POST', root + '/result', { kind: 'pr', pr_number: 5 });
+  assert.equal(blocked.data.status, 'BLOCKED');
+  assert.equal(blocked.data.headSha, null);
+  assert.equal((await run(repository, 'POST', root + '/commit-package', {})).code, 'DIFF_UPLOAD_DISABLED');
+  assert.equal((await run(repository, 'POST', root + '/result', { kind: 'diff', diff: 'x' })).code, 'DIFF_UPLOAD_DISABLED');
+});
+
+test('A failed check leads to a new attempt with its own package', async () => {
+  const { run, task, root } = await deliverySetup();
+  const repository = fakeRepository([changed('src/health.js')], { checks: 'failure' });
+  repository.branch = task.expectedBranch;
+  await run(repository, 'POST', root + '/approve', {});
+  await run(repository, 'POST', root + '/result', { kind: 'pr', pr_number: 5 });
+  const reviewed = await run(repository, 'POST', root + '/review', {});
+  assert.equal(reviewed.data.reviewFindings.hasUnresolvedHigh, true);
+  assert.equal((await run(repository, 'POST', root + '/decide', { decision: 'accept' })).code, 'HIGH_FINDINGS');
+  const repaired = await run(repository, 'POST', root + '/repair', { trigger: 'ci' });
+  assert.equal(repaired.data.action, 'repair_started');
+  assert.equal(repaired.data.child.attempt, 2);
+  assert.equal((await run(repository, 'POST', root + '/repair', { trigger: 'ci' })).code, 'NOT_LATEST');
+  assert.equal((await run(repository, 'GET', 'code')).data.length, 2);
+});
+
+test('With writing switched on the package and a diff go to the task branch only', async () => {
+  const { run, task, root } = await deliverySetup({ CODE_REPOSITORY_WRITE: 'true' });
+  const sha = (c) => c.repeat(40);
+  const writes = [];
+  let branchHead = null;
+  let comparedFrom = '';
+  const fetcher = async (url, init = {}) => {
+    const { pathname } = new URL(url);
+    const method = init.method || 'GET';
+    const body = init.body ? JSON.parse(init.body) : null;
+    const answer = (data, status = 200) => new Response(JSON.stringify(data), { status });
+    if (pathname.endsWith('/installation')) return answer({ id: 77 });
+    if (pathname.endsWith('/access_tokens')) return answer({ token: 't', permissions: body.permissions });
+    if (method !== 'GET') writes.push({ method, pathname, body });
+    if (pathname.endsWith('/git/ref/heads/main')) return answer({ object: { sha: sha('1') } });
+    if (pathname.includes('/git/ref/heads/biforge/')) return branchHead ? answer({ object: { sha: branchHead } }) : answer({}, 404);
+    if (pathname.endsWith('/git/refs')) { branchHead = sha('1'); return answer({}, 201); }
+    if (method === 'PUT') { branchHead = sha('2'); return answer({ commit: { sha: branchHead } }, 201); }
+    if (pathname.includes('/contents/')) return answer({}, 404);
+    if (pathname.includes('/git/commits/')) return answer({ tree: { sha: sha('3') } });
+    if (pathname.endsWith('/git/blobs')) return answer({ sha: sha('4') }, 201);
+    if (pathname.endsWith('/git/trees')) return answer({ sha: sha('5') }, 201);
+    if (pathname.endsWith('/git/commits')) return answer({ sha: sha('6') }, 201);
+    if (pathname.includes('/git/refs/heads/biforge/')) { branchHead = sha('6'); return answer({}); }
+    if (pathname.endsWith('/pulls')) return answer({ number: 9, html_url: 'https://github.com/owner/app/pull/9' }, 201);
+    if (pathname.includes('/compare/')) { comparedFrom = pathname.split('/compare/')[1].split('...')[0]; return answer({ commits: [{ sha: branchHead }], files: [changed('src/health.js')] }); }
+    if (pathname.endsWith('/check-runs')) return answer({ check_runs: [] });
+    return answer({}, 404);
+  };
+  await run(fetcher, 'POST', root + '/approve', {});
+  const committed = await run(fetcher, 'POST', root + '/commit-package', {});
+  assert.equal(committed.status, 200);
+  const diff = ['diff --git a/src/health.js b/src/health.js', 'new file mode 100644', '--- /dev/null', '+++ b/src/health.js', '@@ -0,0 +1 @@', '+export const ok = true;', ''].join('\n');
+  const uploaded = await run(fetcher, 'POST', root + '/result', { kind: 'diff', diff });
+  assert.equal(uploaded.data.status, 'DELIVERED', JSON.stringify(uploaded));
+  assert.equal(uploaded.data.prNumber, 9);
+  assert.equal(comparedFrom, sha('2'), 'the package commit is not counted as part of the result');
+  for (const write of writes) {
+    if (write.body?.branch) assert.equal(write.body.branch, task.expectedBranch);
+    assert.doesNotMatch(write.pathname, /refs\/heads\/main|\/merge/);
+  }
 });

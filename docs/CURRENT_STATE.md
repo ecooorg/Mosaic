@@ -32,6 +32,7 @@ The Workers AI binding `AI` is declared but not used for inference.
 | Web search (with a source link) and weather in chat | OBSERVED: `web_search_in_chat`, `weather_in_chat` |
 | Project state saved, stale writes refused, state reloaded | OBSERVED: `project_state_survives_reload` |
 | Hand-off coding task: create, package, close | OBSERVED: `coding_task_package` |
+| Returning code from a connected repository: result, checks, review, decision, repair | LOCAL: simulated GitHub, P133.124; not run against a real repository |
 | Architect plan, approval, queued task, deliverable, completion | OBSERVED: `architect_plan_approval_task` (6 planned tasks, the first one executed) |
 | Architect source build: queue, ZIP, syntax and browser check; cancellation stays cancelled | OBSERVED: Product Lab, `build_cancel` |
 | Diagnostics with real checks and recorded errors | OBSERVED: `diagnostics` |
@@ -44,7 +45,7 @@ The Workers AI binding `AI` is declared but not used for inference.
 
 | # | Item | User effect | Needs |
 |---|---|---|---|
-| O1 | No repository connection for projects: returning code, refresh, commit, gates and review answer `GITHUB_NOT_CONFIGURED` or `NOT_DELIVERED` | Delivery ends at the downloaded task package | Design of per-project repository access |
+| O1 | No repository is connected: the delivery code exists but is off until the GitHub App key and repository name are added | Delivery ends at the downloaded task package | Owner: settings listed in `cloudflare/worker/README.md` |
 | O2 | Repository variable `GOOGLE_CLIENT_ID` is not set | Saving your own files to Google Drive from the app is unavailable | Deferred by the owner (2026-12-17) |
 | O3 | The session token is in `sessionStorage`. A `HttpOnly` cookie would be a third-party cookie between `github.io` and `workers.dev`, which browsers block; it needs a common custom domain. Mitigation: two-hour idle and 12-hour hard expiry, Content-Security-Policy | Sign-in is lost when the tab closes | Owner: custom domain, if wanted |
 | O4 | Git history was rewritten on 2026-12-17 to remove `data/`. Old commits stay reachable by SHA and through `refs/pull/*` until GitHub purges them | Privacy exposure | Owner: GitHub Support request |
