@@ -36,7 +36,7 @@ const LANGUAGE_ALLOWLIST = new Set([
   // Historical benchmark labels intentionally preserve source-language names and descriptions.
   'config/immogr/tschiertschen-benchmark-targets.json',
 ]);
-const REPO_SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', 'dist-server', 'artifacts', 'coverage', 'archive', 'ARCHIVE']);
+const REPO_SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', 'dist-server', 'artifacts', 'coverage', 'archive', 'ARCHIVE', 'private-data']);
 function walkRepo(dir = '.', out = []) {
   for (const name of fs.readdirSync(dir)) {
     if (REPO_SKIP_DIRS.has(name) && dir === '.') continue;
