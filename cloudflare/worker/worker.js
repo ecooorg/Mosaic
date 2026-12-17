@@ -1,3 +1,4 @@
+import { parse as parseJavaScript } from "acorn";
 const ALLOWED_ORIGINS = new Set([
   "https://ecooorg.github.io",
   "http://localhost:5173",
@@ -635,6 +636,20 @@ function buildStoredZip(files) {
   ev.setUint32(12,centralBytes.length,true);ev.setUint32(16,centralOffset,true);ev.setUint16(20,0,true);
   return concatBytes([...local,centralBytes,end]);
 }
+// Parse-only check (generated code is never executed): catches files a browser would refuse to load.
+function sourceSyntaxErrors(files) {
+  const errors=[];
+  for(const [path,content] of Object.entries(files)){
+    try{
+      if(/\.json$/i.test(path))JSON.parse(content);
+      else if(/\.[cm]?js$/i.test(path)){
+        try{parseJavaScript(content,{ecmaVersion:"latest",sourceType:"script",allowHashBang:true});}
+        catch{parseJavaScript(content,{ecmaVersion:"latest",sourceType:"module",allowHashBang:true});}
+      }
+    }catch(error){errors.push(path+": "+String(error?.message||"SYNTAX_ERROR").slice(0,160));}
+  }
+  return errors;
+}
 async function processArchitectCodeBuild(env,payload) {
   const job=await env.DB.prepare("SELECT * FROM project_build_jobs WHERE id=? AND project_id=? AND owner_id=?").bind(payload.jobId,payload.projectId,payload.ownerId).first();
   if(!job||job.status==="cancelled")return;
@@ -668,6 +683,20 @@ async function processArchitectCodeBuild(env,payload) {
   let files={...baseFiles,...normalized.files};
   let structured=normalized.structured;
   if(!Object.keys(files).length){files=fallbackBuildFiles(job.goal,project.name);structured=false;}
+  let syntaxErrors=sourceSyntaxErrors(files),syntaxRepaired=false;
+  if(syntaxErrors.length){
+    // One repair pass with the parser's own messages; kept only when the result parses.
+    try{
+      const broken=Object.fromEntries(syntaxErrors.map(line=>line.split(": ")[0]).map(path=>[path,files[path]]));
+      const repair=await generate(env,{workspace:"architect",requestId:"build-repair-"+job.id,search:false,json:true,maxTokens:32768,maxPromptChars:200000,
+        prompt:["These project source files have syntax errors. Fix only the errors and keep all behaviour. Return ONLY one JSON object with key files: an array of {path,content} with the complete corrected files.","Errors: "+syntaxErrors.join("; "),"Files: "+JSON.stringify(broken)].join("\n\n")});
+      const fixed={...files,...normalizeBuildFiles(repair.reply).files};
+      const remaining=sourceSyntaxErrors(fixed);
+      if(!remaining.length){files=fixed;syntaxRepaired=true;}
+      syntaxErrors=remaining.length?syntaxErrors:[];
+    }catch(error){logEvent("architect_build_repair_failed",{jobId:job.id,code:String(error?.message||"REPAIR_FAILED").slice(0,100)});}
+    logEvent("architect_build_syntax_check",{jobId:job.id,repaired:syntaxRepaired,remaining:syntaxErrors.length});
+  }
   if(!files["README.md"])files["README.md"]="# "+(normalized.name||project.name)+"\n\n## Goal\n"+job.goal+"\n\n## Run locally\nOpen index.html in a browser, or follow the package scripts if a server is included.\n";
   const sourcePaths=Object.keys(files).filter(path=>/\.(?:html?|[cm]?js|[cm]?ts|tsx|jsx|css|py|vue|svelte)$/i.test(path)&&String(files[path]).trim().length>0);
   if(!sourcePaths.length){files={...fallbackBuildFiles(job.goal,project.name),...files};structured=false;}
@@ -682,8 +711,8 @@ async function processArchitectCodeBuild(env,payload) {
     await env.RESULTS.put(objectKey,bytes,{httpMetadata:{contentType:"text/plain; charset=utf-8"},customMetadata:{jobId:job.id,path:safePath,sha256:sha}});
     fileEntries.push({path:safePath,objectKey,size:bytes.byteLength,sha256:sha,state:"ready"});
   }
-  const checks=["safe_file_paths","source_file_present","readme_present","secret_scan"];
-  const report={status:"PARTIAL",outcome:"PARTIAL",goalImplemented:false,checksDeclared:checks,checksRun:checks,checksNotRun:["runtime_execution","browser_smoke","dependency_install"],failureReason:structured? "runtime_validation_not_performed":"model_file_manifest_unavailable_fallback_scaffold",humanBrief:"A source archive was produced. Static path and secret checks ran; generated code was not executed or browser-tested. Review and run it locally before deployment.",fileCount:fileEntries.length,model:generated.model,provider:generated.provider};
+  const checks=["safe_file_paths","source_file_present","readme_present","secret_scan","syntax_parse"];
+  const report={status:"PARTIAL",outcome:"PARTIAL",goalImplemented:false,checksDeclared:checks,checksRun:checks,checksNotRun:["runtime_execution","browser_smoke","dependency_install"],failureReason:!structured?"model_file_manifest_unavailable_fallback_scaffold":syntaxErrors.length?"syntax_errors":"runtime_validation_not_performed",syntaxErrors,syntaxRepaired,humanBrief:"A source archive was produced. Static path and secret checks ran; generated code was not executed or browser-tested. Review and run it locally before deployment.",fileCount:fileEntries.length,model:generated.model,provider:generated.provider};
   files["build-report.json"]=JSON.stringify(report,null,2)+"\n";
   files["BIFORGE-README.txt"]="Generated source archive for Mosaic Architect. No generated code was executed on the server. Review README.md and validate locally before deployment.\n";
   const zip=buildStoredZip(files);
@@ -693,7 +722,9 @@ async function processArchitectCodeBuild(env,payload) {
   await env.RESULTS.put(artifactKey,zip,{httpMetadata:{contentType:"application/zip"},customMetadata:{projectId:payload.projectId,ownerId:payload.ownerId,artifactId,version:"1",sha256:zipHash}});
   await env.DB.prepare("INSERT INTO project_artifacts(id,project_id,owner_id,artifact_id,version,filename,mime,size,sha256,object_key,created_at) VALUES(?,?,?,?,1,?,?,?,?,?,?)")
     .bind(crypto.randomUUID(),payload.projectId,payload.ownerId,artifactId,filename,"application/zip",zip.byteLength,zipHash,artifactKey,stamp).run();
-  const reportJson=JSON.stringify(report),filesJson=JSON.stringify(fileEntries),note=structured
+  const reportJson=JSON.stringify(report),filesJson=JSON.stringify(fileEntries),note=syntaxErrors.length
+    ?"PARTIAL: the generated source has syntax errors and will not run as is: "+syntaxErrors.join("; ").slice(0,300)
+    :structured
     ?"PARTIAL: source ZIP generated and static checks passed. Runtime and browser validation were not run; review and test the project locally."
     :"PARTIAL: a fallback starter ZIP was produced because the model did not return a valid file manifest. The requested goal is not yet implemented.";
   const result={artifactId,filename,version:1,hash:zipHash,size:zip.byteLength,stack:normalized.stack||"static_site"};

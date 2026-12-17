@@ -1,3 +1,13 @@
+## 2026-12-17 — P133.116 — Check generated source for syntax errors before delivering it
+
+### Change record
+- Architect builds with code a browser cannot load are repaired once; if that fails, the build says so instead of looking finished.
+
+### Technical record
+- CHANGE: the Worker parses generated JavaScript with `acorn` and JSON with `JSON.parse` (no execution), runs one repair pass on the same cascade, and reports `syntax_errors`.
+- VERSION: patch 133.116.
+- VERIFY: full test suite, deploy and Product Lab on staging.
+
 ## 2026-12-17 — P133.115 — Restore the Worker code cut by the previous patch
 
 ### Change record

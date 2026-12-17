@@ -177,6 +177,25 @@ test('Architect build without a usable model manifest ships only a labelled scaf
   assert.doesNotMatch(stored.files_json,/mosaic-task-manager|addEventListener/);
 });
 
+test('Architect build repairs a syntax error once and reports it honestly when it cannot',async()=>{
+  const broken={name:'app',stack:'static',files:[{path:'index.html',content:'<script src="app.js"></script>'},{path:'app.js',content:'const id = Math.random().toString(36.substring(2));'}]};
+  const fixed={files:[{path:'app.js',content:'const id = Math.random().toString(36).substring(2);'}]};
+  for(const [second,expected] of [[fixed,'runtime_validation_not_performed'],[broken,'syntax_errors']]){
+    const DB=new ProjectDB(),token=await auth(DB),sent=[],objects=new Map();
+    const RESULTS={put:async(key,body)=>objects.set(key,new Uint8Array(body))};
+    let calls=0;
+    globalThis.fetch=async()=>geminiReply(JSON.stringify(++calls===1?broken:second));
+    const env={DB,RESULTS,GEMINI_API_KEY:'test-key',TASKS:{send:async message=>sent.push(message)}};
+    const project=(await (await worker.fetch(request('/api/projects','POST',{name:'App',goal:'Build an app'},token),env)).json()).data;
+    const job=(await (await worker.fetch(request('/api/projects/'+project.id+'/code/build','POST',{goal:'Build an app'},token),env)).json()).data;
+    await worker.queue({queue:'mosaic-tasks-staging',messages:[{id:'m',body:sent[0],ack(){},retry(){}}]},env);
+    const report=JSON.parse(DB.buildJobs.get(job.jobId).report_json);
+    assert.equal(calls,2);
+    assert.equal(report.failureReason,expected);
+    assert.equal(report.syntaxErrors.length,expected==='syntax_errors'?1:0);
+  }
+});
+
 test('ImmoGR scheduled discovery rotates localities, stores deduplicated leads and reports unverified provenance',async()=>{
   const state={id:1,cursor:0,lease_until:null,last_status:'never_run',total_leads:0};
   const leads=new Map(),runs=new Map();

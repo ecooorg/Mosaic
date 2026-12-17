@@ -268,6 +268,7 @@ async function runArchitect() {
       fileCount: Array.isArray(job.files) ? job.files.length : null, report: job.report || null, archive };
     const scaffoldOnly = job.report?.failureReason === 'model_file_manifest_unavailable_fallback_scaffold';
     if (scaffoldOnly) result.error = 'ARCHITECT_MODEL_PRODUCED_NO_APPLICATION';
+    if (job.report?.failureReason === 'syntax_errors') result.error = 'ARCHITECT_SOURCE_SYNTAX_ERRORS';
     result.status = scaffoldOnly ? 'FAIL' : job.status === 'done' && archive.status === 'OBSERVED' ? 'OBSERVED' : job.status === 'done' ? 'PARTIAL' : 'FAIL';
     result.limitations.push('The follow-on Product Lab workflow runs dependency installation without lifecycle scripts, builds inside a no-network Docker container and tests the app in Chromium with all external requests blocked. Generated code is never executed on the application host.');
   } catch (error) { result.status = 'FAIL'; result.error = safeError(error); }
