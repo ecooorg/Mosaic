@@ -6,8 +6,24 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+      - name: Checkout private ImmoGR data
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ecooorg/Mosaic-data
+          ref: main
+          path: private-data
+          token: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+          lfs: true
+          persist-credentials: false
+      - name: Load private ImmoGR data for integrity audit
+        run: |
+          rm -rf data
+          cp -a private-data/data ./data
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1
         with:
           node-version: '24'
       - name: Check archive byte budget and data integrity
         run: node scripts/immogr-archive-budget.mjs
+      - name: Remove private data from the runner workspace
+        if: always()
+        run: rm -rf data private-data
