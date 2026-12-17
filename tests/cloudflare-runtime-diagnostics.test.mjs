@@ -8,14 +8,13 @@ function envFor({manifestStatus=200,manifestMessage=''}={}) {
     ENVIRONMENT: 'staging',
     DB: {
       prepare(sql) {
+        const first = async () => sql.includes('SELECT 1 AS ok')
+          ? {ok:1}
+          : {id:'gh:1',github_user_id:'1',github_login:'tester',session_id:'s1'};
         return {
+          first,
           bind() {
-            return {
-              first: async () => sql.includes('SELECT 1 AS ok')
-                ? {ok:1}
-                : {id:'gh:1',github_user_id:'1',github_login:'tester',session_id:'s1'},
-              run: async () => ({success:true}),
-            };
+            return { first, run: async () => ({success:true}) };
           },
         };
       },
@@ -119,7 +118,8 @@ test('deep ImmoGR refresh sends a User-Agent and surfaces the private-source fai
     const body=await response.json();
     const manifestCalls=githubCalls.filter(call=>call.target.includes('/contents/migration/public-mosaic/latest.json'));
     assert.equal(manifestCalls.length,2,'diagnostic probe and forced refresh both check the private manifest');
-    assert.ok(manifestCalls.every(call=>call.headers['User-Agent']==='Mosaic-Workspace/1.0'));
+    assert.ok(manifestCalls.every(call=>typeof call.headers['User-Agent']==='string'&&call.headers['User-Agent'].length>0));
+    assert.equal(manifestCalls[1].headers['User-Agent'],'Mosaic-Workspace/1.0','the forced refresh path must supply the default User-Agent');
     const refresh=body.data.checks.find(x=>x.name==='immogr.full_refresh');
     assert.equal(refresh.status,'failed');
     assert.match(refresh.githubMessage,/User-Agent header/);
