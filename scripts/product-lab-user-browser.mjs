@@ -6,7 +6,7 @@ import { chromium } from 'playwright';
 
 const appUrl = String(process.env.PRODUCT_LAB_APP_URL || 'https://ecooorg.github.io/Mosaic/').replace(/\/+$/, '') + '/';
 const out = path.resolve(process.env.PRODUCT_LAB_OUT_DIR || 'artifacts/product-lab');
-const report = { status: 'NOT_RUN', appUrl: new URL(appUrl).origin, checks: {}, latencyMs: {}, errors: [] };
+const report = { status: 'NOT_RUN', appUrl: new URL(appUrl).origin, checks: {}, latencyMs: {}, errors: [], expectedResponses: [] };
 const prompt1 = 'Explain in simple language the difference between revenue and profit, with a short numeric example.';
 const prompt2 = 'For a small coffee shop, name three fixed costs and one practical way to reduce each without hurting customer experience.';
 
@@ -23,7 +23,16 @@ async function main() {
     }, process.env.PRODUCT_LAB_SESSION_TOKEN || '');
     const page = await context.newPage();
     page.on('pageerror', error => report.errors.push(String(error.message).slice(0, 200)));
-    page.on('console', message => { if (message.type() === 'error') report.errors.push(String(message.text()).slice(0, 200)); });
+    page.on('console', message => { if (message.type() === 'error' && !/Failed to load resource/i.test(message.text())) report.errors.push(String(message.text()).slice(0, 200)); });
+    page.on('response', response => {
+      if (response.status() < 400) return;
+      const url = new URL(response.url());
+      const expected = (response.status() === 401 && url.pathname.endsWith('/api/immogr/search-all'))
+        || (response.status() === 404 && /(?:favicon|apple-touch-icon)/i.test(url.pathname));
+      const entry = { status: response.status(), path: url.pathname };
+      if (expected) report.expectedResponses.push(entry);
+      else report.errors.push(JSON.stringify(entry));
+    });
     await page.goto(appUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
     await page.waitForTimeout(1200);
     const guestButton = page.getByRole('button', { name: /continue as guest/i });
@@ -106,10 +115,15 @@ async function main() {
       }, null, { timeout: 360000 }).catch(() => {});
       const externalResult = await page.locator('[data-testid="immogr-processing-result"]').innerText().catch(() => '');
       const candidates = await page.locator('[data-testid="immogr-external-candidates"] article').count().catch(() => 0);
-      report.immogr.external = { status: /External discovery checked|External source collection/i.test(externalResult) ? 'PASS' : 'FAIL',
-        result: externalResult.slice(0, 2000), visibleCandidateCards: candidates, autoImportedIntoCanonicalRegistry: false };
-      report.immogr.status = report.immogr.local.status === 'PASS' && report.immogr.external.status === 'PASS' ? 'PASS'
-        : report.immogr.external.status === 'PASS' ? 'PARTIAL' : 'FAIL';
+      const completed = /External discovery checked|External source collection/i.test(externalResult);
+      const counts = externalResult.match(/found (\\d+) listing candidates, staged (\\d+) new and refreshed (\\d+) existing leads/i);
+      report.immogr.external = { status: completed ? 'OBSERVED' : 'FAIL', sampleStatus: candidates > 0 ? 'SCORED' : 'NO_RESULTS',
+        resultsCount: counts ? Number(counts[1]) : candidates, newLeads: counts ? Number(counts[2]) : null,
+        updatedLeads: counts ? Number(counts[3]) : null, result: externalResult.slice(0, 2000),
+        visibleCandidateCards: candidates, autoImportedIntoCanonicalRegistry: false };
+      report.immogr.status = report.immogr.local.status === 'PASS' && report.immogr.external.status === 'OBSERVED'
+        && report.immogr.external.sampleStatus === 'SCORED' ? 'PASS'
+        : report.immogr.external.status === 'OBSERVED' ? 'PARTIAL' : 'FAIL';
     } catch (error) {
       report.immogr.status = 'FAIL';
       report.immogr.error = String(error.message || error).slice(0, 300);
@@ -118,7 +132,7 @@ async function main() {
     report.errors = [...new Set(report.errors)].slice(0, 30);
     const required = ['appRendered', 'simpleFirstAnswer', 'simpleFollowupAnswer', 'expertModeNavigation'];
     const passed = required.filter(key => report.checks[key] === true).length;
-    report.status = passed === required.length && report.errors.length === 0 ? 'PASS' : passed ? 'PARTIAL' : 'FAIL';
+    report.status = passed === required.length && report.errors.length === 0 && report.immogr?.status === 'PASS' ? 'PASS' : passed ? 'PARTIAL' : 'FAIL';
     report.checks.passCount = passed;
     report.checks.total = required.length;
     fs.writeFileSync(path.join(out, 'user-browser-report.json'), JSON.stringify(report, null, 2));
