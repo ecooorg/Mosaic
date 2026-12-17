@@ -24,14 +24,35 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout private ImmoGR regression data
+        if: github.event_name != 'pull_request'
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ecooorg/Mosaic-data
+          ref: main
+          path: private-data
+          token: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+          lfs: true
+          persist-credentials: false
+      - name: Load private ImmoGR data for core tests
+        if: github.event_name != 'pull_request'
+        run: |
+          rm -rf data
+          cp -a private-data/data ./data
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Typecheck and core tests
+      - name: Typecheck and core tests with private regression data
+        if: github.event_name != 'pull_request'
         run: npm run typecheck && npm run test:core
+      - name: Typecheck for pull requests
+        if: github.event_name == 'pull_request'
+        run: npm run typecheck
+      - name: Remove private data before building the public Pages artifact
+        run: rm -rf data private-data
       - name: Build static Pages site
         env:
           VITE_BASE_PATH: /Mosaic/
@@ -53,6 +74,10 @@ jobs:
           fi
           if ! grep -qE '<script[^>]+type="module"[^>]+src=' dist/index.html; then
             echo "::error::Pages artifact is missing the compiled JavaScript entrypoint."
+            exit 1
+          fi
+          if find dist -type f \\( -path '*/data/immogr/*' -o -name 'properties.jsonl' -o -name 'immogr-properties-compact.html' \\) | grep .; then
+            echo "::error::Private ImmoGR data was included in the public Pages artifact."
             exit 1
           fi
           if grep -R -nE 'gh[pousr]_[A-Za-z0-9_]{20,}|AIza[0-9A-Za-z_-]{30,}|BEGIN (RSA|EC|OPENSSH) PRIVATE KEY' dist; then
