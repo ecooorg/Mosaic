@@ -41,7 +41,7 @@ if (fs.existsSync(immogrUiPath)) {
   if (ui && report.workspaces.immogr) {
     report.workspaces.immogr.userInterface = ui;
     if (ui.local?.status === 'PASS') report.workspaces.immogr.localSearchStatus = 'OBSERVED';
-    if (ui.external?.status === 'PASS') report.workspaces.immogr.externalSearchStatus = 'OBSERVED';
+    if (ui.immogr?.external?.status === 'PASS') report.workspaces.immogr.externalSearchStatus = 'OBSERVED';
     report.workspaces.immogr.status = ui.status === 'PASS' && report.workspaces.immogr.localSearchStatus === 'OBSERVED' ? 'OBSERVED' : 'PARTIAL';
   }
 }
