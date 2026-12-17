@@ -71,3 +71,20 @@ Internal identifiers, aliases, map references, raw role payloads, source/documen
 ## Implemented canonical registry projection (2026-12-03)
 
 The runtime property-card store is `data/immogr/registry/properties.jsonl`. It contains one record per evidenced residential unit and is rebuilt by `buildCanonicalRegistryFromCheckout` after scheduled extraction and contact enrichment. Locality archive files are ingestion staging, not runtime query sources. The canonicalizer enriches a record only when `propertyId` matches exactly, unioning new evidence, aliases, rental episodes, roles and contact points without losing provenance. Distinct IDs are never merged; similarity is recorded as a review relationship. It does not merge apartments merely because they share a building address or EGID/EGAID. Legacy saved cards are migration-only input and are included only when a residential unit can be identified; extracted legacy contacts retain source attribution and require confirmation.
+
+
+## 9. Canonical JSONL implementation snapshot — 2026-12-17
+
+The conceptual entities above remain the domain model; the checked-in canonical runtime projection is currently a denormalized JSONL record keyed by propertyId, rather than a claim that every conceptual entity is stored in a separate relational table.
+
+The current data/immogr/registry/manifest.json declares:
+- sourceOfTruth: data/immogr/registry/properties.jsonl;
+- canonicalResidentialUnits: 563;
+- stagedPropertyRecords: 270 across 45 localities;
+- canonicalPropertyFieldCount: 45;
+- canonicalPropertyShape: uniform top-level key set, with missing optional arrays represented as empty arrays and missing scalar/object fields as null;
+- derivedCardOutputs: data/immogr-properties-compact.html and the ImmoGR application screen.
+
+Locality-level properties.jsonl records are staging inputs. They are not a second runtime source of truth. Recovery archives and exclusion ledgers are not read by user-facing card projections. The manifest's excludedRecordsAuditCount (216 in this snapshot) is an audit statistic, not a statement that 216 canonical cards are hidden.
+
+The canonical registry preserves distinct propertyId values. Enrichment is additive only for an exact same ID; similarity or shared building/address signals may create review annotations but must not merge or suppress cards. The current contact-enrichment report is scoped to 270 staged cards and reports 0 new addresses, 0 new property phones and 0 new property emails in that run; do not generalize those counters to all 563 canonical units.
