@@ -52,6 +52,8 @@ jobs:
           node --check cloudflare/worker/worker.js
           node --check scripts/product-lab-score.mjs
           node --check scripts/product-lab-architect-browser.mjs
+          node --check scripts/product-lab-user-browser.mjs
+          node --check scripts/product-lab-finalize.mjs
           MODEL_MIN_INTERVAL_MS=0 node --import tsx --test --test-timeout=60000 tests/product-lab.test.mjs
           npm run product-lab
       - name: Repository copy and language policy
