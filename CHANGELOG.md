@@ -10,7 +10,8 @@
 - SAFETY: ImmoGR is read-only; the nonconforming search route is explicitly blocked from evaluation. Generated code is not executed on the application host; credentials are read only from process environment and are not written to reports.
 - NOT_RUN: live staging scenarios, semantic blind review, Architect browser/runtime execution and ImmoGR locality search. CI verifies the scenario contract only.
 - BLOCKED: ImmoGR New search acceptance until staging route is changed from current-listing web discovery to the documented archive-only locality processor.
-- LIMITATION: isolated generated-app execution and independent semantic judging remain follow-up implementation gaps.
+- CHANGE: a separate ephemeral GitHub Actions step installs dependencies without lifecycle scripts, builds in a resource-limited no-network Docker container and runs Playwright interaction checks with external requests blocked.
+- LIMITATION: the sandbox has not yet been exercised by a live Architect build; independent semantic judging remains a review step.
 
 ## 2026-12-17 — P133.100a — Repair diagnostics workflow CI contract
 
