@@ -33,6 +33,8 @@ describe('Mosaic Product Lab scenario contract', () => {
     assert.match(browserRunner, /continue as guest/i);
     assert.match(browserRunner, /conversation-message\.assistant/);
     assert.match(browserRunner, /simpleFollowupAnswer/);
+    assert.match(browserRunner, /immogr-external-search/);
+    assert.match(browserRunner, /immogr-source-first-search/);
     const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/product-lab-live.yml'), 'utf8');
     assert.match(workflow, /product-lab-user-browser/);
   });
