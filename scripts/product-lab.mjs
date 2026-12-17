@@ -238,6 +238,24 @@ async function main() {
     `JSON evidence: ${jsonPath}`,
   ].join('\n');
   fs.writeFileSync(path.join(OUT, `${report.runId}.md`), summary);
+  const reviewTemplate = {
+    runId: report.runId,
+    instruction: 'Score only from the captured evidence. Use 0-4 (0 failed, 1 poor, 2 mixed, 3 good, 4 excellent); add a short evidence note. Leave score null when evidence is insufficient.',
+    scale: { 0: 'failed', 1: 'poor', 2: 'mixed', 3: 'good', 4: 'excellent' },
+    reviews: [],
+  };
+  for (const [workspace, value] of Object.entries(report.workspaces)) {
+    const rubric = CONFIG.workspaces[workspace]?.rubric || [];
+    const records = value.scenarios || (value.evidence ? [value] : []);
+    for (const record of records) {
+      reviewTemplate.reviews.push({
+        workspace, scenarioId: record.id || workspace,
+        criteria: rubric.map(criterion => ({ criterion, score: null, evidence: '' })),
+        overallScore: null, reviewerNotes: '',
+      });
+    }
+  }
+  fs.writeFileSync(path.join(OUT, `${report.runId}.review-template.json`), JSON.stringify(reviewTemplate, null, 2));
   console.log(summary);
   console.log(JSON.stringify({ report: jsonPath, statuses: Object.fromEntries(Object.entries(report.workspaces).map(([k,v]) => [k,v.status])) }));
 }
