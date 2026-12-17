@@ -28,6 +28,15 @@ describe('Mosaic Product Lab scenario contract', () => {
     assert.ok(!runner.includes("request('/api/immogr/process'"));
   });
 
+  it('includes a real user-interface browser journey for Simple chat', () => {
+    const browserRunner = fs.readFileSync(path.join(ROOT, 'scripts/product-lab-user-browser.mjs'), 'utf8');
+    assert.match(browserRunner, /continue as guest/i);
+    assert.match(browserRunner, /conversation-message\.assistant/);
+    assert.match(browserRunner, /simpleFollowupAnswer/);
+    const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/product-lab-live.yml'), 'utf8');
+    assert.match(workflow, /product-lab-user-browser/);
+  });
+
   it('adds AI-based semantic evaluation to both chat workspaces', () => {
     const runner = fs.readFileSync(path.join(ROOT, 'scripts/product-lab.mjs'), 'utf8');
     assert.match(runner, /evaluateChatBatch/);
