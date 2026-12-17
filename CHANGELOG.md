@@ -1,13 +1,15 @@
-## 2026-12-17 — P133.100 — One-time authenticated staging diagnostic trigger
+## 2026-12-17 — P133.100 — Staging diagnostic execution controls
 
 ### Change record
-- Add a staging-only operational trigger for the deep ImmoGR diagnostic. It requires a separate Cloudflare secret, uses constant-time key comparison, returns 404 when the secret is absent/invalid, and does not weaken normal application authentication.
-- The trigger runs the same authenticated diagnostic function internally, without enabling guest access or exposing a user session token.
+- Add an isolated scheduled diagnostic mode that runs the deep ImmoGR source-to-R2 checks without invoking the normal discovery collector. The temporary every-minute cron was removed; the original three-hour schedule was restored.
+- A separate secret-gated HTTP trigger was added to staging code as an operational fallback, but its temporary credential was not provisioned and the route was never invoked. With no secret binding, it returns 404 and does not affect normal authentication.
+- Cloudflare Observability query-string redaction is enabled; logs and traces remain enabled, persisted and sampled at 100%.
 
 ### Technical record
-- CHANGE: Cloudflare Worker staging-only secret-gated diagnostic route.
-- SECURITY: the temporary trigger credential is stored only as a Cloudflare secret, never in source or logs. Query-string redaction is enabled in Cloudflare Observability for the one-time invocation.
-- SCOPE: staging only; remove the temporary secret after the diagnostic completes.
+- CHANGE: Cloudflare Worker scheduled diagnostic mode and dormant secret-gated staging route.
+- NOT_RUN: no successful live post-fix deep invocation has yet been recorded.
+- SECURITY: no temporary diagnostic secret was created or exposed; normal application authentication remains unchanged.
+- SCOPE: staging only; the existing three-hour ImmoGR discovery schedule is restored.
 
 ## 2026-12-17 — P133.99 — Fix GitHub administrative-rule 403 on ImmoGR
 
