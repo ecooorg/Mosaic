@@ -1,7 +1,7 @@
 # Mosaic — verified repository state
 
-**Snapshot:** 2026-12-17 (full audit)  
-**Audited code:** `ee4f1e77f8bffb0544d28e0f771fa8ff2b5cad33` on `main`  
+**Snapshot:** 2026-12-17 (full audit, then gap closure through P133.120)  
+**Verified code:** `6ffba6c` on `main`, Product Lab run 50126200965  
 **Purpose:** what exists and what was observed. It does not replace product contracts or architecture decisions.
 
 Evidence labels: **OBSERVED** (seen in a live run, database, log or CI), **LOCAL** (Worker executed locally with a stubbed model), **SOURCE** (read in code only), **NOT_VERIFIED**.
@@ -24,37 +24,39 @@ The Workers AI binding `AI` is declared but not used for inference.
 
 | Capability | Evidence |
 |---|---|
-| Guest chat, Simple and Expert, including a follow-up | OBSERVED: Product Lab run 50112557690 |
-| Sign-in with GitHub App (PKCE through the broker) | OBSERVED: D1 holds sessions for the owner login; full signed-in UI walkthrough NOT_VERIFIED |
-| Architect source build: queue, ZIP, syntax check, browser check of a generated app | OBSERVED: Product Lab (service identity), 8/8 browser checks; 10 of 10 build jobs finished |
-| ImmoGR local registry (563 canonical units, 45 localities, 270 staged records) | OBSERVED: private manifest generated 2026-12-17 16:54 UTC; lab returned cards for Chur |
-| ImmoGR external search (flatfox API plus Tavily) | OBSERVED: live flatfox listings for Chur |
-| ImmoGR collection, processing and enrichment writing only to `Mosaic-data` | OBSERVED: scheduled runs green, data commits in the private repository |
-| Public `data/` tree removed | OBSERVED: removed in `f0b03b9`; **Git history was not rewritten** |
-| CI: Core CI, diagnostics, Pages, Worker deploy, Product Lab | OBSERVED: green |
+| Guest chat, Simple and Expert, including a follow-up, on the published page with its Content-Security-Policy | OBSERVED: Product Lab browser test |
+| Sign-in with GitHub App (PKCE through the broker) | OBSERVED: D1 holds sessions for the owner login; signed-in UI walkthrough NOT_VERIFIED |
+| Text and image attachments reaching the model | OBSERVED: lab checks `attach_*` |
+| Expert analysis steps returning structured results | OBSERVED for `neutralize` and `understand`; the other 11 routes share the code (LOCAL) |
+| DOCX and PDF export | OBSERVED: `export_docx`, `export_pdf` |
+| Web search (with a source link) and weather in chat | OBSERVED: `web_search_in_chat`, `weather_in_chat` |
+| Project state saved, stale writes refused, state reloaded | OBSERVED: `project_state_survives_reload` |
+| Hand-off coding task: create, package, close | OBSERVED: `coding_task_package` |
+| Architect plan, approval, queued task, deliverable, completion | OBSERVED: `architect_plan_approval_task` (6 planned tasks, the first one executed) |
+| Architect source build: queue, ZIP, syntax and browser check; cancellation stays cancelled | OBSERVED: Product Lab, `build_cancel` |
+| Diagnostics with real checks and recorded errors | OBSERVED: `diagnostics` |
+| ImmoGR registry, external search, collection and enrichment into `Mosaic-data` | OBSERVED: audit of 2026-12-17 |
+| D1 point-in-time recovery (Time Travel) | OBSERVED: a bookmark 24 hours back is available; a restore was not performed |
 
-## 3. Gaps found by this audit
+## 3. Open items
 
-| # | Gap | User effect | Evidence |
+| # | Item | User effect | Needs |
 |---|---|---|---|
-| G1 | `POST /api/attach` is not implemented (501) and the chat routes ignore `attachments` | Files cannot be attached; their content never reaches the model | LOCAL |
-| G2 | The 13 Expert analysis routes (`understand`, `expand`, `redteam-pair`, `synthesis`, …) return one generic text shape; the screens read structured fields | The step-by-step Expert analysis stays empty. An Expert conversation also enters this flow (`step: 'UNDERSTAND'`) | LOCAL (response shape), SOURCE (screens) |
-| G3 | `POST /api/export-document` is not implemented; chat never returns a `document` | No document export | LOCAL |
-| G4 | Project routes `code/manual`, `tasks/:id/gates*`, `tasks/:id/code/:codeId` are missing | Manual code delivery and quality gates fail | SOURCE |
-| G5 | Architect plan → approval → task execution has never run on staging (0 plans, 0 tasks in D1). The owner account has 4 projects and no build | Main Architect workflow is unproven | OBSERVED |
-| G6 | `diagnostics/all-logs` and `diagnostics/client-render` return 404; `projects/diagnostics/*` status is a hard-coded `PASS` | Diagnostics are partly missing and partly not real | LOCAL, SOURCE |
-| G7 | The Pages build sets no `VITE_GOOGLE_CLIENT_ID` | Google Drive backup is unavailable on the published site | SOURCE |
-| G8 | PostgreSQL export is preserved but not imported into D1 | Old server-side project data is not in Mosaic; whether it is still needed is an owner decision | OBSERVED (preservation record), SOURCE |
-| G9 | Removed ImmoGR data, including contacts, remains in public Git history | Privacy exposure; rewriting history needs owner authorization | SOURCE |
-| G10 | The app session token is kept in `sessionStorage`; the target design is a `Secure`/`HttpOnly` cookie | Weaker session protection; sign-in is lost when the tab closes | SOURCE |
+| O1 | No repository connection for projects: returning code, refresh, commit, gates and review answer `GITHUB_NOT_CONFIGURED` or `NOT_DELIVERED` | Delivery ends at the downloaded task package | Design of per-project repository access |
+| O2 | Repository variable `GOOGLE_CLIENT_ID` is not set | Google Drive is unavailable | Owner: Google OAuth client and variable |
+| O3 | The session token is in `sessionStorage`. A `HttpOnly` cookie would be a third-party cookie between `github.io` and `workers.dev`, which browsers block; it needs a common custom domain. Mitigation: two-hour idle and 12-hour hard expiry, Content-Security-Policy | Sign-in is lost when the tab closes | Owner: custom domain, if wanted |
+| O4 | Git history was rewritten on 2026-12-17 to remove `data/`. Old commits stay reachable by SHA and through `refs/pull/*` until GitHub purges them | Privacy exposure | Owner: GitHub Support request |
+| O5 | `ecooorg/bf` is public and holds the same data | Privacy exposure | Owner decision |
+| O6 | Signed-in walkthrough in a browser | Signed-in screens are unproven | Owner |
+| O7 | Side-by-side comparison with BiForge, cutover | Not accepted | Later, separately authorized |
 
-Not verified: chat web search and weather on staging, cancellation and dead-letter handling live, recovery from backups, side-by-side comparison with BiForge.
+The old PostgreSQL export is not imported: owner decision of 2026-12-17. Not verified live: dead-letter handling.
 
 Intentional: the canonical ImmoGR registry requires sign-in (it holds contact data).
 
 ## 4. Test coverage boundary
 
-The Product Lab covers guest chat, one Architect build and ImmoGR search. It does not cover attachments, Expert analysis steps, export, plans and tasks, project delivery or a signed-in browser session. A green lab run says nothing about G1–G7.
+`scripts/product-lab.mjs` covers guest chat, one Architect build and ImmoGR search; `scripts/product-lab-features.mjs` covers the functions listed in section 2. Both use the Product Lab service identity: neither is a signed-in owner browser session.
 
 ## 5. Authority
 

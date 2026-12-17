@@ -1,3 +1,9 @@
+## 2026-12-17 — P133.120a — Documentation of the verified state
+
+### Technical record
+- CHANGE: `CURRENT_STATE.md` and the stage table in `MIGRATION_PLAN.md` describe the state after P133.120 and Product Lab run 50126200965.
+- VERIFY: documentation integrity.
+
 ## 2026-12-17 — P133.120 — Safer sign-in
 
 ### Change record

@@ -1,6 +1,6 @@
 # Mosaic migration programme
 
-**Status:** STAGING ON CLOUDFLARE + GITHUB PAGES — audited 2026-12-17; not accepted, no cutover. See the stage table and CURRENT_STATE.md.  
+**Status:** STAGING ON CLOUDFLARE + GITHUB PAGES — audited and gaps closed 2026-12-17; not accepted, no cutover. See the stage table and CURRENT_STATE.md.  
 **Target:** `ecooorg/Mosaic`  
 **Source (preserve unchanged):** `ecooorg/bf`  
 **Objective:** retain all four workspaces and all on-demand external integrations while removing Render and Neon as required infrastructure. GitHub is the source-control/CI platform; Cloudflare is the application runtime and storage platform.
@@ -30,21 +30,21 @@ GitHub Actions is not the interactive API or task backend.
 
 ## Twelve execution stages
 
-Status as of the 2026-12-17 audit. Evidence and gap numbers (G1–G10) are in [CURRENT_STATE.md](CURRENT_STATE.md). Work-log entries below are history; where they disagree with this table, the table is current.
+Status on 2026-12-17 after P133.120. Evidence and open items (O1–O7) are in [CURRENT_STATE.md](CURRENT_STATE.md). Work-log entries below are history; where they disagree with this table, the table is current.
 
 | # | Stage (translated from the owner DOCX) | Acceptance gate | Status |
 |---:|---|---|---|
 | 1 | Create the new Mosaic repository | Target repository exists and is writable; source remains unchanged | DONE |
 | 2 | Copy BiForge in full | Source, workflows, tests, configuration and required data transferred; exclusions documented | DONE — selective transfer |
-| 3 | Inventory all Render and Neon dependencies | Full inventory of hosting, database, env vars, routes, providers, storage, workflows, secrets | PARTIAL — recorded in the work log; the route inventory used for this audit shows gaps G1–G4, G6 |
-| 4 | Design the new architecture | ADRs for backend, data model, tasks, Pages, auth, security, limits, recovery | PARTIAL — Cloudflare + GitHub ADR adopted; recovery and limits not written |
-| 5 | Build the backend | Core APIs, persistence and execution implemented and tested without Render/Neon | PARTIAL — Worker runs; G1–G4, G6 open |
-| 6 | Transfer database and storage | Required data migrated with integrity, concurrency and recovery tests | PARTIAL — ImmoGR data done; PostgreSQL export not imported (G8); recovery not tested |
-| 7 | Transfer background tasks | Durable queue, bounded consumers, retries and recovery | PARTIAL — build jobs run live; plan tasks never run live (G5); cancel and dead-letter not verified live |
-| 8 | Publish the interface through GitHub Pages | Reproducible build/deploy; routing, assets and browser flows work | PARTIAL — published; flows broken by G1–G4, G7 |
-| 9 | Transfer authentication | Reviewed GitHub App authorization, token lifecycle, privacy tests | PARTIAL — sign-in works; signed-in walkthrough and cookie session open (G10) |
-| 10 | Fully test all four modules | Feature-parity and regression acceptance | PARTIAL — guest chat, one Architect build and ImmoGR search pass live |
-| 11 | Verify all external integrations | Model, search, weather, Drive and other integrations verified | PARTIAL — Gemini, flatfox and Tavily-backed ImmoGR search observed; chat web search and weather not verified; Drive not configured (G7) |
+| 3 | Inventory all Render and Neon dependencies | Full inventory of hosting, database, env vars, routes, providers, storage, workflows, secrets | PARTIAL — recorded in the work log; classification of all variables and routes not finished |
+| 4 | Design the new architecture | ADRs for backend, data model, tasks, Pages, auth, security, limits, recovery | PARTIAL — Cloudflare + GitHub ADR adopted; limits not written |
+| 5 | Build the backend | Core APIs, persistence and execution implemented and tested without Render/Neon | DONE on staging except repository delivery (O1) |
+| 6 | Transfer database and storage | Required data migrated with integrity, concurrency and recovery tests | DONE for required data; the PostgreSQL export is deliberately not imported (owner, 2026-12-17); no restore rehearsal |
+| 7 | Transfer background tasks | Durable queue, bounded consumers, retries and recovery | PARTIAL — builds and plan tasks run live, cancel verified; dead-letter not verified live |
+| 8 | Publish the interface through GitHub Pages | Reproducible build/deploy; routing, assets and browser flows work | DONE on staging; Drive needs configuration (O2) |
+| 9 | Transfer authentication | Reviewed GitHub App authorization, token lifecycle, privacy tests | PARTIAL — sign-in works; signed-in walkthrough and cookie session open (O3, O6) |
+| 10 | Fully test all four modules | Feature-parity and regression acceptance | PARTIAL — Product Lab passes chat, files, Expert, export, projects, Architect and ImmoGR with a service identity |
+| 11 | Verify all external integrations | Model, search, weather, Drive and other integrations verified | PARTIAL — Gemini, web search, weather, flatfox and Tavily observed; Drive not configured (O2) |
 | 12 | Compare against the working BiForge | Side-by-side feature, data, behaviour and recovery comparison | NOT STARTED — only a structural inventory exists |
 
 ## Initial source audit (observed)
