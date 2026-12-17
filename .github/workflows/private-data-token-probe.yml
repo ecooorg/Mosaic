@@ -38,9 +38,11 @@ jobs:
             echo "::error::Could not resolve private repository main ref."
             exit 1
           fi
+          # Remove the probe ref left by the previous run, if any.
+          curl --silent --show-error --output /dev/null -X DELETE "${headers[@]}" "$api/git/refs/heads/mosaic-token-probe/49986877004" || true
           probe_ref="refs/heads/mosaic-token-probe/${RUN_ID}"
           cleanup() {
-            curl --silent --show-error --output /dev/null -X DELETE "${headers[@]}" "$api/git/refs/mosaic-token-probe/${RUN_ID}" || true
+            curl --silent --show-error --output /dev/null -X DELETE "${headers[@]}" "$api/git/refs/heads/mosaic-token-probe/${RUN_ID}" || true
           }
           trap cleanup EXIT
           payload="$(jq -nc --arg ref "$probe_ref" --arg sha "$main_sha" '{ref:$ref,sha:$sha}')"
@@ -49,7 +51,7 @@ jobs:
             echo "::error::Private Mosaic-data write check failed while creating a temporary probe ref (HTTP $create_status)."
             exit 1
           fi
-          delete_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' -X DELETE "${headers[@]}" "$api/git/refs/mosaic-token-probe/${RUN_ID}")"
+          delete_status="$(curl --silent --show-error --output /dev/null --write-out '%{http_code}' -X DELETE "${headers[@]}" "$api/git/refs/heads/mosaic-token-probe/${RUN_ID}")"
           if [ "$delete_status" != "204" ]; then
             echo "::error::Token can create a probe ref but could not remove it (HTTP $delete_status); cleanup will retry."
             exit 1
