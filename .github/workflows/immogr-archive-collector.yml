@@ -14,8 +14,8 @@ on:
 permissions:
   contents: read
 
-# All scheduled/manual ImmoGR archive writers share one repository-wide lock.
-# Never cancel an active writer: it may already be committing to main.
+# The collector has a dedicated queue. GitHub API commits use compare-and-swap retries
+# so it can safely overlap with the private processor without overwriting newer data.
 concurrency:
   group: immogr-private-data-collector
   cancel-in-progress: false
