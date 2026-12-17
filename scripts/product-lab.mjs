@@ -144,12 +144,24 @@ async function runArchitect() {
         const downloaded = await fetch(url, { headers, signal: controller.signal });
         if (!downloaded.ok) throw new Error(`architect_artifact_http_${downloaded.status}`);
         const bytes = await downloaded.arrayBuffer();
+        if (bytes.byteLength > 25 * 1024 * 1024) throw new Error('architect_archive_exceeds_25mb_limit');
         const zip = await JSZip.loadAsync(bytes, { checkCRC32: true });
         const entries = Object.values(zip.files).filter(file => !file.dir);
         const unsafe = entries.filter(file => file.name.startsWith('/') || file.name.includes('\\') || file.name.split('/').includes('..'));
-        archive = { status: unsafe.length ? 'FAIL' : 'OBSERVED', bytes: bytes.byteLength,
-          fileCount: entries.length, unsafePathCount: unsafe.length,
-          paths: entries.slice(0, 100).map(file => file.name) };
+        const names = entries.map(file => file.name.toLowerCase());
+        const hasIndexHtml = names.some(name => name === 'index.html' || name.endsWith('/index.html'));
+        const hasPackageJson = names.some(name => name === 'package.json' || name.endsWith('/package.json'));
+        const secretPatterns = [/(?:api[_-]?key|secret|password|token)\s*[:=]\s*['"][^'"]{12,}/i, /-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/];
+        let secretLikeFileCount = 0;
+        for (const file of entries) {
+          if (file._data?.uncompressedSize > 2 * 1024 * 1024) continue;
+          const text = await file.async('string');
+          if (secretPatterns.some(pattern => pattern.test(text))) secretLikeFileCount++;
+        }
+        const archivePass = unsafe.length === 0 && hasIndexHtml && hasPackageJson && secretLikeFileCount === 0;
+        archive = { status: archivePass ? 'OBSERVED' : 'FAIL', bytes: bytes.byteLength,
+          fileCount: entries.length, unsafePathCount: unsafe.length, hasIndexHtml, hasPackageJson,
+          secretLikeFileCount, paths: entries.slice(0, 100).map(file => file.name) };
       } finally { clearTimeout(timer); }
     }
     result.evidence = { projectId, jobId, buildStatus: job.status, outcome: job.outcome || null,
