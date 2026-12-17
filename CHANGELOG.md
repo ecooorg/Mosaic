@@ -1,3 +1,19 @@
+## 2026-12-17 — P133.97 — Deep ImmoGR runtime diagnostics
+
+### Change record
+- Add authenticated `GET /api/diagnostics`, `/api/diagnostics/run` and `/api/diagnostics/immogr` endpoints. The ImmoGR endpoint forces a live private-source-to-R2 refresh and returns per-stage checks.
+- Add structured request/stage telemetry for GitHub identity, private manifest, Git tree/blob and release-asset requests, including sanitized GitHub error messages, HTTP status, request IDs, SSO and rate-limit metadata.
+- Add Worker binding, D1, R2 cache provenance/age/integrity-metadata and secret-presence checks without returning credentials or private registry records.
+- Add an ImmoGR diagnostics panel with per-check results and JSON export. The normal application authentication adapter supplies the existing session token; the diagnostics route does not bypass authentication.
+- Add regression tests for successful diagnostics, secret redaction and actionable GitHub 403 details. Run the focused suite on main pushes.
+
+### Technical record
+- CHANGE: `cloudflare/worker/worker.js`, `src/ImmoGR.tsx`, diagnostics tests and CI workflow.
+- DEPLOYMENT: staging Worker diagnostics were uploaded as version 53 before this main-branch delivery; a fresh version will be deployed from the main commit and verified separately.
+- NOT_RUN: live authenticated deep diagnostic invocation; do not treat source checks as a live diagnosis.
+- SECURITY: token values, Authorization headers, session tokens, prompts and private registry contents are excluded from diagnostic output.
+- SCOPE: diagnostics read the private source and may refresh the existing staging R2 cache; they do not write to Mosaic-data or alter production.
+
 ## 2026-12-16 — P133.96 — Shared AI Core fallback and workspace-aware chat routing
 
 ### Change record
