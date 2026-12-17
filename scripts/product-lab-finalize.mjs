@@ -30,7 +30,8 @@ if (fs.existsSync(userBrowserPath)) {
   const userBrowser = JSON.parse(fs.readFileSync(userBrowserPath, 'utf8'));
   report.workspaces.simple = report.workspaces.simple || {};
   const chatUiPass = userBrowser.checks?.appRendered === true && userBrowser.checks?.simpleFirstAnswer === true
-    && userBrowser.checks?.simpleFollowupAnswer === true && userBrowser.checks?.expertModeNavigation === true;
+    && userBrowser.checks?.simpleFollowupAnswer === true && userBrowser.checks?.expertModeNavigation === true
+    && (!Array.isArray(userBrowser.errors) || userBrowser.errors.length === 0);
   report.workspaces.simple.userInterface = { ...userBrowser, status: chatUiPass ? 'PASS' : 'PARTIAL' };
   if (!chatUiPass && report.workspaces.simple.status === 'OBSERVED') report.workspaces.simple.status = 'PARTIAL';
 } else if (report.workspaces.simple) {
@@ -43,7 +44,7 @@ if (fs.existsSync(immogrUiPath)) {
   if (ui && report.workspaces.immogr) {
     report.workspaces.immogr.userInterface = ui;
     if (ui.local?.status === 'PASS') report.workspaces.immogr.localSearchStatus = 'OBSERVED';
-    if (ui.immogr?.external?.status === 'PASS') report.workspaces.immogr.externalSearchStatus = 'OBSERVED';
+    if (ui.immogr?.external?.status === 'OBSERVED') report.workspaces.immogr.externalSearchStatus = 'OBSERVED';
     report.workspaces.immogr.status = ui.status === 'PASS' && report.workspaces.immogr.localSearchStatus === 'OBSERVED' ? 'OBSERVED' : 'PARTIAL';
   }
 }
