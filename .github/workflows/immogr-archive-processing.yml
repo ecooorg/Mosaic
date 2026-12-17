@@ -8,6 +8,9 @@ on:
       - 'scripts/immogr-archive-process.mjs'
       - 'scripts/immogr-second-pass-enrichment.py'
       - 'scripts/immogr-contact-enrichment.py'
+      - 'scripts/immogr-manual-zip-import.py'
+      - 'server/immogr/archive-collector.ts'
+      - 'server/immogr/locality-archive.ts'
       - 'server/immogr/canonical-registry.ts'
   workflow_dispatch:
   schedule:
