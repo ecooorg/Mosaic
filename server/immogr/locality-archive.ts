@@ -82,7 +82,7 @@ export function invalidateLocalityArchiveCache(localityId:string):void {
  REMOTE_ARCHIVE_CACHE.delete(repository+'@'+branch+':data/immogr/registry/manifest.json');
 }
 export async function readArchiveRepositoryText(repositoryPath:string):Promise<string|null> {
- const normalized=String(repositoryPath||'').replace(/\\\\/g,'/').replace(/^\\/+/, '');
+ const normalized=String(repositoryPath||'').replace(/\\/g,'/').replace(/^\/+/, '');
  if((!normalized.startsWith('data/immogr/archive/')&&!normalized.startsWith('data/immogr/registry/'))||normalized.split('/').includes('..'))return null;
  const repository=process.env.IMMOGR_GITHUB_REPOSITORY||'ecooorg/Mosaic-data';
  const branch=process.env.IMMOGR_GITHUB_BRANCH||'main';
