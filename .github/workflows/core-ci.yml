@@ -25,6 +25,17 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           ref: main
+      - name: Checkout private ImmoGR regression data
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ecooorg/Mosaic-data
+          ref: main
+          path: private-data
+          token: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+          lfs: true
+          persist-credentials: false
+      - name: Load private ImmoGR data for regression tests
+        run: cp -a private-data/data ./data
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
@@ -47,5 +58,7 @@ jobs:
       - name: Registered source-first public-page smoke (no legacy engine or provider calls)
         run: npm run smoke:immogr:source-first
         continue-on-error: true
+      - name: Remove private test data before production build
+        run: rm -rf data private-data
       - name: Production build
         run: npm run build
