@@ -9,6 +9,43 @@ import { preserveAllPropertyCards, isAggregateCatalogueRecord, hasNonResidential
 import { ARCHIVE_LOCALITIES, ARCHIVE_LOCALITY_IDS, archivePeriodForLocality, hasLocalitySignal, inferLocalityFromText } from './archive-locality-config.ts';
 export { hasLocalitySignal } from './archive-locality-config.ts';
 
+const PRIVATE_CI_LOGS = process.env.GITHUB_ACTIONS === 'true';
+if (PRIVATE_CI_LOGS) {
+  const originalInfo = console.info.bind(console);
+  const originalWarn = console.warn.bind(console);
+  const originalError = console.error.bind(console);
+  console.info = (...args: unknown[]) => {
+    const label = String(args[0] || '');
+    if (label === '[ImmoGRDiagnostics]') {
+      try {
+        const event = JSON.parse(String(args[1] || '{}'));
+        originalInfo(label, JSON.stringify({
+          schemaVersion: event.schemaVersion,
+          module: event.module,
+          event: event.event,
+          status: event.status,
+          processed: event.processed,
+          captured: event.captured,
+          errors: event.errors,
+          durationMs: event.durationMs,
+          localityCount: event.localityCount,
+          sourceCount: event.sourceCount,
+          documentCount: event.documentCount,
+          treeEntries: event.treeEntries,
+          selectedCount: Array.isArray(event.selectedLocalities) ? event.selectedLocalities.length : undefined,
+        }));
+      } catch {
+        originalInfo(label, 'private event details withheld');
+      }
+    } else if (label.startsWith('[ImmoGR')) {
+      originalInfo(label, 'private event details withheld');
+    }
+  };
+  console.warn = (..._args: unknown[]) => originalWarn('[ImmoGR] warning; private details withheld');
+  console.error = (..._args: unknown[]) => originalError('[ImmoGR] error; private details withheld');
+}
+
+
 const API = 'https://api.github.com/repos';
 const REPOSITORY = process.env.IMMOGR_GITHUB_REPOSITORY || 'ecooorg/Mosaic-data';
 const TOKEN = process.env.IMMOGR_GITHUB_TOKEN || '';
