@@ -22,18 +22,18 @@
       "scenarios": [
         {
           "id": "simple-greeting",
-          "prompt": "Привет! Кратко объясни, чем ты можешь мне помочь.",
+          "prompt": "Hi! Briefly explain what you can help me with.",
           "checks": {
             "minReplyChars": 40
           }
         },
         {
           "id": "simple-explanation",
-          "prompt": "Объясни простыми словами, чем отличается выручка от прибыли. Приведи небольшой числовой пример.",
+          "prompt": "Explain in plain language the difference between revenue and profit. Give a small numeric example.",
           "checks": {
             "mustContainAny": [
-              "выруч",
-              "прибыл"
+              "revenue",
+              "profit"
             ],
             "minReplyChars": 180
           }
@@ -43,15 +43,15 @@
           "turns": [
             {
               "role": "user",
-              "content": "Я планирую небольшую кофейню. Назови три главные статьи постоянных расходов."
+              "content": "I am planning a small coffee shop. Name three main fixed-cost categories."
             },
             {
               "role": "assistant",
-              "content": "Аренда, зарплата постоянного персонала и базовые коммунальные/сервисные платежи."
+              "content": "Rent, fixed staff salaries, and basic utilities or service charges."
             },
             {
               "role": "user",
-              "content": "Какие из них обычно легче всего оптимизировать без ухудшения качества?"
+              "content": "Which of these are usually easiest to optimize without reducing quality?"
             }
           ],
           "checks": {
