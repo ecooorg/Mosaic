@@ -29,8 +29,13 @@ const card = {
   contacts: [{ type: 'website', value: 'https://example.test', note: '\u041f\u0443\u0431\u043b\u0438\u0447\u043d\u044b\u0439 \u043a\u043e\u043d\u0442\u0430\u043a\u0442 \u0430\u0433\u0435\u043d\u0442\u0441\u0442\u0432\u0430' }],
   evidence: [{ url: 'https://example.test/1', title: 'Test source', quote: '\u0442\u0440\u0435\u0431\u0443\u0435\u0442 \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043d\u0438\u044f' }], rentalEpisodes: [], roles: [],
 };
+const project = { id: 'p1', name: 'Synthetic project', status: 'active', state: { goal: 'Synthetic goal', passport: { status: 'confirmed', projectType: 'software project', goal: 'Synthetic goal', users: 'Owner', inputsOutputs: 'None', constraints: 'None', securityData: 'None', successCriteria: 'Reviewed', budget: { calls: 40, tokens: 200000, executorRuns: 8 }, executor: 'model_patch', humanLevel: 'supervised' } }, state_version: 1, updated_at: '2026-12-17T00:00:00Z' };
 function api(pathname) {
-  if (pathname === '/api/session') return { success: true, authenticated: true, required: true, projectModeEnabled: true };
+  if (pathname === '/api/session') return { success: true, authenticated: true, required: true, projectModeEnabled: true, capabilities: { analysis: true, plans: true, programZip: true, manualDelivery: { githubRead: true }, githubWrite: true } };
+  if (pathname === '/api/projects') return { success: true, data: [project] };
+  if (pathname === '/api/projects/p1') return { success: true, data: project };
+  if (/^\/api\/projects\/p1\/code$/.test(pathname)) return { success: true, data: [] };
+  if (/^\/api\/projects\/p1\/(plans|approvals|tasks|settings|artifacts|ledger|decisions)/.test(pathname)) return { success: true, data: [] };
   if (pathname.startsWith('/api/immogr/search-all')) return { success: true, mode: 'local', localityId: 'all', localityName: 'All', summary: {}, cards: [card], documentMatches: [], coverage: [], completeness: {}, disclaimer: '', page: { nextOffset: null, totalBytes: 1 } };
   return { success: true, data: [] };
 }
@@ -40,6 +45,7 @@ const SCREENS = [
   { name: 'simple', route: '', mode: 'Simple', bar: ['Drive', 'History', 'More'] },
   { name: 'expert', route: '', mode: 'Expert', bar: ['Drive', 'History', 'More'] },
   { name: 'project', route: 'project', bar: ['New', 'Drive', 'History', 'More'] },
+  { name: 'project-open', route: 'project', bar: ['More'], click: ['button:has-text("Advanced")', '.project-list-panel li button', 'button:text-is("Advanced")', 'button:has-text("Code package")'], text: ['Synthetic project'] },
   { name: 'immogr', route: 'immogr', bar: ['New', 'History', 'More'], text: ['Show cards', 'Locality index', 'Teststrasse 1'] },
   { name: 'immogr-settings', route: 'immogr', bar: ['More'], click: '[data-testid="immogr-filter-settings"]' },
   { name: 'immogr-localities', route: 'immogr', bar: ['More'], click: '[data-testid="immogr-locality-select"]' },
@@ -99,7 +105,7 @@ for (const [size, width, height] of SIZES) {
     page.on('pageerror', (error) => failures.push(`${where}: page error: ${error.message.slice(0, 160)}`));
     await page.goto(base + screen.route);
     await page.waitForTimeout(1500);
-    if (screen.click) { await page.locator(screen.click).first().click(); await page.waitForTimeout(400); }
+    for (const target of [screen.click].flat().filter(Boolean)) { await page.locator(target).first().click(); await page.waitForTimeout(600); }
     await page.screenshot({ path: path.join(out, `${screen.name}-${size}.png`) });
     for (const label of screen.bar) {
       const control = page.locator('header.header button').filter({ hasText: label }).or(page.locator(`header.header button[aria-label^="${label}"]`)).first();

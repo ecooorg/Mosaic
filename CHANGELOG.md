@@ -1,3 +1,11 @@
+## 2026-12-17 — P133.126 — The error screen shows the error
+
+### Change record
+- When a screen fails, the error screen now shows what failed. Before, its log was empty and the cause could not be read.
+
+### Technical record
+- CHANGE: `src/ErrorBoundary.tsx` shows the error message and the top of its stack; the screens check also opens a project and its code package tab, with the server's connected-repository settings. KNOWN: the Project failure seen on 2026-12-17 20:28 was not reproduced.
+
 ## 2026-12-17 — P133.125a — The lab finds filter tabs
 
 ### Change record
