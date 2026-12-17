@@ -25,7 +25,7 @@ const ALLOW = new Set([
   'immogr-archive-budget.mjs', 'immogr-archive-collect.mjs', 'immogr-archive-process.mjs', 'immogr-batch-trigger.mjs', 'immogr-contact-audit.mjs', 'immogr-contact-enrichment.py', 'immogr-extract-manual-zips.py', 'immogr-second-pass-enrichment.py', 'immogr-independent-benchmark.mjs', 'immogr-local-page-fetch.mjs', 'immogr-local-probe-batch.mjs', 'immogr-property-card-export.mjs', 'immogr-public-smoke.mjs', 'immogr-gwr-enrichment.py', 'immogr-integrate-manual-research.mjs', 'immogr-integrate-valuation-candidate.mjs', 'immogr-integrate-discovery-batch.mjs', 'immogr-manual-research-fields.mjs', 'immogr-manual-zip-import.py',
   'restore-verify-test.mjs',
   'lint-copy.mjs', 'migrate.mjs', 'monitor-connections.mjs', 'pack-simple.mjs', 'pages-browser-smoke.mjs', 'patch-pack.mjs',
-  'patch-quality-report.mjs', 'patch-tools.mjs', 'project-user-value-eval.mjs', 'project-user-value-live.mjs', 'product-lab.mjs', 'product-lab-score.mjs',
+  'patch-quality-report.mjs', 'patch-tools.mjs', 'project-user-value-eval.mjs', 'project-user-value-live.mjs', 'product-lab.mjs', 'product-lab-score.mjs', 'product-lab-architect-browser.mjs',
   'run-dag.mjs', 'schemaValidate.mjs', 'scripts-integrity.mjs', 'start.mjs', 'statusGraph.mjs', 'verify-connections.mjs',
   'version-metadata.mjs', 'workflow-preflight.mjs', 'write-build-stamp.mjs',
 ]);
