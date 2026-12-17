@@ -1,0 +1,212 @@
+#!/usr/bin/env node
+/**
+ * Mosaic Product Lab: bounded end-to-end evaluation runner.
+ * Live calls are opt-in. Reports distinguish infrastructure, product and quality evidence.
+ */
+import fs from 'node:fs';
+import path from 'node:path';
+import crypto from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+import JSZip from 'jszip';
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const CONFIG = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/product-lab-scenarios.json'), 'utf8'));
+const args = new Set(process.argv.slice(2));
+const env = process.env;
+const BASE = String(env.PRODUCT_LAB_BASE_URL || env.EVAL_BASE_URL || '').replace(/\/+$/, '');
+const TIMEOUT = Math.max(10000, Number(env.PRODUCT_LAB_TIMEOUT_MS) || CONFIG.defaults.timeoutMs);
+const GAP = Math.max(0, Number(env.PRODUCT_LAB_REQUEST_GAP_MS) || CONFIG.defaults.requestGapMs);
+const OUT = path.resolve(ROOT, env.PRODUCT_LAB_OUT_DIR || 'artifacts/product-lab');
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const now = () => new Date().toISOString();
+const redact = value => String(value || '').replace(/Bearer\s+[^\s]+/gi, 'Bearer [REDACTED]').slice(0, 500);
+const report = {
+  schemaVersion: 1, runId: crypto.randomUUID(), startedAt: now(),
+  mode: args.has('--live') ? 'live' : 'plan',
+  repository: 'ecooorg/Mosaic', dataRepository: 'ecooorg/Mosaic-data',
+  baseUrl: BASE || 'NOT_CONFIGURED', workspaces: {}, limitations: [],
+};
+
+function checkReply(reply, checks = {}) {
+  const text = String(reply || '');
+  const failures = [];
+  if (checks.minReplyChars && text.trim().length < checks.minReplyChars) failures.push('reply_too_short');
+  if (checks.mustContainAny?.length && !checks.mustContainAny.some(x => text.toLowerCase().includes(x.toLowerCase()))) failures.push('missing_expected_concept');
+  return { passed: failures.length === 0, failures, replyChars: text.length };
+}
+function safeError(error) {
+  return redact(error?.message || error || 'UNKNOWN_ERROR').replace(/https?:\/\/[^\s]+/g, '[URL]');
+}
+async function request(route, { method = 'GET', body, timeoutMs = TIMEOUT } = {}) {
+  if (!BASE) throw new Error('PRODUCT_LAB_BASE_URL is required for live mode');
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const headers = { accept: 'application/json' };
+  if (body !== undefined) headers['content-type'] = 'application/json';
+  if (env.PRODUCT_LAB_SESSION_TOKEN) headers.authorization = `Bearer ${env.PRODUCT_LAB_SESSION_TOKEN}`;
+  else if (env.PRODUCT_LAB_GUEST !== '0') headers['X-Mosaic-Guest'] = '1';
+  try {
+    const started = Date.now();
+    const response = await fetch(BASE + route, {
+      method, headers, body: body === undefined ? undefined : JSON.stringify(body), signal: controller.signal,
+    });
+    const raw = await response.text();
+    let json = null; try { json = JSON.parse(raw); } catch { /* preserve status only */ }
+    return { status: response.status, ok: response.ok, durationMs: Date.now() - started, json, text: raw.slice(0, 600) };
+  } finally { clearTimeout(timer); }
+}
+function payloadOf(json) { return json?.data ?? json?.result ?? json ?? {}; }
+
+async function runChat(name, spec) {
+  const records = [];
+  for (const scenario of spec.scenarios) {
+    const history = scenario.turns || [{ role: 'user', content: scenario.prompt }];
+    const prompt = history.at(-1)?.content || scenario.prompt;
+    const started = Date.now();
+    try {
+      const res = await request(spec.endpoint, { method: 'POST', body: { prompt, history, brief: { decision: prompt }, productMode: name } });
+      const payload = payloadOf(res.json);
+      const reply = String(payload.reply || payload.answer || payload.message || '');
+      records.push({
+        id: scenario.id, status: res.ok && reply ? 'OBSERVED' : 'FAIL',
+        httpStatus: res.status, latencyMs: res.durationMs,
+        provider: payload.provider || res.json?.meta?.provider || null,
+        model: payload.model || res.json?.meta?.model || null,
+        check: checkReply(reply, scenario.checks), reply,
+        error: res.ok && reply ? null : redact(payload.error || res.text || 'EMPTY_REPLY'),
+        totalMs: Date.now() - started,
+      });
+    } catch (error) {
+      records.push({ id: scenario.id, status: 'BLOCKED', error: safeError(error), latencyMs: Date.now() - started });
+    }
+    await sleep(GAP);
+  }
+  const observed = records.filter(x => x.status === 'OBSERVED');
+  return {
+    status: records.every(x => x.status === 'OBSERVED') ? 'OBSERVED' : observed.length ? 'PARTIAL' : 'BLOCKED',
+    scenarios: records,
+    metrics: {
+      attempted: records.length, observed: observed.length,
+      meanLatencyMs: observed.length ? Math.round(observed.reduce((a, x) => a + x.latencyMs, 0) / observed.length) : null,
+      p95LatencyMs: percentile(observed.map(x => x.latencyMs), 0.95),
+      deterministicChecksPassed: observed.filter(x => x.check.passed).length,
+      qualityAssessment: 'NOT_RUN — requires independent blinded evaluator or human review',
+    },
+  };
+}
+function percentile(values, p) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * p) - 1)];
+}
+
+async function runArchitect() {
+  const result = { status: 'BLOCKED', rubric: CONFIG.workspaces.architect.rubric, evidence: {}, limitations: [] };
+  if (!env.PRODUCT_LAB_SESSION_TOKEN) {
+    result.limitations.push('Architect project/build APIs require an authenticated user session; set PRODUCT_LAB_SESSION_TOKEN from the isolated staging test account.');
+    return result;
+  }
+  try {
+    const created = await request('/api/projects', { method: 'POST', body: {
+      name: `product-lab-${Date.now()}`,
+      state: { passport: { status: 'confirmed', projectType: 'web_app', goal: CONFIG.workspaces.architect.scenario.request,
+        users: 'A single person', inputsOutputs: 'Tasks in and task list out', constraints: 'No external services',
+        securityData: 'Test data only', successCriteria: 'Add, complete, filter, delete and persist tasks',
+        budget: { calls: 30, tokens: 120000, executorRuns: 0 }, executor: 'manual', humanLevel: 'supervised' } },
+    }});
+    if (!created.ok) throw new Error(`project_create_http_${created.status}`);
+    const projectId = payloadOf(created.json)?.id;
+    if (!projectId) throw new Error('project_create_missing_id');
+    const build = await request(`/api/projects/${encodeURIComponent(projectId)}/code/build`, {
+      method: 'POST', timeoutMs: TIMEOUT, body: { goal: CONFIG.workspaces.architect.scenario.request, engine: 'staged' },
+    });
+    if (!build.ok) throw new Error(`architect_build_http_${build.status}`);
+    const jobId = payloadOf(build.json)?.jobId;
+    if (!jobId) throw new Error('architect_build_missing_job_id');
+    const deadline = Date.now() + TIMEOUT;
+    let job = null;
+    while (Date.now() < deadline) {
+      await sleep(4000);
+      const poll = await request(`/api/projects/${encodeURIComponent(projectId)}/code/build/${encodeURIComponent(jobId)}`);
+      job = payloadOf(poll.json);
+      if (['done', 'failed', 'cancelled'].includes(job?.status)) break;
+    }
+    if (!job || !['done', 'failed', 'cancelled'].includes(job.status)) throw new Error('architect_build_timeout');
+    result.evidence = { projectId, jobId, buildStatus: job.status, outcome: job.outcome || null,
+      fileCount: Array.isArray(job.files) ? job.files.length : null, report: job.report || null };
+    result.status = job.status === 'done' ? 'PARTIAL' : 'FAIL';
+    result.limitations.push('ZIP integrity, dependency installation, build and real browser interaction require the downloadable artifact URL and isolated execution worker; this runner records build evidence but does not execute untrusted generated code on the application host.');
+  } catch (error) { result.status = 'FAIL'; result.error = safeError(error); }
+  return result;
+}
+
+async function runImmoGR() {
+  const result = { status: 'NOT_RUN', rubric: CONFIG.workspaces.immogr.rubric, evidence: {} };
+  try {
+    const status = await request('/api/immogr/status');
+    if (!status.ok) throw new Error(`immogr_status_http_${status.status}`);
+    result.evidence.status = payloadOf(status.json);
+    result.status = 'OBSERVED';
+  } catch (error) { result.status = 'BLOCKED'; result.error = safeError(error); return result; }
+  if (args.has('--immogr-search')) {
+    if (env.PRODUCT_LAB_ALLOW_IMMOGR_MUTATION !== '1' || !env.PRODUCT_LAB_SESSION_TOKEN || !env.PRODUCT_LAB_LOCALITY_ID) {
+      result.searchStatus = 'BLOCKED';
+      result.searchReason = 'Search mutates the staging archive-derived register; requires session token, locality id and PRODUCT_LAB_ALLOW_IMMOGR_MUTATION=1.';
+      return result;
+    }
+    try {
+      const search = await request('/api/immogr/process', {
+        method: 'POST', timeoutMs: Math.max(TIMEOUT, 600000),
+        body: { localityId: env.PRODUCT_LAB_LOCALITY_ID },
+      });
+      result.searchStatus = search.ok ? 'OBSERVED' : 'FAIL';
+      result.evidence.search = payloadOf(search.json);
+      result.evidence.searchHttpStatus = search.status;
+    } catch (error) { result.searchStatus = 'FAIL'; result.searchError = safeError(error); }
+  }
+  result.qualityAssessment = 'NOT_RUN — requires locality archive coverage and property-card evidence review under IMMOGR_ACCEPTANCE_CRITERIA.md.';
+  return result;
+}
+
+async function main() {
+  if (!args.has('--live')) {
+    report.workspaces = Object.fromEntries(Object.entries(CONFIG.workspaces).map(([name, spec]) => [name, {
+      status: 'PLANNED', scenarioCount: spec.scenarios?.length || 1, rubric: spec.rubric,
+    }]));
+    report.limitations.push('Plan mode makes no network calls and changes no application data.');
+  } else {
+    report.workspaces.simple = await runChat('simple', CONFIG.workspaces.simple);
+    report.workspaces.expert = await runChat('expert', CONFIG.workspaces.expert);
+    report.workspaces.architect = await runArchitect();
+    report.workspaces.immogr = await runImmoGR();
+  }
+  report.finishedAt = now();
+  fs.mkdirSync(OUT, { recursive: true });
+  const jsonPath = path.join(OUT, `${report.runId}.json`);
+  fs.writeFileSync(jsonPath, JSON.stringify(report, null, 2));
+  const summary = [
+    '# Mosaic Product Lab',
+    '',
+    `Run: ${report.runId}`,
+    `Mode: ${report.mode}`,
+    `Started: ${report.startedAt}`,
+    `Finished: ${report.finishedAt}`,
+    '',
+    '| Workspace | Status | Details |',
+    '|---|---|---|',
+    ...Object.entries(report.workspaces).map(([name, value]) => `| ${name} | ${value.status} | ${value.metrics ? `${value.metrics.observed}/${value.metrics.attempted} observed; mean ${value.metrics.meanLatencyMs ?? 'n/a'} ms` : value.limitations?.join(' ') || value.searchReason || ''} |`),
+    '',
+    '## Evidence boundaries',
+    '- Latency is measured client-side from request start to response completion.',
+    '- Rule checks are smoke assertions, not an independent semantic quality score.',
+    '- Semantic quality remains NOT_RUN until a blinded evaluator or human reviewer scores the raw answers.',
+    '- Architect runtime execution is intentionally isolated from the application host.',
+    '- ImmoGR search is never triggered unless the explicit mutation gate and locality are supplied.',
+    '',
+    `JSON evidence: ${jsonPath}`,
+  ].join('\n');
+  fs.writeFileSync(path.join(OUT, `${report.runId}.md`), summary);
+  console.log(summary);
+  console.log(JSON.stringify({ report: jsonPath, statuses: Object.fromEntries(Object.entries(report.workspaces).map(([k,v]) => [k,v.status])) }));
+}
+main().catch(error => { console.error(safeError(error)); process.exitCode = 1; });
