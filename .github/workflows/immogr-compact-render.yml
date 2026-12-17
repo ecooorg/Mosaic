@@ -58,9 +58,9 @@ jobs:
           cp -a private-data/data data
       - name: Integrate authorized valuation, manual research and discovery
         run: |
-          node scripts/immogr-integrate-valuation-candidate.mjs
-          node scripts/immogr-integrate-manual-research.mjs
-          node scripts/immogr-integrate-discovery-batch.mjs
+          node scripts/immogr-integrate-valuation-candidate.mjs > "$RUNNER_TEMP/immogr-integrate-valuation.log" 2>&1
+          node scripts/immogr-integrate-manual-research.mjs > "$RUNNER_TEMP/immogr-integrate-manual.log" 2>&1
+          node scripts/immogr-integrate-discovery-batch.mjs > "$RUNNER_TEMP/immogr-integrate-discovery.log" 2>&1
       - name: Render and verify compact HTML from private canonical data
         run: |
           npm run immogr:export-cards
@@ -78,7 +78,10 @@ jobs:
           NODE
       - name: Test card presentation and type safety
         run: |
-          npm run test:immogr:archive
+          if ! npm run test:immogr:archive > "$RUNNER_TEMP/immogr-private-tests.log" 2>&1; then
+            echo "::error::Private ImmoGR regression tests failed; record-level output was withheld."
+            exit 1
+          fi
           npm run typecheck
       - name: Rebase private data and regenerate against latest private registry
         run: |
@@ -87,9 +90,9 @@ jobs:
           git -C private-data reset --hard origin/main
           rm -rf data
           cp -a private-data/data data
-          node scripts/immogr-integrate-valuation-candidate.mjs
-          node scripts/immogr-integrate-manual-research.mjs
-          node scripts/immogr-integrate-discovery-batch.mjs
+          node scripts/immogr-integrate-valuation-candidate.mjs > "$RUNNER_TEMP/immogr-integrate-valuation-rebase.log" 2>&1
+          node scripts/immogr-integrate-manual-research.mjs > "$RUNNER_TEMP/immogr-integrate-manual-rebase.log" 2>&1
+          node scripts/immogr-integrate-discovery-batch.mjs > "$RUNNER_TEMP/immogr-integrate-discovery-rebase.log" 2>&1
           node --input-type=module -e 'import { readFileSync } from "node:fs"; const p=JSON.parse(readFileSync("data/immogr/discovery/pending.json","utf8")); if(p.status==="PENDING") throw new Error("Discovery batch remained pending after integration");'
           npm run immogr:export-cards
           node --input-type=module -e 'import { readFileSync } from "node:fs"; const rows=readFileSync("data/immogr/registry/properties.jsonl","utf8").split(/\r?\n/).filter(Boolean); const html=readFileSync("data/immogr-properties-compact.html","utf8"); const cards=(html.match(/<article class="card"/g)||[]).length; if(cards!==rows.length) throw new Error("Compact HTML count does not match private canonical registry");'
