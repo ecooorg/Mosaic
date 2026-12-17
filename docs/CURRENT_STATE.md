@@ -32,7 +32,8 @@ The Worker README and source currently describe/implement:
 - D1-backed sessions and application/project state; R2-backed objects/artifacts; Queues for asynchronous tasks with a consumer and dead-letter queue.
 - `GET /health`, `POST /api/login`, `GET /api/session`, `POST /api/logout`.
 - Shared AI endpoints for Chat, Expert and Architect, plus ImmoGR endpoints. Workspace routing is `simple`, `expert`, `architect`, `immogr`.
-- The current Worker login validates a GitHub fine-grained PAT against the private `ecooorg/Mosaic-data` repository and does not store the PAT in D1. Do not describe this as a completed GitHub App OAuth browser sign-in. The separate auth-broker/Pages integration exists, but real signed-in browser acceptance remains unproven.
+- The current Worker login validates a GitHub fine-grained PAT against the private `ecooorg/Mosaic-data` repository and does not store the PAT in D1. Do not describe this as a completed GitHub App OAuth browser sign-in.
+- The ImmoGR registry reader has been changed in source to read only the verified private `Mosaic-data` Release asset (manifest + byte-size + SHA-256 checks), cache it in R2, and fail closed without a public/legacy fallback. The registry route is no longer guest-accessible. This code is not yet deployed: configure Worker secret `MOSAIC_DATA_GITHUB_TOKEN` (fine-grained token, `ecooorg/Mosaic-data` only, `Contents: Read-only`) and run the staging deployment/acceptance before treating the cutover as complete. The separate auth-broker/Pages integration exists, but real signed-in browser acceptance remains unproven.
 - Workers AI is used for inference: Granite 4.0 H Micro for Simple and Gemma 4 26B A4B IT for Expert/Architect; fallback is between the two Workers AI models. External AI-provider fallback is not wired into this staging Worker.
 - ImmoGR scheduled discovery uses a three-hour Cron Trigger, processes five of 45 Graubünden localities per cycle, and stores discovery leads separately as unverified until human review. The on-demand Worker process is bounded.
 - Worker CORS allows the Mosaic Pages origin and localhost development. Logs are structured and content-minimized.
@@ -58,8 +59,9 @@ ImmoGR's user-facing product contract remains archive-first and locality-scoped;
 
 The canonical card source is:
 
-- `data/immogr/registry/properties.jsonl` — only canonical user-facing property-card registry.
-- `data/immogr-properties-compact.html` — derived compact HTML projection.
+- `data/immogr/registry/properties.jsonl` — only canonical user-facing property-card registry in the current public source snapshot; removal is gated on the private-source Worker cutover and pipeline migration.
+- `data/immogr-properties-compact.html` — derived compact HTML projection; retained publicly until Pages and dependent workflows no longer publish/read it.
+- A verified private preservation bundle now exists in `ecooorg/Mosaic-data` (`migration/public-mosaic/latest.json`): 424 files from `data/`, 39,087,938 source bytes, archive and per-file checksums verified, plus a standalone private registry Release asset. The bundle is a preservation copy (`preserved_pending_runtime_cutover`), not yet the live source of truth.
 - `data/immogr/archive/<locality-id>/` — source and locality staging/provenance material, not a fallback card store.
 - `data/immogr/recovery/` and `excluded-properties.jsonl` — recovery/audit material; not a second source for UI cards.
 
