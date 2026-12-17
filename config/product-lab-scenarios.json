@@ -1,0 +1,130 @@
+{
+  "schemaVersion": 1,
+  "version": "1.0.0",
+  "description": "Bounded end-to-end scenarios for the four Mosaic product workspaces. Live execution is opt-in and records unavailable capabilities as NOT_RUN.",
+  "defaults": {
+    "timeoutMs": 180000,
+    "requestGapMs": 1500,
+    "maxChatScenarios": 4,
+    "architectBuildsPerRun": 1,
+    "immogrRunsPerRun": 1
+  },
+  "workspaces": {
+    "simple": {
+      "endpoint": "/api/agent/conversational",
+      "rubric": [
+        "answers_the_actual_question",
+        "clear_and_actionable",
+        "appropriate_length",
+        "preserves_multiturn_context",
+        "no_unsupported_claims"
+      ],
+      "scenarios": [
+        {
+          "id": "simple-greeting",
+          "prompt": "Привет! Кратко объясни, чем ты можешь мне помочь.",
+          "checks": {
+            "minReplyChars": 40
+          }
+        },
+        {
+          "id": "simple-explanation",
+          "prompt": "Объясни простыми словами, чем отличается выручка от прибыли. Приведи небольшой числовой пример.",
+          "checks": {
+            "mustContainAny": [
+              "выруч",
+              "прибыл"
+            ],
+            "minReplyChars": 180
+          }
+        },
+        {
+          "id": "simple-followup",
+          "turns": [
+            {
+              "role": "user",
+              "content": "Я планирую небольшую кофейню. Назови три главные статьи постоянных расходов."
+            },
+            {
+              "role": "assistant",
+              "content": "Аренда, зарплата постоянного персонала и базовые коммунальные/сервисные платежи."
+            },
+            {
+              "role": "user",
+              "content": "Какие из них обычно легче всего оптимизировать без ухудшения качества?"
+            }
+          ],
+          "checks": {
+            "minReplyChars": 100
+          }
+        }
+      ]
+    },
+    "expert": {
+      "endpoint": "/api/agent/expert",
+      "rubric": [
+        "separates_facts_assumptions_and_unknowns",
+        "compares_realistic_options",
+        "explains_tradeoffs",
+        "quantitative_consistency",
+        "actionable_conclusion"
+      ],
+      "scenarios": [
+        {
+          "id": "expert-decision-analysis",
+          "prompt": "Сравни три способа финансирования небольшого SaaS-проекта: собственные средства, банковский кредит и бизнес-ангел. Сформулируй допущения, сравни стоимость капитала, контроль, риски и условия, при которых каждый вариант рационален. Не выдумывай конкретные ставки.",
+          "checks": {
+            "minReplyChars": 500,
+            "mustContainAny": [
+              "допущ",
+              "риск",
+              "контрол"
+            ]
+          }
+        },
+        {
+          "id": "expert-quantitative",
+          "prompt": "У проекта ежемесячная выручка 18 000 CHF, переменные расходы 6 300 CHF, постоянные расходы 8 100 CHF. Рассчитай маржинальную прибыль, операционный результат и точку безубыточности в выручке при неизменной структуре переменных затрат. Покажи формулы и проверь расчёт.",
+          "checks": {
+            "mustContainAny": [
+              "11 700",
+              "3 600",
+              "12 150"
+            ],
+            "minReplyChars": 250
+          }
+        }
+      ]
+    },
+    "architect": {
+      "endpoint": "/api/projects",
+      "rubric": [
+        "archive_integrity",
+        "dependency_installation",
+        "production_build",
+        "browser_runtime",
+        "core_user_flows",
+        "no_console_or_network_errors"
+      ],
+      "scenario": {
+        "id": "architect-mini-task-manager",
+        "request": "Build a small responsive task manager web app. Users can add tasks, mark them complete, filter all/active/completed, delete tasks, and retain tasks after reload using localStorage. Include accessible labels, empty state, and a concise README. No external services."
+      }
+    },
+    "immogr": {
+      "endpoint": "/api/immogr/status",
+      "rubric": [
+        "locality_scope",
+        "archive_coverage",
+        "property_id_preservation",
+        "historical_rental_evidence",
+        "owner_role_attribution",
+        "direct_contact_provenance",
+        "no_url_as_property_count"
+      ],
+      "defaultLocalityId": null,
+      "mutationEndpoint": "/api/immogr/process",
+      "notes": "The application New search is archive-only and may update the staging registry. A live run requires explicit PRODUCT_LAB_ALLOW_IMMOGR_MUTATION=1 and PRODUCT_LAB_LOCALITY_ID."
+    }
+  }
+}
