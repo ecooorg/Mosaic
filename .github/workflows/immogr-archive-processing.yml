@@ -1,35 +1,43 @@
 name: ImmoGR scheduled property extraction
+
 on:
   push:
     branches: [main]
     paths:
       - '.github/workflows/immogr-archive-processing.yml'
-      - 'data/immogr/registry/properties.jsonl'
-      - 'data/immogr/archive/**/properties.jsonl'
+      - 'scripts/immogr-archive-process.mjs'
+      - 'scripts/immogr-second-pass-enrichment.py'
+      - 'scripts/immogr-contact-enrichment.py'
+      - 'server/immogr/canonical-registry.ts'
   workflow_dispatch:
   schedule:
-    - cron: '4,14,24,34,44,54 * * * *' # separate ten-minute property-extraction cadence
+    - cron: '4,14,24,34,44,54 * * * *'
 
 permissions:
-  contents: write
+  contents: read
 
-# Share the same lock as the collector: both workflows write archive and
-# canonical-registry data to main. Do not cancel an in-flight writer.
 concurrency:
-  group: immogr-archive-main-writer
+  group: immogr-private-data-writer
   cancel-in-progress: false
   queue: max
 
 jobs:
   process:
-    if: github.event_name != 'push' || github.actor != 'github-actions[bot]'
     runs-on: ubuntu-latest
-    timeout-minutes: 30
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: main # queued runs must process the latest committed archive
+          ref: main
           persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ecooorg/Mosaic-data
+          ref: main
+          path: private-data
+          token: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+          lfs: true
+          persist-credentials: true
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
@@ -37,61 +45,65 @@ jobs:
           cache-dependency-path: package-lock.json
       - name: Install locked dependencies
         run: npm ci --no-audit --no-fund
-      - name: Extract ZIP contents into manual_uploads
+      - name: Load the private ImmoGR working tree
         run: |
+          test -d private-data/data/immogr
+          rm -rf data
+          cp -a private-data/data data
+      - name: Extract and import manually uploaded private archives
+        run: |
+          set -euo pipefail
           if compgen -G "data/immogr/archive/manual_uploads/*.zip" > /dev/null; then
             python3 scripts/immogr-extract-manual-zips.py
-          else
-            echo "Original ZIP files are not present in this checkout; using the already-extracted manual_uploads datasets."
-          fi
-      - name: Unpack and ingest uploaded ImmoGR ZIP archives
-        run: |
-          if compgen -G "data/immogr/archive/manual_uploads/*.zip" > /dev/null; then
             python3 scripts/immogr-manual-zip-import.py
+            git -C private-data lfs install
+            git -C private-data lfs track "data/immogr/archive/manual_uploads/**/*.geojson" "data/immogr/archive/manual_uploads/**/*.sqlite"
+            git -C private-data add -f .gitattributes data/immogr/archive
+            if ! git -C private-data diff --cached --quiet; then
+              git -C private-data config user.name "github-actions[bot]"
+              git -C private-data config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+              git -C private-data commit -m "data: import private ImmoGR archive uploads"
+              git -C private-data push origin HEAD:main
+            fi
           else
-            echo "ZIP import skipped; extracted source records are already persisted."
+            echo "No pending manual ZIP archives."
           fi
-          git lfs install
-          git lfs track "data/immogr/archive/manual_uploads/**/*.geojson" "data/immogr/archive/manual_uploads/**/*.sqlite"
-          git add .gitattributes
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/immogr/archive
-          if ! git diff --cached --quiet; then
-            git commit -m "[skip render] [skip ci] ImmoGR: unpack and index supplied archives"
-            git remote set-url origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
-            git pull --rebase origin main
-            git push
-          fi
-      - name: Reprocess captured evidence across all 45 localities
+      - name: Reprocess captured evidence against the private canonical repository
         env:
-          IMMOGR_GITHUB_TOKEN: ${{ github.token }}
-          IMMOGR_GITHUB_REPOSITORY: ${{ github.repository }}
+          IMMOGR_GITHUB_TOKEN: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+          IMMOGR_GITHUB_REPOSITORY: ecooorg/Mosaic-data
         run: node --import tsx scripts/immogr-archive-process.mjs
-      - name: Enrich evidence and persist canonical registry with fast-forward retries
+      - name: Enrich and persist the canonical registry only in Mosaic-data
+        env:
+          IMMOGR_GITHUB_TOKEN: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+          IMMOGR_GITHUB_REPOSITORY: ecooorg/Mosaic-data
         run: |
-          git remote set-url origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          set -euo pipefail
+          git -C private-data fetch origin main
+          git -C private-data reset --hard origin/main
           for attempt in 1 2 3 4; do
-            echo "Canonical registry write attempt ${attempt}/4"
-            git fetch origin main
-            git reset --hard origin/main
+            echo "Private canonical registry write attempt ${attempt}/4"
+            rm -rf data
+            cp -a private-data/data data
             python3 scripts/immogr-second-pass-enrichment.py
             python3 scripts/immogr-contact-enrichment.py
             node --import tsx -e "import { buildCanonicalRegistryFromCheckout } from './server/immogr/canonical-registry.ts'; const summary = await buildCanonicalRegistryFromCheckout(); console.log('[ImmoGRCanonicalRegistry]', JSON.stringify(summary));"
             node --import tsx scripts/immogr-property-card-export.mjs
-            git add data/immogr/archive data/immogr/registry data/immogr-properties-compact.html
-            if git diff --cached --quiet; then
-              echo "No enrichment or canonical registry changes to commit."
+            rsync -a --delete data/ private-data/data/
+            git -C private-data add -f data
+            if git -C private-data diff --cached --quiet; then
+              echo "Private canonical registry is already current."
               exit 0
             fi
-            git commit -m "[skip render] [skip ci] ImmoGR: persist enriched canonical residential registry"
-            if git push origin HEAD:main; then
-              echo "Canonical registry and enrichment committed to main."
+            git -C private-data config user.name "github-actions[bot]"
+            git -C private-data config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git -C private-data commit -m "data: persist private ImmoGR enrichment and canonical registry"
+            if git -C private-data push origin HEAD:main; then
+              echo "Private canonical registry and enrichment committed."
               exit 0
             fi
-            echo "main advanced during the write; rebuilding from the latest main before retry."
+            git -C private-data fetch origin main
+            git -C private-data reset --hard origin/main
           done
-          echo "Could not persist canonical registry after four fast-forward attempts."
+          echo "Could not persist private canonical registry after four attempts."
           exit 1
