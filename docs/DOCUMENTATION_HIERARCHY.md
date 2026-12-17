@@ -76,3 +76,10 @@ The recommendations in `data/other/agentsmd_audit.md` have been reviewed and ado
 - Direct-to-main workflow is the repository default; ordinary Render Auto-Deploy from approved product-code commits is accepted. Separately gated production, destructive, security and billing operations still require authorization.
 - No mandatory Next actions block is required at every response.
 - Historical material is retained and labelled, not silently erased.
+
+
+## 6. Current implementation snapshot
+
+- CURRENT_STATE.md is the concise, dated, source-backed snapshot of repository topology, Cloudflare staging capabilities, Architect workflow, ImmoGR canonical registry and observed verification boundaries.
+- It is a navigation/status document, not a new normative product contract. If it conflicts with a canonical subject document, the subject document controls requirements; current source/tests/observed runs control implementation-status statements.
+- Refresh it after material architecture or data-pipeline changes. Keep OBSERVED, PARTIAL and NOT_RUN distinctions explicit.
