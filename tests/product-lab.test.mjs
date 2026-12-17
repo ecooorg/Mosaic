@@ -21,7 +21,8 @@ describe('Mosaic Product Lab scenario contract', () => {
   });
 
   it('runs both distinct ImmoGR search modes against one bounded test locality', () => {
-    assert.equal(lab.workspaces.immogr.defaultLocalityId, 'tschiertschen');
+    assert.equal(lab.workspaces.immogr.defaultLocalityId, 'chur');
+    assert.equal(lab.workspaces.immogr.defaultLocalityName, 'Chur');
     assert.match(lab.workspaces.immogr.notes, /read-only canonical-archive query/i);
     const runner = fs.readFileSync(path.join(ROOT, 'scripts/product-lab.mjs'), 'utf8');
     assert.ok(runner.includes('/api/immogr/search-all'));
@@ -76,6 +77,15 @@ describe('Mosaic Product Lab scenario contract', () => {
     for (const term of ['Add button', 'checkbox', 'All, Active, Completed filters', 'Delete button', 'localStorage']) {
       assert.ok(request.toLowerCase().includes(term.toLowerCase()), term);
     }
+  });
+
+  it('turns the workflow red on a broken workspace and parses the judge fields', () => {
+    const finalize = fs.readFileSync(path.join(ROOT, 'scripts/product-lab-finalize.mjs'), 'utf8');
+    assert.match(finalize, /process\.exitCode = 1/);
+    const runner = fs.readFileSync(path.join(ROOT, 'scripts/product-lab.mjs'), 'utf8');
+    const issues = runner.match(/raw\.match\((\/\^ISSUES.*?\/im)\)/)[1];
+    assert.equal(new Function('return ' + issues)().exec('ISSUES=wrong total')[1], 'wrong total');
+    assert.doesNotMatch(runner, /hasIndexHtml && hasPackageJson/);
   });
 
   it('runs generated Architect code only in a no-network browser sandbox', () => {

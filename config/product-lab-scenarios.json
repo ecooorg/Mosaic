@@ -130,7 +130,8 @@
         "external_source_url_coverage",
         "unverified_lead_separation"
       ],
-      "defaultLocalityId": "tschiertschen",
+      "defaultLocalityId": "chur",
+      "defaultLocalityName": "Chur",
       "mutationEndpoint": null,
       "notes": "Live Product Lab runs the same paginated canonical archive read used by the user-facing local-search screen, then invokes the dedicated external-search action once for the selected locality. External candidates remain unverified and are never auto-imported. Local search is currently a read-only canonical-archive query; scheduled document extraction is reported separately."
     }

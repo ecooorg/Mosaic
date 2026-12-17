@@ -1,3 +1,15 @@
+## 2026-12-17 — P133.112 — Make the Product Lab fail when a workspace does not work
+
+### Change record
+- The Product Lab run is now red when a workspace is broken instead of always green.
+- The ImmoGR direct link answers with a normal page instead of HTTP 404.
+- The lab searches Chur, accepts the dependency-free Architect app it asks for, and reads the AI judge's issues correctly.
+
+### Technical record
+- CHANGE: judge field regexes fixed; `package.json` no longer required; a scaffold-only build is a failure; guest rate limits are waited out; `product-lab-finalize.mjs` sets a failing exit code; Pages publishes `immogr/index.html`.
+- VERSION: patch 133.112.
+- VERIFY: full test suite locally, Product Lab live run on staging.
+
 ## 2026-12-17 — P133.111 — Deploy the staging Worker automatically and run it on the owner Gemini cascades
 
 ### Change record

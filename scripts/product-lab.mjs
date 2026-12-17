@@ -58,7 +58,15 @@ function checkReply(reply, checks = {}) {
 function safeError(error) {
   return redact(error?.message || error || 'UNKNOWN_ERROR').replace(/https?:\/\/[^\s]+/g, '[URL]');
 }
-async function request(route, { method = 'GET', body, timeoutMs = TIMEOUT } = {}) {
+async function request(route, options = {}) {
+  let response = await requestOnce(route, options);
+  for (let attempt = 0; attempt < 2 && response.status === 429 && response.json?.code === 'GUEST_RATE_LIMITED'; attempt++) {
+    await sleep(61000);
+    response = await requestOnce(route, options);
+  }
+  return response;
+}
+async function requestOnce(route, { method = 'GET', body, timeoutMs = TIMEOUT } = {}) {
   if (!BASE) throw new Error('PRODUCT_LAB_BASE_URL is required for live mode');
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
@@ -155,11 +163,11 @@ async function evaluateChatBatch(name, spec, observed) {
       const score = scoreOf('OVERALL_SCORE');
       const criteria = { accuracy: scoreOf('ACCURACY'), relevance: scoreOf('RELEVANCE'), clarity: scoreOf('CLARITY'),
         completeness: scoreOf('COMPLETENESS'), calibration: scoreOf('CALIBRATION') };
-      const issues = raw.match(/^ISSUES\\s*[:=]\\s*(.*)$/im)?.[1]?.trim() || '';
-      const evidence = raw.match(/^EVIDENCE\\s*[:=]\\s*(.*)$/im)?.[1]?.trim() || '';
+      const issues = raw.match(/^ISSUES\s*[:=]\s*(.*)$/im)?.[1]?.trim() || '';
+      const evidence = raw.match(/^EVIDENCE\s*[:=]\s*(.*)$/im)?.[1]?.trim() || '';
       const valid = response.ok && score !== null && Object.values(criteria).every(value => value !== null);
       evaluations.push({ id: item.id, status: valid ? 'SCORED' : 'NOT_RUN', score, criteria,
-        issues: issues && !/^none\\.?$/i.test(issues) ? [issues] : [], evidence: evidence.slice(0, 600),
+        issues: issues && !/^none\.?$/i.test(issues) ? [issues] : [], evidence: evidence.slice(0, 600),
         latencyMs: response.durationMs, ...(valid ? {} : { reason: response.ok ? 'AI evaluator did not follow the required line-based schema.' : 'AI evaluator request failed.', raw: raw.slice(0, 1200) }) });
     } catch (error) {
       evaluations.push({ id: item.id, status: 'NOT_RUN', reason: safeError(error) });
@@ -249,7 +257,8 @@ async function runArchitect() {
           const text = await file.async('string');
           if (secretPatterns.some(pattern => pattern.test(text))) secretLikeFileCount++;
         }
-        const archivePass = unsafe.length === 0 && hasIndexHtml && hasPackageJson && secretLikeFileCount === 0;
+        // The scenario asks for a dependency-free static app, so package.json is recorded but not required.
+        const archivePass = unsafe.length === 0 && hasIndexHtml && secretLikeFileCount === 0;
         archive = { status: archivePass ? 'OBSERVED' : 'FAIL', bytes: bytes.byteLength,
           fileCount: entries.length, unsafePathCount: unsafe.length, hasIndexHtml, hasPackageJson,
           secretLikeFileCount, artifactFile: 'architect-artifact.zip', paths: entries.slice(0, 100).map(file => file.name) };
@@ -257,7 +266,9 @@ async function runArchitect() {
     }
     result.evidence = { projectId, jobId, buildStatus: job.status, outcome: job.outcome || null,
       fileCount: Array.isArray(job.files) ? job.files.length : null, report: job.report || null, archive };
-    result.status = job.status === 'done' && archive.status === 'OBSERVED' ? 'OBSERVED' : job.status === 'done' ? 'PARTIAL' : 'FAIL';
+    const scaffoldOnly = job.report?.failureReason === 'model_file_manifest_unavailable_fallback_scaffold';
+    if (scaffoldOnly) result.error = 'ARCHITECT_MODEL_PRODUCED_NO_APPLICATION';
+    result.status = scaffoldOnly ? 'FAIL' : job.status === 'done' && archive.status === 'OBSERVED' ? 'OBSERVED' : job.status === 'done' ? 'PARTIAL' : 'FAIL';
     result.limitations.push('The follow-on Product Lab workflow runs dependency installation without lifecycle scripts, builds inside a no-network Docker container and tests the app in Chromium with all external requests blocked. Generated code is never executed on the application host.');
   } catch (error) { result.status = 'FAIL'; result.error = safeError(error); }
   return result;
@@ -368,7 +379,7 @@ async function main() {
   console.log(summary);
   // Keep machine-readable, synthetic-scenario evidence in the Actions log so an assistant can inspect it without artifact downloads.
   console.log('PRODUCT_LAB_REPORT_JSON=' + JSON.stringify(report));
-  if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY, summary + '\\n');
+  if (env.GITHUB_STEP_SUMMARY) fs.appendFileSync(env.GITHUB_STEP_SUMMARY, summary + '\n');
   console.log(JSON.stringify({ report: jsonPath, statuses: Object.fromEntries(Object.entries(report.workspaces).map(([k,v]) => [k,v.status])) }));
 }
 main().catch(error => { console.error(safeError(error)); process.exitCode = 1; });

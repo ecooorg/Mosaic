@@ -8,6 +8,8 @@ import { productLabAuthorizationHeader } from './product-lab-auth.mjs';
 const appUrl = String(process.env.PRODUCT_LAB_APP_URL || 'https://ecooorg.github.io/Mosaic/').replace(/\/+$/, '') + '/';
 const out = path.resolve(process.env.PRODUCT_LAB_OUT_DIR || 'artifacts/product-lab');
 const report = { status: 'NOT_RUN', appUrl: new URL(appUrl).origin, checks: {}, latencyMs: {}, errors: [], expectedResponses: [] };
+const lab = JSON.parse(fs.readFileSync(new URL('../config/product-lab-scenarios.json', import.meta.url), 'utf8'));
+const { defaultLocalityId, defaultLocalityName } = lab.workspaces.immogr;
 const prompt1 = 'Explain in simple language the difference between revenue and profit, with a short numeric example.';
 const prompt2 = 'For a small coffee shop, name three fixed costs and one practical way to reduce each without hurting customer experience.';
 
@@ -90,7 +92,7 @@ async function main() {
       if (await expert.count()) { await expert.click(); await page.waitForTimeout(700); }
       report.checks.expertModeNavigation = await page.locator('body').innerText().then(text => /Expert|Understand|Explore/i.test(text));
     } else report.checks.expertModeNavigation = false;
-    report.immogr = { status: 'NOT_RUN', localityId: 'tschiertschen' };
+    report.immogr = { status: 'NOT_RUN', localityId: defaultLocalityId };
     try {
       await page.goto(appUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
       const startImmoGR = page.getByTestId('start-immogr');
@@ -100,7 +102,7 @@ async function main() {
       await page.waitForTimeout(1200);
       await page.getByTestId('immogr-locality-select').click();
       await page.getByTestId('immogr-locality-clear-all').click();
-      const localityLabel = page.locator('[data-testid="immogr-locality-picker"] label').filter({ hasText: 'Tschiertschen' }).first();
+      const localityLabel = page.locator('[data-testid="immogr-locality-picker"] label').filter({ hasText: new RegExp(`^${defaultLocalityName}$`) }).first();
       await localityLabel.locator('input').check();
       await page.getByTestId('immogr-locality-apply').click();
       await page.getByTestId('immogr-source-first-search').click();

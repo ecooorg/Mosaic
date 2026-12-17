@@ -3,9 +3,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const dir = path.resolve(process.env.PRODUCT_LAB_OUT_DIR || 'artifacts/product-lab');
-if (!fs.existsSync(dir)) process.exit(0);
+// A run that produced no evidence is a failed run.
+if (!fs.existsSync(dir)) process.exit(1);
 const reports = fs.readdirSync(dir).filter(name => /^[0-9a-f-]{36}\.json$/i.test(name)).sort();
-if (!reports.length) process.exit(0);
+if (!reports.length) process.exit(1);
 const reportPath = path.join(dir, reports.at(-1));
 const report = JSON.parse(fs.readFileSync(reportPath, 'utf8'));
 const browserPath = path.join(dir, 'architect-browser-report.json');
@@ -61,3 +62,14 @@ if (fs.existsSync(summaryPath)) {
 console.log('PRODUCT_LAB_FINAL_REPORT_JSON=' + JSON.stringify(report));
 if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, '\n## Final Product Lab statuses\n\n' +
   Object.entries(report.workspaces).map(([name, value]) => `- **${name}:** ${value.status}`).join('\n') + '\n');
+
+// The workflow is the functional gate: any workspace that did not work turns it red.
+// Model-judge opinions stay visible as warnings; they are not a functional failure.
+for (const [name, value] of Object.entries(report.workspaces)) {
+  const judge = value.metrics?.aiJudge?.status;
+  if (judge && judge !== 'PASS') console.log(`::warning title=Product Lab ${name}::AI quality assessment is ${judge}`);
+  if (!['PASS', 'OBSERVED'].includes(value.status)) {
+    console.log(`::error title=Product Lab ${name}::workspace status is ${value.status}`);
+    process.exitCode = 1;
+  }
+}

@@ -72,9 +72,13 @@ jobs:
           set -euo pipefail
           npm run build
           cp dist/index.html dist/404.html
+          # A real file for the ImmoGR deep link, so it answers 200 instead of the 404 fallback.
+          mkdir -p dist/immogr
+          cp dist/index.html dist/immogr/index.html
           touch dist/.nojekyll
           test -s dist/index.html
           test -s dist/404.html
+          test -s dist/immogr/index.html
           test -d dist/assets
           if grep -qE 'src="/?src/main\\.tsx"|src="/src/main\\.tsx"' dist/index.html; then
             echo "::error::Pages artifact contains the uncompiled TSX entrypoint."
