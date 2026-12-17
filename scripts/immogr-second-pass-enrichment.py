@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Second-pass ImmoGR enrichment. Adds explicit evidence-derived suggestions and review flags."""
 from __future__ import annotations
-import csv, json, re, unicodedata
+import csv, json, os, re, unicodedata
 from pathlib import Path
 from difflib import SequenceMatcher
 from datetime import datetime, timezone
