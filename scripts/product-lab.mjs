@@ -82,6 +82,7 @@ async function runChat(name, spec) {
     await sleep(GAP);
   }
   const observed = records.filter(x => x.status === 'OBSERVED');
+  const quality = await evaluateChatBatch(name, spec, observed);
   return {
     status: records.every(x => x.status === 'OBSERVED') ? 'OBSERVED' : observed.length ? 'PARTIAL' : 'BLOCKED',
     scenarios: records,
@@ -90,9 +91,42 @@ async function runChat(name, spec) {
       meanLatencyMs: observed.length ? Math.round(observed.reduce((a, x) => a + x.latencyMs, 0) / observed.length) : null,
       p95LatencyMs: percentile(observed.map(x => x.latencyMs), 0.95),
       deterministicChecksPassed: observed.filter(x => x.check.passed).length,
-      qualityAssessment: 'NOT_RUN — requires independent blinded evaluator or human review',
+      qualityAssessment: quality.status,
+      aiJudge: quality,
     },
   };
+}
+async function evaluateChatBatch(name, spec, observed) {
+  if (!observed.length) return { status: 'NOT_RUN', reason: 'No successful replies to evaluate.' };
+  const evidence = observed.map(item => ({ id: item.id, prompt: item.prompt || item.id, reply: item.reply }));
+  const prompt = [
+    'You are an independent Mosaic product-quality evaluator. Evaluate the supplied user-visible answers, not the implementation.',
+    'Score each criterion from 0 to 4: 0=failed, 1=poor, 2=mixed, 3=good, 4=excellent.',
+    'Judge factual correctness, relevance, completeness, clarity, calibrated uncertainty, and task usefulness.',
+    'Do not reward length. Flag unsupported claims and arithmetic errors. If evidence is insufficient, use null.',
+    'Return ONLY valid JSON: {"overall":"PASS|NEEDS_ATTENTION|INCOMPLETE","scenarios":[{"id":"...","score":0,"criteria":{"accuracy":0,"relevance":0,"clarity":0,"completeness":0,"calibration":0},"strengths":["..."],"issues":["..."],"evidence":"short quote or explanation"}],"criticalIssues":["..."]}',
+    'A scenario passes at mean >= 3 and no critical factual error. Overall PASS only if every scenario passes.',
+    'Workspace: ' + name + '. Rubric: ' + JSON.stringify(spec.rubric),
+    'Observed user prompts and answers: ' + JSON.stringify(evidence),
+  ].join('\n\n');
+  try {
+    const response = await request(CONFIG.workspaces.expert.endpoint, {
+      method: 'POST', body: { prompt, history: [{ role: 'user', content: prompt }], brief: { decision: 'Evaluate answer quality using supplied evidence.' }, productMode: 'expert' },
+    });
+    const payload = payloadOf(response.json);
+    const raw = String(payload.reply || payload.answer || payload.message || '');
+    const match = raw.match(/\{[\s\S]*\}/);
+    if (!response.ok || !match) return { status: 'NOT_RUN', reason: 'AI judge did not return parseable JSON.', httpStatus: response.status, latencyMs: response.durationMs };
+    const parsed = JSON.parse(match[0]);
+    const scenarios = Array.isArray(parsed.scenarios) ? parsed.scenarios : [];
+    const valid = scenarios.length === observed.length && scenarios.every(item =>
+      typeof item.id === 'string' && Number.isFinite(item.score) && item.score >= 0 && item.score <= 4
+      && item.criteria && Object.values(item.criteria).every(value => value === null || (Number.isInteger(value) && value >= 0 && value <= 4)));
+    if (!valid) return { status: 'NOT_RUN', reason: 'AI judge response did not satisfy the evaluation schema.', latencyMs: response.durationMs, raw: raw.slice(0, 1500) };
+    return { status: parsed.overall === 'PASS' || parsed.overall === 'NEEDS_ATTENTION' ? parsed.overall : 'INCOMPLETE',
+      latencyMs: response.durationMs, scenarios, criticalIssues: Array.isArray(parsed.criticalIssues) ? parsed.criticalIssues : [],
+      method: 'AI evaluator using the Expert workspace; useful automated review, not an independent human/blinded audit.' };
+  } catch (error) { return { status: 'NOT_RUN', reason: safeError(error) }; }
 }
 function percentile(values, p) {
   if (!values.length) return null;
@@ -175,17 +209,75 @@ async function runArchitect() {
 }
 
 async function runImmoGR() {
-  const result = { status: 'NOT_RUN', rubric: CONFIG.workspaces.immogr.rubric, evidence: {} };
+  const localityId = String(CONFIG.workspaces.immogr.defaultLocalityId || '');
+  const result = { status: 'NOT_RUN', rubric: CONFIG.workspaces.immogr.rubric, localityId: localityId || null, evidence: {}, limitations: [] };
   try {
     const status = await request('/api/immogr/status');
-    if (!status.ok) throw new Error(`immogr_status_http_${status.status}`);
+    if (!status.ok) throw new Error('immogr_status_http_' + status.status);
     result.evidence.status = payloadOf(status.json);
-    result.status = 'OBSERVED';
   } catch (error) { result.status = 'BLOCKED'; result.error = safeError(error); return result; }
-  result.status = 'PARTIAL';
-  result.searchStatus = 'BLOCKED';
-  result.searchReason = 'The current staging Worker /api/immogr/process performs external current-listing discovery via Tavily/Brave. The ImmoGR New search contract is archive-only locality extraction. This endpoint was deliberately not invoked; correct the route before live search acceptance.';
-  result.qualityAssessment = 'NOT_RUN — requires locality archive coverage and property-card evidence review under IMMOGR_ACCEPTANCE_CRITERIA.md.';
+  if (!localityId) { result.status = 'BLOCKED'; result.error = 'PRODUCT_LAB_IMMOGR_LOCALITY_NOT_CONFIGURED'; return result; }
+  try {
+    if (!env.PRODUCT_LAB_SESSION_TOKEN) throw new Error('IMMOGR_LOCAL_SEARCH_REQUIRES_PRODUCT_LAB_SESSION_TOKEN');
+    let offset = 0, pages = 0, totalBytes = 0; const cards = [];
+    while (pages < 128) {
+      const page = await request('/api/immogr/search-all?offset=' + offset, { method: 'POST', body: {} });
+      const data = payloadOf(page.json);
+      if (!page.ok || !page.json?.success || data.localityId !== 'all' || !Array.isArray(data.cards)) throw new Error('immogr_local_archive_page_http_' + page.status);
+      cards.push(...data.cards); pages++; totalBytes = Number(data.page?.totalBytes || totalBytes);
+      const next = data.page?.nextOffset;
+      if (next == null) break;
+      if (!Number.isSafeInteger(next) || next <= offset) throw new Error('IMMOGR_INVALID_ARCHIVE_CURSOR');
+      offset = next;
+    }
+    const localCards = cards.filter(card => String(card.localityId || '') === localityId);
+    const ids = localCards.map(card => String(card.propertyId || card.id || '')).filter(Boolean);
+    const uniqueIds = new Set(ids);
+    const sourced = localCards.filter(card => Array.isArray(card.evidence) && card.evidence.some(item => /^https?:\/\//i.test(String(item.url || ''))));
+    const rentalEvidence = localCards.filter(card => Array.isArray(card.rentalEpisodes) && card.rentalEpisodes.length > 0);
+    result.evidence.local = { status: 'OBSERVED', mode: 'canonical-archive-read-only', pages, totalBytes, totalCards: cards.length,
+      localityCards: localCards.length, uniquePropertyIds: uniqueIds.size, duplicatePropertyIds: ids.length - uniqueIds.size,
+      cardsWithSourceEvidence: sourced.length, cardsWithRentalEpisodes: rentalEvidence.length,
+      cards: localCards.slice(0, 100).map(card => ({ propertyId: card.propertyId || card.id, title: card.title || card.displayName,
+        localityId: card.localityId, address: card.address || null, evidenceCount: card.evidence?.length || 0,
+        rentalEpisodeCount: card.rentalEpisodes?.length || 0, status: card.reviewStatus || null })) };
+    result.localSearchStatus = 'OBSERVED';
+    result.localQuality = { scoreableCards: localCards.length, sourceCoverage: localCards.length ? sourced.length / localCards.length : 0,
+      rentalEvidenceCoverage: localCards.length ? rentalEvidence.length / localCards.length : 0,
+      identityIntegrity: ids.length === uniqueIds.size ? 'PASS' : 'NEEDS_ATTENTION',
+      interpretation: 'Archive-card evidence metrics only; completeness cannot be inferred from an empty or partial archive.' };
+  } catch (error) { result.localSearchStatus = 'BLOCKED'; result.evidence.local = { error: safeError(error) }; }
+  try {
+    const started = Date.now();
+    let response = null, data = null;
+    for (let attempt = 0; attempt < 19; attempt++) {
+      response = await request('/api/immogr/external-search', { method: 'POST', body: { localityId }, timeoutMs: Math.max(TIMEOUT, 480000) });
+      data = payloadOf(response.json);
+      if (response.status === 409 && (data.retryable || data.status === 'already_running') && attempt < 18) { await sleep(10000); continue; }
+      break;
+    }
+    if (!response?.ok || !response.json?.success) throw new Error('immogr_external_search_http_' + (response?.status || 'NO_RESPONSE'));
+    const candidates = Array.isArray(data.candidates) ? data.candidates : [];
+    const validSource = candidates.filter(item => /^https?:\/\//i.test(String(item.url || item.sourceUrl || '')));
+    const scoped = candidates.filter(item => String(item.localityId || item.locality || '') === localityId);
+    const ids = candidates.map(item => String(item.id || item.leadId || item.url || '')).filter(Boolean);
+    const unique = new Set(ids);
+    result.evidence.external = { status: 'OBSERVED', mode: 'public-web-discovery-unverified-leads', durationMs: Date.now() - started,
+      discoveryStatus: data.status || null, queries: Number(data.queries || 0), resultsCount: Number(data.resultsCount || candidates.length),
+      newLeads: Number(data.newLeads || 0), updatedLeads: Number(data.updatedLeads || 0), candidateCount: candidates.length,
+      candidatesWithOriginalUrl: validSource.length, candidatesScopedToLocality: scoped.length,
+      duplicateCandidateKeys: ids.length - unique.size, autoImportedIntoCanonicalRegistry: false,
+      candidates: candidates.slice(0, 100).map(item => ({ title: item.title || item.displayName || null,
+        localityId: item.localityId || item.locality || null, url: item.url || item.sourceUrl || null,
+        source: item.source || item.provider || null, status: item.status || item.reviewStatus || 'unverified' })) };
+    result.externalSearchStatus = 'OBSERVED';
+    result.externalQuality = { sourceUrlCoverage: candidates.length ? validSource.length / candidates.length : 0,
+      localityScopeCoverage: candidates.length ? scoped.length / candidates.length : 0,
+      identityIntegrity: ids.length === unique.size ? 'PASS' : 'NEEDS_ATTENTION',
+      unverifiedLeads: candidates.length, interpretation: 'Search candidates are not verified property records; source pages and rental-history evidence still require validation.' };
+  } catch (error) { result.externalSearchStatus = 'BLOCKED'; result.evidence.external = { error: safeError(error) }; }
+  result.status = result.localSearchStatus === 'OBSERVED' && result.externalSearchStatus === 'OBSERVED' ? 'OBSERVED' : 'PARTIAL';
+  result.qualityAssessment = 'Automated structural evidence captured. Property truth, historical rental eligibility, source/page completeness and owner/contact attribution still need deeper source-level validation.';
   return result;
 }
 
