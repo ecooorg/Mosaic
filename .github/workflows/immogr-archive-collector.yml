@@ -12,12 +12,12 @@ on:
     - cron: '1,6,11,16,21,26,31,36,41,46,51,56 * * * *' # five-minute source-collection cadence, offset from the hour
 
 permissions:
-  contents: write
+  contents: read
 
 # All scheduled/manual ImmoGR archive writers share one repository-wide lock.
 # Never cancel an active writer: it may already be committing to main.
 concurrency:
-  group: immogr-archive-main-writer
+  group: immogr-private-data-writer
   cancel-in-progress: false
   queue: max
 
@@ -47,42 +47,6 @@ jobs:
         run: node --import tsx scripts/immogr-contact-audit.mjs
       - name: Probe five localities across five sources each, capture and extract
         env:
-          IMMOGR_GITHUB_TOKEN: ${{ github.token }}
-          IMMOGR_GITHUB_REPOSITORY: ${{ github.repository }}
+          IMMOGR_GITHUB_TOKEN: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+          IMMOGR_GITHUB_REPOSITORY: ecooorg/Mosaic-data
         run: node --import tsx scripts/immogr-archive-collect.mjs
-      - name: Regenerate and verify compact HTML from the latest canonical registry
-        if: always()
-        run: |
-          git remote set-url origin "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git"
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for attempt in 1 2 3 4; do
-            echo "Compact HTML synchronization attempt ${attempt}/4"
-            git fetch origin main
-            git reset --hard origin/main
-            npm run immogr:export-cards
-            node --input-type=module <<'NODE'
-            import { readFileSync } from "node:fs";
-            const rows = readFileSync("data/immogr/registry/properties.jsonl", "utf8").split(/\r?\n/).filter(Boolean);
-            const html = readFileSync("data/immogr-properties-compact.html", "utf8");
-            const cards = html.split('<article class="card"').slice(1).map(part => part.split("</article>")[0]);
-            if (cards.length !== rows.length) throw new Error("Compact HTML card count differs from canonical registry");
-            const ids = rows.map(line => JSON.parse(line).propertyId);
-            for (const id of ids) if (!html.includes('id="property-' + id + '"')) throw new Error("Compact HTML is missing canonical card " + id);
-            if ((html.match(/id="locality-/g) || []).length !== 45) throw new Error("Compact HTML must contain all 45 locality sections");
-            console.log("Verified " + rows.length + " canonical cards across 45 localities.");
-          NODE
-            git add data/immogr-properties-compact.html
-            if git diff --cached --quiet; then
-              echo "Compact HTML is already synchronized."
-              exit 0
-            fi
-            git commit -m "[skip render] [skip ci] ImmoGR: synchronize compact HTML from canonical registry"
-            if git push origin HEAD:main; then
-              echo "Compact HTML synchronized and committed to main."
-              exit 0
-            fi
-            echo "main advanced during export; retrying from the latest canonical registry."
-          done
-          echo "Could not synchronize compact HTML after four fast-forward attempts."
-          exit 1
