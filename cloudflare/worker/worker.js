@@ -21,7 +21,8 @@ function diagnosticLog(requestId, stage, outcome, fields = {}) {
 async function githubDiagnosticFetch(url, headers, requestId, stage) {
   const startedAt = Date.now();
   let response;
-  try { response = await fetch(url, { headers, redirect: "follow" }); }
+  const requestHeaders = { ...headers, "User-Agent": headers?.["User-Agent"] || "Mosaic-Workspace/1.0" };
+  try { response = await fetch(url, { headers: requestHeaders, redirect: "follow" }); }
   catch (error) {
     diagnosticLog(requestId, stage, "network_error", { durationMs: Date.now()-startedAt, errorName: String(error?.name || "Error"), error: diagnosticSafeText(error?.message, 160) });
     throw new Error(stage.toUpperCase() + "_NETWORK");
@@ -1019,7 +1020,8 @@ async function refreshImmoGRRegistry(env, requestId = "", options = {}) {
   const apiHeaders={
     Accept:"application/vnd.github+json",
     Authorization:"Bearer "+token,
-    "X-GitHub-Api-Version":"2022-11-28"
+    "X-GitHub-Api-Version":"2022-11-28",
+    "User-Agent":"Mosaic-Workspace/1.0"
   };
   let latestResponse;
   try {
