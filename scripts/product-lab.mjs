@@ -24,7 +24,7 @@ const report = {
   schemaVersion: 1, runId: crypto.randomUUID(), startedAt: now(),
   mode: args.has('--live') ? 'live' : 'plan',
   repository: 'ecooorg/Mosaic', dataRepository: 'ecooorg/Mosaic-data',
-  baseUrl: BASE || 'NOT_CONFIGURED', workspaces: {}, limitations: [],
+  baseUrl: BASE ? new URL(BASE).origin : 'NOT_CONFIGURED', workspaces: {}, limitations: [],
 };
 
 function checkReply(reply, checks = {}) {
@@ -132,10 +132,30 @@ async function runArchitect() {
       if (['done', 'failed', 'cancelled'].includes(job?.status)) break;
     }
     if (!job || !['done', 'failed', 'cancelled'].includes(job.status)) throw new Error('architect_build_timeout');
+    const artifactUrl = job.downloadUrl || job.artifactUrl || null;
+    let archive = { status: 'NOT_RUN', reason: 'No downloadable artifact URL in completed build response.' };
+    if (artifactUrl) {
+      const url = new URL(artifactUrl, BASE);
+      if (url.origin !== new URL(BASE).origin) throw new Error('architect_artifact_origin_mismatch');
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), TIMEOUT);
+      try {
+        const headers = env.PRODUCT_LAB_SESSION_TOKEN ? { authorization: `Bearer ${env.PRODUCT_LAB_SESSION_TOKEN}` } : {};
+        const downloaded = await fetch(url, { headers, signal: controller.signal });
+        if (!downloaded.ok) throw new Error(`architect_artifact_http_${downloaded.status}`);
+        const bytes = await downloaded.arrayBuffer();
+        const zip = await JSZip.loadAsync(bytes, { checkCRC32: true });
+        const entries = Object.values(zip.files).filter(file => !file.dir);
+        const unsafe = entries.filter(file => file.name.startsWith('/') || file.name.includes('\\\\') || file.name.split('/').includes('..'));
+        archive = { status: unsafe.length ? 'FAIL' : 'OBSERVED', bytes: bytes.byteLength,
+          fileCount: entries.length, unsafePathCount: unsafe.length,
+          paths: entries.slice(0, 100).map(file => file.name) };
+      } finally { clearTimeout(timer); }
+    }
     result.evidence = { projectId, jobId, buildStatus: job.status, outcome: job.outcome || null,
-      fileCount: Array.isArray(job.files) ? job.files.length : null, report: job.report || null };
-    result.status = job.status === 'done' ? 'PARTIAL' : 'FAIL';
-    result.limitations.push('ZIP integrity, dependency installation, build and real browser interaction require the downloadable artifact URL and isolated execution worker; this runner records build evidence but does not execute untrusted generated code on the application host.');
+      fileCount: Array.isArray(job.files) ? job.files.length : null, report: job.report || null, archive };
+    result.status = job.status === 'done' && archive.status === 'OBSERVED' ? 'PARTIAL' : job.status === 'done' ? 'PARTIAL' : 'FAIL';
+    result.limitations.push('Dependency installation, production build and browser interaction require a disposable isolated execution worker. Generated code is never executed on the application host.');
   } catch (error) { result.status = 'FAIL'; result.error = safeError(error); }
   return result;
 }
