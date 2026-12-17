@@ -14,7 +14,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: cloudflare-diagnostics-${{ github.event.pull_request.number }}
+  group: cloudflare-diagnostics-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
   runtime-diagnostics:
