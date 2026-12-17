@@ -1,3 +1,14 @@
+## 2026-12-17 — P133.98 — Isolated scheduled ImmoGR diagnostics trigger
+
+### Change record
+- Add a diagnostic-only scheduled execution mode activated exclusively by the temporary cron expression `* * * * *`. It runs the deep ImmoGR source-to-R2 diagnostic and emits the full sanitized per-stage report without starting the normal discovery collector.
+- The existing three-hour discovery schedule remains unchanged; the diagnostic trigger is removed immediately after the one-off verification.
+
+### Technical record
+- CHANGE: Cloudflare Worker scheduled handler.
+- SECURITY: the trigger is configured only through Cloudflare Cron Triggers; no unauthenticated HTTP route or credential-bearing URL is introduced.
+- SCOPE: staging Worker only; deep diagnostics may refresh the existing staging R2 cache but do not modify Mosaic-data.
+
 ## 2026-12-17 — P133.97 — Deep ImmoGR runtime diagnostics
 
 ### Change record
