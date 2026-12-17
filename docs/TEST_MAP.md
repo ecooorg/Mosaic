@@ -22,7 +22,7 @@
 | `immogr-canonical-registry.test.mjs` | Canonical property identity, recovery, contact attribution and card presentation | Registry aggregation/deduplication, card field budgets and compact export |
 | `governance-repo.test.mjs` | Version, TEST_MAP, AGENTS, script layout | Repo process |
 | `governance-workflow-pins.test.mjs` | GitHub Actions SHA pins | Workflow pin changes |
-| `eval-harness.test.mjs` | Baseline eval instrument (schema, scorer, intervals, blinding) | Measurement harness / Experiment 0 |
+| `eval-harness.test.mjs` | Baseline evaluation and Mosaic Product Lab scenario contracts | Evaluation schemas, workspace coverage, mutation gates and scoring harness |
 
 ## Tags
 
