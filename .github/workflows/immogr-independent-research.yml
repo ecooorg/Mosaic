@@ -1,4 +1,4 @@
-name: ImmoGR Independent live research
+name: ImmoGR Independent live research (sanitized summary only)
 on:
   workflow_dispatch:
 jobs:
@@ -20,10 +20,3 @@ jobs:
           if [ -f artifacts/immogr-source-first-report.json ]; then
             node -e "const r=require('./artifacts/immogr-source-first-report.json'); console.log('Fetched pages:',r.summary.fetchedPages); console.log('Cards:',r.summary.sourceCards); console.log('Benchmark matches:',r.benchmarkComparison.matchedCount+'/'+r.benchmarkComparison.targetCount); console.log('Recall:',Math.round(r.benchmarkComparison.recall*100)+'%'); console.log('Missing:',r.benchmarkComparison.matches.filter(x=>x.status==='missing').map(x=>x.benchmarkTitle).join('; '));" >> "$GITHUB_STEP_SUMMARY"
           fi
-      - uses: actions/upload-artifact@v7
-        if: always()
-        with:
-          name: immogr-source-first-report
-          path: artifacts/immogr-source-first-report.json
-          if-no-files-found: warn
-          retention-days: 14
