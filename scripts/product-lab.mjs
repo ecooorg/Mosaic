@@ -247,36 +247,41 @@ async function runImmoGR() {
       identityIntegrity: ids.length === uniqueIds.size ? 'PASS' : 'NEEDS_ATTENTION',
       interpretation: 'Archive-card evidence metrics only; completeness cannot be inferred from an empty or partial archive.' };
   } catch (error) { result.localSearchStatus = 'BLOCKED'; result.evidence.local = { error: safeError(error) }; }
-  try {
-    const started = Date.now();
-    let response = null, data = null;
-    for (let attempt = 0; attempt < 19; attempt++) {
-      response = await request('/api/immogr/external-search', { method: 'POST', body: { localityId }, timeoutMs: Math.max(TIMEOUT, 480000) });
-      data = payloadOf(response.json);
-      if (response.status === 409 && (data.retryable || data.status === 'already_running') && attempt < 18) { await sleep(10000); continue; }
-      break;
-    }
-    if (!response?.ok || !response.json?.success) throw new Error('immogr_external_search_http_' + (response?.status || 'NO_RESPONSE'));
-    const candidates = Array.isArray(data.candidates) ? data.candidates : [];
-    const validSource = candidates.filter(item => /^https?:\/\//i.test(String(item.url || item.sourceUrl || '')));
-    const scoped = candidates.filter(item => String(item.localityId || item.locality || '') === localityId);
-    const ids = candidates.map(item => String(item.id || item.leadId || item.url || '')).filter(Boolean);
-    const unique = new Set(ids);
-    result.evidence.external = { status: 'OBSERVED', mode: 'public-web-discovery-unverified-leads', durationMs: Date.now() - started,
-      discoveryStatus: data.status || null, queries: Number(data.queries || 0), resultsCount: Number(data.resultsCount || candidates.length),
-      newLeads: Number(data.newLeads || 0), updatedLeads: Number(data.updatedLeads || 0), candidateCount: candidates.length,
-      candidatesWithOriginalUrl: validSource.length, candidatesScopedToLocality: scoped.length,
-      duplicateCandidateKeys: ids.length - unique.size, autoImportedIntoCanonicalRegistry: false,
-      candidates: candidates.slice(0, 100).map(item => ({ title: item.title || item.displayName || null,
-        localityId: item.localityId || item.locality || null, url: item.url || item.sourceUrl || null,
-        source: item.source || item.provider || null, status: item.status || item.reviewStatus || 'unverified' })) };
-    result.externalSearchStatus = 'OBSERVED';
-    result.externalQuality = { sourceUrlCoverage: candidates.length ? validSource.length / candidates.length : 0,
-      localityScopeCoverage: candidates.length ? scoped.length / candidates.length : 0,
-      identityIntegrity: ids.length === unique.size ? 'PASS' : 'NEEDS_ATTENTION',
-      unverifiedLeads: candidates.length, interpretation: 'Search candidates are not verified property records; source pages and rental-history evidence still require validation.' };
-  } catch (error) { result.externalSearchStatus = 'BLOCKED'; result.evidence.external = { error: safeError(error) }; }
-  result.status = result.localSearchStatus === 'OBSERVED' && result.externalSearchStatus === 'OBSERVED' ? 'OBSERVED' : 'PARTIAL';
+  if (env.PRODUCT_LAB_SESSION_TOKEN) {
+    result.externalSearchStatus = 'DEFERRED_TO_USER_BROWSER';
+    result.evidence.external = { status: 'DEFERRED_TO_USER_BROWSER', reason: 'The real ImmoGR UI browser journey performs the one bounded external search to avoid duplicate provider calls.' };
+  } else {
+    try {
+      const started = Date.now();
+      let response = null, data = null;
+      for (let attempt = 0; attempt < 19; attempt++) {
+        response = await request('/api/immogr/external-search', { method: 'POST', body: { localityId }, timeoutMs: Math.max(TIMEOUT, 480000) });
+        data = payloadOf(response.json);
+        if (response.status === 409 && (data.retryable || data.status === 'already_running') && attempt < 18) { await sleep(10000); continue; }
+        break;
+      }
+      if (!response?.ok || !response.json?.success) throw new Error('immogr_external_search_http_' + (response?.status || 'NO_RESPONSE'));
+      const candidates = Array.isArray(data.candidates) ? data.candidates : [];
+      const validSource = candidates.filter(item => /^https?:\/\//i.test(String(item.url || item.sourceUrl || '')));
+      const scoped = candidates.filter(item => String(item.localityId || item.locality || '') === localityId);
+      const ids = candidates.map(item => String(item.id || item.leadId || item.url || '')).filter(Boolean);
+      const unique = new Set(ids);
+      result.evidence.external = { status: 'OBSERVED', mode: 'public-web-discovery-unverified-leads', durationMs: Date.now() - started,
+        discoveryStatus: data.status || null, queries: Number(data.queries || 0), resultsCount: Number(data.resultsCount || candidates.length),
+        newLeads: Number(data.newLeads || 0), updatedLeads: Number(data.updatedLeads || 0), candidateCount: candidates.length,
+        candidatesWithOriginalUrl: validSource.length, candidatesScopedToLocality: scoped.length,
+        duplicateCandidateKeys: ids.length - unique.size, autoImportedIntoCanonicalRegistry: false,
+        candidates: candidates.slice(0, 100).map(item => ({ title: item.title || item.displayName || null,
+          localityId: item.localityId || item.locality || null, url: item.url || item.sourceUrl || null,
+          source: item.source || item.provider || null, status: item.status || item.reviewStatus || 'unverified' })) };
+      result.externalSearchStatus = 'OBSERVED';
+      result.externalQuality = { sourceUrlCoverage: candidates.length ? validSource.length / candidates.length : 0,
+        localityScopeCoverage: candidates.length ? scoped.length / candidates.length : 0,
+        identityIntegrity: ids.length === unique.size ? 'PASS' : 'NEEDS_ATTENTION',
+        unverifiedLeads: candidates.length, interpretation: 'Search candidates are not verified property records; source pages and rental-history evidence still require validation.' };
+    } catch (error) { result.externalSearchStatus = 'BLOCKED'; result.evidence.external = { error: safeError(error) }; }
+  }
+  result.status = result.localSearchStatus === 'OBSERVED' && ['OBSERVED','DEFERRED_TO_USER_BROWSER'].includes(result.externalSearchStatus) ? 'OBSERVED' : 'PARTIAL';
   result.qualityAssessment = 'Automated structural evidence captured. Property truth, historical rental eligibility, source/page completeness and owner/contact attribution still need deeper source-level validation.';
   return result;
 }
