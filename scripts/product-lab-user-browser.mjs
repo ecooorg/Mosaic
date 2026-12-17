@@ -3,6 +3,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { chromium } from 'playwright';
+import { productLabAuthorizationHeader } from './product-lab-auth.mjs';
 
 const appUrl = String(process.env.PRODUCT_LAB_APP_URL || 'https://ecooorg.github.io/Mosaic/').replace(/\/+$/, '') + '/';
 const out = path.resolve(process.env.PRODUCT_LAB_OUT_DIR || 'artifacts/product-lab');
@@ -15,12 +16,15 @@ async function main() {
   const browser = await chromium.launch({ headless: true, args: ['--disable-dev-shm-usage'] });
   try {
     const context = await browser.newContext({ viewport: { width: 1365, height: 900 } });
-    await context.addInitScript((token) => {
+    const localArchiveAuthorization = await productLabAuthorizationHeader();
+    await context.route('**/api/immogr/search-all*', route => route.continue({
+      headers: { ...route.request().headers(), authorization: localArchiveAuthorization },
+    }));
+    await context.addInitScript(() => {
       localStorage.setItem('mosaic-guest-mode', '1');
       sessionStorage.setItem('mosaic-guest-mode', '1');
       sessionStorage.setItem('biforge-start-mode', 'Simple');
-      if (token) sessionStorage.setItem('mosaic_cloudflare_session_v1', token);
-    }, process.env.PRODUCT_LAB_SESSION_TOKEN || '');
+    });
     const page = await context.newPage();
     page.on('pageerror', error => report.errors.push(String(error.message).slice(0, 200)));
     page.on('console', message => { if (message.type() === 'error' && !/Failed to load resource/i.test(message.text())) report.errors.push(String(message.text()).slice(0, 200)); });
@@ -90,7 +94,7 @@ async function main() {
     } else report.checks.expertModeNavigation = false;
     report.immogr = { status: 'NOT_RUN', localityId: 'tschiertschen' };
     try {
-      const immogrUrl = new URL('immogr/', appUrl).toString();
+      const immogrUrl = new URL('immogr', appUrl).toString();
       await page.goto(immogrUrl, { waitUntil: 'domcontentloaded', timeout: 60000 });
       await page.locator('[data-testid="immogr-root"]').waitFor({ state: 'visible', timeout: 30000 });
       await page.waitForTimeout(1200);
@@ -99,14 +103,12 @@ async function main() {
       const localityLabel = page.locator('[data-testid="immogr-locality-picker"] label').filter({ hasText: 'Tschiertschen' }).first();
       await localityLabel.locator('input').check();
       await page.getByTestId('immogr-locality-apply').click();
-      if (process.env.PRODUCT_LAB_SESSION_TOKEN) {
-        await page.getByTestId('immogr-source-first-search').click();
-        await page.locator('[data-testid="immogr-processing-result"]').waitFor({ state: 'visible', timeout: 90000 });
-        const localResult = await page.locator('[data-testid="immogr-processing-result"]').innerText();
-        report.immogr.local = { status: /Local archive refreshed/i.test(localResult) ? 'PASS' : 'FAIL', result: localResult.slice(0, 1500) };
-      } else {
-        report.immogr.local = { status: 'BLOCKED', reason: 'Canonical archive read requires the staging-only authenticated session token.' };
-      }
+      await page.getByTestId('immogr-source-first-search').click();
+      await page.locator('[data-testid="immogr-processing-result"]').waitFor({ state: 'visible', timeout: 90000 });
+      const localResult = await page.locator('[data-testid="immogr-processing-result"]').innerText();
+      const localCards = await page.locator('[data-testid="immogr-property-card"]').count().catch(() => 0);
+      report.immogr.local = { status: /Local archive refreshed/i.test(localResult) ? 'OBSERVED' : 'FAIL',
+        cardsVisible: localCards, result: localResult.slice(0, 1500) };
       // External discovery is explicitly guest-enabled and rate-limited by the Worker.
       await page.getByTestId('immogr-external-search').click();
       await page.waitForFunction(() => {
