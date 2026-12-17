@@ -18,8 +18,6 @@ on:
       - 'scripts/scripts-integrity.mjs'
       - 'docs/IMMOGR_DATA_MODEL.md'
       - 'docs/IMMOGR_QUALITY_STANDARD.md'
-      - 'data/immogr-properties-compact.html'
-      - 'data/immogr/recovery/**'
       - 'package.json'
       - 'package-lock.json'
       - '.github/workflows/immogr-self-test.yml'
@@ -39,6 +37,19 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Checkout private ImmoGR regression data
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ecooorg/Mosaic-data
+          ref: main
+          path: private-data
+          token: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+          lfs: true
+          persist-credentials: false
+      - name: Load private ImmoGR data for regression
+        run: |
+          rm -rf data
+          cp -a private-data/data ./data
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
@@ -56,6 +67,8 @@ jobs:
         run: npm run test:immogr:archive
       - name: Type-check the application
         run: npm run typecheck
+      - name: Remove private test data before production build
+        run: rm -rf data private-data
       - name: Build production application and server
         run: npm run build
       - name: Publish self-test summary
