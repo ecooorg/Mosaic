@@ -1,35 +1,25 @@
 name: ImmoGR manual ZIP archive ingestion
+
 on:
   workflow_dispatch:
 
 permissions:
-  contents: write
+  actions: write
+  contents: read
 
 concurrency:
-  group: immogr-manual-zip-extract-only
+  group: immogr-private-data-writer
   cancel-in-progress: false
 
 jobs:
-  unpack-and-index:
+  dispatch-private-ingestion:
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 5
     steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: true
-      - name: Extract all three ZIPs into manual_uploads
-        run: python3 scripts/immogr-extract-manual-zips.py
-      - name: Commit expanded archive contents
+      - name: Dispatch the private-data processing workflow
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: |
-          git lfs install
-          git lfs track "data/immogr/archive/manual_uploads/**/*.geojson" "data/immogr/archive/manual_uploads/**/*.sqlite"
-          git add .gitattributes
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/immogr/archive/manual_uploads
-          if git diff --cached --quiet; then
-            echo "No new extracted evidence or card changes."
-          else
-            git commit -m "[skip render] [skip ci] ImmoGR: persist expanded manual_uploads archives"
-            git push
-          fi
+          set -euo pipefail
+          gh workflow run immogr-archive-processing.yml --repo "${GITHUB_REPOSITORY}" --ref main
+          echo "Private ImmoGR ZIP ingestion was queued in the dedicated private-data processor."
