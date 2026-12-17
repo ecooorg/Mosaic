@@ -178,3 +178,31 @@ test('ImmoGR registry follows the live private Mosaic-data Git tree after hydrat
     assert.equal(stored.metadata.sourceSha256, 'sha256:' + createHash('sha256').update(bytes).digest('hex'));
   } finally { globalThis.fetch = originalFetch; }
 });
+
+test('live private Mosaic-data registry source passes the deployed Worker reader contract', { skip: !process.env.MOSAIC_DATA_GITHUB_TOKEN }, async () => {
+  const originalFetch = globalThis.fetch;
+  const calls = [];
+  const objects = new Map();
+  globalThis.fetch = async (url, init = {}) => { calls.push(String(url)); return originalFetch(url, init); };
+  const RESULTS = {
+    get: async key => { const value = objects.get(key); return value ? { size: value.bytes.length, customMetadata: value.metadata } : null; },
+    put: async (key, value, options = {}) => objects.set(key, { bytes: new Uint8Array(value), metadata: options.customMetadata || {} }),
+  };
+  try {
+    const response = await worker.fetch(authRequest(), { DB: sessionDb(), RESULTS, MOSAIC_DATA_GITHUB_TOKEN: process.env.MOSAIC_DATA_GITHUB_TOKEN });
+    assert.equal(response.status, 200);
+    const body = await response.json();
+    assert.equal(body.success, true);
+    assert.equal(body.mode, 'canonical-registry+automatic-discovery');
+    assert.ok(body.page.totalBytes > 1000000);
+    assert.ok(calls.some(url => url.includes('/git/ref/heads/main')));
+    assert.ok(calls.some(url => url.includes('/git/trees/')));
+    assert.ok(calls.some(url => url.includes('/git/blobs/')));
+    assert.ok(!calls.some(url => url.includes('/releases/assets/')));
+    const stored = objects.get('immogr/properties.jsonl');
+    assert.equal(stored.metadata.sourceRepository, 'ecooorg/Mosaic-data');
+    assert.match(stored.metadata.sourceCommit, /^[a-f0-9]{40}$/);
+    assert.match(stored.metadata.sourceAssetId, /^gitblob:[a-f0-9]{40}$/);
+    assert.match(stored.metadata.sourceSha256, /^sha256:[a-f0-9]{64}$/);
+  } finally { globalThis.fetch = originalFetch; }
+});
