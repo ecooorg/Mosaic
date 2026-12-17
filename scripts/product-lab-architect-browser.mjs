@@ -161,7 +161,8 @@ async function main() {
     report.errors = [...new Set(report.errors)].slice(0, 30);
     const required = ['pageRendered', 'addTask', 'completeTask', 'persistenceAfterReload', 'completedFilter', 'activeFilter', 'deleteTask', 'persistenceAfterDelete'];
     const passed = required.filter(key => report.checks[key] === true).length;
-    report.status = passed === required.length && report.errors.length === 0 ? 'PASS' : report.checks.pageRendered ? 'PARTIAL' : 'FAIL';
+    const buildGate = report.checks.build?.status === 'PASS' && report.checks.dependencyInstall?.status === 'PASS';
+    report.status = passed === required.length && report.errors.length === 0 && buildGate ? 'PASS' : report.checks.pageRendered ? 'PARTIAL' : 'FAIL';
     report.checks.functionalPassCount = passed;
     report.checks.functionalTotal = required.length;
     await context.close();
