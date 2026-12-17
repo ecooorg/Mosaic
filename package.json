@@ -3,7 +3,7 @@
   "description": "Mosaic",
   "private": true,
   "version": "133",
-  "patch": "133.100a",
+  "patch": "133.101",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -41,6 +41,7 @@
     "eval:baseline": "node scripts/baseline-eval.mjs",
     "test:project-user-value": "node scripts/project-user-value-eval.mjs",
     "test:project-user-value-live": "node scripts/project-user-value-live.mjs",
+    "product-lab": "node scripts/product-lab.mjs",
     "check": "node scripts/run-dag.mjs --profile check",
     "test": "npm run test:core",
     "version:sync": "node scripts/version-metadata.mjs --write",
