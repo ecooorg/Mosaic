@@ -34,6 +34,19 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           fetch-depth: 0
+      - name: Checkout private ImmoGR verification data
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ecooorg/Mosaic-data
+          ref: main
+          path: private-data
+          token: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+          lfs: true
+          persist-credentials: false
+      - name: Load private ImmoGR data for verification DAG
+        run: |
+          rm -rf data
+          cp -a private-data/data ./data
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
@@ -80,6 +93,10 @@ jobs:
         env:
           DAG_ALLOW_UNSAFE: 'true'
           DAG_TEST_DATABASE_URL: postgres://biforge:biforge_test_password@localhost:5432/biforge_test
+
+      - name: Remove private ImmoGR data from the public CI workspace
+        if: always() && steps.dag.outcome != 'skipped'
+        run: rm -rf data private-data
 
       - name: Scan repository for leaked secrets
         if: always() && steps.deps.outcome == 'success'
