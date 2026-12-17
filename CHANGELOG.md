@@ -1,3 +1,13 @@
+## 2026-12-17 — P133.115 — Restore the Worker code cut by the previous patch
+
+### Change record
+- P133.114 removed unrelated Worker functions together with the retry change; its tests failed and it was never deployed. The functions are restored and the retry is kept.
+
+### Technical record
+- CHANGE: `worker.js` rebuilt from P133.113 with only `runCascade` replaced.
+- VERSION: patch 133.115.
+- VERIFY: full test suite, deploy and Product Lab on staging.
+
 ## 2026-12-17 — P133.114 — Ride out short model overloads and fix the post-deploy Product Lab run
 
 ### Change record

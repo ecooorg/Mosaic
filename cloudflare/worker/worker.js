@@ -62,6 +62,25 @@ async function runCascade(env, kind, input, logContext = {}) {
   }
   throw new Error("AI_ALL_MODELS_FAILED");
 }
+const WORKSPACES = new Set(["simple", "expert", "architect", "immogr"]);
+const now = () => new Date().toISOString();
+const logEvent = (event, fields = {}) => console.info(JSON.stringify({ event, at: now(), ...fields }));
+function constantTimeStringEqual(left, right) {
+  if (typeof left !== "string" || typeof right !== "string" || left.length !== right.length) return false;
+  let difference = 0;
+  for (let index = 0; index < left.length; index++) difference |= left.charCodeAt(index) ^ right.charCodeAt(index);
+  return difference === 0;
+}
+
+// Structured diagnostics. Credentials, prompts, request bodies and private records are never logged.
+const diagnosticSafeText = (value, limit = 240) => String(value || "")
+  .replace(/Bearer\s+[^\s"'<>]+/gi, "Bearer [REDACTED]")
+  .replace(/(?:gh[pousr]_[A-Za-z0-9_]{20,}|github_pat_[A-Za-z0-9_]{20,})/g, "[REDACTED_TOKEN]")
+  .replace(/([?&](?:token|key|secret|authorization|signature)=)[^&\s]+/gi, "$1[REDACTED]")
+  .replace(/[\r\n\t]+/g, " ").trim().slice(0, limit);
+function diagnosticLog(requestId, stage, outcome, fields = {}) {
+  logEvent("diagnostic_stage", { requestId, stage, outcome, ...fields });
+}
 async function githubDiagnosticFetch(url, headers, requestId, stage) {
   const startedAt = Date.now();
   let response;
