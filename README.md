@@ -34,3 +34,8 @@ Follow [AGENTS.md](AGENTS.md) for repository rules, security boundaries, and con
 **`ecooorg/bf` and the working BiForge service are frozen and must not be modified, reconfigured, migrated, or switched off during Mosaic development.** BiForge remains available for side-by-side comparison until Mosaic has passed full four-workspace end-to-end acceptance and the owner separately authorizes any cutover.
 
 The currently published Mosaic runtime is transitional. GitHub Actions is not the target interactive backend. Do not describe Mosaic as production-ready or feature-equivalent to BiForge until the Cloudflare runtime, persistence, authentication, all four workspaces and rollback have passed their acceptance gates.
+
+
+## Verified implementation status
+
+The current source-backed snapshot, including the distinction between the legacy Node/PostgreSQL application and the Cloudflare staging runtime, is maintained in [CURRENT_STATE.md](docs/CURRENT_STATE.md). It records the Architect approval gate, ImmoGR canonical registry counts, and verification limits as of 2026-12-17. Treat it as an implementation snapshot, not a production-readiness claim.
