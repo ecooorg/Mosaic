@@ -229,7 +229,7 @@ let productLabJwksCache = null;
 let productLabJwksFetchedAt = 0;
 async function verifyProductLabOidc(request, env) {
   if (env.ENVIRONMENT !== "staging") return false;
-  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\\s+/i, "").trim();
+  const token = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
   const parts = token.split(".");
   if (parts.length !== 3 || token.length > 12000) return false;
   try {
