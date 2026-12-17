@@ -1271,7 +1271,80 @@ function parseImmoListingHtml(html) {
     availability:cleanImmoText(offer.availability||item.availability||"",80)
   };
 }
+// flatfox.ch answers 403 to page reads but publishes its listings through a public API, which also says
+// whether a listing is still online (status "act"); search engines keep returning removed ones.
+const FLATFOX_API = "https://flatfox.ch/api/v1";
+const immoGeoCache = new Map();
+async function fetchImmoJson(url) {
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort("listing lookup timeout"),4500);
+  try{
+    const response=await fetch(url,{headers:{Accept:"application/json","User-Agent":"Mozilla/5.0 (compatible; MosaicImmoGR/1.0)"},signal:controller.signal});
+    if(!response.ok)throw new Error("HTTP_"+response.status);
+    return await response.json();
+  }finally{clearTimeout(timer);}
+}
+function flatfoxListingId(url) {
+  let u;try{u=new URL(url);}catch{return "";}
+  if(!/(?:^|\.)flatfox\.ch$/i.test(u.hostname))return "";
+  return (u.pathname.match(/\/(\d{5,})\/?$/)||[])[1]||"";
+}
+function flatfoxDetails(row) {
+  const rooms=Number(row.number_of_rooms),area=Number(row.surface_living),price=Number(row.price_display);
+  const priceText=price>0?"CHF "+price.toLocaleString("de-CH")+(row.offer_type==="RENT"?" / month":""):"";
+  return {
+    title:cleanImmoText(row.public_title||row.short_title||"",180),
+    description:cleanImmoText(row.description||row.description_title||"",600),
+    address:cleanImmoText([row.street,[row.zipcode,row.city].filter(Boolean).join(" ")].filter(Boolean).join(", "),220),
+    rooms:rooms>0?rooms:null,areaSqm:area>0?area:null,priceAmount:price>0?price:null,currency:price>0?"CHF":null,priceText,
+    unitType:row.object_category==="HOUSE"?"house":row.object_category==="APARTMENT"?"apartment":"residential",
+    availability:row.status==="act"?"listed":""
+  };
+}
+async function inspectFlatfoxListing(id,url) {
+  try{
+    const row=await fetchImmoJson(FLATFOX_API+"/public-listing/"+id+"/");
+    if(row.status!=="act")return {sourceStatus:"listing_inactive",finalUrl:url,extracted:{}};
+    return {sourceStatus:"page_accessible",finalUrl:url,extracted:flatfoxDetails(row),row};
+  }catch(error){
+    return {sourceStatus:String(error?.message||"").startsWith("HTTP_")?String(error.message).toLowerCase():"fetch_failed",finalUrl:url,extracted:{}};
+  }
+}
+const immoPlaceKey=value=>String(value||"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
+// Listings currently online around a locality: the portal's map pins, then each listing checked by town name.
+async function flatfoxLocalityListings(localityName,limit,requestId) {
+  try{
+    let point=immoGeoCache.get(localityName);
+    if(!point){
+      const geo=await fetchImmoJson("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(localityName.split("/")[0])+"&count=5&countryCode=CH&language=de&format=json");
+      const hit=(geo.results||[]).find(item=>/graub|grison/i.test(item.admin1||""));
+      if(!hit)return [];
+      point={lat:hit.latitude,lon:hit.longitude};immoGeoCache.set(localityName,point);
+    }
+    const pins=await fetchImmoJson(FLATFOX_API+"/pin/?north="+(point.lat+0.025)+"&south="+(point.lat-0.025)+"&east="+(point.lon+0.035)+"&west="+(point.lon-0.035)+"&max_count=40");
+    // Newest first; a few extra lookups cover parking spaces and neighbouring towns.
+    const ids=(Array.isArray(pins)?pins:[]).map(pin=>Number(pin.pk)).filter(Number.isSafeInteger).sort((a,b)=>b-a).slice(0,limit+3);
+    const wanted=immoPlaceKey(localityName);
+    const checked=await Promise.all(ids.map(async id=>{
+      const url=FLATFOX_API.replace("/api/v1","")+"/en/flat/"+id+"/";
+      return {id,inspection:await inspectFlatfoxListing(id,url)};
+    }));
+    return checked.filter(({inspection})=>{
+      const row=inspection.row;if(!row||!["APARTMENT","HOUSE"].includes(row.object_category))return false;
+      const town=immoPlaceKey(row.city);
+      return Boolean(town)&&(town.includes(wanted)||wanted.includes(town));
+    }).slice(0,limit).map(({id,inspection})=>{
+      let url="https://flatfox.ch/en/flat/"+id+"/";
+      try{url=new URL(inspection.row.url,"https://flatfox.ch").href;}catch{}
+      return {canonicalUrl:normalizeImmoUrl(url),inspection:{...inspection,finalUrl:url},source:{url,title:inspection.extracted.title,snippet:inspection.extracted.description,publishedDate:String(inspection.row.published||"").slice(0,10)||null}};
+    }).filter(item=>item.canonicalUrl);
+  }catch(error){
+    logEvent("immogr_portal_lookup_failed",{requestId,locality:localityName,code:String(error?.message||"LOOKUP_FAILED").slice(0,80)});
+    return [];
+  }
+}
 async function inspectImmoListing(url) {
+  const flatfoxId=flatfoxListingId(url);
+  if(flatfoxId)return inspectFlatfoxListing(flatfoxId,url);
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort("listing inspection timeout"),4500);
   try{
     const headers={Accept:"text/html,application/xhtml+xml","User-Agent":"Mozilla/5.0 (compatible; MosaicImmoGR/1.0)"};
@@ -1346,19 +1419,30 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
       return {localityId,localityName,result:await immoGRExternalSearchEvidence(env,query,runId+"-"+localityId)};
     }));
     queries=searched.length;
+    // Up to five listings per locality: ones the portal reports as online first, then web search finds.
     const candidates=[];
     for(const item of searched) {
-      if(item.result.status!=="used"){failedQueries++;continue;}
-      let localityCount=0;
+      const listed=(await flatfoxLocalityListings(item.localityName,5,runId)).map(found=>({...found,item:{...item,result:{provider:"flatfox"}}}));
+      candidates.push(...listed);
+      if(item.result.status!=="used"){if(!listed.length)failedQueries++;continue;}
+      const known=new Set(listed.map(found=>flatfoxListingId(found.canonicalUrl)));
+      let localityCount=listed.length;
       for(const source of item.result.sources||[]) {
+        if(localityCount>=5)break;
         const canonicalUrl=normalizeImmoUrl(source.url);
         if(!canonicalUrl||!isImmoListingResult({...source,url:canonicalUrl},item.localityName))continue;
+        const flatfoxId=flatfoxListingId(canonicalUrl);
+        if(flatfoxId&&known.has(flatfoxId))continue;
         candidates.push({item,source,canonicalUrl});
         localityCount++;
-        if(localityCount>=5)break;
       }
     }
-    const inspected=await Promise.all(candidates.map(async candidate=>({...candidate,inspection:await inspectImmoListing(candidate.canonicalUrl)})));
+    const checked=await Promise.all(candidates.map(async candidate=>({...candidate,inspection:candidate.inspection||await inspectImmoListing(candidate.canonicalUrl)})));
+    const inspected=[];
+    for(const candidate of checked) {
+      if(candidate.inspection.sourceStatus!=="listing_inactive"){inspected.push(candidate);continue;}
+      await env.DB.prepare("UPDATE immogr_discovery_leads SET source_status='listing_inactive' WHERE canonical_url=?").bind(candidate.canonicalUrl).run();
+    }
     resultsCount=inspected.length;
     for(const candidate of inspected) {
       const {item,source,canonicalUrl,inspection}=candidate;
@@ -1402,7 +1486,9 @@ async function listImmoGRLeadCards(env,limit=100,localityId="") {
   const locality=String(localityId||"").slice(0,80);
   const result=await env.DB.prepare("SELECT * FROM immogr_discovery_leads WHERE (?='' OR locality_id=?) ORDER BY last_seen_at DESC LIMIT ?").bind(locality,locality,limit).all();
   // Older rows may hold result-list pages; they stay stored but are not shown as candidates.
-  return (result.results||[]).filter(row=>isImmoListingUrl(row.canonical_url)).map(row=>{
+  return (result.results||[]).filter(row=>isImmoListingUrl(row.canonical_url)&&row.source_status!=="listing_inactive"
+    // A flatfox lead that was never confirmed through its API may be long gone.
+    &&!(flatfoxListingId(row.canonical_url)&&row.source_status!=="page_accessible")).map(row=>{
     const evidence=parseJson(row.evidence_json,{}),extracted=parseJson(row.extracted_json,{});
     return {...extracted,propertyId:row.id,id:row.id,displayName:row.title,title:row.title,localityId:row.locality_id,locality:row.locality_id,address:extracted.address||"",unitType:extracted.unitType||"residential_candidate",description:extracted.description||row.description,url:row.canonical_url,host:row.source_host,sourceId:row.source_provider,excerpt:row.description,supportingDocuments:[],contacts:[],roles:[],aliases:[],rentalEpisodes:[],evidence:[{sourceId:"immogr-auto-discovery",url:row.canonical_url,title:row.title,quote:row.description,retrievedAt:row.discovered_at,confidence:"unverified"}],reviewStatus:"requires_confirmation",marketingStatus:"discovery_lead",sourceStatus:row.source_status,verificationStatus:row.verification_status,publishedAt:row.published_at,sourceProvider:row.source_provider,discoveryEvidence:evidence};
   });

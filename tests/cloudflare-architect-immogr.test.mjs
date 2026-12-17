@@ -249,6 +249,33 @@ test('ImmoGR scheduled discovery rotates localities, stores deduplicated leads a
   }finally{globalThis.fetch=originalFetch;}
 });
 
+test('ImmoGR discovery lists only listings the portal still reports as online',async()=>{
+  const inserted=[],retired=[];
+  const DB={prepare(sql){let v=[];const stmt={bind:(...a)=>{v=a;return stmt;},first:async()=>sql.includes('COUNT(*)')?{n:inserted.length}:sql.includes('cursor FROM')?{cursor:0}:null,all:async()=>({results:[]}),run:async()=>{
+    if(sql.startsWith('INSERT INTO immogr_discovery_leads'))inserted.push({url:v[1],provider:v[6],status:v[10],extracted:JSON.parse(v[11])});
+    if(sql.includes("SET source_status='listing_inactive'"))retired.push(v[0]);
+    return{meta:{changes:1}};}};return stmt;}};
+  const listing=(status,city,category='APARTMENT')=>({status,city,zipcode:7000,object_category:category,offer_type:'RENT',price_display:1050,number_of_rooms:'2.5',url:'/en/flat/7000-chur/100/'});
+  const details={'200001':listing('act','Chur'),'200002':listing('act','Chur','PARK'),'200003':listing('act','Felsberg'),'300001':listing('arc','Chur')};
+  globalThis.fetch=async url=>{
+    const target=String(url),json=body=>new Response(JSON.stringify(body),{status:200,headers:{'content-type':'application/json'}});
+    if(target.includes('geocoding-api'))return json({results:[{admin1:'Grisons',latitude:46.85,longitude:9.53}]});
+    if(target.includes('/api/v1/pin/'))return json([{pk:200001},{pk:200002},{pk:200003}]);
+    const id=/public-listing\/(\d+)\//.exec(target)?.[1];
+    if(id){const row=details[id];return json({...row,url:'/en/flat/7000-chur/'+id+'/'});}
+    if(target==='https://api.tavily.com/search')return json({results:[{title:'1 room flat in Chur',url:'https://flatfox.ch/en/flat/7000-chur/300001/',content:'Apartment in Chur'}]});
+    throw new Error('Unexpected fetch '+target);
+  };
+  const pending=[];
+  await worker.scheduled({cron:'0 */3 * * *'},{DB,TAVILY_API_KEY:'k'},{waitUntil:p=>pending.push(p)});
+  await Promise.all(pending);
+  const urls=[...new Set(inserted.map(x=>x.url))];
+  assert.deepEqual(urls,['https://flatfox.ch/en/flat/7000-chur/200001/']);
+  assert.equal(inserted[0].status,'page_accessible');
+  assert.equal(inserted[0].extracted.priceAmount,1050);
+  assert.ok(retired.some(url=>url.includes('300001')));
+});
+
 test('ImmoGR local and external search actions remain isolated', () => {
   const workerSource = readFileSync(new URL('../cloudflare/worker/worker.js', import.meta.url), 'utf8');
   const uiSource = readFileSync(new URL('../src/ImmoGR.tsx', import.meta.url), 'utf8');

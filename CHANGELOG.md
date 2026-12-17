@@ -1,3 +1,13 @@
+## 2026-12-17 — P133.113 — Show only listings that are still online in external ImmoGR search
+
+### Change record
+- External search for a locality now takes current flatfox.ch listings with price and rooms, and no longer offers listings the portal reports as removed or archived.
+
+### Technical record
+- CHANGE: the Worker reads flatfox.ch through its public API (map pins around the locality, then listing details); inactive listings found by web search are marked `listing_inactive` and hidden; unconfirmed flatfox rows are not shown.
+- VERSION: patch 133.113.
+- VERIFY: full test suite, then deploy and Product Lab on staging.
+
 ## 2026-12-17 — P133.112 — Make the Product Lab fail when a workspace does not work
 
 ### Change record
