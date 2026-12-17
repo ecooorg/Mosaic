@@ -108,7 +108,7 @@
       ],
       "scenario": {
         "id": "architect-mini-task-manager",
-        "request": "Build a small responsive task manager web app. Users can add tasks, mark them complete, filter all/active/completed, delete tasks, and retain tasks after reload using localStorage. Include accessible labels, empty state, and a concise README. No external services."
+        "request": "Build a small responsive task manager web app. Users can add tasks through a labeled text input and an Add button, mark tasks complete using an accessible checkbox, filter using buttons labeled All, Active, and Completed, delete tasks using a labeled Delete button, and retain tasks after reload using localStorage. Include accessible labels, an empty state, and a concise README. No external services."
       }
     },
     "immogr": {
