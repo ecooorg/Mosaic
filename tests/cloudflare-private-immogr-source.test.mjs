@@ -193,7 +193,7 @@ test('live private Mosaic-data registry source passes the deployed Worker reader
     assert.equal(response.status, 200);
     const body = await response.json();
     assert.equal(body.success, true);
-    assert.equal(body.mode, 'canonical-registry+automatic-discovery');
+    assert.equal(body.mode, 'canonical-registry');
     assert.ok(body.page.totalBytes > 1000000);
     assert.ok(calls.some(url => url.includes('/git/ref/heads/main')));
     assert.ok(calls.some(url => url.includes('/git/trees/')));
