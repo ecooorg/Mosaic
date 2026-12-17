@@ -17,7 +17,7 @@ permissions:
 # All scheduled/manual ImmoGR archive writers share one repository-wide lock.
 # Never cancel an active writer: it may already be committing to main.
 concurrency:
-  group: immogr-private-data-writer
+  group: immogr-private-data-collector
   cancel-in-progress: false
   queue: max
 
