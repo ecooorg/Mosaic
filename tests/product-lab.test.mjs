@@ -48,7 +48,8 @@ describe('Mosaic Product Lab scenario contract', () => {
     assert.match(runner, /evaluateChatBatch/);
     assert.match(runner, /separate Mosaic product-quality evaluator/);
     assert.match(runner, /criticalIssues/);
-    assert.match(runner, /OVERALL_SCORE=0/);\n    assert.match(runner, /One separate Expert-workspace evaluation per answer/);
+    assert.match(runner, /OVERALL_SCORE=0/);
+    assert.match(runner, /One separate Expert-workspace evaluation per answer/);
   });
 
   it('uses a small Architect task with explicit, accessible controls', () => {
