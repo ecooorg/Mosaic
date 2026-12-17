@@ -1,12 +1,6 @@
 name: Mosaic Product Lab — Live Evaluation
 on:
   workflow_dispatch:
-    inputs:
-      run_immogr_search:
-        description: Run archive-only ImmoGR processing for the configured locality (mutates staging registry)
-        required: false
-        type: boolean
-        default: false
 permissions:
   contents: read
   actions: read
@@ -33,14 +27,7 @@ jobs:
           PRODUCT_LAB_BASE_URL: ${{ vars.PRODUCT_LAB_BASE_URL || 'https://mosaic-api-staging.ecooorg.workers.dev' }}
           PRODUCT_LAB_SESSION_TOKEN: ${{ secrets.PRODUCT_LAB_SESSION_TOKEN }}
           PRODUCT_LAB_GUEST: '1'
-          PRODUCT_LAB_LOCALITY_ID: ${{ vars.PRODUCT_LAB_LOCALITY_ID }}
-          PRODUCT_LAB_ALLOW_IMMOGR_MUTATION: ${{ inputs.run_immogr_search && '1' || '0' }}
-        run: |
-          if [ "${{ inputs.run_immogr_search }}" = "true" ]; then
-            npm run product-lab -- --live --immogr-search
-          else
-            npm run product-lab -- --live
-          fi
+        run: npm run product-lab -- --live
       - name: Upload evaluation evidence
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v4.6.2
