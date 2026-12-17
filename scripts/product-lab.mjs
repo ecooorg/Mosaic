@@ -123,6 +123,7 @@ async function evaluateChatBatch(name, spec, observed) {
     'Score each criterion from 0 to 4: 0=failed, 1=poor, 2=mixed, 3=good, 4=excellent.',
     'Judge factual correctness, relevance, completeness, clarity, calibrated uncertainty, and task usefulness.',
     'Do not reward length. Flag unsupported claims and arithmetic errors. If evidence is insufficient, use null.',
+    'Respect explicit user constraints: never penalize the answer for refusing to invent numeric rates, facts or data the user explicitly said not to fabricate.',
     'Return ONLY valid JSON: {"overall":"PASS|NEEDS_ATTENTION|INCOMPLETE","scenarios":[{"id":"...","score":0,"criteria":{"accuracy":0,"relevance":0,"clarity":0,"completeness":0,"calibration":0},"strengths":["..."],"issues":["..."],"evidence":"short quote or explanation"}],"criticalIssues":["..."]}',
     'A scenario passes at mean >= 3 and no critical factual error. Overall PASS only if every scenario passes.',
     'Workspace: ' + name + '. Rubric: ' + JSON.stringify(spec.rubric),
