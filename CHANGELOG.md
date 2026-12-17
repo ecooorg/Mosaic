@@ -1,3 +1,12 @@
+## 2026-12-17 — P133.124a — Delivery tests run on the pinned Node version
+
+### Change record
+- No product change. The first deployment of P133.124 stopped at its own tests.
+
+### Technical record
+- CHANGE: the delivery tests no longer use `node:sqlite`, which Node 22.12.0 (`.nvmrc`) does not provide.
+- VERIFY: full test suite on Node 22.12.0.
+
 ## 2026-12-17 — P133.124 — Code can come back from a connected repository
 
 ### Change record
@@ -5,7 +14,7 @@
 
 ### Technical record
 - CHANGE: `cloudflare/worker/delivery.js`, migration `0006_code_delivery.sql` (additive); GitHub App tokens are limited to the one repository and to the operation; optional `CODE_APP_ID`, `CODE_APP_PRIVATE_KEY`, `CODE_REPOSITORY`, `CODE_REPOSITORY_WRITE`.
-- VERIFY: simulated-GitHub scenarios on SQLite; App signing in local workerd. KNOWN: not yet run against a real repository.
+- VERIFY: simulated-GitHub scenarios; App signing in local workerd. KNOWN: not yet run against a real repository.
 
 ## 2026-12-17 — P133.123 — Top bar on ImmoGR and a check of what the user sees
 

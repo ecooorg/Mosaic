@@ -3,9 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import worker from '../cloudflare/worker/worker.js';
 import { modelFetch } from './_gemini.mjs';
-import { DatabaseSync } from 'node:sqlite';
 import { generateKeyPairSync } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
 import { handleDelivery } from '../cloudflare/worker/delivery.js';
 
 class FakeDB {
@@ -346,17 +344,46 @@ test('A session that was idle for more than two hours no longer signs in', async
   assert.equal(await check(), false);
 });
 
-// Coding-task delivery against a real SQLite database built from the migrations, with GitHub simulated.
-function sqliteD1() {
-  const db = new DatabaseSync(':memory:');
-  db.exec(readFileSync('cloudflare/migrations/0001_initial.sql', 'utf8'));
-  for (const name of readdirSync('cloudflare/worker/migrations').sort()) db.exec(readFileSync(`cloudflare/worker/migrations/${name}`, 'utf8'));
-  return { db, prepare(sql) {
+// Coding-task delivery with the database and GitHub simulated.
+// The statements the delivery module uses, over two in-memory tables. An unknown statement fails the test.
+function deliveryDB() {
+  const tasks = [], delivery = new Map();
+  const newest = (rows) => [...rows].reverse();
+  const owned = (projectId, owner) => tasks.filter((t) => t.project_id === projectId && t.owner_id === owner);
+  return { prepare(sql) {
     let values = [];
+    const unknown = () => { throw new Error('Unexpected SQL ' + sql); };
     const statement = { bind: (...args) => { values = args; return statement; },
-      first: async () => db.prepare(sql).get(...values) ?? null,
-      all: async () => ({ results: db.prepare(sql).all(...values) }),
-      run: async () => ({ meta: { changes: Number(db.prepare(sql).run(...values).changes) } }) };
+      first: async () => {
+        const [a, b, c, d] = values;
+        if (sql.includes('FROM project_code_delivery')) return delivery.has(a) ? { ...delivery.get(a) } : null;
+        if (sql.includes('idempotency_key=?')) return owned(a, b).find((t) => t.idempotency_key === c) ?? null;
+        if (sql.includes('WHERE id=? AND task_id=?')) return owned(c, d).find((t) => t.id === a && t.task_id === b) ?? null;
+        return unknown();
+      },
+      all: async () => {
+        const [a, b, c] = values;
+        if (sql.startsWith('SELECT * FROM project_code_tasks')) return { results: newest(owned(a, b).filter((t) => !sql.includes('task_id=?') || t.task_id === c)) };
+        return unknown();
+      },
+      run: async () => {
+        let changes = 1;
+        if (sql.startsWith('INSERT INTO project_code_tasks')) {
+          const [id, project_id, owner_id, task_id, idempotency_key, title, package_hash, package_md, created_at, updated_at] = values;
+          tasks.push({ id, project_id, owner_id, task_id, idempotency_key, title, status: 'WAITING_HUMAN', status_reason: null, package_hash, package_md, package_approved_at: null, created_at, updated_at });
+        } else if (sql.startsWith('INSERT INTO project_code_delivery')) {
+          const [id, package_json, state_json, updated_at] = values;
+          delivery.set(id, { package_json, state_json, version: 0, updated_at });
+        } else if (sql.startsWith('UPDATE project_code_delivery')) {
+          const [state_json, updated_at, id, version] = values;
+          const row = delivery.get(id);
+          if (row?.version === version) Object.assign(row, { state_json, updated_at, version: version + 1 }); else changes = 0;
+        } else if (sql.includes('SET package_approved_at=?')) {
+          const [approved, updated_at, id] = values;
+          Object.assign(tasks.find((t) => t.id === id), { package_approved_at: approved, updated_at });
+        } else unknown();
+        return { meta: { changes } };
+      } };
     return statement;
   } };
 }
@@ -379,9 +406,7 @@ function fakeRepository(files, { checks = 'success' } = {}) {
 }
 async function deliverySetup(extraEnv = {}) {
   const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048, privateKeyEncoding: { type: 'pkcs1', format: 'pem' }, publicKeyEncoding: { type: 'spki', format: 'pem' } });
-  const DB = sqliteD1();
-  DB.db.exec("INSERT INTO users(id,github_user_id,github_login,created_at,updated_at) VALUES('gh:1','1','owner','t','t')");
-  DB.db.exec("INSERT INTO projects(id,owner_id,name,state,version,project_json,created_at,updated_at) VALUES('p1','gh:1','P','active',1,'{}','t','t')");
+  const DB = deliveryDB();
   const env = { DB, CODE_APP_ID: '123', CODE_APP_PRIVATE_KEY: privateKey, CODE_REPOSITORY: 'owner/app', ...extraEnv };
   const user = { id: 'gh:1', login: 'owner' };
   const project = { id: 'p1', project_json: JSON.stringify({ passport: { status: 'confirmed', executor: 'manual' } }) };
