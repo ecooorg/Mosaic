@@ -114,3 +114,31 @@ The canonical `properties.jsonl` file is strict JSONL (one complete JSON object 
 
 The six-stage target flow is source discovery, bounded document capture, document intelligence (PDF extraction/OCR), individual property extraction, evidence and non-destructive identity review, and archive persistence plus source-yield feedback. Reusable primitives are in `server/immogr/source-intelligence.ts`. PDF OCR is called by scheduled collection; the runner installs Poppler/Tesseract when missing, and document records preserve OCR method/language/page diagnostics, including pages that required the alternate OCR layout pass. A one-time queue reactivates legacy scanned PDFs that were previously marked OCR-required. Common Crawl is now part of scheduled discovery and retrieves the indexed WARC byte range rather than treating the original dead URL as the archive payload. Registered Swiss catalogue templates are also probed in the scheduled fan-out, with entry-level locality evidence required before admission. Discovery results now expose per-family lead yield. The six-stage runner remains a callback contract rather than the collector's top-level orchestrator; scanned-PDF backfill and real-world yield are pending runtime evidence.
 \n\n### Scheduled print-source pipeline integration (2026-12-05)\nThe scheduled archive collector now invokes the six-stage runner under its existing writer lock. Common Crawl WARC retrieval and registered Swiss archive catalogue search are in the discovery fan-out. Document intelligence accepts born-digital/scanned PDFs and raster scans (PNG/JPEG/TIFF/BMP), with Tesseract TSV line geometry and alternate page segmentation for sparse pages. Per-provider yield and failure telemetry is persisted. A successful production OCR backfill remains a separate acceptance gate.\n
+
+## Implementation reconciliation — 2026-12-17
+
+The implementation has moved beyond the older 2026-12-02 status table above. Treat that table as a dated historical snapshot, not a current status report. The source-backed snapshot is docs/CURRENT_STATE.md; the current product mission remains IMMOGR_MISSION_AND_METHOD.md.
+
+### Current canonical registry
+
+The current manifest at data/immogr/registry/manifest.json identifies data/immogr/registry/properties.jsonl as the sole user-facing card source and data/immogr-properties-compact.html plus the ImmoGR application screen as derived projections. Locality archive files are staging/provenance; recovery and exclusion files are audit/recovery material, not fallback card stores.
+
+Manifest snapshot generated 2026-12-17 03:34:24 UTC:
+- 45 localities.
+- 270 staged property records.
+- 563 canonical residential units.
+- 45 canonical property fields with a uniform top-level JSONL shape.
+- 216 audit-ledger records. This is an audit count, not a count of hidden canonical cards.
+
+Do not conflate staged records and canonical residential units. Preserve every propertyId; distinct IDs remain distinct cards. Similarity, shared address/building or portal identifiers may be review evidence but never an automatic merge/suppression rule. Enrichment is additive only for an exact matching propertyId.
+
+### Current acquisition and runtime surfaces
+
+- server/immogr/ contains archive collection, canonical registry construction, locality profiles, bounded discovery, deterministic extraction, page classification/fetch/parse, owner/contact intelligence, source intelligence and run diagnostics.
+- src/immogr/ contains UI-facing types, locality data, display projection and local page inspection; src/ImmoGR.tsx is the workspace surface.
+- GitHub Actions contains dedicated manual/scheduled archive capture, collection, processing, discovery, enrichment and compact-render workflows. Their trigger policy and latest run must be checked before asserting operational cadence.
+- The Cloudflare staging Worker has a separate bounded ImmoGR discovery path. Its unverified discovery leads are not interchangeable with the canonical historical archive registry.
+
+Recent code changes tightened Homegate/ImmoScout result filtering: agency pages, category/search/list pages and pagination-style URLs are rejected as property-detail candidates; direct property URLs and portal-specific identifiers are retained. Regression tests cover these filters. This does not prove all portal records are correct or fully enriched.
+
+The 2026-12-17 contact-enrichment report covers 270 staged cards and reports zero new addresses, phones or emails in that pass. It is a pass-specific counter, not evidence that all canonical properties have complete contact details.
