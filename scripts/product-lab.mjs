@@ -78,7 +78,7 @@ function payloadOf(json) { return json?.data ?? json?.result ?? json ?? {}; }
 
 async function runChat(name, spec) {
   const records = [];
-  for (const scenario of spec.scenarios) {
+  for (const scenario of spec.scenarios.slice(0, CONFIG.defaults.maxChatScenarios)) {
     const history = scenario.turns || [{ role: 'user', content: scenario.prompt }];
     const prompt = history.at(-1)?.content || scenario.prompt;
     const started = Date.now();
