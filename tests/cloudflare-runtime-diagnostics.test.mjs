@@ -24,7 +24,7 @@ function envFor({manifestStatus=200,manifestMessage=''}={}) {
     TASKS:{send:async()=>{}},
     TASKS_DLQ:{send:async()=>{}},
     AI:{run:async()=>({})},
-    MOSAIC_DATA_GITHUB_TOKEN:'github_pat_diagnostics_test_token_0123456789',
+    MOSAIC_DATA_GITHUB_TOKEN:'not-a-real-github-token-diagnostics-fixture-0123456789',
     TAVILY_API_KEY:'configured-test-key',
     BRAVE_SEARCH_API_KEY:'configured-test-key',
     __manifestStatus:manifestStatus,
@@ -69,7 +69,7 @@ test('runtime diagnostics returns live dependency checks without exposing secret
     assert.equal(body.data.checks.find(x=>x.name==='github.private_manifest').status,'ok');
     assert.equal(body.data.checks.find(x=>x.name==='d1.query').status,'ok');
     const serialized=JSON.stringify(body);
-    assert.doesNotMatch(serialized,/github_pat_diagnostics_test_token|configured-test-key|diagnostics-session-token/);
+    assert.doesNotMatch(serialized,/not-a-real-github-token-diagnostics-fixture|configured-test-key|diagnostics-session-token/);
   }finally{globalThis.fetch=originalFetch;}
 });
 
@@ -94,6 +94,6 @@ test('runtime diagnostics exposes sanitized GitHub 403 reason in the report',asy
     assert.equal(check.httpStatus,403);
     assert.equal(check.githubMessage,'Resource not accessible by personal access token');
     assert.equal(check.githubRequestId,'REQ-TEST-403');
-    assert.doesNotMatch(JSON.stringify(body),/github_pat_diagnostics_test_token|configured-test-key|diagnostics-session-token/);
+    assert.doesNotMatch(JSON.stringify(body),/not-a-real-github-token-diagnostics-fixture|configured-test-key|diagnostics-session-token/);
   }finally{globalThis.fetch=originalFetch;}
 });
