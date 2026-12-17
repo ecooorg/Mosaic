@@ -20,7 +20,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: immogr-private-data-writer
+  group: immogr-private-data-processor
   cancel-in-progress: false
   queue: max
 
