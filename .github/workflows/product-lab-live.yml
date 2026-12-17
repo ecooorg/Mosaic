@@ -11,6 +11,7 @@ on:
       - '.github/workflows/product-lab-live.yml'
       - 'src/App.tsx'
       - 'src/ImmoGR.tsx'
+      - 'src/platform/cloudflareApiAdapter.ts'
       - 'src/ProjectMode.tsx'
       - 'cloudflare/worker/worker.js'
   schedule:
