@@ -1498,7 +1498,12 @@ export default {
         response = json({success:true});
       } else if (url.pathname.startsWith("/api/")) {
         let user = await currentUser(request,env);
-        const productLabRoute = url.pathname === "/api/projects" || url.pathname.startsWith("/api/projects/") || url.pathname === "/api/immogr/search-all";
+        const productLabProjectRoute =
+          request.method === "POST" && url.pathname === "/api/projects" ||
+          request.method === "POST" && /^\/api\/projects\/[^/]+\/code\/build$/.test(url.pathname) ||
+          request.method === "GET" && /^\/api\/projects\/[^/]+\/code\/build\/[^/]+$/.test(url.pathname) ||
+          request.method === "GET" && /^\/api\/projects\/[^/]+\/artifacts\/[^/]+\/download$/.test(url.pathname);
+        const productLabRoute = productLabProjectRoute || request.method === "POST" && url.pathname === "/api/immogr/search-all";
         const productLabClaims = !user && productLabRoute ? await verifyProductLabOidc(request,env) : false;
         if (productLabClaims) {
           const serviceUserId = "product-lab:ecooorg/Mosaic";
