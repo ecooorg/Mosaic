@@ -40,9 +40,14 @@ jobs:
           PRODUCT_LAB_SESSION_TOKEN: ${{ secrets.PRODUCT_LAB_SESSION_TOKEN }}
           PRODUCT_LAB_GUEST: '1'
         run: npm run product-lab -- --live
-      - name: Install Chromium for isolated Architect browser validation
-        if: hashFiles('artifacts/product-lab/architect-artifact.zip') != ''
+      - name: Install Chromium for user and Architect browser validation
         run: npx playwright install --with-deps chromium
+      - name: Test the real Mosaic user interface
+        env:
+          PRODUCT_LAB_APP_URL: ${{ vars.PRODUCT_LAB_APP_URL || 'https://ecooorg.github.io/Mosaic/' }}
+          PRODUCT_LAB_BASE_URL: ${{ vars.PRODUCT_LAB_BASE_URL || 'https://mosaic-api-staging.ecooorg.workers.dev' }}
+          PRODUCT_LAB_GUEST: '1'
+        run: node scripts/product-lab-user-browser.mjs
       - name: Build and test generated Architect app in isolated browser
         if: hashFiles('artifacts/product-lab/architect-artifact.zip') != ''
         run: npm run product-lab:architect-browser -- artifacts/product-lab/architect-artifact.zip
