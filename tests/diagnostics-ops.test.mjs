@@ -246,6 +246,11 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
       assert.ok(source.includes("cron: '23 3 * * *'"));
       assert.match(source, /Verification DAG/);
       assert.ok(source.includes('Evidence gate (fail closed)'));
+    } else if (name === 'cloudflare-diagnostics-ci.yml') {
+      assert.deepEqual(events, ['push', 'pull_request']);
+      assert.ok(source.includes('branches: [main]'));
+      assert.match(source, /tests\/cloudflare-runtime-diagnostics\.test\.mjs/);
+      assert.match(source, /node --test --test-timeout=60000 tests\/cloudflare-runtime-diagnostics\.test\.mjs/);
     } else assert.deepEqual(events, ['workflow_dispatch'], name + ' must remain manual-only');
   }
 });
