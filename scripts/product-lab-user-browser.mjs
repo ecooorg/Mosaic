@@ -22,7 +22,7 @@ async function main() {
     await context.addInitScript(() => {
       localStorage.setItem('mosaic-guest-mode', '1');
       sessionStorage.setItem('mosaic-guest-mode', '1');
-      sessionStorage.setItem('biforge-start-mode', 'Simple');
+      sessionStorage.removeItem('biforge-start-mode');
     });
     const page = await context.newPage();
     page.on('pageerror', error => report.errors.push(String(error.message).slice(0, 200)));
