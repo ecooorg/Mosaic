@@ -1,3 +1,14 @@
+## 2026-12-17 — P133.100 — One-time authenticated staging diagnostic trigger
+
+### Change record
+- Add a staging-only operational trigger for the deep ImmoGR diagnostic. It requires a separate Cloudflare secret, uses constant-time key comparison, returns 404 when the secret is absent/invalid, and does not weaken normal application authentication.
+- The trigger runs the same authenticated diagnostic function internally, without enabling guest access or exposing a user session token.
+
+### Technical record
+- CHANGE: Cloudflare Worker staging-only secret-gated diagnostic route.
+- SECURITY: the temporary trigger credential is stored only as a Cloudflare secret, never in source or logs. Query-string redaction is enabled in Cloudflare Observability for the one-time invocation.
+- SCOPE: staging only; remove the temporary secret after the diagnostic completes.
+
 ## 2026-12-17 — P133.99 — Fix GitHub administrative-rule 403 on ImmoGR
 
 ### Change record
