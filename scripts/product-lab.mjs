@@ -144,9 +144,9 @@ async function runArchitect() {
         const downloaded = await fetch(url, { headers, signal: controller.signal });
         if (!downloaded.ok) throw new Error(`architect_artifact_http_${downloaded.status}`);
         const bytes = await downloaded.arrayBuffer();
+        if (bytes.byteLength > 25 * 1024 * 1024) throw new Error('architect_archive_exceeds_25mb_limit');
         fs.mkdirSync(OUT, { recursive: true });
         fs.writeFileSync(path.join(OUT, 'architect-artifact.zip'), Buffer.from(bytes));
-        if (bytes.byteLength > 25 * 1024 * 1024) throw new Error('architect_archive_exceeds_25mb_limit');
         const zip = await JSZip.loadAsync(bytes, { checkCRC32: true });
         const entries = Object.values(zip.files).filter(file => !file.dir);
         const unsafe = entries.filter(file => file.name.startsWith('/') || file.name.includes('\\') || file.name.split('/').includes('..'));
