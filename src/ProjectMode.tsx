@@ -627,6 +627,11 @@ export default function ProjectMode() {
         <small style={{ color: '#a9bfd8' }}>Stage: {job.stage || 'preparing'} · Elapsed {Math.max(0, Math.floor((Date.now() - buildProgress.startedAt) / 1000))} s · Model calls: {job.callsUsed ?? 0}/{job.callsBudget ?? '—'}{job.jobId ? ` · Job ${job.jobId.slice(0, 8)}` : ''}</small>
         {job.units?.length ? <p style={{ margin: '6px 0 0', fontSize: 12, color: '#a9bfd8' }}>Files: {job.units.filter((u: any) => u.status === 'done').length}/{job.units.length} ready.</p> : null}
         {job.note && <p style={{ margin: '6px 0 0', fontSize: 13 }}>{job.note}</p>}
+        {job.jobId && selected && !['done', 'failed', 'cancelled'].includes(String(job.status)) && <button type="button" data-testid="project-cancel-build" style={{ ...styles.button, marginTop: 8 }} onClick={() => {
+          void api(`/api/projects/${encodeURIComponent(selected.id)}/code/build/${encodeURIComponent(job.jobId!)}/cancel`, { method: 'POST', body: '{}' })
+            .then(() => setBuildProgress((current) => (current && current.job.jobId === job.jobId ? { ...current, job: { ...current.job, status: 'cancelled' } } : current)))
+            .catch((e) => setError(String((e as Error).message || e)));
+        }}>Cancel build</button>}
         {(job.outcome || job.report?.outcome) && <p style={{ margin: '4px 0 0', fontSize: 12, color: '#8fa6c2' }} data-testid="project-build-outcome">Outcome: {job.outcome || job.report?.outcome}{job.report?.checksNotRun?.length ? ` · checks not run: ${job.report.checksNotRun.join(', ')}` : ''}{job.report?.failureReason ? ` · ${job.report.failureReason}` : ''}</p>}
 
       </div>;

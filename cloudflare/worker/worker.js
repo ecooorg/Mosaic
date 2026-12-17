@@ -734,7 +734,7 @@ async function processArchitectCodeBuild(env,payload) {
     ?"PARTIAL: source ZIP generated and static checks passed. Runtime and browser validation were not run; review and test the project locally."
     :"PARTIAL: a fallback starter ZIP was produced because the model did not return a valid file manifest. The requested goal is not yet implemented.";
   const result={artifactId,filename,version:1,hash:zipHash,size:zip.byteLength,stack:normalized.stack||"static_site"};
-  await env.DB.prepare("UPDATE project_build_jobs SET status='done',outcome='PARTIAL',goal_implemented=0,stack=?,files_json=?,artifact_id=?,report_json=?,result_json=?,note=?,updated_at=?,completed_at=?,error_code=NULL WHERE id=? AND owner_id=?")
+  await env.DB.prepare("UPDATE project_build_jobs SET status='done',outcome='PARTIAL',goal_implemented=0,stack=?,files_json=?,artifact_id=?,report_json=?,result_json=?,note=?,updated_at=?,completed_at=?,error_code=NULL WHERE id=? AND owner_id=? AND status!='cancelled'")
     .bind(result.stack,filesJson,artifactId,reportJson,JSON.stringify(result),note,stamp,stamp,job.id,payload.ownerId).run();
   await projectEvent(env,payload.ownerId,payload.projectId,"code_build.completed",{jobId:job.id,artifactId,filename,size:zip.byteLength,outcome:"PARTIAL",fileCount:fileEntries.length});
 }
@@ -1045,7 +1045,7 @@ async function handleProject(request, env, user, url, requestId = "") {
     try{await env.TASKS.send({type:"architect_code_build",jobId,projectId:id,ownerId:user.id,requestId});}
     catch(error){
       const code=String(error?.message||"QUEUE_SEND_FAILED").slice(0,100);
-      await env.DB.prepare("UPDATE project_build_jobs SET status='failed',error_code=?,note=?,updated_at=?,completed_at=? WHERE id=? AND owner_id=?")
+      await env.DB.prepare("UPDATE project_build_jobs SET status='failed',error_code=?,note=?,updated_at=?,completed_at=? WHERE id=? AND owner_id=? AND status!='cancelled'")
         .bind(code,"The build could not be queued. Retry once the queue is available.",now(),now(),jobId,user.id).run();
       return json({success:false,error:"The build could not be queued.",code:"TASK_QUEUE_SEND_FAILED"},503);
     }
@@ -1669,12 +1669,10 @@ export default {
         response = json({success:true});
       } else if (url.pathname.startsWith("/api/")) {
         let user = await currentUser(request,env);
-        const productLabProjectRoute =
-          request.method === "POST" && url.pathname === "/api/projects" ||
-          request.method === "POST" && /^\/api\/projects\/[^/]+\/code\/build$/.test(url.pathname) ||
-          request.method === "GET" && /^\/api\/projects\/[^/]+\/code\/build\/[^/]+$/.test(url.pathname) ||
-          request.method === "GET" && /^\/api\/projects\/[^/]+\/artifacts\/[^/]+\/download$/.test(url.pathname);
-        const productLabRoute = productLabProjectRoute || request.method === "POST" && url.pathname === "/api/immogr/search-all";
+        // The Product Lab is a separate service account verified by GitHub OIDC; it sees only its own records.
+        const productLabRoute = url.pathname === "/api/projects" || url.pathname.startsWith("/api/projects/")
+          || request.method === "POST" && ["/api/immogr/search-all", "/api/attach", "/api/export-document", "/api/agent/conversational"].includes(url.pathname)
+          || request.method === "POST" && EXPERT_STAGE_ROUTES.includes(url.pathname.slice("/api/".length));
         const productLabClaims = !user && productLabRoute ? await verifyProductLabOidc(request,env) : false;
         if (productLabClaims) {
           const serviceUserId = "product-lab:ecooorg/Mosaic";
@@ -1730,7 +1728,7 @@ export default {
           .bind(String(payload.jobId||""),String(payload.projectId||""),String(payload.ownerId||"")).first();
         if(!job||["done","failed","cancelled"].includes(job.status)){message.ack();continue;}
         const attempt=Number(job.attempt||0)+1;
-        await env.DB.prepare("UPDATE project_build_jobs SET status='running',attempt=?,updated_at=? WHERE id=? AND owner_id=?")
+        await env.DB.prepare("UPDATE project_build_jobs SET status='running',attempt=?,updated_at=? WHERE id=? AND owner_id=? AND status!='cancelled'")
           .bind(attempt,now(),job.id,payload.ownerId).run();
         try{
           await processArchitectCodeBuild(env,payload);
@@ -1738,12 +1736,12 @@ export default {
         }catch(error){
           const code=String(error?.message||"ARCHITECT_BUILD_FAILED").slice(0,120);
           if(attempt<3){
-            await env.DB.prepare("UPDATE project_build_jobs SET status='queued',error_code=?,note=?,updated_at=? WHERE id=? AND owner_id=?")
+            await env.DB.prepare("UPDATE project_build_jobs SET status='queued',error_code=?,note=?,updated_at=? WHERE id=? AND owner_id=? AND status!='cancelled'")
               .bind(code,"Build attempt "+attempt+" failed; retrying safely.",now(),job.id,payload.ownerId).run();
             logEvent("architect_code_build_retry",{jobId:job.id,attempt,code});
             message.retry({delaySeconds:Math.min(300,30*attempt)});
           }else{
-            await env.DB.prepare("UPDATE project_build_jobs SET status='failed',error_code=?,note=?,updated_at=?,completed_at=? WHERE id=? AND owner_id=?")
+            await env.DB.prepare("UPDATE project_build_jobs SET status='failed',error_code=?,note=?,updated_at=?,completed_at=? WHERE id=? AND owner_id=? AND status!='cancelled'")
               .bind(code,"Build failed after three attempts: "+code,now(),now(),job.id,payload.ownerId).run();
             await projectEvent(env,payload.ownerId,payload.projectId,"code_build.failed",{jobId:job.id,code,attempt});
             if(env.TASKS_DLQ?.send)await env.TASKS_DLQ.send({type:"architect_code_build_failed",jobId:job.id,projectId:payload.projectId,ownerId:payload.ownerId,errorCode:code,attempt,failedAt:now()}).catch(()=>{});
@@ -1760,7 +1758,7 @@ export default {
       }
       const task=await env.DB.prepare("SELECT * FROM project_tasks WHERE id=? AND project_id=? AND owner_id=?")
         .bind(String(payload.taskId||""),String(payload.projectId||""),String(payload.ownerId||"")).first();
-      if(!task||["DONE","FAILED","CANCELLED"].includes(task.state)){message.ack();continue;}
+      if(!task||["VALIDATING","DONE","FAILED","CANCELLED"].includes(task.state)){message.ack();continue;}
       const attempt=Number(task.attempt||0)+1;
       await env.DB.prepare("UPDATE project_tasks SET state='RUNNING',attempt=?,version=version+1,updated_at=?,blocked_reason=NULL WHERE id=? AND owner_id=?")
         .bind(attempt,now(),task.id,payload.ownerId).run();

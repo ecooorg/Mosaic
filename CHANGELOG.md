@@ -1,3 +1,13 @@
+## 2026-12-17 — P133.119 — Cancel a build, and check every function on staging
+
+### Change record
+- A cancelled program build stays cancelled and can be cancelled from the screen. The Product Lab now checks files, Expert steps, export, search, weather, the Architect plan-to-task flow and diagnostics.
+
+### Technical record
+- CHANGE: build status writes keep `cancelled`; a redelivered task message no longer creates a second deliverable; `scripts/product-lab-features.mjs`; the OIDC Product Lab account reaches the routes it checks, over its own records only.
+- WHY: a running attempt overwrote the cancellation with `done`.
+- VERIFY: full test suite; Product Lab run on staging.
+
 ## 2026-12-17 — P133.118 — Coding task packages and real diagnostics
 
 ### Change record

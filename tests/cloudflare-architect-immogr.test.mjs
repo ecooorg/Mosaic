@@ -58,8 +58,11 @@ class ProjectDB {
         else if(sql.includes('INSERT INTO project_settings')){}
         else if(sql.includes('INSERT INTO project_events'))this.events.push(v);
         else if(sql.includes('INSERT INTO project_build_jobs')){const [id,project_id,owner_id,goal,constraints_text,approved_brief,user_notes,base_job_id,created_at,updated_at]=v;this.buildJobs.set(id,{id,project_id,owner_id,goal,constraints_text,approved_brief,user_notes,base_job_id,status:'queued',attempt:0,files_json:'[]',report_json:'{}',created_at,updated_at});}
-        else if(sql.includes("UPDATE project_build_jobs SET status='running'")){const [attempt,updated_at,id,owner]=v;const j=this.buildJobs.get(id);if(j?.owner_id===owner)Object.assign(j,{status:'running',attempt,updated_at});}
-        else if(sql.includes("UPDATE project_build_jobs SET status='done'")){const [stack,files_json,artifact_id,report_json,result_json,note,updated_at,completed_at,id,owner]=v;const j=this.buildJobs.get(id);if(j?.owner_id===owner)Object.assign(j,{status:'done',outcome:'PARTIAL',goal_implemented:0,stack,files_json,artifact_id,report_json,result_json,note,updated_at,completed_at});}
+        else if(sql.includes("UPDATE project_build_jobs SET status='running'")){const [attempt,updated_at,id,owner]=v;const j=this.buildJobs.get(id);if(j?.owner_id===owner&&j.status!=='cancelled')Object.assign(j,{status:'running',attempt,updated_at});}
+        else if(sql.includes("UPDATE project_build_jobs SET status='done'")){const [stack,files_json,artifact_id,report_json,result_json,note,updated_at,completed_at,id,owner]=v;const j=this.buildJobs.get(id);if(j?.owner_id===owner&&j.status!=='cancelled')Object.assign(j,{status:'done',outcome:'PARTIAL',goal_implemented:0,stack,files_json,artifact_id,report_json,result_json,note,updated_at,completed_at});}
+        else if(sql.includes("UPDATE project_build_jobs SET status='cancelled'")){const [updated_at,completed_at,id,project_id,owner]=v;const j=this.buildJobs.get(id);if(j?.owner_id===owner&&['queued','running'].includes(j.status)){Object.assign(j,{status:'cancelled',updated_at,completed_at});return{meta:{changes:1}};}return{meta:{changes:0}};}
+        else if(sql.includes("UPDATE project_build_jobs SET status='queued'")){const [error_code,note,updated_at,id,owner]=v;const j=this.buildJobs.get(id);if(j?.owner_id===owner&&j.status!=='cancelled')Object.assign(j,{status:'queued',error_code,note,updated_at});}
+        else if(sql.includes("UPDATE project_build_jobs SET status='failed'")){const [error_code,note,updated_at,completed_at,id,owner]=v;const j=this.buildJobs.get(id);if(j?.owner_id===owner&&j.status!=='cancelled')Object.assign(j,{status:'failed',error_code,note,updated_at,completed_at});}
         else if(sql.includes('INSERT INTO project_artifacts')){const [id,project_id,owner_id,artifact_id,filename,mime,size,sha256,object_key,created_at]=v;this.artifacts.set(artifact_id,{id,project_id,owner_id,artifact_id,version:1,filename,mime,size,sha256,object_key,created_at});}
         else if(sql.includes('INSERT INTO project_plans')){const [id,project_id,owner_id,source,template,goal,nodes_json,created_at,updated_at]=v;this.plans.set(id,{id,project_id,owner_id,version:1,status:'PENDING_APPROVAL',source,template,goal,nodes_json,created_at,updated_at});}
         else if(sql.includes('INSERT INTO project_tasks')){const [id,plan_id,project_id,owner_id,title,description,priority,idempotency_key,created_at,updated_at,blocked_reason]=v;this.tasks.set(id,{id,plan_id,project_id,owner_id,title,description,priority,idempotency_key,created_at,updated_at,blocked_reason,state:'BLOCKED',version:1,attempt:0,result_json:'{}'});}
@@ -322,4 +325,32 @@ test('ImmoGR external discovery prefers Tavily and falls back to Brave', () => {
   assert.match(helper, /fallbackUsed/);
   assert.match(workerSource, /immoGRExternalSearchEvidence\(env,query/);
   assert.match(helper, /includeDomains: IMMOGR_DISCOVERY_DOMAINS/);
+});
+
+test('A cancelled Architect build stays cancelled, and a failing one retries and then stops',async()=>{
+  const DB=new ProjectDB(),token=await auth(DB),sent=[],dead=[],objects=new Map();
+  const RESULTS={put:async(key,body)=>objects.set(key,new Uint8Array(body))};
+  const env={DB,RESULTS,GEMINI_API_KEY:'test-key',AI_RETRY_DELAY_MS:0,TASKS:{send:async message=>sent.push(message)},TASKS_DLQ:{send:async message=>dead.push(message)}};
+  stubModel();
+  const project=(await (await worker.fetch(request('/api/projects','POST',{name:'App',goal:'Build an app'},token),env)).json()).data;
+  const start=async()=>(await (await worker.fetch(request('/api/projects/'+project.id+'/code/build','POST',{goal:'Build an app'},token),env)).json()).data;
+  const run=async message=>{const seen={ack:0,retry:0};await worker.queue({queue:'mosaic-tasks-staging',messages:[{id:'m',body:message,ack(){seen.ack++;},retry(){seen.retry++;}}]},env);return seen;};
+
+  // The person cancels while the model is still writing.
+  const first=await start();
+  globalThis.fetch=async()=>{
+    await worker.fetch(request('/api/projects/'+project.id+'/code/build/'+first.jobId+'/cancel','POST',{},token),env);
+    return geminiReply(JSON.stringify({name:'app',stack:'static',files:[{path:'index.html',content:'<h1>App</h1>'}]}));
+  };
+  await run(sent.at(-1));
+  assert.equal(DB.buildJobs.get(first.jobId).status,'cancelled');
+
+  const second=await start();
+  globalThis.fetch=async()=>new Response('{}',{status:400});
+  assert.equal((await run(sent.at(-1))).retry,1);
+  assert.equal(DB.buildJobs.get(second.jobId).status,'queued');
+  await run(sent.at(-1));
+  assert.equal((await run(sent.at(-1))).ack,1);
+  assert.equal(DB.buildJobs.get(second.jobId).status,'failed');
+  assert.equal(dead.length,1);
 });
