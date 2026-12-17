@@ -74,7 +74,7 @@ const REMOTE_ARCHIVE_CACHE_TTL_MS = 5_000;
 export function invalidateLocalityArchiveCache(localityId:string):void {
  const id=String(localityId||'').trim().toLowerCase();
  if(!/^[a-z0-9-]+$/.test(id))return;
- const repository=process.env.IMMOGR_GITHUB_REPOSITORY||'ecooorg/Mosaic';
+ const repository=process.env.IMMOGR_GITHUB_REPOSITORY||'ecooorg/Mosaic-data';
  const branch=process.env.IMMOGR_GITHUB_BRANCH||'main';
  const prefix=repository+'@'+branch+':data/immogr/archive/'+id+'/';
  for(const key of REMOTE_ARCHIVE_CACHE.keys())if(key.startsWith(prefix))REMOTE_ARCHIVE_CACHE.delete(key);
@@ -82,34 +82,33 @@ export function invalidateLocalityArchiveCache(localityId:string):void {
  REMOTE_ARCHIVE_CACHE.delete(repository+'@'+branch+':data/immogr/registry/manifest.json');
 }
 export async function readArchiveRepositoryText(repositoryPath:string):Promise<string|null> {
- const normalized=String(repositoryPath||'').replace(/\\/g,'/').replace(/^\/+/,'');
+ const normalized=String(repositoryPath||'').replace(/\\\\/g,'/').replace(/^\\/+/, '');
  if((!normalized.startsWith('data/immogr/archive/')&&!normalized.startsWith('data/immogr/registry/'))||normalized.split('/').includes('..'))return null;
- const repository=process.env.IMMOGR_GITHUB_REPOSITORY||'ecooorg/Mosaic';
+ const repository=process.env.IMMOGR_GITHUB_REPOSITORY||'ecooorg/Mosaic-data';
  const branch=process.env.IMMOGR_GITHUB_BRANCH||'main';
  const cacheKey=repository+'@'+branch+':'+normalized;
  const cached=REMOTE_ARCHIVE_CACHE.get(cacheKey);
  if(cached&&cached.expiresAt>Date.now())return cached.text;
- const token=process.env.IMMOGR_GITHUB_TOKEN||'';
- try{
-  const encodedPath=normalized.split('/').map(encodeURIComponent).join('/');
-  const requestUrl=token
-   ?'https://api.github.com/repos/'+repository+'/contents/'+encodedPath+'?ref='+encodeURIComponent(branch)
-   :'https://raw.githubusercontent.com/'+repository+'/'+encodeURIComponent(branch)+'/'+encodedPath;
-  const headers:Record<string,string>={Accept:token?'application/vnd.github.raw+json':'text/plain','User-Agent':'ImmoGR-ArchiveReader/1.0'};
-  if(token){headers.Authorization='Bearer '+token;headers['X-GitHub-Api-Version']='2022-11-28';}
-  const response=await fetch(requestUrl,{headers,signal:AbortSignal.timeout(12_000)});
-  if(response.status===404){REMOTE_ARCHIVE_CACHE.set(cacheKey,{expiresAt:Date.now()+REMOTE_ARCHIVE_CACHE_TTL_MS,text:null});return null;}
-  if(response.ok){
-   const contentType=response.headers.get('content-type')||'';
-   let text:string;
-   if(contentType.includes('application/json')){
-    const payload=await response.json() as {content?:string;encoding?:string};
-    text=payload.encoding==='base64'&&typeof payload.content==='string'?Buffer.from(payload.content.replace(/\s/g,''),'base64').toString('utf8'):String(payload.content||'');
-   }else text=await response.text();
-   REMOTE_ARCHIVE_CACHE.set(cacheKey,{expiresAt:Date.now()+REMOTE_ARCHIVE_CACHE_TTL_MS,text});
-   return text;
-  }
- }catch{/* fall back to the deployed checkout if GitHub is temporarily unavailable */}
+ const token=process.env.MOSAIC_DATA_GITHUB_TOKEN||process.env.IMMOGR_GITHUB_TOKEN||'';
+ if(token) {
+  try {
+   const encodedPath=normalized.split('/').map(encodeURIComponent).join('/');
+   const requestUrl='https://api.github.com/repos/'+repository+'/contents/'+encodedPath+'?ref='+encodeURIComponent(branch);
+   const headers:Record<string,string>={Accept:'application/vnd.github.raw+json','User-Agent':'ImmoGR-PrivateArchiveReader/1.0',Authorization:'Bearer '+token,'X-GitHub-Api-Version':'2022-11-28'};
+   const response=await fetch(requestUrl,{headers,signal:AbortSignal.timeout(12_000)});
+   if(response.status===404){REMOTE_ARCHIVE_CACHE.set(cacheKey,{expiresAt:Date.now()+REMOTE_ARCHIVE_CACHE_TTL_MS,text:null});return null;}
+   if(response.ok){
+    const contentType=response.headers.get('content-type')||'';
+    let text:string;
+    if(contentType.includes('application/json')){
+     const payload=await response.json() as {content?:string;encoding?:string};
+     text=payload.encoding==='base64'&&typeof payload.content==='string'?Buffer.from(payload.content.replace(/\\s/g,''),'base64').toString('utf8'):String(payload.content||'');
+    }else text=await response.text();
+    REMOTE_ARCHIVE_CACHE.set(cacheKey,{expiresAt:Date.now()+REMOTE_ARCHIVE_CACHE_TTL_MS,text});
+    return text;
+   }
+  }catch{/* use only an explicitly checked-out local private tree when GitHub is unavailable */}
+ }
  const localRoot=path.resolve(process.cwd(),'data/immogr');
  const localPath=path.resolve(process.cwd(),normalized);
  if(!localPath.startsWith(localRoot+path.sep))return null;
