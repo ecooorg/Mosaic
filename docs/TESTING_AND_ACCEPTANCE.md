@@ -195,3 +195,22 @@ Status of every item is `NOT_RUN` until evidence exists (record `PASS`/`FAIL`/`B
 8. Cross-project artifact download and an invalid version number are rejected without disclosing another project's bytes.
 
 **Regression boundary (Simple/Expert):** run full `test:core`; compare Simple/Expert route and UI smoke checks with the release baseline; verify Simple text conversation, attachments, retry, model selection, response envelope; Expert route, model/provider policy, structured response and safety flow; confirm Project Mode flags/auth do not alter Simple/Expert navigation or rendering.
+
+
+## Product Lab — autonomous user-outcome evaluation (2026-12-17)
+
+The live Product Lab is a bounded staging-only evaluation, separate from source-level CI:
+
+- Simple and Expert chat: sends multi-turn user prompts, records client-observed latency/provider/model/replies, checks basic response contracts, and runs a separate AI evaluator pass for factuality, relevance, completeness, clarity, calibration and usefulness. The AI evaluator uses the Expert workspace and is not an independent human/blinded audit.
+- Real Mosaic UI: Chromium opens the published Pages application in guest mode, sends two messages through the Simple chat composer, checks visible assistant replies and latency, then switches to Expert mode.
+- Architect: creates one isolated test project/build, validates ZIP integrity/path safety/secret-like strings, installs dependencies without lifecycle scripts, builds in a network-disabled container, and exercises the generated app in Chromium. Browser evidence is merged into the same run report.
+- ImmoGR: uses the user-facing local-search action to refresh the canonical archive for the bounded test locality `tschiertschen`, then uses the separate external-search action. The report distinguishes canonical cards from unverified discovery leads; external candidates are never auto-imported. If an authenticated test session is available, both actions are exercised in the real UI; without it, the API runner can test external discovery as a guest but marks private local archive access blocked.
+- Every result is evidence-labelled. A successful HTTP response is not treated as proof of property correctness or product quality. Source-page truth, rental-history eligibility, archive completeness and owner/contact attribution remain explicit quality criteria.
+
+The workflow runs on relevant changes to the product/lab code, on manual dispatch, and weekly. Artifacts (JSON, Markdown, review template, screenshots and generated test ZIP) are retained for 14 days. Set the GitHub Actions secret `PRODUCT_LAB_SESSION_TOKEN` to a dedicated staging-only session token to enable authenticated Architect and ImmoGR UI journeys. Never put this token in source control or chat. `PRODUCT_LAB_BASE_URL` and `PRODUCT_LAB_APP_URL` may be set as repository variables; safe staging defaults are supplied.
+
+Commands:
+- `npm run product-lab` — offline plan.
+- `npm run product-lab -- --live` — bounded live API evaluation.
+- `npm run product-lab:user-browser` — real Mosaic browser journey (requires Playwright Chromium; authenticated ImmoGR UI steps require the staging session token).
+- `npm run product-lab:architect-browser` — isolated generated-app browser validation.
