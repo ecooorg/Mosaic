@@ -23,6 +23,12 @@ Historical ImmoFinder production runs are archive evidence only and do not estab
 - **CHANGE:** explicit secret-auth `manualRun:true` override implemented; scheduler remains disabled.
 - **NOT_RUN:** post-fix live search, provider spend, three reviewed L1/L2 leads, owner acceptance.
 
+## P133.101 — Mosaic Product Lab foundation (2026-12-17)
+
+- **OBSERVED:** Added a bounded four-workspace scenario catalogue and a live runner for Simple, Expert, Architect and ImmoGR. Chat scenarios record client-observed latency, provider/model metadata, raw replies and deterministic smoke checks. Architect creates one supervised test project/build when an authenticated staging session is supplied and validates ZIP CRC/path safety when an artifact URL is returned. ImmoGR status is read-only by default.
+- **CHANGE:** Live ImmoGR processing is separately gated by an explicit locality, authenticated session and `PRODUCT_LAB_ALLOW_IMMOGR_MUTATION=1`. Generated application code is not executed on the application host.
+- **NOT_RUN:** Live scenarios, independent semantic answer review, Architect dependency install/browser runtime, and locality-scoped ImmoGR search. No live user-outcome claim is made by the scenario-contract tests.
+
 # C131 P131.9 — Source-first replacement and live quality (2026-11-26)
 
 **Archive clarification:** the following C131/P131 records describe the retired ImmoFinder implementation. They are historical operational evidence only and must not be used as ImmoGR baselines, requirements, or acceptance results.
