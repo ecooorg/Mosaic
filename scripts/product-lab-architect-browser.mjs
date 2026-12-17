@@ -134,19 +134,21 @@ async function main() {
     report.checks.persistenceAfterReload = report.checks.addTask
       && await page.getByText(taskText, { exact: true }).first().isVisible().catch(() => false)
       && await persistedCheckbox.isChecked().catch(() => false);
-    const completedFilter = page.getByRole('button', { name: /completed|done/i }).first();
+    // A filter may be a plain button or, in an accessible filter bar, a tab.
+    const filterNamed = (name) => page.getByRole('button', { name }).or(page.getByRole('tab', { name })).first();
+    const completedFilter = filterNamed(/completed|done/i);
     if (report.checks.completeTask && await completedFilter.count()) {
       await completedFilter.click();
       report.checks.completedFilter = await page.getByText(taskText, { exact: true }).first().isVisible().catch(() => false);
     } else report.checks.completedFilter = false;
 
-    const activeFilter = page.getByRole('button', { name: /active|open/i }).first();
+    const activeFilter = filterNamed(/active|open/i);
     if (await activeFilter.count()) {
       await activeFilter.click();
       report.checks.activeFilter = !(await page.getByText(taskText, { exact: true }).first().isVisible().catch(() => false));
     } else report.checks.activeFilter = false;
 
-    const allFilter = page.getByRole('button', { name: /^all$/i }).first();
+    const allFilter = filterNamed(/^all$/i);
     if (await allFilter.count()) await allFilter.click();
     const task = page.getByText(taskText, { exact: true }).first();
     if (await task.count()) {

@@ -1,3 +1,12 @@
+## 2026-12-17 — P133.125a — The lab finds filter tabs
+
+### Change record
+- No product change. The lab reported a generated app as partly working when its filters were marked up as tabs.
+
+### Technical record
+- CHANGE: `scripts/product-lab-architect-browser.mjs` accepts filter controls with the role button or tab.
+- VERIFY: the two roles against a local page.
+
 ## 2026-12-17 — P133.125 — Stuck jobs, a larger property registry, settings and limits
 
 ### Change record
