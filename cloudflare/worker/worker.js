@@ -1330,8 +1330,9 @@ async function getImmoGRStatus(env) {
   ]);
   return {status:state?.last_status||"never_run",lastStartedAt:state?.last_started_at||null,lastCompletedAt:state?.last_completed_at||null,lastError:state?.last_error||null,lastLocalities:parseJson(state?.last_localities_json,[]),lastFoundCount:Number(state?.last_found_count||0),totalLeads:Number(leads?.n||0),cursor:Number(state?.cursor||0),localityCount:IMMOGR_LOCALITIES.length,cadence:"every 3 hours; five localities per cycle",recentRuns:(runs.results||[]).map(r=>({...r,localities:parseJson(r.localities_json,[])}))};
 }
-async function listImmoGRLeadCards(env,limit=100) {
-  const result=await env.DB.prepare("SELECT * FROM immogr_discovery_leads ORDER BY last_seen_at DESC LIMIT ?").bind(limit).all();
+async function listImmoGRLeadCards(env,limit=100,localityId="") {
+  const locality=String(localityId||"").slice(0,80);
+  const result=await env.DB.prepare("SELECT * FROM immogr_discovery_leads WHERE (?='' OR locality_id=?) ORDER BY last_seen_at DESC LIMIT ?").bind(locality,locality,limit).all();
   return (result.results||[]).map(row=>{
     const evidence=parseJson(row.evidence_json,{}),extracted=parseJson(row.extracted_json,{});
     return {...extracted,propertyId:row.id,id:row.id,displayName:row.title,title:row.title,localityId:row.locality_id,locality:row.locality_id,address:extracted.address||"",unitType:extracted.unitType||"residential_candidate",description:extracted.description||row.description,url:row.canonical_url,host:row.source_host,sourceId:row.source_provider,excerpt:row.description,supportingDocuments:[],contacts:[],roles:[],aliases:[],rentalEpisodes:[],evidence:[{sourceId:"immogr-auto-discovery",url:row.canonical_url,title:row.title,quote:row.description,retrievedAt:row.discovered_at,confidence:"unverified"}],reviewStatus:"requires_confirmation",marketingStatus:"discovery_lead",sourceStatus:row.source_status,verificationStatus:row.verification_status,publishedAt:row.published_at,sourceProvider:row.source_provider,discoveryEvidence:evidence};
@@ -1370,9 +1371,11 @@ async function handleApi(request, env, user, url, requestId) {
   }
   if (path === "immogr/external-search" && method === "POST") {
     const body=await request.clone().json().catch(()=>({}));
-    const result=await runImmoGRDiscoveryCycle(env,{localityId:body.localityId||undefined});
+    const localityId=String(body.localityId||"").slice(0,80);
+    const result=await runImmoGRDiscoveryCycle(env,{localityId:localityId||undefined});
+    const candidates=env.DB?.prepare?await listImmoGRLeadCards(env,100,localityId):[];
     const status=result.status==="failed"?503:result.status==="already_running"?409:200;
-    return json(apiOk(result),status);
+    return json(apiOk({...result,candidates}),status);
   }
   if (path === "immogr/search-all" && method === "POST") {
     let object;
@@ -1399,10 +1402,7 @@ async function handleApi(request, env, user, url, requestId) {
       let host="";try{host=firstSource.url?new URL(firstSource.url).hostname:"";}catch{}
       return {...record,id:String(record.propertyId),propertyId:String(record.propertyId),title:String(record.displayName||record.propertyId),localityId:String(record.localityId||""),locality:String(record.localityId||""),url:String(firstSource.url||""),host,sourceId:String(firstSource.sourceId||""),excerpt:String(record.description||"")};
     });
-    const leads=offset===0?await listImmoGRLeadCards(env,100):[];
-    cards.push(...leads);
-    const status=await getImmoGRStatus(env);
-    return json({success:true,mode:"canonical-registry+automatic-discovery",localityId:"all",localityName:"All localities",cards,summary:{pageCards:cards.length,canonicalCards:cards.length-leads.length,discoveryLeads:leads.length,totalDiscoveryLeads:status.totalLeads},collection:status,documentMatches:[],coverage:[],completeness:{source:"Mosaic canonical registry, refreshed from main; new discovery leads are separate and unverified",totalBytes:object.size},disclaimer:"Canonical records and automated discovery leads are shown separately. Automated leads are not verified property facts; open the original source and confirm identity, address, availability and terms before relying on them.",page:{offset,nextOffset:nextOffset>=object.size?null:nextOffset,totalBytes:object.size}});
+    return json({success:true,mode:"canonical-registry",localityId:"all",localityName:"All localities",cards,summary:{pageCards:cards.length,canonicalCards:cards.length,discoveryLeads:0,totalDiscoveryLeads:0},documentMatches:[],coverage:[],completeness:{source:"Mosaic-data canonical property registry only; external discovery candidates are held separately",totalBytes:object.size},disclaimer:"This response contains only saved canonical property records. External discovery candidates are stored and displayed separately and are not included in local archive search results.",page:{offset,nextOffset:nextOffset>=object.size?null:nextOffset,totalBytes:object.size}});
   }
   if ((path === "diagnostics" || path === "diagnostics/run" || path === "diagnostics/immogr") && method === "GET") {
     const deep = url.searchParams.get("deep") === "1" || path === "diagnostics/immogr";

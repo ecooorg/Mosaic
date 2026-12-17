@@ -34,7 +34,7 @@ If the task does not clearly identify a network mode, default to the least netwo
 ## 3. Canonical archive and card flow
 
 - **Local search** reads the saved canonical registry for the selected locality only; it does not call external providers or write data. Empty results mean “no saved canonical cards”, not “no properties exist”.
-- **External search** is an explicit, separate action. It stages public-web candidates as unverified discovery leads; it never imports them into the canonical registry automatically.
+- **External search** is an explicit, separate action. It stages public-web candidates as unverified discovery leads and displays them in a separate candidate section; it never imports them into the canonical registry automatically.
 - The current local UI action refreshes the canonical registry view; it does not yet process raw captured documents. That extraction remains in the separate scheduled archive-processing workflow.
 - The canonical user-facing property-card registry is `data/immogr/registry/properties.jsonl`. Locality archives are ingestion/provenance material; `excluded-properties.jsonl` is audit metadata only.
 - Selecting a locality loads existing saved cards. New search extracts from already captured documents for that locality, persists evidence and refreshes cards; it does not discover external sources.

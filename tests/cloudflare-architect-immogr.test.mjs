@@ -238,6 +238,9 @@ test('ImmoGR local and external search actions remain isolated', () => {
   assert.doesNotMatch(legacyRoute, /runImmoGRDiscoveryCycle/);
   const externalRoute = workerSource.slice(workerSource.indexOf('path === "immogr/external-search"'), workerSource.indexOf('path === "immogr/search-all"'));
   assert.match(externalRoute, /runImmoGRDiscoveryCycle/);
+  assert.match(externalRoute, /candidates=env\.DB\?\.prepare\?await listImmoGRLeadCards\(env,100,localityId\)/);
+  const localRegistryRoute = workerSource.slice(workerSource.indexOf('path === "immogr/search-all"'), workerSource.indexOf('path === "diagnostics"'));
+  assert.doesNotMatch(localRegistryRoute, /listImmoGRLeadCards|cards\.push\(\.\.\.leads\)/);
 });
 
 test('ImmoGR external discovery prefers Tavily and falls back to Brave', () => {

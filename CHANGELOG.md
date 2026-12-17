@@ -1,3 +1,16 @@
+## 2026-12-17 — P133.108 — Keep external leads out of local archive results
+
+### Change record
+- Remove discovery leads from the canonical registry search response. Local search now returns only saved canonical records from Mosaic-data.
+- Return selected-locality external discovery leads from the explicit external-search endpoint and display them in a separate, clearly marked unverified-candidate section.
+- Add locality filtering to the discovery-lead read path and regression coverage that prevents the two result sets from being merged.
+
+### Technical record
+- CHANGE: Cloudflare Worker search routes, ImmoGR UI, Cloudflare ImmoGR tests and module docs.
+- SAFETY: no automatic import; external candidates remain separate from canonical property records.
+- LIMITATION: foreground local search still refreshes the canonical registry view; raw captured-document extraction remains scheduled.
+- VERSION: patch 133.108.
+
 ## 2026-12-17 — P133.107 — Align archive regression with explicit search modes
 
 ### Change record

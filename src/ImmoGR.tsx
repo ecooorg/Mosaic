@@ -128,7 +128,7 @@ export default function ImmoGR() {
  const [filterDraft,setFilterDraft]=useState({minRooms:'',maxRooms:'',minPrice:'',maxPrice:'',minArea:'',maxArea:''});
  const [activeFilters,setActiveFilters]=useState<PropertyCardFilters>({});
  const [report,setReport]=useState<ArchiveReport|null>(null),[error,setError]=useState('');
- const [processingReport,setProcessingReport]=useState<Record<string,any>|null>(null);
+ const [processingReport,setProcessingReport]=useState<Record<string,any>|null>(null),[externalCandidates,setExternalCandidates]=useState<ArchiveCard[]>([]);
  const requestSequence=useRef(0);
  const [diagnostics,setDiagnostics]=useState<any|null>(null),[diagnosticsBusy,setDiagnosticsBusy]=useState(false),[diagnosticsError,setDiagnosticsError]=useState("");
  async function runBackendDiagnostics(){
@@ -190,7 +190,7 @@ export default function ImmoGR() {
  }
  async function runLocalSearch() {
   const localityId=selectedLocalities.length===1?selectedLocalities[0]:null;if(!localityId||busy)return;const sequence=++requestSequence.current;
-  setBusy(true);setLoadingSaved(false);setError('');setProcessingReport(null);
+  setBusy(true);setLoadingSaved(false);setError('');setProcessingReport(null);setExternalCandidates([]);
   try {
    // Local mode reads only the canonical private-data registry; it never calls web search or writes data.
    const next=await loadCanonicalArchive();
@@ -200,7 +200,7 @@ export default function ImmoGR() {
  }
  async function runExternalSearch() {
   const localityId=selectedLocalities.length===1?selectedLocalities[0]:null;if(!localityId||busy)return;const sequence=++requestSequence.current;
-  setBusy(true);setLoadingSaved(false);setError('');setProcessingReport(null);
+  setBusy(true);setLoadingSaved(false);setError('');setProcessingReport(null);setExternalCandidates([]);
   try {
    let processing:any=null;
    for(let attempt=0;attempt<19;attempt++){
@@ -211,7 +211,7 @@ export default function ImmoGR() {
     break;
    }
    if(!processing||processing.status==='waiting'||processing.status==='already_running')throw new Error('External discovery is still running. Please retry in a moment.');
-   if(sequence===requestSequence.current)setProcessingReport({...processing,mode:'external'});
+   if(sequence===requestSequence.current){setProcessingReport({...processing,mode:'external'});setExternalCandidates(Array.isArray(processing.candidates)?processing.candidates:[]);}
   } catch(e) { if(sequence===requestSequence.current)setError(e instanceof Error?e.message:'Could not complete external search'); }
   finally { if(sequence===requestSequence.current)setBusy(false); }
  }
@@ -306,6 +306,11 @@ export default function ImmoGR() {
    <span> · Discovery candidates are unverified until their original listing pages are checked.</span>
   </p>}
   {error&&<div role="alert" style={{padding:10,marginBottom:12,borderRadius:8,background:'#38271f',border:'1px solid #79523c',color:'#ffd0bd'}}>{error}</div>}
+  {externalCandidates.length>0&&<section data-testid="immogr-external-candidates" style={{margin:'0 0 18px',padding:12,border:'1px solid #d2b47a',borderRadius:10,background:'#fff9eb'}}>
+    <h2 style={{fontSize:18,margin:'0 0 6px'}}>External search candidates · {externalCandidates.length}</h2>
+    <p style={{margin:'0 0 12px',fontSize:13,color:'#654d22'}}>Unverified public-web leads. Check the original listing, property identity, address, availability and terms manually. These candidates are not part of the canonical archive.</p>
+    <div className="immogr-card-list">{externalCandidates.map(card=><PropertyCard key={card.id} card={card}/>)}</div>
+   </section>}
   <nav data-testid="immogr-locality-toc" aria-label="Locality index" style={{background:'#fff',border:'1px solid #d6dce3',borderRadius:10,padding:12,marginBottom:20}}>
    <h2 style={{fontSize:18,margin:'0 0 10px'}}>Locality index</h2>
    <div className="immogr-toc-list">

@@ -18,7 +18,7 @@ Canonical user-facing identity is keyed by `propertyId`. Preserve every existing
 
 `locality profile → approved source families → relevance-gated source queue → document/page capture → catalogue-entry extraction → independent residential-unit candidates → property/owner resolution → evidence-backed register`.
 
-ImmoGR is a historical-first, direct-to-owner prospect research system. The user-facing view loads cards only from the full canonical registry when a locality is selected. **Local search** refreshes that saved registry view for the selected locality and never launches web search. **External search** is a separate explicit action that discovers and stages current-listing candidates as unverified leads; it does not silently import them into the canonical registry. Raw captured-document extraction and canonical persistence remain in the separate scheduled archive-processing workflow; foreground invocation of that processor is not yet implemented.
+ImmoGR is a historical-first, direct-to-owner prospect research system. The user-facing view loads cards only from the full canonical registry when a locality is selected. **Local search** refreshes that saved registry view for the selected locality and never launches web search. **External search** is a separate explicit action that discovers and stages current-listing candidates as unverified leads, then displays them in a separate candidate section; it does not merge them into local results or silently import them into the canonical registry. Raw captured-document extraction and canonical persistence remain in the separate scheduled archive-processing workflow; foreground invocation of that processor is not yet implemented.
 
 ## 2. Target components
 
