@@ -181,13 +181,13 @@ test('Architect build without a usable model manifest ships only a labelled scaf
 });
 
 test('Architect build repairs a syntax error once and reports it honestly when it cannot',async()=>{
-  const broken={name:'app',stack:'static',files:[{path:'index.html',content:'<script src="app.js"></script>'},{path:'app.js',content:'const id = Math.random().toString(36.substring(2));'}]};
-  const fixed={files:[{path:'app.js',content:'const id = Math.random().toString(36).substring(2);'}]};
+  const broken={name:'app',stack:'static',files:[{path:'index.html',content:'<script src="app.js"></script>'},{path:'app.js',content:'const id = Math.random().toString(36.substring(2));'+'\n// filler\n'.repeat(400)}]};
+  const fixed={files:[{path:'app.js',content:'const id = Math.random().toString(36).substring(2);'+'\n// filler\n'.repeat(400)}]};
   for(const [second,expected] of [[fixed,'runtime_validation_not_performed'],[broken,'syntax_errors']]){
     const DB=new ProjectDB(),token=await auth(DB),sent=[],objects=new Map();
     const RESULTS={put:async(key,body)=>objects.set(key,new Uint8Array(body))};
     let calls=0;
-    globalThis.fetch=async()=>geminiReply(JSON.stringify(++calls===1?broken:second));
+    globalThis.fetch=async(url,init)=>{const text=String(init?.body||'');if(text.includes('Expand the short project request'))return geminiReply('{}');return geminiReply(JSON.stringify(++calls===1?broken:second));};
     const env={DB,RESULTS,GEMINI_API_KEY:'test-key',TASKS:{send:async message=>sent.push(message)}};
     const project=(await (await worker.fetch(request('/api/projects','POST',{name:'App',goal:'Build an app'},token),env)).json()).data;
     const job=(await (await worker.fetch(request('/api/projects/'+project.id+'/code/build','POST',{goal:'Build an app'},token),env)).json()).data;
@@ -394,4 +394,28 @@ test('The build archive gets a single-file page with styles and script inside', 
   assert.ok(html.includes('body{color:red}') && html.includes('window.ok=1;'));
   assert.ok(!html.includes('href="styles.css"') && !html.includes('src="app.js"'));
   assert.equal(standalonePage({ 'index.html': '<p>x</p>' }), '');
+});
+
+
+test('A short build request is expanded into a detailed specification and a stub answer gets one completion pass',async()=>{
+  const spec={summary:'Falling block game',features:['pieces fall','rotate','collision','clear lines','score','pause','restart','next piece'],screens:['board'],rules:['10x20 board'],keywords:['rotate','collision','clearlines','score']};
+  const stub={name:'game',stack:'static',files:[{path:'index.html',content:'<canvas></canvas>'},{path:'app.js',content:'const x = 1;'}]};
+  const full={files:[{path:'app.js',content:'function rotate(){} function collision(){} function clearLines(){} let score = 0;\n'+'// body\n'.repeat(600)}]};
+  const prompts=[];
+  const DB=new ProjectDB(),token=await auth(DB),sent=[],objects=new Map();
+  const RESULTS={put:async(key,body)=>objects.set(key,new Uint8Array(body))};
+  globalThis.fetch=async(url,init)=>{const text=String(init?.body||'');prompts.push(text);
+    if(text.includes('Expand the short project request'))return geminiReply(JSON.stringify(spec));
+    if(text.includes('The project below is incomplete'))return geminiReply(JSON.stringify(full));
+    return geminiReply(JSON.stringify(stub));};
+  const env={DB,RESULTS,GEMINI_API_KEY:'test-key',TASKS:{send:async message=>sent.push(message)}};
+  const project=(await (await worker.fetch(request('/api/projects','POST',{name:'Game',goal:'tetris'},token),env)).json()).data;
+  const job=(await (await worker.fetch(request('/api/projects/'+project.id+'/code/build','POST',{goal:'tetris'},token),env)).json()).data;
+  await worker.queue({queue:'mosaic-tasks-staging',messages:[{id:'m',body:sent[0],ack(){},retry(){}}]},env);
+  const report=JSON.parse(DB.buildJobs.get(job.jobId).report_json);
+  assert.ok(prompts.some(text=>text.includes('Detailed specification')&&text.includes('clear lines')));
+  assert.equal(report.completeness.specExpanded,true);
+  assert.equal(report.completeness.retried,true);
+  assert.equal(report.completeness.looksIncomplete,false);
+  assert.equal(report.failureReason,'runtime_validation_not_performed');
 });

@@ -678,6 +678,38 @@ async function settleDeadLetters(batch, env) {
   }
 }
 
+const SOURCE_EXT=/\.(?:html|css|js|mjs|ts|tsx|jsx|py)$/i;
+function codeBytes(files){let n=0;for(const [path,text] of Object.entries(files))if(SOURCE_EXT.test(path)&&typeof text==="string")n+=text.length;return n;}
+/** Static completeness estimate: expected code words from the spec that never appear in the source, and a size floor. */
+function completenessGaps(files,keywords){
+  const source=Object.entries(files).filter(([path])=>SOURCE_EXT.test(path)).map(([,text])=>String(text)).join("\n").toLowerCase();
+  const wanted=(Array.isArray(keywords)?keywords:[]).map(word=>String(word).toLowerCase().trim()).filter(word=>/^[a-z0-9_]{3,40}$/.test(word)).slice(0,14);
+  const missing=wanted.filter(word=>!source.includes(word));
+  const bytes=codeBytes(files);
+  return{codeBytes:bytes,wanted:wanted.length,missing,thin:bytes<3500||(wanted.length>=4&&missing.length*2>wanted.length)};
+}
+/** Turns a short goal into a detailed functional specification so the build model returns a complete program. */
+async function expandBuildSpec(env,job,project){
+  const goal=String(job.goal||"").trim();
+  if(!goal||goal.length>600)return null;
+  try{
+    const reply=await generate(env,{workspace:"architect",requestId:"build-spec-"+job.id,search:false,json:true,maxTokens:4096,maxPromptChars:20000,
+      prompt:["Expand the short project request below into a precise, complete functional specification for a single-page static web program (HTML, CSS, JavaScript, no external libraries). The result must be a finished, playable or usable product, not a demo.",
+        "Return ONLY one JSON object: {summary:string, features:string[] (8-20 concrete behaviours the user can see or do, including start, restart, edge cases, error and empty states, keyboard and touch controls where relevant), screens:string[], rules:string[] (exact rules, formulas, scoring, limits), keywords:string[] (6-12 lowercase code identifiers a correct implementation must contain, such as function or variable names)}.",
+        "Project: "+project.name,"Request: "+goal,"Notes: "+(job.user_notes||"")].join("\n\n")});
+    const spec=parseJson(typeof reply.reply==="string"?reply.reply:JSON.stringify(reply.reply),null);
+    if(!spec||!Array.isArray(spec.features)||!spec.features.length)return null;
+    const list=value=>(Array.isArray(value)?value:[]).map(item=>String(item).slice(0,300)).slice(0,24);
+    return{summary:String(spec.summary||"").slice(0,500),features:list(spec.features),screens:list(spec.screens),rules:list(spec.rules),keywords:list(spec.keywords)};
+  }catch{return null;}
+}
+function specText(spec){
+  if(!spec)return "";
+  return["Detailed specification (implement ALL of it; the result must be a complete, working program, never a stub or skeleton):",
+    "Summary: "+spec.summary,"Features:\n- "+spec.features.join("\n- "),
+    spec.screens.length?"Screens:\n- "+spec.screens.join("\n- "):"",
+    spec.rules.length?"Rules:\n- "+spec.rules.join("\n- "):""].filter(Boolean).join("\n");
+}
 function standalonePage(files){
   const page=files["index.html"];if(typeof page!=="string")return "";
   let out=page,changed=false;
@@ -701,13 +733,16 @@ async function processArchitectCodeBuild(env,payload) {
       }
     }
   }
+  const spec=job.base_job_id?null:await expandBuildSpec(env,job,project);
   const prompt=[
     "Build a small, coherent, runnable software project from the goal below. Return ONLY one JSON object with keys name, stack, files. files must be an array of {path,content}. No Markdown fences, no commentary.",
     "Prefer a simple static HTML/CSS/JavaScript project unless the goal clearly requires a server. Include index.html, styles.css, app.js and README.md for a static site. If a server is needed include package.json, server source, .env.example and README.md.",
     "Create real, useful functionality for the stated goal, not a generic placeholder. Use relative local files, responsive accessible UI, input validation and clear empty/error states. Do not use external CDNs. Do not include secrets, credentials, binaries, node_modules, .git, path traversal or generated-code execution instructions.",
     "Limit to 12 files and 150 KB per file. Source files only. Do not claim tests were executed.",
+    "Completeness: deliver a full-featured, finished program with every feature a user of this kind of product expects. Never return a skeleton, a stub, a single static shape or placeholder comments. Write complete code for all logic.",
     "Project: "+project.name,
     "Goal: "+job.goal,
+    specText(spec),
     "Constraints: "+job.constraints_text,
     "User-approved brief: "+job.approved_brief,
     "User notes: "+job.user_notes,
@@ -735,6 +770,18 @@ async function processArchitectCodeBuild(env,payload) {
   if(!files["README.md"])files["README.md"]="# "+(normalized.name||project.name)+"\n\n## Goal\n"+job.goal+"\n\n## Run locally\nOpen index.html in a browser, or follow the package scripts if a server is included.\n";
   const sourcePaths=Object.keys(files).filter(path=>/\.(?:html?|[cm]?js|[cm]?ts|tsx|jsx|css|py|vue|svelte)$/i.test(path)&&String(files[path]).trim().length>0);
   if(!sourcePaths.length){files={...fallbackBuildFiles(job.goal,project.name),...files};structured=false;}
+  let completeness=completenessGaps(files,spec?.keywords),completenessRetried=false;
+  if(!job.base_job_id&&completeness.thin){
+    // One completion pass: the first answer looks like a stub, so ask again with the gap list and keep it only when it is larger and still parses.
+    try{
+      const again=await generate(env,{workspace:"architect",requestId:"build-complete-"+job.id,search:false,json:true,maxTokens:32768,maxPromptChars:200000,
+        prompt:["The project below is incomplete: it is too small or lacks expected logic. Rewrite it as a complete, working, full-featured program. Return ONLY one JSON object with key files: an array of {path,content} holding every file in full.",
+          "Goal: "+job.goal,specText(spec),completeness.missing.length?"Identifiers missing from the source: "+completeness.missing.join(", "):"","Current files: "+JSON.stringify(files)].filter(Boolean).join("\n\n")});
+      const candidate={...files,...normalizeBuildFiles(again.reply).files};
+      if(codeBytes(candidate)>codeBytes(files)&&!sourceSyntaxErrors(candidate).length){files=candidate;completenessRetried=true;}
+    }catch{}
+    completeness=completenessGaps(files,spec?.keywords);
+  }
   const secretPattern=/\b(?:sk-[A-Za-z0-9]{24,}|ghp_[A-Za-z0-9]{24,}|AKIA[0-9A-Z]{16})\b/;
   for(const [path,content] of Object.entries(files))if(secretPattern.test(content))throw new Error("GENERATED_SECRET_PATTERN_REJECTED:"+path);
   const stamp=now(),artifactId=crypto.randomUUID(),filename=(String(project.name||"mosaic-project").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,50)||"mosaic-project")+"-source.zip";
@@ -746,8 +793,8 @@ async function processArchitectCodeBuild(env,payload) {
     await env.RESULTS.put(objectKey,bytes,{httpMetadata:{contentType:"text/plain; charset=utf-8"},customMetadata:{jobId:job.id,path:safePath,sha256:sha}});
     fileEntries.push({path:safePath,objectKey,size:bytes.byteLength,sha256:sha,state:"ready"});
   }
-  const checks=["safe_file_paths","source_file_present","readme_present","secret_scan","syntax_parse"];
-  const report={status:"PARTIAL",outcome:"PARTIAL",goalImplemented:false,checksDeclared:checks,checksRun:checks,checksNotRun:["runtime_execution","browser_smoke","dependency_install"],failureReason:!structured?"model_file_manifest_unavailable_fallback_scaffold":syntaxErrors.length?"syntax_errors":"runtime_validation_not_performed",syntaxErrors,syntaxRepaired,humanBrief:"A source archive was produced. Static path and secret checks ran; generated code was not executed or browser-tested. Review and run it locally before deployment.",fileCount:fileEntries.length,model:generated.model,provider:generated.provider};
+  const checks=["safe_file_paths","source_file_present","readme_present","secret_scan","syntax_parse","completeness_heuristic"];
+  const report={status:"PARTIAL",outcome:"PARTIAL",goalImplemented:false,checksDeclared:checks,checksRun:checks,checksNotRun:["runtime_execution","browser_smoke","dependency_install"],failureReason:!structured?"model_file_manifest_unavailable_fallback_scaffold":syntaxErrors.length?"syntax_errors":completeness.thin?"looks_incomplete":"runtime_validation_not_performed",syntaxErrors,syntaxRepaired,completeness:{specExpanded:Boolean(spec),codeBytes:completeness.codeBytes,expectedIdentifiers:completeness.wanted,missingIdentifiers:completeness.missing,looksIncomplete:completeness.thin,retried:completenessRetried},humanBrief:"A source archive was produced. Static path and secret checks ran; generated code was not executed or browser-tested. Review and run it locally before deployment.",fileCount:fileEntries.length,model:generated.model,provider:generated.provider};
   files["build-report.json"]=JSON.stringify(report,null,2)+"\n";
   files["BIFORGE-README.txt"]="Generated source archive for Mosaic Architect. No generated code was executed on the server. Review README.md and validate locally before deployment.\n";
   const standalone=standalonePage(files);
@@ -761,6 +808,8 @@ async function processArchitectCodeBuild(env,payload) {
     .bind(crypto.randomUUID(),payload.projectId,payload.ownerId,artifactId,filename,"application/zip",zip.byteLength,zipHash,artifactKey,stamp).run();
   const reportJson=JSON.stringify(report),filesJson=JSON.stringify(fileEntries),note=syntaxErrors.length
     ?"PARTIAL: the generated source has syntax errors and will not run as is: "+syntaxErrors.join("; ").slice(0,300)
+    :structured&&completeness.thin
+    ?"PARTIAL: the source looks incomplete and is likely only a partial implementation of the goal"+(completeness.missing.length?" (missing: "+completeness.missing.slice(0,6).join(", ")+")":"")+". Describe the missing features in a new build request."
     :structured
     ?"PARTIAL: source ZIP generated and static checks passed. Runtime and browser validation were not run; review and test the project locally."
     :"PARTIAL: a fallback starter ZIP was produced because the model did not return a valid file manifest. The requested goal is not yet implemented.";

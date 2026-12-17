@@ -1,3 +1,13 @@
+## 2026-12-17 — P133.129 — Short requests become full specifications
+
+### Change record
+- A short build request such as "tetris" is first expanded into a detailed list of features, screens and rules, and the builder must implement all of it.
+- After the build, the source is checked for size and for the code words the specification expects. If it looks like a stub, the model gets one more pass to complete it. The report says honestly when the result still looks incomplete.
+
+### Technical record
+- CHANGE: `cloudflare/worker/worker.js` expandBuildSpec, specText, completenessGaps, completion pass; report fields `completeness` and failureReason `looks_incomplete`; check `completeness_heuristic`. Uses the existing model cascade unchanged. Adds up to two model calls per new build.
+- VERIFY: tests in `tests/cloudflare-architect-immogr.test.mjs` (spec used in prompt, stub gets one completion pass).
+
 ## 2026-12-17 — P133.128 — Single-file page in the build archive
 
 ### Change record
