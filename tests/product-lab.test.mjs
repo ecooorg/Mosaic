@@ -40,7 +40,7 @@ describe('Mosaic Product Lab scenario contract', () => {
   it('adds AI-based semantic evaluation to both chat workspaces', () => {
     const runner = fs.readFileSync(path.join(ROOT, 'scripts/product-lab.mjs'), 'utf8');
     assert.match(runner, /evaluateChatBatch/);
-    assert.match(runner, /independent Mosaic product-quality evaluator/);
+    assert.match(runner, /separate Mosaic product-quality evaluator/);
     assert.match(runner, /criticalIssues/);
   });
 
