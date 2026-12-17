@@ -46,6 +46,7 @@ function checkReply(reply, checks = {}) {
   const text = String(reply || '');
   const failures = [];
   if (checks.minReplyChars && text.trim().length < checks.minReplyChars) failures.push('reply_too_short');
+  if (checks.requireCompleteEnding && !/[.!?…][”"'»)]*\s*$/.test(text.trim())) failures.push('abrupt_or_incomplete_ending');
   if (checks.mustContainAny?.length && !checks.mustContainAny.some(x => text.toLowerCase().includes(x.toLowerCase()))) failures.push('missing_expected_concept');
   const numbers = extractNumbers(text);
   for (const expected of checks.expectedNumbers || []) {
@@ -256,7 +257,7 @@ async function runArchitect() {
     }
     result.evidence = { projectId, jobId, buildStatus: job.status, outcome: job.outcome || null,
       fileCount: Array.isArray(job.files) ? job.files.length : null, report: job.report || null, archive };
-    result.status = job.status === 'done' && archive.status === 'OBSERVED' ? 'PARTIAL' : job.status === 'done' ? 'PARTIAL' : 'FAIL';
+    result.status = job.status === 'done' && archive.status === 'OBSERVED' ? 'OBSERVED' : job.status === 'done' ? 'PARTIAL' : 'FAIL';
     result.limitations.push('The follow-on Product Lab workflow runs dependency installation without lifecycle scripts, builds inside a no-network Docker container and tests the app in Chromium with all external requests blocked. Generated code is never executed on the application host.');
   } catch (error) { result.status = 'FAIL'; result.error = safeError(error); }
   return result;
