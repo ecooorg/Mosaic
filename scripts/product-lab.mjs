@@ -125,7 +125,7 @@ async function evaluateChatBatch(name, spec, observed) {
       'Score 0 to 4: 0=failed, 1=poor, 2=mixed, 3=good, 4=excellent.',
       'Assess accuracy, relevance, clarity, completeness and calibration. Respect the user request and explicit constraints. Do not penalize the answer for refusing to invent rates, facts or data.',
       'Do not reward length. Flag unsupported claims and arithmetic errors. Do not invent any facts or numeric values. If unsure, score conservatively.',
-      'Return exactly these seven single-line fields and nothing else:',
+      'Return exactly these eight single-line fields and nothing else:',
       'OVERALL_SCORE=0',
       'ACCURACY=0',
       'RELEVANCE=0',
