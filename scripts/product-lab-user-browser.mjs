@@ -116,7 +116,7 @@ async function main() {
       const externalResult = await page.locator('[data-testid="immogr-processing-result"]').innerText().catch(() => '');
       const candidates = await page.locator('[data-testid="immogr-external-candidates"] article').count().catch(() => 0);
       const completed = /External discovery checked|External source collection/i.test(externalResult);
-      const counts = externalResult.match(/found (\\d+) listing candidates, staged (\\d+) new and refreshed (\\d+) existing leads/i);
+      const counts = externalResult.match(/found (\d+) listing candidates, staged (\d+) new and refreshed (\d+) existing leads/i);
       report.immogr.external = { status: completed ? 'OBSERVED' : 'FAIL', sampleStatus: candidates > 0 ? 'SCORED' : 'NO_RESULTS',
         resultsCount: counts ? Number(counts[1]) : candidates, newLeads: counts ? Number(counts[2]) : null,
         updatedLeads: counts ? Number(counts[3]) : null, result: externalResult.slice(0, 2000),
