@@ -1,3 +1,14 @@
+## 2026-12-17 — P133.107 — Align archive regression with explicit search modes
+
+### Change record
+- Replace the obsolete foreground-processing test that expected the old /api/immogr/process route with a contract for the new split: local UI reads the canonical archive, external UI calls the explicit external-search route, and raw document extraction remains a separate scheduled processor.
+- Preserve the scheduled processor's locality targeting and incremental-checkpoint assertions.
+
+### Technical record
+- CHANGE: tests/immogr-archive-collector.test.mjs and synchronized package/lock patch metadata.
+- VERSION: patch 133.107.
+- VERIFY: rerun private ImmoGR regression and full CI on main.
+
 ## 2026-12-17 — P133.106 — Update ImmoGR archive UI acceptance assertion
 
 ### Change record

@@ -143,16 +143,17 @@ test('manual archive processing targets exactly the selected locality without ad
  assert.deepEqual(selectPropertyProcessingLocalities(localities,'chur','unknown'),[]);
 });
 
-test('New search runs selected-locality extraction before refreshing the cards',async()=>{
+test('local and external search actions keep foreground archive reads separate from scheduled extraction',async()=>{
  const {readFile}=await import('node:fs/promises');
  const ui=await readFile(new URL('../src/ImmoGR.tsx',import.meta.url),'utf8');
- const routes=await readFile(new URL('../server/immogr/index.ts',import.meta.url),'utf8');
+ const worker=await readFile(new URL('../cloudflare/worker/worker.js',import.meta.url),'utf8');
  const processor=await readFile(new URL('../server/immogr/archive-collector.ts',import.meta.url),'utf8');
- assert.match(routes,/app\.post\('\/api\/immogr\/process'/);
- assert.match(routes,/runArchiveSearchCycle\(localityId\)/);
- assert.match(ui,/fetch\('\/api\/immogr\/process'/);
- assert.ok(ui.indexOf("fetch('/api/immogr/process'")<ui.indexOf('loadCanonicalArchive()',ui.indexOf('async function runSearch')));
- assert.match(ui,/processed\.status===409&&processing\.retryable/);
+ const local=ui.slice(ui.indexOf('async function runLocalSearch'),ui.indexOf('async function runExternalSearch'));
+ const external=ui.slice(ui.indexOf('async function runExternalSearch'),ui.indexOf('const allCards='));
+ assert.match(local,/loadCanonicalArchive\(\)/);
+ assert.doesNotMatch(local,/external-search|webSearch|immogr\/process/);
+ assert.match(external,/\/api\/immogr\/external-search/);
+ assert.match(worker,/LEGACY_IMMOGR_ROUTE_DISABLED/);
  assert.match(processor,/selectPropertyProcessingLocalities\(PROPERTY_LOCALITIES,savedPropertyCursor,requestedLocalityId\)/);
  assert.match(processor,/priorExtraction\?\.parserVersion===PROPERTY_EXTRACTION_PARSER_VERSION&&knownTextSha&&priorExtraction\.textSha256===knownTextSha/);
  assert.match(processor,/if\(!requestedLocalityId\)\{\s*propertyProcessingCursorLocality=locality\.id/);
