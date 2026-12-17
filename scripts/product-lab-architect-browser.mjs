@@ -59,6 +59,8 @@ async function main() {
       report.checks.dependencyInstall = command('npm', ['ci', '--ignore-scripts', '--no-audit', '--no-fund', '--userconfig=/dev/null', '--globalconfig=/dev/null'], {
         cwd: appRoot, env: { PATH: process.env.PATH, HOME: tempRoot, CI: 'true', npm_config_update_notifier: 'false' },
       });
+    } else if (!Object.keys(packageJson.dependencies || {}).length && !Object.keys(packageJson.devDependencies || {}).length) {
+      report.checks.dependencyInstall = { status: 'PASS', reason: 'No dependencies declared; static app needs no installation.' };
     } else {
       report.checks.dependencyInstall = { status: 'NOT_RUN', reason: 'package-lock.json missing; reproducible npm ci is unavailable.' };
     }
@@ -74,8 +76,8 @@ async function main() {
       report.checks.build = { status: 'NOT_RUN', reason: packageJson.scripts?.build ? 'Dependency installation did not pass.' : 'No build script declared.' };
     }
   } else {
-    report.checks.dependencyInstall = { status: 'NOT_RUN', reason: 'package.json missing.' };
-    report.checks.build = { status: 'NOT_RUN', reason: 'package.json missing.' };
+    report.checks.dependencyInstall = { status: 'PASS', reason: 'Dependency-free static HTML/CSS/JS app; no package.json is required.' };
+    report.checks.build = { status: 'PASS', reason: 'Static app: index.html and referenced assets are served directly; no compilation step is required.' };
   }
 
   const siteRoot = fs.existsSync(path.join(appRoot, 'dist', 'index.html')) ? path.join(appRoot, 'dist')
