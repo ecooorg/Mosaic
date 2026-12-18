@@ -40,21 +40,17 @@ function manifestResponse(latest) {
   }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 }
 
-test('ImmoGR canonical registry is no longer available through guest access', async () => {
-  let called = false;
-  const originalFetch = globalThis.fetch;
-  globalThis.fetch = async () => { called = true; throw new Error('unexpected network request'); };
-  try {
-    const response = await worker.fetch(authRequest({ guest: true, authenticated: false }), {
-      DB: sessionDb(),
-      RESULTS: { get: async () => null, put: async () => {} },
-      GUEST_CHAT_LIMITER: { limit: async () => ({ success: true }) },
-    });
-    assert.equal(response.status, 401); // guest access is denied for the private property registry
-    assert.equal(called, false);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+test('guest mode can read the complete ImmoGR candidate catalogue through the rate-limited read-only route', async () => {
+  const rows = [{ id: 'guest-lead', canonical_url: 'https://example.test/listing/1', title: 'Guest-visible candidate', description: 'Public listing summary', locality_id: 'chur', source_host: 'example.test', source_provider: 'public-web', published_at: null, discovered_at: '2026-12-18T00:00:00.000Z', last_seen_at: '2026-12-18T00:00:00.000Z', source_status: 'page_accessible', verification_status: 'unverified', extracted_json: JSON.stringify({ rooms: 3.5 }), evidence_json: JSON.stringify({ url: 'https://example.test/listing/1' }) }];
+  const DB = { prepare(sql) { return { bind() { return { first: async () => null, run: async () => ({ success: true }), all: async () => ({ results: rows }) }; } }; } };
+  const response = await worker.fetch(new Request('https://mosaic-api-staging.ecooorg.workers.dev/api/immogr/candidates', { method: 'GET', headers: { 'X-Mosaic-Guest': '1', 'CF-Connecting-IP': '203.0.113.9', Accept: 'application/json' } }), {
+    DB, RESULTS: { get: async () => null, put: async () => {} }, GUEST_CHAT_LIMITER: { limit: async () => ({ success: true }) },
+  });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.count, 1);
+  assert.equal(body.candidates[0].title, 'Guest-visible candidate');
+  assert.equal(body.candidates[0].discoveryRecord.extracted.rooms, 3.5);
 });
 
 test('private ImmoGR source fails closed when the Worker secret is missing', async () => {
