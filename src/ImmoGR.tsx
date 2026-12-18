@@ -360,8 +360,8 @@ export default function ImmoGR() {
    </section>)}
   </section></>}
   {catalogView==='candidates'&&<section data-testid="immogr-candidate-catalog" aria-label="All discovery candidates">
-   <h2 style={{fontSize:21,margin:'4px 0 8px'}}>Кандидаты <span style={{fontSize:14,fontWeight:400,color:'#65717d'}}>({candidateCatalog?.length??0})</span></h2>
-   <p style={{margin:'0 0 14px',color:'#526273'}}>Полный отдельный каталог discovery-кандидатов. Включены все записи независимо от статуса проверки, доступности страницы и подтверждения. Кандидаты не объединяются с основным реестром.</p>
+   <h2 style={{fontSize:21,margin:'4px 0 8px'}}>Candidates <span style={{fontSize:14,fontWeight:400,color:'#65717d'}}>({candidateCatalog?.length??0})</span></h2>
+   <p style={{margin:'0 0 14px',color:'#526273'}}>Complete discovery catalogue. Includes every record regardless of verification status, page availability or confirmation. Candidates remain separate from the canonical registry.</p>
    {candidateCatalogLoading&&<p role="status">Loading all candidates…</p>}
    {!candidateCatalogLoading&&candidateCatalog&&candidateCatalog.length===0&&<p data-testid="immogr-candidate-catalog-empty">No discovery candidates have been recorded.</p>}
    {(candidateCatalog||[]).reduce((groups,card)=>{
