@@ -48,7 +48,7 @@ const SCREENS = [
   { name: 'project', route: 'project', bar: ['New', 'Drive', 'History', 'More'] },
   { name: 'project-open', route: 'project', bar: ['More'], click: ['button:has-text("Advanced")', '.project-list-panel li button', 'button:text-is("Advanced")', 'button:has-text("Code package")'], text: ['Synthetic project'] },
   { name: 'immogr', route: 'immogr', bar: ['New', 'History', 'More'], text: ['Show cards', 'Locality index', 'Teststrasse 1'] },
-  { name: 'immogr-candidates', route: 'immogr', bar: ['More'], click: '[data-testid="immogr-candidates-catalog"]', text: ['Кандидаты', 'Teststrasse 1'] },
+  { name: 'immogr-candidates', route: 'immogr', bar: ['More'], click: '[data-testid="immogr-candidates-catalog"]', text: ['Candidates', 'Teststrasse 1'] },
   { name: 'immogr-settings', route: 'immogr', bar: ['More'], click: '[data-testid="immogr-filter-settings"]' },
   { name: 'immogr-localities', route: 'immogr', bar: ['More'], click: '[data-testid="immogr-locality-select"]' },
   { name: 'immogr-details', route: 'immogr', bar: ['More'], click: '[data-testid="immogr-additional-details"] summary', text: ['Teststrasse 1'] },
@@ -116,7 +116,7 @@ for (const [size, width, height] of SIZES) {
     if (screen.bar.length && !(await page.getByTestId('mode-menu-button').isVisible())) failures.push(`${where}: no agent switcher`);
     const body = await page.locator('body').innerText();
     for (const expected of screen.text || []) if (!body.includes(expected)) failures.push(`${where}: missing text "${expected}"`);
-    if (/[\u0400-\u04FF]/.test(body.replace(/Кандидаты/g, ''))) failures.push(`${where}: unexpected non-English text is shown`);
+    if (/[\u0400-\u04FF]/.test(body)) failures.push(`${where}: unexpected non-English text is shown`);
     for (const item of await page.evaluate(unreadableText)) failures.push(`${where}: unreadable text: ${item}`);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     if (overflow > 2) failures.push(`${where}: page scrolls sideways by ${overflow}px`);
