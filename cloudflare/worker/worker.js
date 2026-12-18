@@ -1631,6 +1631,36 @@ async function listImmoGRLeadCards(env,limit=100,localityId="") {
     return {...extracted,propertyId:row.id,id:row.id,displayName:row.title,title:row.title,localityId:row.locality_id,locality:row.locality_id,address:extracted.address||"",unitType:extracted.unitType||"residential_candidate",description:extracted.description||row.description,url:row.canonical_url,host:row.source_host,sourceId:row.source_provider,excerpt:row.description,supportingDocuments:[],contacts:[],roles:[],aliases:[],rentalEpisodes:[],evidence:[{sourceId:"immogr-auto-discovery",url:row.canonical_url,title:row.title,quote:row.description,retrievedAt:row.discovered_at,confidence:"unverified"}],reviewStatus:"requires_confirmation",marketingStatus:"discovery_lead",sourceStatus:row.source_status,verificationStatus:row.verification_status,publishedAt:row.published_at,sourceProvider:row.source_provider,discoveryEvidence:evidence};
   });
 }
+async function listAllImmoGRCandidateCards(env) {
+  if(!env.DB?.prepare)throw new Error("D1 binding unavailable");
+  // Deliberately no WHERE, status filter or LIMIT: this catalogue is the complete discovery ledger.
+  const result=await env.DB.prepare("SELECT * FROM immogr_discovery_leads ORDER BY discovered_at DESC,last_seen_at DESC,id ASC").all();
+  return (result.results||[]).map(row=>{
+    const evidence=parseJson(row.evidence_json,{}),extracted=parseJson(row.extracted_json,{});
+    const fallbackEvidence={sourceId:"immogr-auto-discovery",url:row.canonical_url,title:row.title,quote:row.description,retrievedAt:row.discovered_at,confidence:"unverified"};
+    return {
+      ...extracted,
+      propertyId:row.id,id:row.id,displayName:row.title,title:row.title,
+      localityId:row.locality_id,locality:extracted.locality||row.locality_id,
+      address:extracted.address||"",unitType:extracted.unitType||"residential_candidate",
+      description:extracted.description||row.description,url:row.canonical_url,
+      host:row.source_host,sourceId:row.source_provider,excerpt:row.description,
+      supportingDocuments:Array.isArray(extracted.supportingDocuments)?extracted.supportingDocuments:[],
+      contacts:Array.isArray(extracted.contacts)?extracted.contacts:[],
+      roles:Array.isArray(extracted.roles)?extracted.roles:[],
+      aliases:Array.isArray(extracted.aliases)?extracted.aliases:[],
+      rentalEpisodes:Array.isArray(extracted.rentalEpisodes)?extracted.rentalEpisodes:[],
+      evidence:[...(Array.isArray(extracted.evidence)?extracted.evidence:[]),fallbackEvidence],
+      reviewStatus:extracted.reviewStatus||"requires_confirmation",
+      marketingStatus:extracted.marketingStatus||"discovery_lead",
+      sourceStatus:row.source_status,verificationStatus:row.verification_status,
+      publishedAt:row.published_at,discoveredAt:row.discovered_at,lastSeenAt:row.last_seen_at,
+      sourceProvider:row.source_provider,discoveryEvidence:evidence,
+      // Keep every persisted column and both parsed JSON payloads available in the card and HTML export.
+      discoveryRecord:{...row,extracted,evidence}
+    };
+  });
+}
 async function handleApi(request, env, user, url, requestId) {
   const path = url.pathname.replace(/^\/api\/?/, "");
   const method = request.method;
@@ -1656,6 +1686,15 @@ async function handleApi(request, env, user, url, requestId) {
       console.error(JSON.stringify({event:"agent_generation_failed",requestId,workspace,code}));
       await recordEvent(env,user.id,{level:"error",component:"conversation",event:"agent_generation_failed",message:workspace+" "+code,requestId});
       return json({success:false,error:code==="AI_KEY_UNAVAILABLE"?"AI is not configured on this Worker.":"The AI service could not complete the request. Check the Gemini key limits and Worker logs.",code,retryable:true},503);
+    }
+  }
+  if (path === "immogr/candidates" && method === "GET") {
+    try {
+      const candidates=await listAllImmoGRCandidateCards(env);
+      return json({success:true,candidates,count:candidates.length,source:"complete_immogr_discovery_ledger"});
+    } catch(error) {
+      logEvent("immogr_candidate_catalog_failed",{code:String(error?.message||"CANDIDATE_CATALOG_READ_FAILED").slice(0,120)});
+      return json({success:false,error:"The complete ImmoGR candidate catalogue could not be read.",code:"IMMOGR_CANDIDATE_CATALOG_READ_FAILED"},503);
     }
   }
   if (path === "immogr/status" && method === "GET") {

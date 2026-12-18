@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const ui = readFileSync(new URL('../src/ImmoGR.tsx', import.meta.url), 'utf8');
+const worker = readFileSync(new URL('../cloudflare/worker/worker.js', import.meta.url), 'utf8');
+
+test('ImmoGR exposes a separate Candidates view and loads the dedicated all-leads endpoint', () => {
+  assert.match(ui, /data-testid="immogr-candidates-catalog"[^>]*>Кандидаты/);
+  assert.match(ui, /fetch\('\/api\/immogr\/candidates'/);
+  assert.match(ui, /data-testid="immogr-candidate-catalog"/);
+  assert.match(ui, /data-testid="immogr-candidate-cards"/);
+  assert.match(ui, /card\.discoveryRecord&&/);
+});
+
+test('candidate HTML export contains only the candidate catalogue and uses its own filename', () => {
+  assert.match(ui, /catalogView==='candidates'\?'ImmoGR — Candidates'/);
+  assert.match(ui, /immogr-candidates-/);
+  assert.match(ui, /clone\.replaceChildren\(\.\.\.\[embeddedStyle,candidateOnly\]/);
+});
+
+test('candidate API queries the complete discovery ledger without filtering or limiting records', () => {
+  assert.match(worker, /path === "immogr\/candidates" && method === "GET"/);
+  const start = worker.indexOf('async function listAllImmoGRCandidateCards');
+  const end = worker.indexOf('async function handleApi', start);
+  assert.ok(start >= 0 && end > start);
+  const query = worker.slice(start, end);
+  assert.match(query, /SELECT \* FROM immogr_discovery_leads/);
+  assert.doesNotMatch(query, /\bWHERE\b|\bLIMIT\b/);
+  assert.match(query, /discoveryRecord:\{\.\.\.row,extracted,evidence\}/);
+});
