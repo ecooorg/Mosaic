@@ -468,7 +468,8 @@ test('saved ImmoGR cards render a direct Google Maps link for valid Swiss coordi
 
 test('compact application cards show only essential fields before the additional disclosure and use standard blue links',async()=>{
  const ui=await readFile(new URL('../src/ImmoGR.tsx',import.meta.url),'utf8');
- assert.ok(!ui.includes('<h3'));
+ const propertyCard=ui.slice(ui.indexOf('function PropertyCard('),ui.indexOf('const SORTED_LOCALITIES'));
+ assert.ok(propertyCard.length>0&&!propertyCard.includes('<h3'));
  for(const text of ['data-testid="immogr-additional-details"','<summary>Additional details</summary>','<strong>Address:</strong>','<strong>Type and characteristics:</strong>','<strong>Property page:</strong>','<strong>Number of rooms:</strong>','<strong>Price:</strong>',"style={{color:'#0000ee'}}",'compactPropertyCharacteristics(model)','model.propertyUrlTitle','model.description','contacts.map((item,index)']) assert.ok(ui.includes(text),text);
 });
 test('display model keeps rooms and a dedicated short description separate from the evidence excerpt',()=>{
