@@ -71,7 +71,7 @@ test('private ImmoGR source fails closed when the Worker secret is missing', asy
   }
 });
 
-test('ImmoGR registry is loaded only from the verified private Mosaic-data asset', async () => {
+test('guest mode can load the canonical ImmoGR registry from the verified private Mosaic-data asset', async () => {
   const bytes = Buffer.from(JSON.stringify({ propertyId: 'opaque', filler: 'x'.repeat(1200) }) + '\n');
   const digest = 'sha256:' + createHash('sha256').update(bytes).digest('hex');
   const latest = {
@@ -108,9 +108,10 @@ test('ImmoGR registry is loaded only from the verified private Mosaic-data asset
     }),
   };
   try {
-    const response = await worker.fetch(authRequest(), {
+    const response = await worker.fetch(authRequest({ guest: true, authenticated: false }), {
       DB: sessionDb(),
       RESULTS,
+      GUEST_CHAT_LIMITER: { limit: async () => ({ success: true }) },
       MOSAIC_DATA_GITHUB_TOKEN: 'private-read-token',
     });
     assert.equal(response.status, 200);
