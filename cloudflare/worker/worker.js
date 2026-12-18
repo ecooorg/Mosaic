@@ -1830,8 +1830,11 @@ export default {
         // Guest ImmoGR access is strictly read-only: canonical pages and the full discovery ledger only; write and diagnostics routes remain authenticated.
         const guestImmoGRRead = request.method === "POST" && url.pathname === "/api/immogr/search-all" || request.method === "GET" && url.pathname === "/api/immogr/candidates";
         const guestChat = (request.method === "POST" && guestRoutes.has(url.pathname) || request.method === "GET" && url.pathname === "/api/immogr/status" || guestImmoGRRead) && request.headers.get("X-Mosaic-Guest") === "1";
-        if (!user && guestImmoGRRead && request.headers.get("X-Mosaic-Guest") === "1") {
-          // Public ImmoGR catalog reads are read-only and deliberately unthrottled: loading either catalog must never block the other.
+        if (!user && request.method === "GET" && url.pathname === "/api/immogr/candidates") {
+          // The candidate catalogue is public, read-only and unthrottled; it must work even when a browser session has no guest-mode marker.
+          response = await handleApi(request,env,{id:"guest",github_user_id:"guest",github_login:"Guest"},url,requestId);
+        } else if (!user && guestImmoGRRead && request.headers.get("X-Mosaic-Guest") === "1") {
+          // Canonical registry reads remain explicitly opted-in to guest mode.
           response = await handleApi(request,env,{id:"guest",github_user_id:"guest",github_login:"Guest"},url,requestId);
         } else if (!user && guestChat) {
           const ip = request.headers.get("CF-Connecting-IP") || "unknown";
