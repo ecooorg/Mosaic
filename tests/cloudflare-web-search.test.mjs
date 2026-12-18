@@ -104,15 +104,15 @@ test('guest Expert and Architect routes are available through the staging API', 
   }
 });
 
-test('guest ImmoGR archive route denies access to the private canonical registry', async () => {
+test('guest ImmoGR archive route is allowed but still fails closed without the private registry source', async () => {
   const e = env({RESULTS:{get:async()=>null}});
   const request = new Request('https://mosaic-api-staging.ecooorg.workers.dev/api/immogr/search-all?offset=0', {
     method:'POST',headers:{'content-type':'application/json','X-Mosaic-Guest':'1','CF-Connecting-IP':'203.0.113.12'},body:'{}'
   });
   const response = await worker.fetch(request,e);
   const body = await response.json();
-  assert.equal(response.status,401);
-  assert.equal(body.code,'UNAUTHORIZED');
+  assert.equal(response.status,503);
+  assert.equal(body.code,'IMMOGR_SOURCE_UNAVAILABLE');
 });
 
 test('ordinary questions do not trigger web search', async () => {
