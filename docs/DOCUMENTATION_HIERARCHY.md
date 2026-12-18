@@ -61,3 +61,19 @@ The latest explicit Owner decision for a task supersedes older repository text w
 ## 5. Evidence discipline
 
 Use OBSERVED, SOURCE, OWNER-REPORTED and NOT_VERIFIED accurately. A resource's existence does not prove its health; a configured workflow does not prove a successful run; a successful D1 restore does not prove R2 recovery. See `CURRENT_STATE.md` and `OPERATIONS_AND_RELEASES.md`.
+
+
+## 6. External audit adoption
+
+The recommendations in `data/other/agentsmd_audit.md` have been reviewed and adopted where consistent with the current Owner decision:
+- Root and module instructions are separated; ImmoGR module rules live in `docs/AGENTS_IMMOGR.md`.
+- Task startup is proportional: read task-relevant authorities rather than a fixed bundle of large documents.
+- ImmoGR network permissions distinguish application/button, scheduled collector and manual public-web enrichment modes.
+- Conflict handling distinguishes ordinary documentation ambiguity from safety, irreversible, production and data-loss gates.
+- Documentation/data-only changes do not require package-version, lockfile, full-build or deploy churn by default.
+- Direct-to-main is the repository workflow; no branches or pull requests unless the Owner changes that instruction.
+- Historical material is retained for provenance and labelled as historical, not silently treated as current authority.
+
+## 7. Current implementation snapshot
+
+`docs/CURRENT_STATE.md` is the concise, dated, source-backed snapshot of repository topology, infrastructure and observed verification boundaries. It is a status document, not a new normative product contract. Keep OBSERVED, OWNER-REPORTED, PARTIAL and NOT_VERIFIED distinctions explicit.
