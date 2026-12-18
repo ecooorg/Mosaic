@@ -9,7 +9,7 @@ test('ZIP ingest loads JSZip lazily and accepts a normal archive', async () => {
   const bytes = await zip.generateAsync({ type: 'uint8array' });
   const result = await ingestZip(bytes);
   assert.equal(result.report.accepted, 1);
-  assert.equal(result.entries[0]?.path, 'docs/readme.txt');
+  assert.equal(result.entries[0]?.path, 'readme.txt');
 });
 
 test('archive dispatch and folder ingest load JSZip lazily', async () => {
