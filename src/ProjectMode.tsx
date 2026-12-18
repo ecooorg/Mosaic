@@ -9,7 +9,6 @@ import { DRIVE_STATUS_EVENT, connectDriveFiles, isMirrorConnected, mirrorBlobDet
 import { isDriveConfigured } from './driveClient.ts';
 import { ModeMenu } from './ModeMenu.tsx';
 import { CommitBadge } from './CommitBadge.tsx';
-import { downloadAllLogs } from './allLogs.ts';
 import { UserGuideModal } from './UserGuide.tsx';
 import { ProjectNoviceWizard } from './ProjectNoviceWizard.tsx';
 import { ProjectChat } from './ProjectChat.tsx';
@@ -597,7 +596,7 @@ export default function ProjectMode() {
                   Save all files to Drive
                 </button>
               )}
-              <button type="button" className="ghost" role="menuitem" data-testid="all-logs-menu-item" onClick={() => { setMoreOpen(false); void downloadAllLogs().catch((e) => window.alert(String(e?.message || e))); }}>All Logs</button>
+              <button type="button" className="ghost" role="menuitem" data-testid="all-logs-menu-item" onClick={() => { setMoreOpen(false); void import('./allLogs.ts').then(({ downloadAllLogs }) => downloadAllLogs()).catch((e) => window.alert(String(e?.message || e))); }}>All Logs</button>
               {authenticated && (
                 <button type="button" className="ghost" role="menuitem" disabled={busy} onClick={() => { setMoreOpen(false); void logout(); }}>
                   Sign out

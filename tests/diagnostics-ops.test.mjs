@@ -301,3 +301,12 @@ test('production entry bundle stays within its size budget', () => {
   assert.ok(script.includes('ENTRY_MAX_GZIP_BYTES = 160 * 1024'));
   assert.ok(script.includes("/^index-[A-Za-z0-9_-]+\\.js$/"));
 });
+
+
+test('All Logs is loaded only when requested', () => {
+  for (const path of ['src/TopBar.tsx', 'src/ProjectMode.tsx']) {
+    const source = read(path);
+    assert.ok(!source.includes("import { downloadAllLogs } from './allLogs.ts'"));
+    assert.ok(source.includes("import('./allLogs.ts')"));
+  }
+});

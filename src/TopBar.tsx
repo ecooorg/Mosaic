@@ -3,7 +3,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import { CircleHelp, History as HistoryIcon, MoreHorizontal, Plus } from 'lucide-react';
 import { ModeMenu, type AppMode, START_MODE_KEY } from './ModeMenu.tsx';
 import { CommitBadge } from './CommitBadge.tsx';
-import { downloadAllLogs } from './allLogs.ts';
 import { UserGuideModal } from './UserGuide.tsx';
 import { appPath } from './platform/appPaths.ts';
 
@@ -54,7 +53,7 @@ export function TopBar(props: { currentLabel: string; onNew: () => void; newTitl
             </button>
             <div className={`hdr-secondary${moreOpen ? ' open' : ''}`} role="menu" onClick={() => setMoreOpen(false)}>
               {props.children}
-              <button type="button" className="ghost" role="menuitem" data-testid="all-logs-menu-item" onClick={() => void downloadAllLogs().catch((e) => window.alert(String(e?.message || e)))}>All Logs</button>
+              <button type="button" className="ghost" role="menuitem" data-testid="all-logs-menu-item" onClick={() => void import('./allLogs.ts').then(({ downloadAllLogs }) => downloadAllLogs()).catch((e) => window.alert(String(e?.message || e)))}>All Logs</button>
               <button type="button" className="ghost" role="menuitem" onClick={() => setGuideOpen(true)}><CircleHelp size={14} /> User guide</button>
               <button type="button" className="ghost" role="menuitem" onClick={() => openChatShell('Simple')}>Conversation tools (import, export, saved texts, AI key)</button>
             </div>
