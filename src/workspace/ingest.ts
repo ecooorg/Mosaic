@@ -3,7 +3,7 @@
  * Uses actual-byte counters; does not trust header sizes alone.
  */
 
-import JSZip from 'jszip';
+import type JSZip from 'jszip';
 import { classifyBytes } from './classify.ts';
 import { manifestHash, sha256Bytes } from './hash.ts';
 import {
@@ -72,7 +72,8 @@ export async function ingestZip(
     // Pass a plain Uint8Array copy so the buffer is ArrayBuffer (not SharedArrayBuffer).
     const copy = new Uint8Array(archiveBytes.byteLength);
     copy.set(archiveBytes);
-    zip = await JSZip.loadAsync(copy);
+    const JSZipModule = (await import('jszip')).default;
+    zip = await JSZipModule.loadAsync(copy);
   } catch (e) {
     return reject('unreadable', e instanceof Error ? e.message : 'load failed');
   }
@@ -236,7 +237,8 @@ async function ingestTar(bytes: Uint8Array, limits: IngestLimits): Promise<Inges
     const reason: RejectReason = message.includes('too_many') ? 'too_many_entries' : message.includes('unpacked_too_large') ? 'unpacked_too_large' : 'unreadable';
     return reject(reason, message);
   }
-  const z = new JSZip();
+  const JSZipModule = (await import('jszip')).default;
+  const z = new JSZipModule();
   const skipped: IngestSkipped[] = [];
   const seen = new Map<string, string>();
   let files = 0;
@@ -302,7 +304,8 @@ export async function ingestArchive(bytes: Uint8Array, limits: IngestLimits = DE
 
 /** Ingest a folder picker / dropped file list without uploading its contents to a server. */
 export async function ingestFiles(files: Iterable<{ name: string; size?: number; webkitRelativePath?: string; arrayBuffer(): Promise<ArrayBuffer> }>, limits: IngestLimits = DEFAULT_BROWSER_LIMITS): Promise<IngestResult> {
-  const z = new JSZip();
+  const JSZipModule = (await import('jszip')).default;
+  const z = new JSZipModule();
   const skipped: IngestSkipped[] = [];
   const seen = new Map<string, string>();
   let count = 0;
