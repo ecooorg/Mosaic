@@ -183,3 +183,18 @@ test('injects the probe into the page head and judges results honestly', async (
     assert.equal(judgeProbe({ errors: [], clickedControl: 'Start', canvasCount: 1, visibleControls: 1, screenChanged: false }).status, 'WARN');
     assert.equal(judgeProbe({ errors: [], clickedControl: 'Start', canvasCount: 1, visibleControls: 1, screenChanged: true }).status, 'PASS');
 });
+
+test('History is kept per agent: dialogues carry a tag, older ones are classified, Project opens its own list', async () => {
+  const { emptyDecision, decisionWorkspace } = await import('../src/decision.ts');
+  const fresh = emptyDecision();
+  assert.equal(decisionWorkspace(fresh), 'simple');
+  assert.equal(decisionWorkspace({ ...fresh, workspace: 'expert' }), 'expert');
+  assert.equal(decisionWorkspace({ ...fresh, workspace: 'simple', step: 'ATTACK' }), 'simple');
+  assert.equal(decisionWorkspace({ ...fresh, step: 'EXPAND' }), 'expert');
+  assert.equal(decisionWorkspace({ ...fresh, evidence: [{ id: 'e1' }] }), 'expert');
+  const app = read('src/App.tsx');
+  assert.match(app, /decisionWorkspace\(d\) === \(expertMode \? 'expert' : 'simple'\)/);
+  const project = read('src/ProjectMode.tsx');
+  const button = project.slice(project.indexOf('architect-conversation-history'), project.indexOf('architect-conversation-history') + 400);
+  assert.doesNotMatch(button, /biforge-open-history|biforge-start-mode/);
+});

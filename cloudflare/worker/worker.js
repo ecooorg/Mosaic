@@ -1,6 +1,7 @@
 import { parse as parseJavaScript } from "acorn";
 import { handleDelivery, repositoryCapabilities } from "./delivery.js";
 import { queueHealth, replayFailed, runMaintenance } from "./maintenance.js";
+import { nonRentalReason } from "./immogr-leads.js";
 import { handleDiagnostics, purgeOldEvents, recordEvent } from "./diagnostics-api.js";
 import { EXPERT_STAGE_ROUTES, chatAttachments, handleAttach, handleExpertStage, handleExportDocument, purgeExpiredAttachments } from "./expert-files.js";
 const ALLOWED_ORIGINS = new Set([
@@ -700,11 +701,14 @@ const SOURCE_EXT=/\.(?:html|css|js|mjs|ts|tsx|jsx|py)$/i;
 function codeBytes(files){let n=0;for(const [path,text] of Object.entries(files))if(SOURCE_EXT.test(path)&&typeof text==="string")n+=text.length;return n;}
 /** Static completeness estimate: expected code words from the spec that never appear in the source, and a size floor. */
 function completenessGaps(files,keywords){
-  const source=Object.entries(files).filter(([path])=>SOURCE_EXT.test(path)).map(([,text])=>String(text)).join("\n").toLowerCase();
+  const source=Object.entries(files).filter(([path])=>SOURCE_EXT.test(path)).map(([,text])=>String(text)).join("\n");
+  const lower=source.toLowerCase();
   const wanted=(Array.isArray(keywords)?keywords:[]).map(word=>String(word).toLowerCase().trim()).filter(word=>/^[a-z0-9_]{3,40}$/.test(word)).slice(0,14);
-  const missing=wanted.filter(word=>!source.includes(word));
+  const missing=wanted.filter(word=>!lower.includes(word));
+  // Placeholders that mean "logic not written": a condition ending in && false, TODO markers, "logic for ..." comments, empty function bodies.
+  const stubMarkers=[/&&\s*false\b/,/\bTODO\b/,/\/\*\s*(?:logic|implement|todo|placeholder)\b/i,/\/\/\s*(?:logic|implement|todo|placeholder)\b/i,/function\s+\w+\s*\([^)]*\)\s*\{\s*\}/].filter(pattern=>pattern.test(source)).length;
   const bytes=codeBytes(files);
-  return{codeBytes:bytes,wanted:wanted.length,missing,thin:bytes<3500||(wanted.length>=4&&missing.length*2>wanted.length)};
+  return{codeBytes:bytes,wanted:wanted.length,missing,stubMarkers,thin:bytes<6000||stubMarkers>0||(wanted.length>=4&&missing.length*10>=wanted.length*4)};
 }
 /** Turns a short goal into a detailed functional specification so the build model returns a complete program. */
 async function expandBuildSpec(env,job,project){
@@ -789,12 +793,12 @@ async function processArchitectCodeBuild(env,payload) {
   const sourcePaths=Object.keys(files).filter(path=>/\.(?:html?|[cm]?js|[cm]?ts|tsx|jsx|css|py|vue|svelte)$/i.test(path)&&String(files[path]).trim().length>0);
   if(!sourcePaths.length){files={...fallbackBuildFiles(job.goal,project.name),...files};structured=false;}
   let completeness=completenessGaps(files,spec?.keywords),completenessRetried=false;
-  if(!job.base_job_id&&completeness.thin){
-    // One completion pass: the first answer looks like a stub, so ask again with the gap list and keep it only when it is larger and still parses.
+  for(let pass=0;pass<2&&!job.base_job_id&&completeness.thin;pass++){
+    // Up to two completion passes: each names the identifiers still missing and the placeholders found, and is kept only when it is larger and still parses.
     try{
-      const again=await generate(env,{workspace:"architect",requestId:"build-complete-"+job.id,search:false,json:true,maxTokens:32768,maxPromptChars:200000,
-        prompt:["The project below is incomplete: it is too small or lacks expected logic. Rewrite it as a complete, working, full-featured program. Return ONLY one JSON object with key files: an array of {path,content} holding every file in full.",
-          "Goal: "+job.goal,specText(spec),completeness.missing.length?"Identifiers missing from the source: "+completeness.missing.join(", "):"","Current files: "+JSON.stringify(files)].filter(Boolean).join("\n\n")});
+      const again=await generate(env,{workspace:"architect",requestId:"build-complete-"+pass+"-"+job.id,search:false,json:true,maxTokens:32768,maxPromptChars:200000,
+        prompt:["The project below is incomplete: it is too small, contains placeholder logic, or lacks expected code. Rewrite every file as a complete, working, full-featured program. Every function must contain real logic; remove placeholders, empty bodies and conditions such as && false. Return ONLY one JSON object with key files: an array of {path,content} holding every file in full.",
+          "Goal: "+job.goal,specText(spec),completeness.missing.length?"Identifiers missing from the source (implement each as real code): "+completeness.missing.join(", "):"",completeness.stubMarkers?"Placeholder logic was found; replace it with working code.":"","Current files: "+JSON.stringify(files)].filter(Boolean).join("\n\n")});
       const candidate={...files,...normalizeBuildFiles(again.reply).files};
       if(codeBytes(candidate)>codeBytes(files)&&!sourceSyntaxErrors(candidate).length){files=candidate;completenessRetried=true;}
     }catch{}
@@ -812,7 +816,7 @@ async function processArchitectCodeBuild(env,payload) {
     fileEntries.push({path:safePath,objectKey,size:bytes.byteLength,sha256:sha,state:"ready"});
   }
   const checks=["safe_file_paths","source_file_present","readme_present","secret_scan","syntax_parse","completeness_heuristic"];
-  const report={status:"PARTIAL",outcome:"PARTIAL",goalImplemented:false,checksDeclared:checks,checksRun:checks,checksNotRun:["runtime_execution","browser_smoke","dependency_install"],failureReason:!structured?"model_file_manifest_unavailable_fallback_scaffold":syntaxErrors.length?"syntax_errors":completeness.thin?"looks_incomplete":"runtime_validation_not_performed",syntaxErrors,syntaxRepaired,completeness:{specExpanded:Boolean(spec),codeBytes:completeness.codeBytes,expectedIdentifiers:completeness.wanted,missingIdentifiers:completeness.missing,looksIncomplete:completeness.thin,retried:completenessRetried},humanBrief:"A source archive was produced. Static path and secret checks ran; generated code was not executed or browser-tested. Review and run it locally before deployment.",fileCount:fileEntries.length,model:generated.model,provider:generated.provider};
+  const report={status:"PARTIAL",outcome:"PARTIAL",goalImplemented:false,checksDeclared:checks,checksRun:checks,checksNotRun:["runtime_execution","browser_smoke","dependency_install"],failureReason:!structured?"model_file_manifest_unavailable_fallback_scaffold":syntaxErrors.length?"syntax_errors":completeness.thin?"looks_incomplete":"runtime_validation_not_performed",syntaxErrors,syntaxRepaired,completeness:{specExpanded:Boolean(spec),codeBytes:completeness.codeBytes,expectedIdentifiers:completeness.wanted,missingIdentifiers:completeness.missing,placeholderMarkers:completeness.stubMarkers,looksIncomplete:completeness.thin,retried:completenessRetried},humanBrief:"A source archive was produced. Static path and secret checks ran; generated code was not executed or browser-tested. Review and run it locally before deployment.",fileCount:fileEntries.length,model:generated.model,provider:generated.provider};
   files["build-report.json"]=JSON.stringify(report,null,2)+"\n";
   files["BIFORGE-README.txt"]="Generated source archive for Mosaic Architect. No generated code was executed on the server. Review README.md and validate locally before deployment.\n";
   const standalone=standalonePage(files);
@@ -1599,7 +1603,10 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
     }
     const checked=await Promise.all(candidates.map(async candidate=>({...candidate,inspection:candidate.inspection||await inspectImmoListing(candidate.canonicalUrl)})));
     const inspected=[];
+    let skippedNonRental=0;
     for(const candidate of checked) {
+      const ex=candidate.inspection.extracted||{};
+      if(nonRentalReason(cleanImmoText(ex.title||candidate.source?.title,180),cleanImmoText(ex.description||candidate.source?.snippet,420),candidate.canonicalUrl)){skippedNonRental++;continue;}
       if(candidate.inspection.sourceStatus!=="listing_inactive"){inspected.push(candidate);continue;}
       await env.DB.prepare("UPDATE immogr_discovery_leads SET source_status='listing_inactive' WHERE canonical_url=?").bind(candidate.canonicalUrl).run();
     }
@@ -1617,6 +1624,9 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
         .bind(leadId,canonicalUrl,title,description,item.localityId,new URL(canonicalUrl).hostname,item.result.provider,source.publishedDate||null,stamp,stamp,inspection.sourceStatus,JSON.stringify(extracted),JSON.stringify(evidence)).run();
       if(existing)updatedLeads++;else newLeads++;
     }
+    // Leads stored before this check existed: mark sale offers and catalogue pages instead of deleting them.
+    const stored=await env.DB.prepare("SELECT id,title,description,canonical_url,source_status FROM immogr_discovery_leads WHERE source_status NOT IN ('sale_offer','catalogue_page') LIMIT 400").all();
+    for(const row of stored.results||[]){const reason=nonRentalReason(row.title,row.description,row.canonical_url);if(reason)await env.DB.prepare("UPDATE immogr_discovery_leads SET source_status=? WHERE id=?").bind(reason,row.id).run();}
     const completedAt=now(),status=failedQueries===queries?"failed":failedQueries?"partial":"completed";
     const total=await env.DB.prepare("SELECT COUNT(*) AS n FROM immogr_discovery_leads").first();
     const nextCursor=options.localityId?startIndex:(startIndex+selected.length)%IMMOGR_LOCALITIES.length;
@@ -1624,7 +1634,7 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
       .bind(completedAt,status,queries,resultsCount,newLeads,updatedLeads,failedQueries?"SEARCH_PROVIDER_FAILED":null,runId).run();
     await env.DB.prepare("UPDATE immogr_discovery_state SET cursor=?,lease_until=NULL,last_completed_at=?,last_status=?,last_error=?,last_localities_json=?,last_found_count=?,total_leads=?,updated_at=? WHERE id=1")
       .bind(nextCursor,completedAt,status,failedQueries?"SEARCH_PROVIDER_FAILED":null,JSON.stringify(selected.map(x=>x[0])),newLeads+updatedLeads,Number(total?.n||0),completedAt).run();
-    logEvent("immogr_discovery_cycle_completed",{runId,status,localities:selected.map(x=>x[0]),queries,resultsCount,newLeads,updatedLeads,failedQueries,totalLeads:Number(total?.n||0)});
+    logEvent("immogr_discovery_cycle_completed",{runId,status,localities:selected.map(x=>x[0]),queries,resultsCount,newLeads,updatedLeads,failedQueries,skippedNonRental,totalLeads:Number(total?.n||0)});
     return {status,runId,localities:selected.map(x=>x[0]),queries,resultsCount,newLeads,updatedLeads,totalLeads:Number(total?.n||0)};
   } catch(error) {
     const completedAt=now(),code=String(error?.message||"DISCOVERY_FAILED").slice(0,100);

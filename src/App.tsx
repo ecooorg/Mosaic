@@ -20,7 +20,8 @@ import { DISTRESS_MARKERS, SUPPORT_CONTACTS, hasDistressMarker, findDistressInTe
 import { FEATURES } from './config.ts';
 import { exportFileName } from './exportName.ts';
 import { useDrive } from './useDrive.ts';
-import { HistoryPanel } from './HistoryPanel.tsx';
+import { HistoryPanel, isStarted } from './HistoryPanel.tsx';
+import { decisionWorkspace } from './decision.ts';
 import { AutoInput, AutoTextarea } from './AutoGrow.tsx';
 import { decisionToDocument } from './decisionDocument.ts';
 import { FilesPanel, CopyButton, MessageExtras, ProgramFilesManager } from './ConversationFiles.tsx';
@@ -91,6 +92,11 @@ function StageReadinessBanner({ d }: { d: Decision }) {
       </ul>
     </div>
   );
+}
+
+/** A dialogue that already has a tag or earlier method work keeps its agent; a fresh one takes the agent the person is in. */
+function decisionWorkspaceForNew(d: Decision, expertMode: boolean): 'simple' | 'expert' {
+  return d.workspace ?? (isStarted(d) ? decisionWorkspace(d) : expertMode ? 'expert' : 'simple');
 }
 
 export default function App() {
@@ -282,11 +288,13 @@ export default function App() {
         prev.map((d) => {
           if (d.id !== (active?.id || '')) return d;
           const next = typeof patch === 'function' ? patch(d) : { ...d, ...patch };
-          return bumpRevision({ ...next, updatedAt: Date.now() });
+          // The dialogue belongs to the agent it was written in, so History can list each agent separately.
+          const workspace = next.workspace ?? decisionWorkspaceForNew(d, expertMode);
+          return bumpRevision({ ...next, workspace, updatedAt: Date.now() });
         })
       );
     },
-    [active?.id]
+    [active?.id, expertMode]
   );
 
   const reviseConversationDocument = useCallback((messageIndex: number, next: DocumentSpec) => {
@@ -546,7 +554,7 @@ export default function App() {
   }
 
   const historyPanel = showHistory ? (
-    <HistoryPanel items={decisions} activeId={active?.id || ''} isOnDrive={drive.isOnDrive}
+    <HistoryPanel items={decisions.filter((d) => decisionWorkspace(d) === (expertMode ? 'expert' : 'simple'))} workspace={expertMode ? 'expert' : 'simple'} activeId={active?.id || ''} isOnDrive={drive.isOnDrive}
       onSelect={(id) => { setActiveId(id); setShowHistory(false); }} onClose={() => setShowHistory(false)} />
   ) : null;
 

@@ -19,6 +19,7 @@ export function isStarted(d: Decision): boolean {
 export function HistoryPanel(props: {
   items: Decision[];
   activeId: string;
+  workspace: 'simple' | 'expert';
   isOnDrive: (d: Decision) => boolean;
   onSelect: (id: string) => void;
   onClose: () => void;
@@ -29,11 +30,11 @@ export function HistoryPanel(props: {
       style={{ position: 'fixed', inset: 0, background: '#000a', zIndex: 50, display: 'grid', placeItems: 'start center', padding: '56px 12px 12px', overflow: 'auto' }}>
       <div className="panel" onClick={(e) => e.stopPropagation()} style={{ width: '100%', maxWidth: 560, maxHeight: '80dvh', overflow: 'auto', margin: 0 }}>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 12 }}>
-          <h2 style={{ margin: 0, fontSize: 18 }}>History</h2>
+          <h2 style={{ margin: 0, fontSize: 18 }}>History · {props.workspace === 'expert' ? 'Expert' : 'Simple'}</h2>
           <button className="ghost" aria-label="Close history" onClick={props.onClose} style={{ minWidth: 44, minHeight: 44, justifyContent: 'center' }}><X size={16} /></button>
         </div>
         {list.length === 0 ? (
-          <StateNotice kind="empty">No saved conversations yet. They will appear here.</StateNotice>
+          <StateNotice kind="empty">No saved {props.workspace === 'expert' ? 'Expert' : 'Simple'} conversations yet. They will appear here.</StateNotice>
         ) : (
           <div style={{ display: 'grid', gap: 8 }}>
             {list.map((d) => {

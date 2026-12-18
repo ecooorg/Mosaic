@@ -1,3 +1,16 @@
+## 2026-12-18 — P133.136 — Separate history per agent, stricter build completeness, rentals only in discovery
+
+### Change record
+- History is now kept per agent. Simple and Expert dialogues are tagged and each History list shows only its own agent. The History button in Project no longer opens the conversation history; it shows your projects.
+- A built program is flagged as incomplete when its code is under 6 KB, contains placeholder logic (a condition ending in `&& false`, TODO, empty function bodies) or lacks 40 percent or more of the expected code words, and it gets up to two completion passes. The previous rule let a 3.7 KB puzzle with a dead victory check pass.
+- Property discovery no longer stores sale offers (price of CHF 100,000 or more without "per month", "for sale", "kaufen") or portal catalogue and price-statistics pages. Earlier leads of those kinds are marked `sale_offer` or `catalogue_page`, not deleted.
+
+### Technical record
+- CHANGE: `src/decision.ts` (`Decision.workspace`, `decisionWorkspace`), `src/App.tsx` (tag in `update`, filtered `HistoryPanel`), `src/HistoryPanel.tsx`, `src/ProjectMode.tsx`.
+- CHANGE: `cloudflare/worker/worker.js` (`completenessGaps` stub markers and thresholds, two completion passes), `cloudflare/worker/immogr-leads.js` (`nonRentalReason`), discovery cycle skip counter `skippedNonRental` and one-time marking of stored leads.
+- ROOT CAUSE (history): one shared list of dialogues without an agent tag was shown by every History button, and the Project button opened that list in Simple.
+- VERIFY: `tests/project-mode-contract.test.mjs`, `tests/cloudflare-architect-immogr.test.mjs`.
+
 ## 2026-12-18 — P133.135 — Keep vite on the patched 8.3 line
 
 ### Change record

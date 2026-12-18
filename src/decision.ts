@@ -416,6 +416,8 @@ export interface Decision {
   modelSuggestions: Record<string, unknown>;
   stepHistory: Record<string, unknown[]>;
   thirdPersonMode?: boolean;
+  /** Which agent this dialogue belongs to. Set when the person first writes in it; older dialogues are classified by decisionWorkspace(). */
+  workspace?: 'simple' | 'expert';
   /** Detected contradictions retained across stages (P122.2). */
   contradictions?: Contradiction[];
   /** Auditable numerical calculations (P122.2). */
@@ -586,4 +588,12 @@ export function addDays(base: Date, days: number): string {
 
 export function computeReviewDates(from: Date = new Date()): string[] {
   return [addDays(from, 30), addDays(from, 90), addDays(from, 180)];
+}
+
+/** The agent a dialogue belongs to: its stored tag, else a guess for older dialogues from the method work they contain. */
+export function decisionWorkspace(d: Decision): 'simple' | 'expert' {
+  if (d.workspace === 'simple' || d.workspace === 'expert') return d.workspace;
+  const worked = d.options.length > 0 || d.redTeam.length > 0 || d.evidence.length > 0 || Object.keys(d.stepHistory || {}).length > 0
+    || (d.step !== 'BRIEF' && d.step !== 'TRIAGE');
+  return worked ? 'expert' : 'simple';
 }

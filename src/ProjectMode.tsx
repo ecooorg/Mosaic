@@ -565,7 +565,7 @@ export default function ProjectMode() {
         >
           <Plus size={14} /> <span className="lbl">New</span>
         </button>
-        <button type="button" className="ghost" data-testid="architect-conversation-history" title="Open conversation history in the conversation workspace" onClick={() => { try { sessionStorage.setItem('biforge-start-mode', 'Simple'); sessionStorage.setItem('biforge-open-history', '1'); } catch {} window.location.href = appPath('/'); }}>
+        <button type="button" className="ghost" data-testid="architect-conversation-history" title="Your projects (Project history is kept separately from the Simple and Expert conversations)" onClick={() => { setViewMode('advanced'); setTimeout(() => document.querySelector('.project-list-panel')?.scrollIntoView({ block: 'start' }), 0); }}>
           <HistoryIcon size={14} /> <span className="lbl">History</span>
         </button>
         <button

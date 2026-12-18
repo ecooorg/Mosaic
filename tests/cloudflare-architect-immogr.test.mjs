@@ -181,8 +181,8 @@ test('Architect build without a usable model manifest ships only a labelled scaf
 });
 
 test('Architect build repairs a syntax error once and reports it honestly when it cannot',async()=>{
-  const broken={name:'app',stack:'static',files:[{path:'index.html',content:'<script src="app.js"></script>'},{path:'app.js',content:'const id = Math.random().toString(36.substring(2));'+'\n// filler\n'.repeat(400)}]};
-  const fixed={files:[{path:'app.js',content:'const id = Math.random().toString(36).substring(2);'+'\n// filler\n'.repeat(400)}]};
+  const broken={name:'app',stack:'static',files:[{path:'index.html',content:'<script src="app.js"></script>'},{path:'app.js',content:'const id = Math.random().toString(36.substring(2));'+'\n// filler\n'.repeat(900)}]};
+  const fixed={files:[{path:'app.js',content:'const id = Math.random().toString(36).substring(2);'+'\n// filler\n'.repeat(900)}]};
   for(const [second,expected] of [[fixed,'runtime_validation_not_performed'],[broken,'syntax_errors']]){
     const DB=new ProjectDB(),token=await auth(DB),sent=[],objects=new Map();
     const RESULTS={put:async(key,body)=>objects.set(key,new Uint8Array(body))};
@@ -400,7 +400,7 @@ test('The build archive gets a single-file page with styles and script inside', 
 test('A short build request is expanded into a detailed specification and a stub answer gets one completion pass',async()=>{
   const spec={summary:'Falling block game',features:['pieces fall','rotate','collision','clear lines','score','pause','restart','next piece'],screens:['board'],rules:['10x20 board'],keywords:['rotate','collision','clearlines','score']};
   const stub={name:'game',stack:'static',files:[{path:'index.html',content:'<canvas></canvas>'},{path:'app.js',content:'const x = 1;'}]};
-  const full={files:[{path:'app.js',content:'function rotate(){} function collision(){} function clearLines(){} let score = 0;\n'+'// body\n'.repeat(600)}]};
+  const full={files:[{path:'app.js',content:'function rotate(){return 1;} function collision(){return 0;} function clearLines(){return 2;} let score = 0;\n'+'// body\n'.repeat(1200)}]};
   const prompts=[];
   const DB=new ProjectDB(),token=await auth(DB),sent=[],objects=new Map();
   const RESULTS={put:async(key,body)=>objects.set(key,new Uint8Array(body))};
@@ -470,4 +470,28 @@ test('Queue health and replay routes are hidden without the operator token', asy
   const allowed = await worker.fetch(new Request('https://example.test/__ops/queue-health', { headers: { authorization: 'Bearer op-secret' } }), env);
   assert.equal(allowed.status, 200);
   assert.deepEqual((await allowed.json()).data.deadLetteredLast24h, 0);
+});
+
+test('Completeness check flags placeholder logic and missing identifiers like the real stub build', async () => {
+  const source = readFileSync(new URL('../cloudflare/worker/worker.js', import.meta.url), 'utf8');
+  const body = /const SOURCE_EXT[\s\S]*?function completenessGaps[\s\S]*?\n}\n/.exec(source)[0];
+  const { completenessGaps } = new Function(`${body}; return { completenessGaps };`)();
+  const stub = { 'app.js': 'function checkVictory() {\n  if (state.energy >= 0 && false) { /* Logic for target matching */ }\n}\n' + 'x();\n'.repeat(900) };
+  const flagged = completenessGaps(stub, ['tracelight', 'updateenergy', 'saveprogress', 'resetlevel', 'gridstate', 'blendcolors', 'rendergrid', 'handleinput', 'endgame', 'initgame']);
+  assert.equal(flagged.thin, true);
+  assert.ok(flagged.stubMarkers >= 1);
+  const complete = { 'app.js': 'function rotate(){}\n'.replace('{}', '{ return 1; }') + 'let score = 0;\n'.repeat(700) };
+  assert.equal(completenessGaps(complete, ['rotate', 'score']).thin, false);
+});
+
+test('Discovery separates single rental listings from sale offers and portal catalogue pages', async () => {
+  const { nonRentalReason } = await import('../cloudflare/worker/immogr-leads.js');
+  const rentals = ['Untere Gasse 18, 7000 Chur - CHF 1\u2019630 incl. utilities per month', '7203 Trimmis - CHF 1\u2019700', 'Rent a 3 \u00bd rooms apartment in Chur - Flatfox'];
+  for (const title of rentals) assert.equal(nonRentalReason(title), '', title);
+  assert.equal(nonRentalReason('Alte Strasse 2, 7430 Thusis - CHF 3\u2019190\u2019000'), 'sale_offer');
+  assert.equal(nonRentalReason('Via Nova 61, 7017 Flims Dorf - CHF 1\u2019380\u2019000'), 'sale_offer');
+  for (const title of ['29 Apartment for sale in Laax', '11 Property for rent in Laax', 'Immobilien kaufen Gr\u00fcsch: 14 Immobilien', 'Haus Maladers kaufen - 3 Inserate',
+    'Apartment to rent Canton Of Graub\u00fcnden - Compare 371 listings with comparis.ch', 'Prix immobiliers et prix au m\u00e8tre carr\u00e9 2026 dans le 7206 Igis | Comparis', 'Wohnungen zum Mieten: 7050 (Arosa)']) {
+    assert.equal(nonRentalReason(title), 'catalogue_page', title);
+  }
 });
