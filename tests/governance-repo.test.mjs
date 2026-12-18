@@ -214,6 +214,6 @@ test('broker deployment runs when package-lock.json changes', () => {
 test('Pages builds are event-driven and superseded builds are cancelled', () => {
   const workflow = read('.github/workflows/pages.yml');
   assert.doesNotMatch(workflow, /^  schedule:/m, 'static app publishing does not need periodic rebuilds');
-  assert.match(workflow, /cancel-in-progress:\\s*true/);
-  assert.match(workflow, /group: mosaic-pages-\\$\\{\\{ github\\.ref \\}\\}/);
+  assert.ok(workflow.includes('cancel-in-progress: true'));
+  assert.ok(workflow.includes('group: mosaic-pages-${{ github.ref }}'));
 });
