@@ -868,8 +868,18 @@ async function handleProject(request, env, user, url, requestId = "") {
   if(parts.length===1&&method==="DELETE"){
     const objects=await env.DB.prepare("SELECT object_key FROM project_artifacts WHERE project_id=? AND owner_id=?").bind(id,user.id).all();
     const builds=await env.DB.prepare("SELECT files_json FROM project_build_jobs WHERE project_id=? AND owner_id=?").bind(id,user.id).all();
-    for(const item of objects.results||[])if(env.RESULTS)await env.RESULTS.delete(item.object_key).catch(()=>{});
-    for(const build of builds.results||[])for(const file of parseJson(build.files_json,[]))if(file.objectKey&&env.RESULTS)await env.RESULTS.delete(file.objectKey).catch(()=>{});
+    const objectKeys=new Set();
+    for(const item of objects.results||[])if(item.object_key)objectKeys.add(String(item.object_key));
+    for(const build of builds.results||[])for(const file of parseJson(build.files_json,[]))if(file.objectKey)objectKeys.add(String(file.objectKey));
+    if(objectKeys.size&&typeof env.RESULTS?.delete!=="function")return json({success:false,error:"Project artifacts could not be deleted because object storage is unavailable.",code:"PROJECT_ARTIFACT_DELETE_FAILED"},503);
+    if(objectKeys.size){
+      const outcomes=await Promise.allSettled([...objectKeys].map(key=>env.RESULTS.delete(key)));
+      const failedCount=outcomes.filter(result=>result.status==="rejected").length;
+      if(failedCount){
+        logEvent("project_artifact_delete_failed",{projectId:id,objectCount:objectKeys.size,failedCount});
+        return json({success:false,error:"Some project artifacts could not be deleted. Retry the project deletion.",code:"PROJECT_ARTIFACT_DELETE_FAILED"},503);
+      }
+    }
     await env.DB.prepare("DELETE FROM projects WHERE id=? AND owner_id=?").bind(id,user.id).run();
     return json(apiOk({deleted:true}));
   }

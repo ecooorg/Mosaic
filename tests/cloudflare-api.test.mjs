@@ -7,7 +7,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { handleDelivery } from '../cloudflare/worker/delivery.js';
 
 class FakeDB {
-  users = new Map(); sessions = new Map(); projects = new Map();
+  users = new Map(); sessions = new Map(); projects = new Map(); projectArtifacts = []; projectBuildJobs = [];
   prepare(sql) {
     let values = [];
     const stmt = { bind: (...args) => { values = args; return stmt; },
@@ -26,6 +26,8 @@ class FakeDB {
         return null;
       },
       all: async () => {
+        if (sql.includes('FROM project_artifacts WHERE project_id=')) return {results:this.projectArtifacts.filter(item=>item.project_id===values[0]&&item.owner_id===values[1]).map(item=>({object_key:item.object_key}))};
+        if (sql.includes('FROM project_build_jobs WHERE project_id=')) return {results:this.projectBuildJobs.filter(item=>item.project_id===values[0]&&item.owner_id===values[1]).map(item=>({files_json:item.files_json}))};
         if (sql.includes('FROM projects WHERE owner_id=')) return {results:[...this.projects.values()].filter(p=>p.owner_id===values[0]).map(p=>({...p}))};
         return {results:[]};
       },
@@ -543,4 +545,33 @@ test('With writing switched on the package and a diff go to the task branch only
     if (write.body?.branch) assert.equal(write.body.branch, task.expectedBranch);
     assert.doesNotMatch(write.pathname, /refs\/heads\/main|\/merge/);
   }
+});
+
+
+test("Project deletion retains the project when an R2 object deletion fails", async () => {
+  const e = env();
+  const user = { id: "gh:123", github_user_id: "123", github_login: "owner" };
+  const token = "project-delete-session";
+  e.DB.users.set("123", user);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  const tokenHash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+  e.DB.sessions.set("delete-session", { id: "delete-session", user_id: user.id, token_hash: tokenHash, expires_at: new Date(Date.now() + 3600000).toISOString(), created_at: new Date().toISOString(), last_seen_at: new Date().toISOString() });
+  const created = await worker.fetch(request("/api/projects", "POST", { name: "Delete retry test", goal: "Verify R2 cleanup" }, token), e);
+  const project = (await created.json()).data;
+  assert.equal(created.status, 201);
+  e.DB.projectArtifacts.push({ project_id: project.id, owner_id: user.id, object_key: "artifact/one" });
+  e.DB.projectBuildJobs.push({ project_id: project.id, owner_id: user.id, files_json: JSON.stringify([{ objectKey: "build/one" }]) });
+  let shouldFail = true;
+  const deleted = [];
+  e.RESULTS = { get: async () => null, delete: async (key) => { deleted.push(key); if (shouldFail && key === "artifact/one") throw new Error("R2 temporarily unavailable"); } };
+  const failed = await worker.fetch(request("/api/projects/" + project.id, "DELETE", undefined, token), e);
+  assert.equal(failed.status, 503);
+  assert.equal((await failed.json()).code, "PROJECT_ARTIFACT_DELETE_FAILED");
+  assert.equal(e.DB.projects.has(project.id), true);
+  shouldFail = false;
+  deleted.length = 0;
+  const retried = await worker.fetch(request("/api/projects/" + project.id, "DELETE", undefined, token), e);
+  assert.equal(retried.status, 200);
+  assert.deepEqual(deleted.sort(), ["artifact/one", "build/one"]);
+  assert.equal(e.DB.projects.has(project.id), false);
 });
