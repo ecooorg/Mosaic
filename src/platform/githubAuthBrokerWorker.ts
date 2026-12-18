@@ -4,6 +4,41 @@ const GITHUB_TOKEN_URL = 'https://github.com/login/oauth/access_token';
 const GITHUB_API = 'https://api.github.com';
 const MAX_BODY_BYTES = 4096;
 
+// Reads at most maxBytes as the body streams in and cancels the stream past the limit; null when too large.
+// Content-Length may be missing or false, so it is only an early hint (audit 2026-12-18, MO-07/MO-08).
+async function readLimitedBytes(request, maxBytes) {
+  const declared = request.headers.get('Content-Length');
+  if (declared && /^\d+$/.test(declared) && Number(declared) > maxBytes) return null;
+  const reader = request.body?.getReader();
+  const chunks = [];
+  let total = 0;
+  if (reader) {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      total += value.byteLength;
+      if (total > maxBytes) { await reader.cancel(); return null; }
+      chunks.push(value);
+    }
+  }
+  const bytes = new Uint8Array(total);
+  let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  return bytes;
+}
+
+// Per-address limit from the edge-supplied CF-Connecting-IP (never a client header); a Response when refused.
+async function limitClientIp(request, env, prefix, origin) {
+  const clientIp = String(request.headers.get('CF-Connecting-IP') || '').trim();
+  if (!clientIp || clientIp.length > 64 || /[\s,]/.test(clientIp)) {
+    return error(503, 'RATE_LIMITER_UNAVAILABLE', 'Client identity is unavailable; the request is temporarily blocked.', origin);
+  }
+  let result;
+  try { result = await env.AUTH_IP_RATE_LIMITER.limit({ key: prefix + clientIp }); }
+  catch { return error(503, 'RATE_LIMITER_UNAVAILABLE', 'Request protection is temporarily unavailable.', origin); }
+  return result?.success ? null : rateLimited(origin);
+}
+
 function corsHeaders(origin) {
   return {
     'Access-Control-Allow-Origin': origin,
@@ -54,14 +89,15 @@ export async function handleGitHubAuthRequest(request, env, fetchImpl = fetch) {
     return error(503, 'BROKER_NOT_CONFIGURED', 'GitHub authorization broker is not configured.', origin);
   }
 
-  const declaredLength = Number(request.headers.get('Content-Length') || 0);
-  if (declaredLength > MAX_BODY_BYTES) return error(413, 'REQUEST_TOO_LARGE', 'Authorization request is too large.', origin);
+  // Cloudflare supplies CF-Connecting-IP at the edge. Never trust a client-supplied X-Forwarded-For value for an
+  // authentication abuse-control key. The address is limited before any body is read.
+  const refused = await limitClientIp(request, env, 'github-auth-ip:', origin);
+  if (refused) return refused;
+  const body = await readLimitedBytes(request, MAX_BODY_BYTES);
+  if (!body) return error(413, 'REQUEST_TOO_LARGE', 'Authorization request is too large.', origin);
   let input;
-  try { input = await request.json(); }
+  try { input = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(body)); }
   catch { return error(400, 'INVALID_JSON', 'Authorization request is invalid.', origin); }
-  if (new TextEncoder().encode(JSON.stringify(input)).byteLength > MAX_BODY_BYTES) {
-    return error(413, 'REQUEST_TOO_LARGE', 'Authorization request is too large.', origin);
-  }
   const code = typeof input?.code === 'string' ? input.code : '';
   const codeVerifier = typeof input?.codeVerifier === 'string' ? input.codeVerifier : '';
   const redirectUri = typeof input?.redirectUri === 'string' ? input.redirectUri : '';
@@ -72,19 +108,6 @@ export async function handleGitHubAuthRequest(request, env, fetchImpl = fetch) {
     return error(400, 'CALLBACK_MISMATCH', 'GitHub authorization callback URL does not match the configured callback.', origin);
   }
 
-  // Cloudflare supplies CF-Connecting-IP at the edge. Never trust a client-
-  // supplied X-Forwarded-For value for an authentication abuse-control key.
-  const clientIp = String(request.headers.get('CF-Connecting-IP') || '').trim();
-  if (!clientIp || clientIp.length > 64 || /[\s,]/.test(clientIp)) {
-    return error(503, 'RATE_LIMITER_UNAVAILABLE', 'Client identity is unavailable; authorization is temporarily blocked.', origin);
-  }
-  let ipLimit;
-  try {
-    ipLimit = await env.AUTH_IP_RATE_LIMITER.limit({ key: 'github-auth-ip:' + clientIp });
-  } catch {
-    return error(503, 'RATE_LIMITER_UNAVAILABLE', 'Authorization protection is temporarily unavailable.', origin);
-  }
-  if (!ipLimit?.success) return rateLimited(origin);
 
   let tokenData;
   try {
@@ -192,15 +215,18 @@ export async function handleTaskRequestUpload(request, env, fetchImpl = fetch) {
   const auth = String(request.headers.get('Authorization') || '');
   const token = auth.startsWith('Bearer ') ? auth.slice(7).trim() : '';
   if (!token || token.length > 4096) return error(401, 'USER_TOKEN_REQUIRED', 'A signed-in GitHub user token is required.', origin);
-  if (!env.AUTH_USER_RATE_LIMITER || typeof env.AUTH_USER_RATE_LIMITER.limit !== 'function') {
+  if (!env.AUTH_IP_RATE_LIMITER || typeof env.AUTH_IP_RATE_LIMITER.limit !== 'function' ||
+      !env.AUTH_USER_RATE_LIMITER || typeof env.AUTH_USER_RATE_LIMITER.limit !== 'function') {
     return error(503, 'RATE_LIMITER_NOT_CONFIGURED', 'Task submission protection is not configured.', origin);
   }
-  const declaredLength = Number(request.headers.get('Content-Length') || 0);
-  if (declaredLength > MAX_TASK_REQUEST_BYTES) return error(413, 'REQUEST_TOO_LARGE', 'Task request is too large.', origin);
+  // Limit the address before reading the body. The former per-token bucket let a sender rotate invalid tokens;
+  // the per-user limit below applies only after GitHub has confirmed who the user is.
+  const refused = await limitClientIp(request, env, 'mosaic-task-ip:', origin);
+  if (refused) return refused;
   let bytes, envelope;
   try {
-    bytes = new Uint8Array(await request.arrayBuffer());
-    if (!bytes.length || bytes.byteLength > MAX_TASK_REQUEST_BYTES) return error(413, 'REQUEST_TOO_LARGE', 'Task request is too large.', origin);
+    bytes = await readLimitedBytes(request, MAX_TASK_REQUEST_BYTES);
+    if (!bytes || !bytes.length) return error(413, 'REQUEST_TOO_LARGE', 'Task request is too large.', origin);
     envelope = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
   } catch { return error(400, 'INVALID_TASK_REQUEST', 'Task request is invalid.', origin); }
   const required = ['schemaVersion','kind','taskId','ownerGitHubId','revision','idempotencyKey','taskType','createdAt','expiresAt','payload'];
@@ -224,13 +250,6 @@ export async function handleTaskRequestUpload(request, env, fetchImpl = fetch) {
   try { inspectTaskPayload(envelope.payload); }
   catch { return error(400, 'INVALID_TASK_REQUEST', 'Task request is invalid.', origin); }
 
-  const tokenDigest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
-  const tokenFingerprint = Array.from(new Uint8Array(tokenDigest), (byte) => byte.toString(16).padStart(2, '0')).join('');
-  try {
-    const limit = await env.AUTH_USER_RATE_LIMITER.limit({ key: 'mosaic-task-token:' + tokenFingerprint });
-    if (!limit?.success) return rateLimited(origin);
-  } catch { return error(503, 'RATE_LIMITER_UNAVAILABLE', 'Task submission protection is temporarily unavailable.', origin); }
-
   let user;
   const authHeaders = { Accept: 'application/vnd.github+json', Authorization: 'Bearer ' + token, 'X-GitHub-Api-Version': '2022-11-28' };
   try {
@@ -238,6 +257,10 @@ export async function handleTaskRequestUpload(request, env, fetchImpl = fetch) {
     if (!userResponse.ok) return error(401, 'USER_LOOKUP_FAILED', 'GitHub could not verify the signed-in user.', origin);
     user = await userResponse.json();
     if (String(user?.id) !== envelope.ownerGitHubId) return error(403, 'TASK_OWNER_MISMATCH', 'Task owner does not match the signed-in user.', origin);
+    let userLimit;
+    try { userLimit = await env.AUTH_USER_RATE_LIMITER.limit({ key: 'mosaic-task-user:' + String(user.id) }); }
+    catch { return error(503, 'RATE_LIMITER_UNAVAILABLE', 'Task submission protection is temporarily unavailable.', origin); }
+    if (!userLimit?.success) return rateLimited(origin);
     const repoResponse = await fetchImpl(GITHUB_API + '/repos/' + DATA_REPOSITORY, { headers: authHeaders });
     if (!repoResponse.ok) return error(403, 'DATA_REPOSITORY_UNAVAILABLE', 'This account cannot access the private Mosaic-data repository.', origin);
     const repository = await repoResponse.json();
@@ -283,6 +306,11 @@ export async function handleTaskRequestUpload(request, env, fetchImpl = fetch) {
 export default {
   fetch(request, env) {
     const path = new URL(request.url).pathname;
+    // deployment provenance: which commit is live (no secrets, no request data)
+    if (request.method === 'GET' && path === '/health') {
+      return new Response(JSON.stringify({ ok: true, service: 'mosaic-github-auth-broker', commit: env.GIT_SHA || null }),
+        { headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store' } });
+    }
     return path.endsWith('/task-request')
       ? handleTaskRequestUpload(request, env)
       : handleGitHubAuthRequest(request, env);

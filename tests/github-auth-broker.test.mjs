@@ -94,7 +94,7 @@ test('rejects wrong origin, method, media type, malformed code and oversized pay
   assert.equal((await handleGitHubAuthRequest(request({}, { method: 'GET' }), env)).status, 405);
   assert.equal((await handleGitHubAuthRequest(request({}, { contentType: 'text/plain' }), env)).status, 415);
   assert.equal((await handleGitHubAuthRequest(request({ code: 'x', codeVerifier: 'short' }), env)).status, 400);
-  const oversized = new Request('https://broker.example/auth', { method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: JSON.stringify({ code: 'x'.repeat(5000), codeVerifier: 'A'.repeat(43) }) });
+  const oversized = new Request('https://broker.example/auth', { method: 'POST', headers: { Origin: origin, 'CF-Connecting-IP': '203.0.113.10', 'Content-Type': 'application/json' }, body: JSON.stringify({ code: 'x'.repeat(5000), codeVerifier: 'A'.repeat(43) }) });
   assert.equal((await handleGitHubAuthRequest(oversized, env)).status, 413);
 });
 

@@ -1589,7 +1589,7 @@ async function refreshCanonicalRegistry(entries:any[],updates:Record<string,any>
   retiredCardOutputs:['data/PROPERTY_CARDS_ARCHIVE_401.md','data/immogr-properties-607.html','data/immogr/saved-cards.json'],
   deduplication:'true property-specific listing-detail URL, unique dwelling EWID, or same locality + normalized full address + exact rooms + exact dwelling area; missing room/area values never merge by address; shared agency/search pages, EGID and EGAID alone never merge dwellings',
   contactPolicy:'unique type/value per property; preserve all source provenance; remove address-associated directory, footer, parking and unrelated-business contacts unless the property relationship is evidenced'
- },null,2)+'\\n';
+ },null,2)+'\n';
 }
 
 async function readExistingBlobFromTree(entries:any[],path:string):Promise<string>{

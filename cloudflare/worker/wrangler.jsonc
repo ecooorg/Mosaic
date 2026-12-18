@@ -11,7 +11,7 @@
   "keep_vars": true,
   "vars": { "ENVIRONMENT": "staging" },
   "ai": { "binding": "AI" },
-  "d1_databases": [{ "binding": "DB", "database_name": "mosaic-staging-db", "database_id": "0e863f76-7fc4-4a94-952b-9e133d583c07" }],
+  "d1_databases": [{ "binding": "DB", "database_name": "mosaic-staging-db", "database_id": "0e863f76-7fc4-4a94-952b-9e133d583c07", "migrations_dir": "migrations" }],
   "r2_buckets": [{ "binding": "RESULTS", "bucket_name": "mosaic-staging-objects" }],
   "queues": {
     "producers": [
@@ -20,7 +20,11 @@
     ],
     "consumers": [{ "queue": "mosaic-tasks-staging", "max_batch_size": 1, "max_batch_timeout": 1, "max_retries": 3, "max_concurrency": 1, "retry_delay": 30, "dead_letter_queue": "mosaic-dlq-staging" }, { "queue": "mosaic-dlq-staging", "max_batch_size": 1, "max_batch_timeout": 5, "max_retries": 3, "retry_delay": 60 }]
   },
-  "ratelimits": [{ "name": "GUEST_CHAT_LIMITER", "namespace_id": "8732194503", "simple": { "limit": 8, "period": 60 } }],
+  "ratelimits": [
+    { "name": "GUEST_CHAT_LIMITER", "namespace_id": "8732194503", "simple": { "limit": 8, "period": 60 } },
+    // POST /api/login: per address, checked before GitHub is asked to verify a token
+    { "name": "LOGIN_LIMITER", "namespace_id": "8732194504", "simple": { "limit": 10, "period": 60 } }
+  ],
   "triggers": { "crons": ["0 */3 * * *"] },
   "observability": {
     "enabled": true,

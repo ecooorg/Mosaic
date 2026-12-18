@@ -6,6 +6,7 @@ import { handleTaskRequestUpload } from '../src/platform/githubAuthBrokerWorker.
 const origin = 'https://ecooorg.github.io';
 const env = {
   ALLOWED_ORIGIN: origin,
+  AUTH_IP_RATE_LIMITER: { limit: async () => ({ success: true }) },
   AUTH_USER_RATE_LIMITER: { limit: async () => ({ success: true }) },
 };
 function envelope(overrides = {}) {
@@ -30,6 +31,7 @@ function makeRequest(value, options = {}) {
     headers: {
       Origin: options.origin || origin,
       'Content-Type': options.contentType || 'application/json',
+      'CF-Connecting-IP': '203.0.113.20',
       ...(options.token === false ? {} : { Authorization: 'Bearer ghu_user_token' }),
     },
     ...(options.method === 'OPTIONS' ? {} : { body: JSON.stringify(value) }),
@@ -105,4 +107,34 @@ test('requires private repository write access and fails closed on upload failur
   });
   assert.equal(failed.status, 502);
   assert.equal((await failed.text()).includes('private upstream detail'), false);
+});
+
+test('limits the address before reading the body and never keys a bucket on an unverified token', async () => {
+  const keys = [];
+  const limiter = { limit: async ({ key }) => { keys.push(key); return { success: true }; } };
+  let read = false;
+  const body = new ReadableStream({ pull() { read = true; } }, { highWaterMark: 0 });
+  const refused = await handleTaskRequestUpload(new Request('https://broker.example/task-request', {
+    method: 'POST', body, duplex: 'half',
+    headers: { Origin: origin, 'Content-Type': 'application/json', Authorization: 'Bearer random-token', 'CF-Connecting-IP': '203.0.113.21' },
+  }), { ...env, AUTH_IP_RATE_LIMITER: { limit: async () => ({ success: false }) } });
+  assert.equal(refused.status, 429);
+  assert.equal(read, false);
+  const response = await handleTaskRequestUpload(makeRequest(envelope()), { ...env, AUTH_IP_RATE_LIMITER: limiter, AUTH_USER_RATE_LIMITER: limiter }, async (url) => {
+    if (String(url).endsWith('/user')) return jsonResponse({}, 401);
+    throw new Error('unexpected request');
+  });
+  assert.equal(response.status, 401);
+  assert.deepEqual(keys, ['mosaic-task-ip:203.0.113.20'], 'no per-token or per-user bucket before GitHub confirms the user');
+});
+
+test('rejects an oversized body without Content-Length after a bounded read', async () => {
+  let pulled = 0;
+  const body = new ReadableStream({ pull(controller) { pulled++; if (pulled > 500) return controller.close(); controller.enqueue(new Uint8Array(65536)); } });
+  const response = await handleTaskRequestUpload(new Request('https://broker.example/task-request', {
+    method: 'POST', body, duplex: 'half',
+    headers: { Origin: origin, 'Content-Type': 'application/json', Authorization: 'Bearer t', 'CF-Connecting-IP': '203.0.113.22' },
+  }), env);
+  assert.equal(response.status, 413);
+  assert.ok(pulled < 100, 'stream cancelled early, pulled ' + pulled);
 });

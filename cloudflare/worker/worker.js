@@ -1728,8 +1728,9 @@ export default {
     const requestStartedAt = Date.now();
     logEvent("request_started",{requestId,path:url.pathname,method:request.method,environment:env.ENVIRONMENT||"unset"});
     try {
-      if (request.method === "GET" && url.pathname === "/__ops/immogr-diagnostics") {
-        const suppliedKey = url.searchParams.get("key") || "";
+      if (request.method === "POST" && url.pathname === "/__ops/immogr-diagnostics") {
+        // The token travels in the Authorization header, never in the URL, so it cannot land in history or URL logs.
+        const suppliedKey = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
         const expectedKey = String(env.MOSAIC_DIAGNOSTICS_TRIGGER_TOKEN || "");
         if (env.ENVIRONMENT !== "staging" || !constantTimeStringEqual(suppliedKey, expectedKey) || !expectedKey) {
           response = json({ success: false, error: "Not found." }, 404);
@@ -1740,10 +1741,14 @@ export default {
           logEvent("immogr_one_time_diagnostic_trigger_completed", { requestId, overall: report.overall, failedCount: report.failedCount, durationMs: report.durationMs });
         }
       } else if (request.method === "GET" && url.pathname === "/health") {
-        response = json({ok:true,service:"mosaic-api",environment:env.ENVIRONMENT,requestId,bindings:{database:Boolean(env.DB),taskQueue:Boolean(env.TASKS),deadLetterQueue:Boolean(env.TASKS_DLQ),objectStorage:Boolean(env.RESULTS),ai:geminiKeys(env).length>0}});
+        response = json({ok:true,service:"mosaic-api",environment:env.ENVIRONMENT,commit:env.GIT_SHA||null,requestId,bindings:{database:Boolean(env.DB),taskQueue:Boolean(env.TASKS),deadLetterQueue:Boolean(env.TASKS_DLQ),objectStorage:Boolean(env.RESULTS),ai:geminiKeys(env).length>0}});
       } else if (url.pathname === "/api/login" && request.method === "POST") {
-        stage = "read_login_payload";
-        const body = await request.json();
+        // The login needs only the Authorization header; the body is never read. Each address is limited before
+        // GitHub is asked to verify a token (audit 2026-12-18, MO-01/MO-02).
+        stage = "login_rate_limit";
+        const loginIp = request.headers.get("CF-Connecting-IP") || "";
+        if (!env.LOGIN_LIMITER || !loginIp) throw new Error("LOGIN_PROTECTION_UNAVAILABLE");
+        if (!(await env.LOGIN_LIMITER.limit({ key: "login:" + loginIp }))?.success) throw new Error("LOGIN_RATE_LIMITED");
         stage = "github_authentication";
         const suppliedToken = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
         const identity = await authenticateGitHub(suppliedToken, requestId);
@@ -1810,6 +1815,8 @@ export default {
         GITHUB_NETWORK: {status:503,error:"Cloudflare Worker could not reach GitHub API. This is a network/provider issue, not proof of a bad token."},
         GITHUB_REPOSITORY_404: {status:403,error:"GitHub authenticated the token, but it cannot see private ecooorg/Mosaic-data. Confirm the token owner has access and the repository is selected in the fine-grained token."},
         GITHUB_REPOSITORY_403: {status:403,error:"GitHub authenticated the token, but denied access to Mosaic-data (403). Check organization approval, SSO, repository selection, and Contents permissions."},
+        LOGIN_RATE_LIMITED: {status:429,error:"Too many sign-in attempts from this address. Wait a minute and retry."},
+        LOGIN_PROTECTION_UNAVAILABLE: {status:503,error:"Sign-in protection is temporarily unavailable. Retry shortly."},
         REPOSITORY_ACCESS: {status:403,error:"Token is valid, but it needs access to private ecooorg/Mosaic-data with Contents: Read and write permission."}
       };
       const loginFailure = url.pathname === "/api/login" ? loginErrors[code] : null;
@@ -1904,19 +1911,8 @@ export default {
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(purgeOldEvents(env).catch(error => logEvent("diagnostic_purge_failed", { code: diagnosticSafeText(error?.message, 120) })));
     ctx.waitUntil(purgeExpiredAttachments(env).catch(error => logEvent("attachment_purge_failed", { code: diagnosticSafeText(error?.message, 120) })));
-    if (controller.cron === "* * * * *") {
-      ctx.waitUntil((async()=>{
-        const requestId = "scheduled-diagnostic-" + crypto.randomUUID();
-        const report = await runRuntimeDiagnostics(env, requestId, { deep: true });
-        logEvent("immogr_scheduled_diagnostics_completed", {
-          requestId, overall: report.overall, checkCount: report.checks.length,
-          failedCount: report.failedCount, durationMs: report.durationMs, checks: report.checks
-        });
-      })().catch(error => logEvent("immogr_scheduled_diagnostics_failed", {
-        code: diagnosticSafeText(error?.message || "DIAGNOSTICS_FAILED", 120)
-      })));
-      return;
-    }
+    // The only cron is "0 */3 * * *" (wrangler.jsonc). A deep-diagnostics branch for "* * * * *" was unreachable and is
+    // gone (audit 2026-12-18, MO-04); deep diagnostics run through POST /__ops/immogr-diagnostics and /api/diagnostics.
     ctx.waitUntil((async()=>{
       let registryStatus="not_configured";
       try { await refreshImmoGRRegistry(env); registryStatus="refreshed_or_cached"; }

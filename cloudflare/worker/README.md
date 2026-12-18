@@ -29,7 +29,7 @@ ImmoGR remains its own property-research product workflow, not a fourth conversa
 
 ## Staging database and schedules
 
-Apply `cloudflare/migrations/0001_initial.sql` and then every file of `cloudflare/worker/migrations/` to `mosaic-staging-db`; no workflow does this. Migration `0003_architect_immogr_runtime.sql` creates project plans/tasks/approvals/artifacts plus ImmoGR discovery state, runs and leads; `0004_project_build_jobs.sql` adds persistent source-build jobs. The staging Worker has one queue consumer on `mosaic-tasks-staging` (batch size 1, concurrency 1, three retries, dead-letter queue `mosaic-dlq-staging`) and a Cron Trigger `0 */3 * * *`. A one-shot browser-to-Worker collector smoke can be triggered by including `[immogr-discovery-smoke]` in a push commit message; it runs one Chur locality cycle against the live staging API and logs aggregate counts only, never listing snippets or raw search results.
+All D1 migrations live in `cloudflare/worker/migrations/` (`0001_initial.sql` first). The staging deploy workflow runs `wrangler d1 migrations apply mosaic-staging-db --remote` before every deploy, so `d1_migrations` records which files are applied (every file is idempotent: `CREATE … IF NOT EXISTS` only). A new migration must stay additive and idempotent. Migration `0003_architect_immogr_runtime.sql` creates project plans/tasks/approvals/artifacts plus ImmoGR discovery state, runs and leads; `0004_project_build_jobs.sql` adds persistent source-build jobs. The staging Worker has one queue consumer on `mosaic-tasks-staging` (batch size 1, concurrency 1, three retries, dead-letter queue `mosaic-dlq-staging`) and a Cron Trigger `0 */3 * * *`. A one-shot browser-to-Worker collector smoke can be triggered by including `[immogr-discovery-smoke]` in a push commit message; it runs one Chur locality cycle against the live staging API and logs aggregate counts only, never listing snippets or raw search results.
 
 ## Resources
 
@@ -95,12 +95,14 @@ Every setting the Worker reads. A test keeps this list complete. The generated f
 | `RESULTS` | R2 binding | files, attachments, registry cache | no files or ImmoGR search |
 | `TASKS`, `TASKS_DLQ` | queue bindings | background work and dead letters | no background work |
 | `GUEST_CHAT_LIMITER` | rate limit binding | guest requests | guest requests fail |
+| `LOGIN_LIMITER` | rate limit binding | sign-ins per address (10/min) | sign-in answers 503 |
 | `ENVIRONMENT` | variable | `staging` | diagnostics trigger is off |
 | `GEMINI_API_KEY`, `GEMINI_API_KEY_1`..`_10` | secrets | model calls, rotated in turn | no answers |
 | `MOSAIC_DATA_GITHUB_TOKEN` | secret | reading the private registry | no ImmoGR search |
 | `TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY` (or `BRAVE_API_KEY`) | secrets, optional | web search | no live sources |
 | `WEB_SEARCH_PROVIDER` | variable, optional | `brave` forces Brave | Tavily first |
-| `MOSAIC_DIAGNOSTICS_TRIGGER_TOKEN` | secret, optional | one-time diagnostics address | address answers 404 |
+| `MOSAIC_DIAGNOSTICS_TRIGGER_TOKEN` | secret, optional | bearer token for `POST /__ops/immogr-diagnostics` | address answers 404 |
+| `GIT_SHA` | variable, set by the deploy workflow | commit reported by `/health` | `commit: null` |
 | `CODE_APP_ID`, `CODE_APP_PRIVATE_KEY`, `CODE_REPOSITORY` | optional, see above | returning code | delivery stops at the task package |
 | `CODE_REPOSITORY_WRITE` | variable, optional | writing to the task branch | read only |
 | `CODE_REPOSITORY_BRANCH` | variable, optional, set on the Worker | base branch | `main` |
@@ -122,7 +124,7 @@ Every setting the Worker reads. A test keeps this list complete. The generated f
 | `/api/projects` and `/api/projects/:id` with `state`, `plans`, `approvals`, `tasks`, `decisions`, `settings`, `budgets`, `artifacts`, `artifact-versions`, `ledger`, `analyze`, `items/review` | signed in, own records |
 | `/api/projects/:id/code` with `build`, `continue`, `manual` | signed in |
 | `/api/projects/:id/tasks/:taskId/gates` and `code/:codeId` with `package`, `download`, `approve`, `cancel`, `result`, `refresh`, `commit-package`, `review`, `decide`, `repair` | signed in |
-| `GET /__ops/immogr-diagnostics` | diagnostics token, staging only |
+| `POST /__ops/immogr-diagnostics` | `Authorization: Bearer <diagnostics token>`, staging only |
 
 ## Limits
 

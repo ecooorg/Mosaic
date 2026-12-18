@@ -67,3 +67,19 @@ jobs:
             exit 1
           fi
           echo "Private ImmoGR source collection completed; record-level logs were withheld."
+      # Collector commits carry [skip ci]; check what this run wrote (audit 2026-12-18, MD-01)
+      - name: Check out the private data as written by this run
+        if: always()
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ecooorg/Mosaic-data
+          ref: main
+          path: private-data-after
+          token: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+          sparse-checkout: |
+            data/immogr
+            scripts
+          persist-credentials: false
+      - name: Private data integrity (parse every JSON/JSONL, registry counts, storage budget)
+        if: always()
+        run: node private-data-after/scripts/data-integrity.mjs private-data-after

@@ -1,4 +1,4 @@
-# Advanced CodeQL — pinned SHAs (governance) + tolerate bundle CDN 504
+# Advanced CodeQL — pinned SHAs (governance); a CDN 504 is retried once, and no completed analysis means a red run
 # If Default setup still runs as "(dynamic)", turn it off under
 # Settings → Code security → Code scanning, and use this workflow only.
 name: CodeQL
@@ -18,7 +18,6 @@ jobs:
   analyze:
     name: Analyze (${{ matrix.language }})
     runs-on: ubuntu-latest
-    continue-on-error: true
     permissions:
       actions: read
       contents: read
@@ -44,8 +43,40 @@ jobs:
           build-mode: ${{ matrix.build-mode }}
 
       - name: Perform CodeQL Analysis
+        id: codeql-analyze
         if: steps.codeql-init.outcome == 'success'
         continue-on-error: true
         uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
         with:
           category: "/language:${{ matrix.language }}"
+
+      # The bundle CDN sometimes answers 504, so a failed first attempt is retried once. A run in which no analysis
+      # completed is red: a green CodeQL run always means the code was really scanned (audit 2026-12-18, MO-05).
+      - name: Retry initialization after a transient failure
+        id: codeql-init-retry
+        if: steps.codeql-init.outcome != 'success' || steps.codeql-analyze.outcome != 'success'
+        continue-on-error: true
+        uses: github/codeql-action/init@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          languages: ${{ matrix.language }}
+          build-mode: ${{ matrix.build-mode }}
+
+      - name: Retry analysis
+        id: codeql-analyze-retry
+        if: steps.codeql-init-retry.outcome == 'success'
+        uses: github/codeql-action/analyze@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        with:
+          category: "/language:${{ matrix.language }}"
+
+      - name: Require one completed analysis
+        if: always()
+        env:
+          FIRST: ${{ steps.codeql-analyze.outcome }}
+          RETRY: ${{ steps.codeql-analyze-retry.outcome }}
+        run: |
+          if [ "$FIRST" = "success" ] || [ "$RETRY" = "success" ]; then
+            echo "CodeQL analysis completed." >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error title=CodeQL::no analysis completed (first: ${FIRST:-skipped}, retry: ${RETRY:-skipped})"
+            exit 1
+          fi

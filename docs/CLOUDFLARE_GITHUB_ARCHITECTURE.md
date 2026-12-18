@@ -114,7 +114,7 @@ Official limits:
 
 1. Add Worker source under `cloudflare/worker/` with a typed environment contract and health route first — done; selected APIs are now implemented.
 2. Add `wrangler.toml` (or `wrangler.jsonc`) with placeholder resource IDs and explicit `dev` / `staging` / `production` environments. Never commit secrets.
-3. Add D1 migrations under `cloudflare/migrations/`; start with health/task schema only, not a blind PostgreSQL dump.
+3. Add D1 migrations under `cloudflare/worker/migrations/`; start with health/task schema only, not a blind PostgreSQL dump.
 4. Add queue producer/consumer and DLQ bindings; keep handlers small and resumable.
 5. Add R2 object adapter and checksum/size limits.
 6. Add GitHub Actions workflows to typecheck/test Worker, run local D1 tests, validate Wrangler config and deploy preview. Production deploy requires a separate manual environment gate.
@@ -155,7 +155,7 @@ The connected Cloudflare account was inspected using its authenticated account c
 - The Queue bindings exist but no consumer is attached. Long-running task orchestration, full Architect plans/approvals/code-build parity, ImmoGR live acquisition/enrichment and provider/search parity remain incomplete.
 - `cloudflare/worker/tsconfig.json`: isolated Worker TypeScript settings.
 - `cloudflare/worker/README.md`: staging and safety boundaries.
-- `cloudflare/migrations/0001_initial.sql`: initial D1 identity/session/task/event/project/approval schema. Applied successfully to the empty staging D1 database; table inventory and runtime binding tests remain.
+- `cloudflare/worker/migrations/0001_initial.sql`: initial D1 identity/session/task/event/project/approval schema. Applied successfully to the empty staging D1 database; table inventory and runtime binding tests remain.
 
 **Important:** the staging Worker now serves selected product APIs, but this is not production parity. The current frontend build is configured to use it for test traffic only. Direct external HTTP smoke testing from this environment was blocked by the network fetch layer; deployment metadata and bindings were verified through the Cloudflare API, while runtime acceptance is still pending. The staging database, bucket and queues are isolated from BiForge. Do not route BiForge traffic or production users to them.
 

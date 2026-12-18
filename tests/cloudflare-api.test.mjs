@@ -53,11 +53,11 @@ class FakeDB {
     return stmt;
   }
 }
-const defaults = () => ({DB:new FakeDB(),GEMINI_API_KEY:"test-key",model:{run:async (_model,input)=>({response:"Cloudflare test answer. " + input.messages.at(-1).content})},RESULTS:{get:async()=>null},ENVIRONMENT:"staging",GUEST_CHAT_LIMITER:{limit:async()=>({success:true})}});
+const defaults = () => ({DB:new FakeDB(),LOGIN_LIMITER:{limit:async()=>({success:true})},GEMINI_API_KEY:"test-key",model:{run:async (_model,input)=>({response:"Cloudflare test answer. " + input.messages.at(-1).content})},RESULTS:{get:async()=>null},ENVIRONMENT:"staging",GUEST_CHAT_LIMITER:{limit:async()=>({success:true})}});
 const realFetch = globalThis.fetch;
 test.afterEach(() => { globalThis.fetch = realFetch; });
 const env = () => { const e = defaults(); globalThis.fetch = modelFetch((...a) => e.model.run(...a)); return e; };
-const request = (path, method="GET", body, token="") => new Request("https://mosaic-api-staging.ecooorg.workers.dev"+path,{method,headers:{...(token?{Authorization:"Bearer "+token}:{}),...(body?{"content-type":"application/json"}:{})},body:body?JSON.stringify(body):undefined});
+const request = (path, method="GET", body, token="") => new Request("https://mosaic-api-staging.ecooorg.workers.dev"+path,{method,headers:{"CF-Connecting-IP":"203.0.113.30",...(token?{Authorization:"Bearer "+token}:{}),...(body?{"content-type":"application/json"}:{})},body:body?JSON.stringify(body):undefined});
 
 test("Cloudflare CORS preflight allows the guest-chat header", async () => {
   const response = await worker.fetch(new Request("https://mosaic-api-staging.ecooorg.workers.dev/api/agent/conversational", {
@@ -87,6 +87,34 @@ test("Cloudflare Worker authenticates GitHub OAuth into an opaque D1 session", a
     const session=await worker.fetch(request("/api/session","GET",undefined,body.token),e);
     assert.equal((await session.json()).authenticated,true);
   } finally { globalThis.fetch=originalFetch; }
+});
+
+test("Cloudflare login is limited per address before GitHub is asked and never reads the body", async () => {
+  const originalFetch=globalThis.fetch;
+  const e=env();
+  let githubCalls=0;
+  globalThis.fetch=async()=>{githubCalls++;return new Response("{}",{status:200});};
+  try {
+    let read=false;
+    const body=new ReadableStream({pull(){read=true;}},{highWaterMark:0});
+    e.LOGIN_LIMITER={limit:async({key})=>{assert.equal(key,"login:203.0.113.31");return {success:false};}};
+    const limited=await worker.fetch(new Request("https://mosaic-api-staging.ecooorg.workers.dev/api/login",{method:"POST",body,duplex:"half",
+      headers:{"CF-Connecting-IP":"203.0.113.31",Authorization:"Bearer github_pat_abcdefghijklmnopqrstuvwxyz1234567890","content-type":"application/json"}}),e);
+    assert.equal(limited.status,429);
+    assert.equal((await limited.json()).code,"LOGIN_RATE_LIMITED");
+    assert.equal(githubCalls,0);
+    assert.equal(read,false);
+    delete e.LOGIN_LIMITER;
+    assert.equal((await worker.fetch(request("/api/login","POST",{},"github_pat_abcdefghijklmnopqrstuvwxyz1234567890"),e)).status,503);
+  } finally { globalThis.fetch=originalFetch; }
+});
+
+test("Cloudflare diagnostics trigger takes its token only from the Authorization header", async () => {
+  const e={...env(),ENVIRONMENT:"staging",MOSAIC_DIAGNOSTICS_TRIGGER_TOKEN:"diag-token"};
+  const viaQuery=await worker.fetch(new Request("https://mosaic-api-staging.ecooorg.workers.dev/__ops/immogr-diagnostics?key=diag-token",{method:"GET"}),e);
+  assert.equal(viaQuery.status,404);
+  const wrong=await worker.fetch(new Request("https://mosaic-api-staging.ecooorg.workers.dev/__ops/immogr-diagnostics",{method:"POST",headers:{Authorization:"Bearer nope"}}),e);
+  assert.equal(wrong.status,404);
 });
 
 test("Cloudflare Worker serves AI chat and persists Architect projects", async () => {

@@ -16,7 +16,7 @@ test('Cloudflare Worker exposes authenticated API, Gemini cascades and safe queu
 });
 
 test('D1 initial migration defines isolated identity, task, event and project records', () => {
-  const sql = read('../cloudflare/migrations/0001_initial.sql');
+  const sql = read('../cloudflare/worker/migrations/0001_initial.sql');
   for (const table of ['users', 'sessions', 'tasks', 'task_events', 'projects', 'approvals']) {
     assert.match(sql, new RegExp('CREATE TABLE IF NOT EXISTS ' + table + '\\b'));
   }

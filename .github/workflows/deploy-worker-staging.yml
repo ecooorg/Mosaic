@@ -64,7 +64,9 @@ jobs:
               printf '%s' "${!name}" | $WRANGLER secret put "$name" --config "$CONFIG"
             fi
           done
-          $WRANGLER deploy --config "$CONFIG"
+          # schema first: applies only the migrations not yet recorded in d1_migrations (audit 2026-12-18, MO-06)
+          $WRANGLER d1 migrations apply mosaic-staging-db --remote --config "$CONFIG"
+          $WRANGLER deploy --config "$CONFIG" --var "GIT_SHA:$GITHUB_SHA"
       - name: Verify the deployed Worker answers with both cascades
         shell: bash
         run: |
