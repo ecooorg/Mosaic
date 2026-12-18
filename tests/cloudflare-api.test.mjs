@@ -19,6 +19,11 @@ class FakeDB {
           const u = [...this.users.values()].find(x => x.id === s.user_id);
           return u ? {id:u.id,github_user_id:u.github_user_id,github_login:u.github_login,session_id:s.id} : null;
         }
+        if (sql.includes('FROM project_plans WHERE id=')) {
+          const [id, projectId, ownerId] = values;
+          const plan = this.projectPlans.find(item => item.id === id && item.project_id === projectId && item.owner_id === ownerId);
+          return plan ? {id:plan.id} : null;
+        }
         if (sql.includes('FROM projects WHERE id=') ) {
           const [id, owner] = values; const p = this.projects.get(id);
           return p?.owner_id === owner ? {...p,project_json:p.state} : null;
@@ -30,7 +35,7 @@ class FakeDB {
         if (sql.includes('FROM project_artifacts WHERE project_id=')) return {results:this.projectArtifacts.filter(item=>item.project_id===values[0]&&item.owner_id===values[1]).map(item=>({object_key:item.object_key}))};
         if (sql.includes('FROM project_build_jobs WHERE project_id=')) return {results:this.projectBuildJobs.filter(item=>item.project_id===values[0]&&item.owner_id===values[1]).map(item=>({files_json:item.files_json}))};
         if (sql.includes('FROM project_plans WHERE project_id=')) return {results:this.projectPlans.filter(item=>item.project_id===values[0]&&item.owner_id===values[1]).map(item=>({...item}))};
-        if (sql.includes('FROM project_tasks WHERE project_id=')) return {results:this.projectTasks.filter(item=>item.project_id===values[0]&&item.owner_id===values[1]).map(item=>({...item}))};
+        if (sql.includes('FROM project_tasks WHERE project_id=')) return {results:this.projectTasks.filter(item=>item.project_id===values[0]&&item.owner_id===values[1]&&(!sql.includes('AND plan_id=?')||item.plan_id===values[2])).map(item=>({...item}))};
         if (sql.includes('FROM projects WHERE owner_id=')) return {results:[...this.projects.values()].filter(p=>p.owner_id===values[0]).map(p=>({...p}))};
         return {results:[]};
       },
@@ -610,4 +615,12 @@ test("Project plan listing fetches tasks in one project-scoped query", async () 
   const taskQueries = e.DB.allQueries.filter(sql => sql.includes("FROM project_tasks"));
   assert.equal(taskQueries.length, 1);
   assert.ok(taskQueries[0].includes("WHERE project_id=? AND owner_id=?"));
+  e.DB.allQueries.length = 0;
+  const taskList = await worker.fetch(request("/api/projects/" + project.id + "/plans/plan-a/tasks", "GET", undefined, token), e);
+  const taskListBody = await taskList.json();
+  assert.equal(taskList.status, 200);
+  assert.deepEqual(taskListBody.data.map(task => task.id), ["task-a1", "task-a2"]);
+  const scopedQueries = e.DB.allQueries.filter(sql => sql.includes("FROM project_tasks"));
+  assert.equal(scopedQueries.length, 1);
+  assert.ok(scopedQueries[0].includes("WHERE project_id=? AND owner_id=? AND plan_id=?"));
 });

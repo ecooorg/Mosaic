@@ -948,7 +948,7 @@ async function handleProject(request, env, user, url, requestId = "") {
   if(parts[1]==="plans"&&parts.length===4&&parts[3]==="tasks"&&method==="GET"){
     const plan=await env.DB.prepare("SELECT id FROM project_plans WHERE id=? AND project_id=? AND owner_id=?").bind(parts[2],id,user.id).first();
     if(!plan)return json({success:false,error:"Plan not found.",code:"NOT_FOUND"},404);
-    const result=await env.DB.prepare("SELECT * FROM project_tasks WHERE plan_id=? AND owner_id=? ORDER BY priority,created_at").bind(parts[2],user.id).all();
+    const result=await env.DB.prepare("SELECT * FROM project_tasks WHERE project_id=? AND owner_id=? AND plan_id=? ORDER BY priority,created_at").bind(id,user.id,parts[2]).all();
     return json(apiOk((result.results||[]).map(projectTaskView)));
   }
   if(parts[1]==="approvals"&&parts.length===2&&method==="GET"){
