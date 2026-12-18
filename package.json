@@ -62,7 +62,7 @@
     "test:immogr-source-first": "node --import tsx --test --test-timeout=60000 tests/immogr-page-fetcher.test.mjs tests/immogr-source-first.test.mjs tests/immogr-source-first-isolation.test.mjs",
     "immogr:independent-benchmark": "node --import tsx scripts/immogr-independent-benchmark.mjs",
     "immogr:archive-budget": "node scripts/immogr-archive-budget.mjs",
-    "test:immogr:archive": "node --import tsx --test --test-timeout=60000 tests/immogr-archive-collector.test.mjs tests/immogr-batch-processing.test.mjs tests/immogr-canonical-registry.test.mjs tests/immogr-manual-research-fields.test.mjs",
+    "test:immogr:archive": "node --import tsx --test --test-timeout=60000 tests/immogr-archive-collector.test.mjs tests/immogr-batch-processing.test.mjs tests/immogr-canonical-registry.test.mjs tests/immogr-manual-research-fields.test.mjs tests/cloudflare-private-immogr-source.test.mjs tests/immogr-candidates-catalog.test.mjs",
     "screens:check": "node scripts/pages-screens-check.mjs",
     "immogr:export-cards": "node --import tsx scripts/immogr-property-card-export.mjs",
     "test:github-data": "node --import tsx --test --test-timeout=60000 tests/github-data-store.test.mjs",
