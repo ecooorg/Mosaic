@@ -2,6 +2,7 @@
 
 ### Change record
 - The ImmoGR screen loads the property registry in about 4 requests instead of about 31.
+- Chat and Expert answers no longer start with a Gemini key that just reported its quota as spent.
 - Nothing in Mosaic reads from or points at the legacy `ecooorg/bf` repository or the BiForge Render service any more; `bf` can be archived.
 - Code scanning (CodeQL) runs on every code push to `main`; it had never run while it was manual-only.
 
@@ -10,6 +11,7 @@
 - CHANGE: `IMMOGR_GITHUB_REPOSITORY` defaults to `ecooorg/Mosaic-data` in `server/immogr/run-diagnostics.ts`, `server/immogr/batch-processing.ts` and `.env.example` (they still named `ecooorg/Mosaic`, which no longer holds ImmoGR data); `tests/immogr-run-diagnostics.test.mjs` follows.
 - CHANGE: `server/weatherConnector.ts` contact URL and `scripts/project-user-value-live.mjs` default base URL (and its test) no longer point at `ecooorg/bf` / `biforge.onrender.com`; removed `scripts/restore-verify-test.mjs` (restored a file that no longer exists, from `ecooorg/bf`).
 - CHANGE: removed 44 test cases in `tests/immogr-{deduplication,deterministic-extractor,discovery-scope,foundation,listing-analysis}.test.mjs` that asserted source text of the provider-based discovery, crawl and tablet features removed when ImmoGR became registry-only (the same cases fail in `bf` since 2026-11-30); the remaining 77 cases in those files pass. `immogr-discovery.yml` runs them.
+- CHANGE: `cloudflare/worker/worker.js` runCascade tries a (model, key slot) pair that answered 429 last for 60 s (401/403: 10 min; `AI_KEY_COOLDOWN_MS`, `0` = off); every request used to start at slot 0, so a spent slot cost one 429 per request (608 of ~1,200 Gemini calls on 2026-12-17). Test in `tests/cloudflare-ai-fallback.test.mjs`.
 - CHANGE: `codeql.yml` triggers on code pushes to `main`; `tests/diagnostics-ops.test.mjs` allows exactly that.
 
 ## 2026-12-17 — P133.129 — Short requests become full specifications

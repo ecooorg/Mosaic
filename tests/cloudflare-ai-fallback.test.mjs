@@ -63,6 +63,33 @@ test('Simple chat uses the light cascade and rotates to the next key when rate-l
   }
 });
 
+test('a key slot that answered 429 is tried last on the next request, and nothing is skipped for good', async () => {
+  const env = { ...makeEnv(), GEMINI_API_KEY_1: 'second-key' };
+  const calls = [];
+  const originalFetch = globalThis.fetch;
+  const ask = ip => worker.fetch(new Request('https://mosaic-api-staging.ecooorg.workers.dev/api/agent/conversational', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'X-Mosaic-Guest': '1', 'CF-Connecting-IP': ip },
+    body: JSON.stringify({ brief: { decision: 'Say hello' }, history: [] })
+  }), env);
+  globalThis.fetch = async (url, init) => {
+    const key = init.headers['x-goog-api-key'];
+    calls.push(key);
+    return key === 'test-key' ? new Response('quota', { status: 429 }) : geminiReply('Hello.');
+  };
+  try {
+    assert.equal((await ask('203.0.113.8')).status, 200);
+    assert.equal((await ask('203.0.113.9')).status, 200);
+    assert.deepEqual(calls.slice(-1), ['second-key'], 'the cooling slot is not asked first again');
+    globalThis.fetch = async (url, init) => { calls.push(init.headers['x-goog-api-key']); return init.headers['x-goog-api-key'] === 'second-key' ? new Response('quota', { status: 429 }) : geminiReply('Back.'); };
+    calls.length = 0;
+    assert.equal((await ask('203.0.113.10')).status, 200);
+    assert.deepEqual(calls, ['second-key', 'test-key'], 'a cooling slot is still tried after the others');
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
 test('an overloaded cascade is retried after a pause and keeps the owner models', async () => {
   const env = { ...makeEnv(), AI_RETRY_DELAY_MS: 1 };
   const calls = [];

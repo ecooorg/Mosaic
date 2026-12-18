@@ -105,6 +105,7 @@ Every setting the Worker reads. A test keeps this list complete. The generated f
 | `CODE_REPOSITORY_WRITE` | variable, optional | writing to the task branch | read only |
 | `CODE_REPOSITORY_BRANCH` | variable, optional, set on the Worker | base branch | `main` |
 | `AI_RETRY_DELAY_MS` | variable, tests | pause between model retries | built-in pause |
+| `AI_KEY_COOLDOWN_MS` | variable, tests | how long a key slot that answered 429 is tried last (401/403: ten times longer); `0` turns it off | 60000 |
 
 ## Routes
 

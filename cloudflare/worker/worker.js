@@ -42,6 +42,20 @@ async function callGemini(model, key, { messages, maxTokens, temperature, json: 
     return reply;
   } finally { clearTimeout(timer); }
 }
+// A (model, key slot) pair that answered 429 (or 401/403) is tried last for a while in this isolate. Before this,
+// every request started with slot 0, so a slot whose daily quota was spent cost one 429 per request (608 of
+// ~1,200 Gemini calls on 2026-12-17). Cooling pairs are still tried after the others, so nothing becomes unreachable.
+const KEY_COOLDOWN = new Map();
+function slotOrder(env, model, count) {
+  const nowMs = Date.now(), ready = [], cooling = [];
+  for (let slot = 0; slot < count; slot += 1) ((KEY_COOLDOWN.get(model + "|" + slot) || 0) > nowMs ? cooling : ready).push(slot);
+  return [...ready, ...cooling];
+}
+function coolKey(env, model, slot, status) {
+  const base = Number(env.AI_KEY_COOLDOWN_MS ?? 60000);
+  if (!(base > 0)) return;
+  KEY_COOLDOWN.set(model + "|" + slot, Date.now() + (status === 429 ? base : base * 10));
+}
 // Models in cascade order; a rejected or rate-limited key is rotated before moving to the next model.
 // Overload (503) and rate limits are usually short, so the whole cascade is retried after a pause.
 async function runCascade(env, kind, input, logContext = {}) {
@@ -53,11 +67,14 @@ async function runCascade(env, kind, input, logContext = {}) {
     let transient = false;
     for (let index = 0; index < models.length; index += 1) {
       const model = models[index];
-      for (let slot = 0; slot < keys.length; slot += 1) {
+      for (const slot of slotOrder(env, model, keys.length)) {
         try {
-          return { reply: await callGemini(model, keys[slot], input), model, fallbackUsed: index > 0 };
+          const reply = await callGemini(model, keys[slot], input);
+          KEY_COOLDOWN.delete(model + "|" + slot);
+          return { reply, model, fallbackUsed: index > 0 };
         } catch (error) {
           const status = Number(error?.status || 0);
+          if ([401, 403, 429].includes(status)) coolKey(env, model, slot, status);
           if ([429, 500, 503].includes(status)) transient = true;
           logEvent("ai_model_attempt_failed", { ...logContext, model, keySlot: slot, round, code: String(error?.message || "AI_FAILED").slice(0, 120) });
           if (![401, 403, 429].includes(status)) break;
