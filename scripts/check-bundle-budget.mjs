@@ -5,7 +5,7 @@ import { gzipSync } from 'node:zlib';
 const ENTRY_MAX_BYTES = 500 * 1024;
 const ENTRY_MAX_GZIP_BYTES = 160 * 1024;
 const assetsDir = resolve('dist/assets');
-const entryFiles = readdirSync(assetsDir).filter((name) => /^index-[A-Za-z0-9_-]+\\.js$/.test(name));
+const entryFiles = readdirSync(assetsDir).filter((name) => /^index-[A-Za-z0-9_-]+\.js$/.test(name));
 
 if (entryFiles.length !== 1) {
   throw new Error(`Expected exactly one main JS entry chunk in ${assetsDir}; found ${entryFiles.length}.`);

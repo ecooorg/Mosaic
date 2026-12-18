@@ -299,5 +299,5 @@ test('production entry bundle stays within its size budget', () => {
   assert.ok(pkg.scripts.build.includes('check-bundle-budget.mjs'));
   assert.ok(script.includes('ENTRY_MAX_BYTES = 500 * 1024'));
   assert.ok(script.includes('ENTRY_MAX_GZIP_BYTES = 160 * 1024'));
-  assert.ok(script.includes("/^index-[A-Za-z0-9_-]+\\\\.js$/"));
+  assert.ok(script.includes("/^index-[A-Za-z0-9_-]+\\.js$/"));
 });
