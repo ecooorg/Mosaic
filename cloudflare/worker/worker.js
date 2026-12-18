@@ -1832,7 +1832,7 @@ export default {
         const guestChat = (request.method === "POST" && guestRoutes.has(url.pathname) || request.method === "GET" && url.pathname === "/api/immogr/status" || guestImmoGRRead) && request.headers.get("X-Mosaic-Guest") === "1";
         if (!user && guestChat) {
           const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-          const limit = await env.GUEST_CHAT_LIMITER.limit({key:"guest-api:" + ip});
+          // Keep ImmoGR read traffic in its own bounded bucket so loading the canonical registry cannot consume the budget needed to open Candidates. Both routes remain rate-limited and read-only.\n          const guestLimitKey = guestImmoGRRead ? "guest-immogr-read:" + ip : "guest-api:" + ip;\n          const limit = await env.GUEST_CHAT_LIMITER.limit({key:guestLimitKey});
           if (!limit?.success) response = json({success:false,error:"Guest chat limit reached. Please try again in a minute or sign in.",code:"GUEST_RATE_LIMITED",retryable:true},429);
           else response = await handleApi(request,env,{id:"guest",github_user_id:"guest",github_login:"Guest"},url,requestId);
         } else if (!user) response = json({success:false,error:"Sign in with GitHub to continue. Guest access is limited to chat.",code:"UNAUTHORIZED"},401);

@@ -3,7 +3,7 @@
   "description": "Mosaic",
   "private": true,
   "version": "133",
-  "patch": "133.129",
+  "patch": "133.130",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -110,4 +110,4 @@
   "engines": {
     "node": ">=22.12 <25"
   }
-}
+}\n
