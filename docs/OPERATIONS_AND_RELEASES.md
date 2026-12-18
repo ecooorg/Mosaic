@@ -53,3 +53,16 @@ Do not use Render deployment settings or its historical environment contract for
 ## 7. Authorization and safety
 
 Keep authentication enabled. Never expose credentials or secret values. Destructive data operations, billing changes, production access-control changes and infrastructure deletion remain separately gated. Documentation-only changes do not require package version or lockfile churn unless a documented check explicitly requires it.
+
+
+## 8. Artifact delivery policy
+
+- Do not report a generated artifact as complete SUCCESS until required generation stages and validators pass and the artifact has been created and verified.
+- For PARTIAL or FAILED outcomes, state what is incomplete and why; do not imply completion.
+- Verify artifact ownership, operation/build identity, archive integrity and expected files where applicable.
+- Missing or corrupt artifacts must produce a truthful error, not a success-shaped response.
+- Refusal controls and negative cases (unconfirmed prerequisites, missing artifact, unauthorized access) are part of release evidence.
+
+## 9. Render environment contract (historical reference only)
+
+Render `forge` is paused by the Owner and is not a Mosaic deployment target. The former Render environment contract described the archived `ecooorg/bf` BiForge service; it must not be used to configure Mosaic or infer current Mosaic runtime settings. For Mosaic, the authoritative runtime inventory is §1 above and `docs/CURRENT_STATE.md`. Never put secret values in documentation, workflow inputs or diagnostic artifacts.
