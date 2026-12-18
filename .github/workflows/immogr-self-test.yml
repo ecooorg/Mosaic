@@ -70,6 +70,8 @@ jobs:
         run: |
           if ! npm run test:immogr:archive > "$RUNNER_TEMP/immogr-self-test-private.log" 2>&1; then
             echo "::error::Private ImmoGR self-test failed; record-level output was withheld."
+            echo "Failing test names:"
+            grep -E '^not ok [0-9]+ - ' "$RUNNER_TEMP/immogr-self-test-private.log" | sed -E 's/^not ok [0-9]+ - //' | cut -c1-180 || true
             exit 1
           fi
           echo "Private ImmoGR self-test passed; record-level output was withheld."
