@@ -27,6 +27,10 @@ This decision supersedes older statements that Mosaic is merely transitional, th
 
 The latest explicit Owner decision for a task supersedes older repository text within its scope. Mark conflicting old instructions historical; do not leave them presented as active.
 
+### Conflict resolution
+
+Resolve conflicts in this order: (1) safety, security, privacy and authorization constraints; (2) the latest explicit Owner decision for the task; (3) the current normative product and module contracts; (4) observed implementation and passing verification evidence; (5) historical plans, changelog entries and audit notes. A newer document does not automatically override a more authoritative contract. When sources disagree, preserve the evidence, label superseded guidance historical, and update the canonical authority rather than copying competing rules. Never resolve uncertainty about destructive, irreversible, production-access or data-loss actions by inference; require the applicable explicit authorization.
+
 ## 3. Canonical subject map
 
 | Subject | Canonical document |
