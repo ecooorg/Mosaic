@@ -209,3 +209,11 @@ test('PWA manifest resolves correctly from a subpath deployment', () => {
 test('broker deployment runs when package-lock.json changes', () => {
   assert.match(read('.github/workflows/deploy-github-auth-broker.yml'), /- 'package-lock\.json'/);
 });
+
+
+test('Pages builds are event-driven and superseded builds are cancelled', () => {
+  const workflow = read('.github/workflows/pages.yml');
+  assert.doesNotMatch(workflow, /^  schedule:/m, 'static app publishing does not need periodic rebuilds');
+  assert.match(workflow, /cancel-in-progress:\\s*true/);
+  assert.match(workflow, /group: mosaic-pages-\\$\\{\\{ github\\.ref \\}\\}/);
+});
