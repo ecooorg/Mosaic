@@ -19,7 +19,7 @@
 | 2 | Verify signed-in browser flows across Simple, Expert, Architect and ImmoGR | Runtime verification | Recorded end-to-end results |
 | 3 | Verify queue consumer, retries and DLQ in the deployed environment | Runtime verification | Real task lifecycle evidence |
 | 4 | Document and rehearse D1 + R2 backup/restore | Operational verification | Restore record with row/object checks |
-| 5 | Inspect legacy Cloudflare `biforge` schedule, bindings and dependencies | Read-only audit | Dependency inventory before any pause/removal |
+| 5 | Legacy Cloudflare `biforge`: schedule removed 2026-12-18 (only binding `TARGET_URL` pointed at the paused Render service); Worker kept | Done | Account schedules list is empty |
 | 6 | Verify GitHub Actions release and deployed commit reporting | CI/CD verification | Successful workflow and live commit/health evidence |
 | 7 | Review security boundaries, secrets and private ImmoGR data exposure | Read-only security review | Findings and remediation record |
 

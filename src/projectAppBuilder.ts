@@ -180,8 +180,10 @@ export function suggestProjectName(idea: string): string {
     .toLowerCase()
     .replace(/[^a-z0-9а-яё\s-]/gi, '')
     .split(/\s+/)
-    .filter((t) => t && !/^(создай|сделай|create|make|a|an|the|и|or|for|with)$/i.test(t));
-  const base = tokens.slice(0, 3).join('-').slice(0, 28);
+    .filter((t) => t && !/^(создай|сделай|напиши|построй|create|make|build|write|me|мне|a|an|the|и|or|for|with|simple|простую|простое|простой)$/i.test(t));
+  // Drop generic kind words ("игру", "app") when something more specific is left, so "создай игру тетрис" becomes "тетрис".
+  const specific = tokens.filter((t) => !/^(игру|игра|игры|программу|программа|приложение|сайт|game|app|program|website)$/i.test(t));
+  const base = (specific.length ? specific : tokens).slice(0, 3).join('-').slice(0, 28);
   return base || 'my-app';
 }
 

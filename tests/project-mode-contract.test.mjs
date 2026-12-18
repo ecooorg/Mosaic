@@ -165,3 +165,21 @@ test('startup loads dotenv before validating and applying database migrations', 
   assert.ok(start.includes('process.env.DATABASE_URL'));
   assert.ok(start.includes('process.env.ENABLE_PROJECT_MODE'));
 });
+
+
+test('names a project after its subject, not the request wording', async () => {
+    const { suggestProjectName } = await import('../src/projectAppBuilder.ts');
+    assert.equal(suggestProjectName('создай игру тетрис'), 'тетрис');
+    assert.equal(suggestProjectName('Make me a simple todo app'), 'todo');
+    assert.equal(suggestProjectName('create app'), 'app');
+    assert.equal(suggestProjectName(''), 'my-app');
+});
+test('injects the probe into the page head and judges results honestly', async () => {
+    const { injectProbe, judgeProbe } = await import('../src/builtProgramCheck.ts');
+    assert.match(injectProbe('<html><head><title>x</title></head><body></body></html>', 'n1'), /<head><script>[\s\S]*"n1"/);
+    assert.match(injectProbe('<p>no head</p>', 'n2'), /^<script>/);
+    assert.equal(judgeProbe(null).status, 'NOT_RUN');
+    assert.equal(judgeProbe({ errors: ['boom'], clickedControl: null, canvasCount: 1, visibleControls: 1, screenChanged: true }).status, 'FAIL');
+    assert.equal(judgeProbe({ errors: [], clickedControl: 'Start', canvasCount: 1, visibleControls: 1, screenChanged: false }).status, 'WARN');
+    assert.equal(judgeProbe({ errors: [], clickedControl: 'Start', canvasCount: 1, visibleControls: 1, screenChanged: true }).status, 'PASS');
+});

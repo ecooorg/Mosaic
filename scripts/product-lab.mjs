@@ -9,6 +9,7 @@ import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
 import JSZip from 'jszip';
 import { productLabAuthorizationHeader } from './product-lab-auth.mjs';
+import { shuffleWithSeed, buildJudgePrompt, parseJudgement, summarizeReference } from './product-lab-reference.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const CONFIG = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/product-lab-scenarios.json'), 'utf8'));
@@ -201,6 +202,36 @@ function percentile(values, p) {
   return sorted[Math.min(sorted.length - 1, Math.ceil(sorted.length * p) - 1)];
 }
 
+async function runReferenceEvaluation() {
+  const reference = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/product-lab-reference.json'), 'utf8'));
+  const answers = [];
+  for (const question of reference.questions) {
+    const endpoint = CONFIG.workspaces[question.workspace]?.endpoint;
+    try {
+      const res = await request(endpoint, { method: 'POST', body: { prompt: question.prompt, history: [{ role: 'user', content: question.prompt }], brief: { decision: question.prompt }, productMode: question.workspace } });
+      const payload = payloadOf(res.json);
+      answers.push({ question, reply: String(payload.reply || payload.answer || payload.message || ''), ok: res.ok });
+    } catch (error) { answers.push({ question, reply: '', ok: false, error: safeError(error) }); }
+    await sleep(GAP);
+  }
+  // Blinding: answers are judged in a seeded random order under neutral labels; the judge never receives workspace, model or provider.
+  const order = shuffleWithSeed(answers.map((item, index) => index), report.runId);
+  const results = [];
+  for (const [position, index] of order.entries()) {
+    const { question, reply, ok } = answers[index];
+    if (!ok || !reply) { results.push({ id: question.id, status: 'NOT_RUN', reason: 'no_answer', coverage: 0, wrongClaims: [] }); continue; }
+    try {
+      const prompt = buildJudgePrompt(question, reply, String.fromCharCode(65 + (position % 26)));
+      const judged = await request(CONFIG.workspaces.expert.endpoint, { method: 'POST', body: { prompt, history: [{ role: 'user', content: prompt }], brief: { decision: 'Grade one answer against reference facts.' }, productMode: 'expert' } });
+      const raw = String(payloadOf(judged.json).reply || payloadOf(judged.json).answer || payloadOf(judged.json).message || '');
+      const verdict = parseJudgement(raw, question);
+      results.push({ id: question.id, workspace: question.workspace, status: judged.ok && verdict.complete ? 'SCORED' : 'NOT_RUN', coverage: verdict.coverage, factsMissing: verdict.factsMissing, wrongClaims: verdict.wrongClaims });
+    } catch (error) { results.push({ id: question.id, status: 'NOT_RUN', reason: safeError(error), coverage: 0, wrongClaims: [] }); }
+    await sleep(GAP);
+  }
+  return { ...summarizeReference(results, reference.passCoverage), method: 'Blinded: seeded shuffled order, neutral labels, judge sees only question, reference facts and one answer. Coverage is counted from per-fact yes/no lines.', results };
+}
+
 async function runArchitect() {
   const result = { status: 'BLOCKED', rubric: CONFIG.workspaces.architect.rubric, evidence: {}, limitations: [] };
   try {
@@ -332,6 +363,7 @@ async function main() {
     report.workspaces.expert = await runChat('expert', CONFIG.workspaces.expert);
     report.workspaces.architect = await runArchitect();
     report.workspaces.immogr = await runImmoGR();
+    report.referenceEvaluation = await runReferenceEvaluation();
   }
   report.finishedAt = now();
   fs.mkdirSync(OUT, { recursive: true });
@@ -352,7 +384,7 @@ async function main() {
     '## Evidence boundaries',
     '- Latency is measured client-side from request start to response completion.',
     '- Rule checks are smoke assertions, not an independent semantic quality score.',
-    '- Semantic quality remains NOT_RUN until a blinded evaluator or human reviewer scores the raw answers.',
+    report.referenceEvaluation ? `- Blinded reference evaluation: ${report.referenceEvaluation.status}${report.referenceEvaluation.meanCoverage !== undefined ? ', mean fact coverage ' + report.referenceEvaluation.meanCoverage : ''} (${report.referenceEvaluation.scored}/${report.referenceEvaluation.total} scored).` : '- Blinded reference evaluation: NOT_RUN in plan mode.',
     '- Architect runtime execution is intentionally isolated from the application host.',
     '- ImmoGR local archive reads are read-only; external discovery runs once through the visible UI and candidates are never auto-imported.',
     '',

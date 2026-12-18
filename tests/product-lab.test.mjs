@@ -130,3 +130,22 @@ describe('Product Lab reviewer scoring', () => {
     }), /SCORE_MUST_BE_INTEGER_0_TO_4_OR_NULL/);
   });
 });
+
+describe('Blinded reference evaluation', () => {
+  it('shuffles reproducibly, hides workspace and provider from the judge and counts coverage from yes/no lines', async () => {
+    const { shuffleWithSeed, buildJudgePrompt, parseJudgement, summarizeReference } = await import('../scripts/product-lab-reference.mjs');
+    const reference = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/product-lab-reference.json'), 'utf8'));
+    assert.ok(reference.questions.length >= 8);
+    assert.deepEqual(shuffleWithSeed([1, 2, 3, 4, 5, 6], 'seed'), shuffleWithSeed([1, 2, 3, 4, 5, 6], 'seed'));
+    const question = reference.questions.find(item => item.id === 'ref-break-even');
+    const prompt = buildJudgePrompt(question, 'Break even at 300 items.', 'B');
+    assert.doesNotMatch(prompt, /gemini|provider|workspace/i);
+    const verdict = parseJudgement('FACT_1=no\nFACT_2=yes\nWRONG_1=no', question);
+    assert.equal(verdict.complete, true);
+    assert.equal(verdict.coverage, 0.5);
+    assert.equal(parseJudgement('FACT_1=yes', question).complete, false);
+    assert.equal(summarizeReference([{ id: 'a', status: 'SCORED', coverage: 1, wrongClaims: [] }], 0.7).status, 'PASS');
+    assert.equal(summarizeReference([{ id: 'a', status: 'SCORED', coverage: 1, wrongClaims: ['x'] }], 0.7).status, 'NEEDS_ATTENTION');
+    assert.equal(summarizeReference([{ id: 'a', status: 'NOT_RUN', coverage: 0, wrongClaims: [] }], 0.7).status, 'NOT_RUN');
+  });
+});

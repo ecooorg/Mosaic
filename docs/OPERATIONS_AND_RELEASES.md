@@ -45,7 +45,7 @@ Use Worker logs/diagnostics and GitHub Actions outcomes to identify failures. Mo
 ## 6. Legacy infrastructure
 
 - Render service `forge` is paused by the Owner. It points to archived `ecooorg/bf` and is not a Mosaic host.
-- Cloudflare Worker `biforge` remains in the account. Its cron schedule was observed as `*/12 * * * *`; its bindings and downstream dependencies must be inspected before pausing or deleting it. It is not a Mosaic runtime component.
+- Cloudflare Worker `biforge` remains in the account. Its cron schedule (`*/12 * * * *`) was removed on 2026-12-18; its only binding pointed at the paused Render service. It is not a Mosaic runtime component and is deleted only on the Owner's word.
 - `ecooorg/bf` is archived and must not receive new Mosaic changes.
 
 Do not use Render deployment settings or its historical environment contract for Mosaic releases. The older Render-specific material below this notice is retained only as historical reference and is not operational authority.

@@ -1,3 +1,17 @@
+## 2026-12-18 — P133.132 — Blinded answer evaluation, in-browser test run of built programs, project names
+
+### Change record
+- Product Lab now asks eight reference questions and grades the answers blind: the grader sees only the question, the list of facts a correct answer must contain, and one anonymous answer in shuffled order. Coverage is counted from per-fact yes/no lines.
+- After a build, the chat offers "Test run in this browser". It opens the built page in a hidden sandbox in your own browser, presses start, sends keys and reports PASS, WARN (nothing changed) or FAIL (a script error). Nothing runs on the server.
+- A project named from "create a game tetris" is now called "tetris" instead of "game-tetris".
+- The legacy `biforge` Worker no longer runs on a schedule (operations record only; no code change).
+
+### Technical record
+- CHANGE: `config/product-lab-reference.json`, `scripts/product-lab-reference.mjs`, `scripts/product-lab.mjs` (`runReferenceEvaluation`, report field `referenceEvaluation`); `core-ci.yml` syntax check. Grader reuses the existing Expert endpoint and cascade (unchanged).
+- CHANGE: `src/builtProgramCheck.ts` (sandboxed iframe, `allow-scripts` only, in-memory storage stand-in, nonce-checked postMessage), button in `src/ProjectChat.tsx`; `src/projectAppBuilder.ts` `suggestProjectName`.
+- VERIFY: `tests/product-lab.test.mjs`, `tests/project-mode-contract.test.mjs`; probe run in real Chromium: generated Tetris PASS, throwing page FAIL, static page WARN.
+- OPS: `PUT .../workers/scripts/biforge/schedules` with an empty list; schedules list read back empty. Re-enable by adding cron `*/12 * * * *`.
+
 ## 2026-12-18 — Mosaic standalone operating model
 
 ### Change record

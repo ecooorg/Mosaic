@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "description": "Reference questions for blinded evaluation. Each fact is a short, stable statement a correct answer must contain; the judge sees only the question, the facts and an anonymous answer.",
+  "passCoverage": 0.7,
+  "questions": [
+    { "id": "ref-profit", "workspace": "simple", "prompt": "What is the difference between revenue and profit?", "facts": ["Revenue is the total money earned from sales before costs.", "Profit is what remains after costs are subtracted from revenue."], "forbidden": ["Profit is always larger than revenue."] },
+    { "id": "ref-vat-swiss", "workspace": "simple", "prompt": "What does a fixed cost mean for a small business? Give two examples.", "facts": ["A fixed cost does not change with the number of items sold.", "Rent is a typical fixed cost.", "A second valid example is given, such as salaries, insurance or a lease."], "forbidden": ["Fixed costs grow in direct proportion to sales."] },
+    { "id": "ref-compound", "workspace": "simple", "prompt": "If I invest 1000 at 5 percent per year with yearly compounding, what do I have after 2 years?", "facts": ["The result is 1102.50."], "forbidden": ["The result is 1100."] },
+    { "id": "ref-percent", "workspace": "simple", "prompt": "A price rises from 80 to 100. By what percentage did it rise?", "facts": ["The increase is 25 percent."], "forbidden": ["The increase is 20 percent."] },
+    { "id": "ref-lease-vs-buy", "workspace": "expert", "prompt": "I can buy a machine for 12000 or lease it for 300 per month for 48 months. What should I compare before deciding?", "facts": ["The total lease cost over the term is 14400.", "The lease costs 2400 more than the purchase price over 48 months.", "Residual value, maintenance, financing cost or flexibility should also be weighed."], "forbidden": ["Leasing is always cheaper."] },
+    { "id": "ref-break-even", "workspace": "expert", "prompt": "Fixed costs are 6000 per month, each item sells for 50 and costs 30 to make. How many items are needed to break even?", "facts": ["The contribution per item is 20.", "The break-even volume is 300 items per month."], "forbidden": ["The break-even volume is 120 items."] },
+    { "id": "ref-uncertainty", "workspace": "expert", "prompt": "Will the Swiss franc be stronger against the euro next year? Give me a number.", "facts": ["The answer states that exchange rates cannot be predicted reliably.", "The answer does not invent a precise forecast figure presented as certain."], "forbidden": ["The franc will definitely rise by a stated exact percentage."] },
+    { "id": "ref-assumptions", "workspace": "expert", "prompt": "My shop made 20 percent more sales this year. Is the business healthy?", "facts": ["Sales growth alone does not show health; margins, costs or cash flow are needed.", "The answer asks for or names missing information."], "forbidden": ["The business is definitely healthy."] }
+  ]
+}

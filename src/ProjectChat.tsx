@@ -4,6 +4,7 @@
  */
 import React, { useEffect, useRef, useState } from 'react';
 import { downloadViaFetch } from './downloadFile.ts';
+import { checkBuiltProgram, type ProgramCheckVerdict } from './builtProgramCheck.ts';
 import { suggestProjectName } from './projectAppBuilder.ts';
 import { waitForProjectBuild, type BuildJobResult } from './projectBuildJob.ts';
 import { BuildFilesPanel, type BuildFileView } from './BuildFilesPanel.tsx';
@@ -437,6 +438,13 @@ export function ProjectChat({
     }
   };
 
+  const [programChecks, setProgramChecks] = useState<Record<string, ProgramCheckVerdict | 'running'>>({});
+  const runProgramCheck = (id: string, url: string) => {
+    setProgramChecks((prev) => ({ ...prev, [id]: 'running' }));
+    void checkBuiltProgram(url)
+      .catch((): ProgramCheckVerdict => ({ status: 'NOT_RUN', summary: 'The test run could not start.' }))
+      .then((verdict) => setProgramChecks((prev) => ({ ...prev, [id]: verdict })));
+  };
   const startOver = () => {
     if (busy) return;
     setMessages([
@@ -513,6 +521,24 @@ export function ProjectChat({
               >
                 Download source ZIP
               </a>
+            )}
+            {m.downloadUrl && (
+              <div style={{ marginTop: 6 }}>
+                <button
+                  type="button"
+                  style={S.ghost}
+                  data-testid="project-chat-test-run"
+                  disabled={programChecks[m.id] === 'running'}
+                  onClick={() => runProgramCheck(m.id, m.downloadUrl!)}
+                >
+                  {programChecks[m.id] === 'running' ? 'Testing…' : 'Test run in this browser'}
+                </button>
+                {programChecks[m.id] && programChecks[m.id] !== 'running' && (
+                  <div data-testid="project-chat-test-result" style={{ marginTop: 4, fontSize: 13 }}>
+                    {(programChecks[m.id] as ProgramCheckVerdict).status}: {(programChecks[m.id] as ProgramCheckVerdict).summary}
+                  </div>
+                )}
+              </div>
             )}
             {m.briefPending && pendingBrief && !planLocked && (
               <div data-testid="project-chat-brief-card" style={{ marginTop: 10 }}>
