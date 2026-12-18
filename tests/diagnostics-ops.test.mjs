@@ -225,6 +225,9 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
     } else if (name === 'pages.yml') {
       assert.deepEqual(events, ['push', 'pull_request', 'workflow_dispatch']);
       assert.ok(!events.includes('schedule'), 'static Pages publishing is event-driven');
+      assert.ok(source.includes('paths-ignore:'));
+      assert.ok(source.includes("- '**/*.md'"));
+      assert.ok(source.includes("- 'docs/**'"));
       assert.ok(source.includes('cancel-in-progress: true'), 'superseded Pages builds are cancelled');
       assert.ok(source.includes('group: mosaic-pages-${{ github.ref }}'));
       assert.ok(source.includes("github.event_name != 'pull_request'"));
@@ -273,4 +276,11 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
       assert.doesNotMatch(source, /\*\*\.md/);
     } else assert.deepEqual(events, ['workflow_dispatch'], name + ' must remain manual-only');
   }
+});
+
+
+test('diagnostics-only changes do not trigger live Product Lab', () => {
+  const workflow = read('.github/workflows/product-lab-live.yml');
+  assert.ok(!workflow.includes('tests/diagnostics-ops.test.mjs'));
+  assert.ok(!workflow.includes('.github/workflows/product-lab-live.yml'));
 });
