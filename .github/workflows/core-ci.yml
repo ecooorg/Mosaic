@@ -69,6 +69,8 @@ jobs:
         run: |
           if ! npm run test:core > "$RUNNER_TEMP/core-tests-private.log" 2>&1; then
             echo "::error::Core tests failed; detailed output was withheld because private ImmoGR fixtures were loaded."
+            echo "Failing test names:"
+            grep -E '^not ok [0-9]+ - ' "$RUNNER_TEMP/core-tests-private.log" | sed -E 's/^not ok [0-9]+ - //' | cut -c1-180 || true
             exit 1
           fi
           echo "Core tests passed; detailed test output was withheld."
