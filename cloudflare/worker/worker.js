@@ -1827,7 +1827,7 @@ export default {
           logEvent("product_lab_oidc_authenticated", { requestId, path: url.pathname, method: request.method, runId: String(productLabClaims.run_id || "").slice(0,80) });
         }
         const guestRoutes = new Set(["/api/agent/conversational","/api/agent/expert","/api/agent/architect","/api/immogr/external-search","/api/understand","/api/neutralize","/api/radar","/api/knowledge-map","/api/expand","/api/redteam-pair","/api/redteam","/api/premortem","/api/experiment-draft","/api/forecast-wording","/api/synthesis","/api/review","/api/revise-document","/api/export-document"]);
-        // Guest ImmoGR access is strictly read-only: canonical pages and the full discovery ledger only.
+        // Guest ImmoGR access is strictly read-only: canonical pages and the full discovery ledger only; write and diagnostics routes remain authenticated.
         const guestImmoGRRead = request.method === "POST" && url.pathname === "/api/immogr/search-all" || request.method === "GET" && url.pathname === "/api/immogr/candidates";
         const guestChat = (request.method === "POST" && guestRoutes.has(url.pathname) || request.method === "GET" && url.pathname === "/api/immogr/status" || guestImmoGRRead) && request.headers.get("X-Mosaic-Guest") === "1";
         if (!user && guestChat) {
