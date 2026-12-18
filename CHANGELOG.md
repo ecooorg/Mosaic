@@ -1,3 +1,11 @@
+## 2026-12-18 — P133.135 — Keep vite on the patched 8.3 line
+
+### Change record
+- The previous security update moved `vite` to 8.4.4, which made the main page script about 13 percent larger and broke the size budget, so three checks turned red. `vite` now stays on 8.3.7, which has the same security fix and the old size (461 KiB).
+
+### Technical record
+- CHANGE: `package.json` `vite ~8.3.7`, `package-lock.json`. VERIFY: `vite build` entry 461.5 kB (limit 500), full suite, Pages build. `ws` stays 8.23.4. Move to 8.4 only together with a bundle split.
+
 ## 2026-12-18 — P133.134 — Security updates: vite and ws
 
 ### Change record

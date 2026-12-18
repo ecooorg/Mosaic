@@ -3,7 +3,7 @@
   "description": "Mosaic",
   "private": true,
   "version": "133",
-  "patch": "133.134",
+  "patch": "133.135",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
@@ -93,7 +93,7 @@
     "react": "^19.0.1",
     "react-dom": "^19.0.1",
     "unpdf": "^1.8.1",
-    "vite": "^8.4.4",
+    "vite": "~8.3.7",
     "zod": "^4.6.6"
   },
   "devDependencies": {
