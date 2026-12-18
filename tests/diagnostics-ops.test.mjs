@@ -223,9 +223,11 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
       assert.match(source, /gh workflow run immogr-archive-processing\.yml/);
       assert.doesNotMatch(source, /git add data\/immogr|git push/);
     } else if (name === 'pages.yml') {
-      assert.deepEqual(events, ['push', 'pull_request', 'schedule', 'workflow_dispatch']);
-      assert.match(source, /cron: '17,47 \* \* \* \*'/);
-      assert.match(source, /github\.event_name != 'pull_request'/);
+      assert.deepEqual(events, ['push', 'pull_request', 'workflow_dispatch']);
+      assert.ok(!events.includes('schedule'), 'static Pages publishing is event-driven');
+      assert.ok(source.includes('cancel-in-progress: true'), 'superseded Pages builds are cancelled');
+      assert.ok(source.includes('group: mosaic-pages-${{ github.ref }}'));
+      assert.match(source, /github\\.event_name != 'pull_request'/);
       assert.doesNotMatch(source, /MOSAIC_PAGES_DEPLOY_ENABLED/);
       assert.match(source, /VITE_BASE_PATH: \/Mosaic\//);
       assert.match(source, /VITE_GITHUB_ONLY_MODE: 'true'/);
