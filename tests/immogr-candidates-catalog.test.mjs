@@ -35,3 +35,14 @@ test('candidate API queries the complete discovery ledger without filtering or l
   assert.doesNotMatch(sql, /\bWHERE\b|\bLIMIT\b/);
   assert.match(query, /discoveryRecord:\{\.\.\.row,extracted,evidence\}/);
 });
+
+
+test('guest mode sends the guest marker for both ImmoGR catalogues and Worker allows read-only guest routes', () => {
+  assert.match(ui, /function immogrReadHeaders/);
+  assert.match(ui, /sessionStorage\.getItem\('mosaic-guest-mode'\)==='1'/);
+  assert.match(ui, /fetch\('\/api\/immogr\/search-all\?offset=/);
+  assert.match(ui, /fetch\('\/api\/immogr\/candidates'/);
+  assert.match(worker, /request\.method === "POST" && url\.pathname === "\/api\/immogr\/search-all"/);
+  assert.match(worker, /request\.method === "GET" && url\.pathname === "\/api\/immogr\/candidates"/);
+  assert.match(worker, /guestImmoGRRead/);
+});
