@@ -63,6 +63,8 @@ jobs:
           node --input-type=module -e 'import { readFileSync, existsSync } from "node:fs"; const rows=readFileSync("data/immogr/registry/properties.jsonl","utf8").split(/\r?\n/).filter(Boolean); const html=readFileSync("data/immogr-properties-compact.html","utf8"); const cards=(html.match(/<article class="card"/g)||[]).length; const localities=(html.match(/id="locality-/g)||[]).length; if(cards!==rows.length) throw new Error("Compact HTML count "+cards+" does not match registry count "+rows.length); if(localities!==45) throw new Error("Expected 45 locality sections, got "+localities); for (const path of ["data/PROPERTY_CARDS_ARCHIVE_401.md","data/immogr-properties-607.html","data/immogr/saved-cards.json"]) if (existsSync(path)) throw new Error("Retired card output still exists: "+path);'
       - name: Verify script allowlist
         run: npm run scripts:integrity
+      - name: Test candidate catalogue contract with synthetic records
+        run: node --import tsx --test tests/cloudflare-private-immogr-source.test.mjs tests/immogr-candidates-catalog.test.mjs
       - name: Test ImmoGR archive extraction, locality targeting, incremental processing and display model
         run: |
           if ! npm run test:immogr:archive > "$RUNNER_TEMP/immogr-self-test-private.log" 2>&1; then
