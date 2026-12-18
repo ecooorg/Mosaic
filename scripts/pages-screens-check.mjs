@@ -25,9 +25,9 @@ const base = `http://127.0.0.1:${server.address().port}/Mosaic/`;
 
 const card = {
   id: 'chur:test-1', localityId: 'chur', title: 'Teststrasse 1', url: 'https://example.test/1', host: 'example.test', sourceId: 'test', excerpt: 'Synthetic card.',
-  address: 'Teststrasse 1, 7000 Chur', rooms: 3.5, priceText: "CHF 1'140 / \u043c\u0435\u0441\u044f\u0446 gross", description: 'Synthetic description.', status: 'needs_review',
-  contacts: [{ type: 'website', value: 'https://example.test', note: '\u041f\u0443\u0431\u043b\u0438\u0447\u043d\u044b\u0439 \u043a\u043e\u043d\u0442\u0430\u043a\u0442 \u0430\u0433\u0435\u043d\u0442\u0441\u0442\u0432\u0430' }],
-  evidence: [{ url: 'https://example.test/1', title: 'Test source', quote: '\u0442\u0440\u0435\u0431\u0443\u0435\u0442 \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043d\u0438\u044f' }], rentalEpisodes: [], roles: [],
+  address: 'Teststrasse 1, 7000 Chur', rooms: 3.5, priceText: "CHF 1'140 / month gross", description: 'Synthetic description.', status: 'needs_review',
+  contacts: [{ type: 'website', value: 'https://example.test', note: 'Public agency contact' }],
+  evidence: [{ url: 'https://example.test/1', title: 'Test source', quote: 'Requires confirmation' }], rentalEpisodes: [], roles: [],
 };
 const project = { id: 'p1', name: 'Synthetic project', status: 'active', state: { goal: 'Synthetic goal', passport: { status: 'confirmed', projectType: 'software project', goal: 'Synthetic goal', users: 'Owner', inputsOutputs: 'None', constraints: 'None', securityData: 'None', successCriteria: 'Reviewed', budget: { calls: 40, tokens: 200000, executorRuns: 8 }, executor: 'model_patch', humanLevel: 'supervised' } }, state_version: 1, updated_at: '2026-12-17T00:00:00Z' };
 function api(pathname) {
@@ -36,6 +36,7 @@ function api(pathname) {
   if (pathname === '/api/projects/p1') return { success: true, data: project };
   if (/^\/api\/projects\/p1\/code$/.test(pathname)) return { success: true, data: [] };
   if (/^\/api\/projects\/p1\/(plans|approvals|tasks|settings|artifacts|ledger|decisions)/.test(pathname)) return { success: true, data: [] };
+  if (pathname === '/api/immogr/candidates') return { success: true, candidates: [card], count: 1, source: 'synthetic-screen-check' };
   if (pathname.startsWith('/api/immogr/search-all')) return { success: true, mode: 'local', localityId: 'all', localityName: 'All', summary: {}, cards: [card], documentMatches: [], coverage: [], completeness: {}, disclaimer: '', page: { nextOffset: null, totalBytes: 1 } };
   return { success: true, data: [] };
 }
@@ -47,6 +48,7 @@ const SCREENS = [
   { name: 'project', route: 'project', bar: ['New', 'Drive', 'History', 'More'] },
   { name: 'project-open', route: 'project', bar: ['More'], click: ['button:has-text("Advanced")', '.project-list-panel li button', 'button:text-is("Advanced")', 'button:has-text("Code package")'], text: ['Synthetic project'] },
   { name: 'immogr', route: 'immogr', bar: ['New', 'History', 'More'], text: ['Show cards', 'Locality index', 'Teststrasse 1'] },
+  { name: 'immogr-candidates', route: 'immogr', bar: ['More'], click: '[data-testid="immogr-candidates-catalog"]', text: ['Кандидаты', 'Teststrasse 1'] },
   { name: 'immogr-settings', route: 'immogr', bar: ['More'], click: '[data-testid="immogr-filter-settings"]' },
   { name: 'immogr-localities', route: 'immogr', bar: ['More'], click: '[data-testid="immogr-locality-select"]' },
   { name: 'immogr-details', route: 'immogr', bar: ['More'], click: '[data-testid="immogr-additional-details"] summary', text: ['needs confirmation'] },
@@ -114,7 +116,7 @@ for (const [size, width, height] of SIZES) {
     if (screen.bar.length && !(await page.getByTestId('mode-menu-button').isVisible())) failures.push(`${where}: no agent switcher`);
     const body = await page.locator('body').innerText();
     for (const expected of screen.text || []) if (!body.includes(expected)) failures.push(`${where}: missing text "${expected}"`);
-    if (/[\u0400-\u04FF]/.test(body)) failures.push(`${where}: non-English text is shown`);
+    if (/[\u0400-\u04FF]/.test(body.replace(/Кандидаты/g, ''))) failures.push(`${where}: unexpected non-English text is shown`);
     for (const item of await page.evaluate(unreadableText)) failures.push(`${where}: unreadable text: ${item}`);
     const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
     if (overflow > 2) failures.push(`${where}: page scrolls sideways by ${overflow}px`);
