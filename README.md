@@ -9,32 +9,34 @@ Mosaic is the umbrella platform for four connected workspaces:
 
 The three core assistant agents remain Chat, Expert, and Architect. ImmoGR is a product module, not a fourth agent. ImmoGR is the direct-to-owner rental prospecting research system; see [IMMOGR_MISSION_AND_METHOD.md](docs/IMMOGR_MISSION_AND_METHOD.md) for its mission and method.
 
-## Target architecture
+## Current production architecture
 
-Mosaic is moving to **Cloudflare + GitHub**:
+**Operating decision (2026-12-18):** the existing, working Mosaic infrastructure is the single primary operating environment. Do not create a duplicate production stack or migrate live data merely to remove historical `staging` labels. Those labels are retained resource identifiers; they do not, by themselves, describe a separate environment.
 
-- GitHub hosts source code, CI/CD and the static React/Vite frontend.
-- Cloudflare Workers provides the application API and authentication.
-- Cloudflare Queues executes asynchronous agent tasks.
-- Cloudflare D1 stores relational application state; Cloudflare R2 stores files and large artifacts.
-- External AI/search/weather providers remain server-side, optional and subject to their own quotas and costs.
+- GitHub hosts source, CI/CD and the static React/Vite frontend (GitHub Pages).
+- Cloudflare Worker `mosaic-api-staging` provides the application API.
+- Cloudflare D1 `mosaic-staging-db` stores application state.
+- Cloudflare R2 `mosaic-staging-objects` stores files and artifacts.
+- Existing Cloudflare Queues and DLQ handle asynchronous work.
+- `mosaic-github-auth-broker` handles the GitHub authorization flow.
+- Private `ecooorg/Mosaic-data` is the controlled source for ImmoGR data.
+- External AI/search/weather providers remain server-side and subject to their own quotas and costs.
 
-See [Cloudflare + GitHub architecture](docs/CLOUDFLARE_GITHUB_ARCHITECTURE.md) for the target design, constraints, phases and acceptance gates, and [MIGRATION_PLAN.md](docs/MIGRATION_PLAN.md) for the overall migration record.
+No resource rename, database copy, bucket replacement, queue replacement, host migration or API URL change is required by this operating decision. See [current state](docs/CURRENT_STATE.md), [architecture](docs/CLOUDFLARE_GITHUB_ARCHITECTURE.md), and [operations](docs/OPERATIONS_AND_RELEASES.md).
 
 ## Repository governance
 
 Follow [AGENTS.md](AGENTS.md) for repository rules, security boundaries, and contribution requirements.
 
-## Migration and BiForge preservation
+## Product independence and legacy BiForge
 
-- Target repository: `ecooorg/Mosaic`.
-- Private data boundary: `ecooorg/Mosaic-data` (private repository). ImmoGR archives, source evidence, contacts, canonical registry, GWR enrichment and compact HTML are stored there. The public `Mosaic` working tree contains application code and workflows only. CI checks out private data only in ephemeral runners; Pages removes it before building and fails if registry files or compact ImmoGR HTML appear in the public artifact.
-- Reference application and live service: `ecooorg/bf`.
+- Primary repository: `ecooorg/Mosaic`, branch `main`.
+- Private data repository: `ecooorg/Mosaic-data`.
+- `ecooorg/bf` is archived and is not a runtime dependency or deployment source for Mosaic.
+- The legacy Render service `forge` has been paused by the Owner. It is not a Mosaic production host.
+- A legacy Cloudflare Worker named `biforge` remains in the Cloudflare account. Its schedule and dependencies have not yet been audited for safe suspension; it is not to be treated as a Mosaic component.
 
-**`ecooorg/bf` and the working BiForge service are frozen and must not be modified, reconfigured, migrated, or switched off during Mosaic development.** BiForge remains available for side-by-side comparison until Mosaic has passed full four-workspace end-to-end acceptance and the owner separately authorizes any cutover.
-
-The currently published Mosaic runtime is transitional. GitHub Actions is not the target interactive backend. Do not describe Mosaic as production-ready or feature-equivalent to BiForge until the Cloudflare runtime, persistence, authentication, all four workspaces and rollback have passed their acceptance gates.
-
+Mosaic is operated as a standalone product. Historical migration and BiForge comparison material is retained as history, not as a prerequisite for normal Mosaic releases.
 
 ## Verified implementation status
 
