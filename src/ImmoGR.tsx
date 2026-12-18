@@ -140,7 +140,7 @@ export default function ImmoGR() {
   if(diagnosticsBusy)return;
   setDiagnosticsBusy(true);setDiagnosticsError("");
   try{
-   const response=await fetch('/api/diagnostics/immogr',{method:'GET',credentials:'same-origin',headers:immogrReadHeaders({'Accept':'application/json'})});
+   const response=await fetch('/api/diagnostics/immogr',{method:'GET',credentials:'same-origin',headers:{'Accept':'application/json'}});
    const payload=await response.json().catch(()=>({}));
    if(!response.ok||!payload.success)throw new Error(payload.error||payload.code||('Diagnostics failed ('+response.status+')'));
    setDiagnostics(payload.data||payload);
@@ -205,7 +205,7 @@ export default function ImmoGR() {
   if(candidateCatalogLoading)return;
   setCandidateCatalogLoading(true);
   try{
-   const response=await fetch('/api/immogr/candidates',{method:'GET',credentials:'same-origin',headers:{'Accept':'application/json'}});
+   const response=await fetch('/api/immogr/candidates',{method:'GET',credentials:'same-origin',headers:immogrReadHeaders({'Accept':'application/json'})});
    const payload=await response.json().catch(()=>({}));
    if(!response.ok||!payload.success||!Array.isArray(payload.candidates))throw new Error(payload.error||('Candidate catalog failed ('+response.status+')'));
    setCandidateCatalog(payload.candidates);
