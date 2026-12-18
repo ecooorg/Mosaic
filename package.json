@@ -55,7 +55,7 @@
     "carousel:ops": "node scripts/carousel-ops-probe.mjs",
     "carousel:search": "node --import tsx scripts/carousel-search-smoke.mjs",
     "carousel:render": "node scripts/carousel-render-probe.mjs",
-    "test:carousel": "node --import tsx --test tests/providers-models.test.mjs --test-name-pattern=carousel|Carousel|allowlist || node --test tests/governance-repo.test.mjs",
+    "test:carousel": "node --import tsx --test --test-name-pattern='carousel|Carousel|allowlist' tests/providers-models.test.mjs",
     "carousel:live": "node --import tsx scripts/carousel-live-smoke.mjs",
     "test:search-heuristics": "node --import tsx --test --test-timeout=60000 tests/search-retrieval.test.mjs tests/search-decoupling.test.mjs",
     "workflow:preflight": "node scripts/workflow-preflight.mjs",

@@ -188,3 +188,10 @@ test('The published page restricts scripts and connections and can receive the D
   const pages = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
   assert.match(pages, /VITE_GOOGLE_CLIENT_ID: \$\{\{ vars\.GOOGLE_CLIENT_ID \}\}/);
 });
+
+
+test('carousel test command runs the intended tests without a masking fallback', () => {
+  const command = String(pkg.scripts['test:carousel'] || '');
+  assert.ok(command.includes("--test-name-pattern='carousel|Carousel|allowlist'"));
+  assert.ok(!command.includes('||'), 'carousel test failures must not be masked by a fallback');
+});
