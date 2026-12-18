@@ -623,4 +623,7 @@ test("Project plan listing fetches tasks in one project-scoped query", async () 
   const scopedQueries = e.DB.allQueries.filter(sql => sql.includes("FROM project_tasks"));
   assert.equal(scopedQueries.length, 1);
   assert.ok(scopedQueries[0].includes("WHERE project_id=? AND owner_id=? AND plan_id=?"));
+  const workerSource = fs.readFileSync(new URL("../cloudflare/worker/worker.js", import.meta.url), "utf8");
+  assert.ok(workerSource.includes("SELECT COUNT(*) AS n FROM project_tasks WHERE project_id=? AND owner_id=? AND plan_id=? AND state!='DONE'"));
+  assert.ok(workerSource.includes("WHERE project_id=? AND owner_id=? AND plan_id=? AND state='BLOCKED'"));
 });

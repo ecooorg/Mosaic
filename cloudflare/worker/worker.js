@@ -975,8 +975,8 @@ async function handleProject(request, env, user, url, requestId = "") {
     if(approval.kind==="plan"&&details.planId){
       await env.DB.prepare("UPDATE project_plans SET status=?,updated_at=? WHERE id=? AND project_id=? AND owner_id=?")
         .bind(decision==="APPROVED"?"APPROVED":"REJECTED",stamp,details.planId,id,user.id).run();
-      await env.DB.prepare("UPDATE project_tasks SET state=?,blocked_reason=?,version=version+1,updated_at=? WHERE plan_id=? AND owner_id=? AND state='BLOCKED'")
-        .bind(decision==="APPROVED"?"READY":"BLOCKED",decision==="APPROVED"?null:"Plan rejected by project owner",stamp,details.planId,user.id).run();
+      await env.DB.prepare("UPDATE project_tasks SET state=?,blocked_reason=?,version=version+1,updated_at=? WHERE project_id=? AND owner_id=? AND plan_id=? AND state='BLOCKED'")
+        .bind(decision==="APPROVED"?"READY":"BLOCKED",decision==="APPROVED"?null:"Plan rejected by project owner",stamp,id,user.id,details.planId).run();
     }
     await projectEvent(env,user.id,id,"approval.decided",{approvalId:parts[2],decision,kind:approval.kind});
     return json(apiOk({id:parts[2],status:decision,decidedAt:stamp}));
@@ -1018,7 +1018,7 @@ async function handleProject(request, env, user, url, requestId = "") {
     await env.DB.prepare("UPDATE project_tasks SET state=?,version=version+1,completed_at=?,updated_at=?,result_json=? WHERE id=? AND owner_id=? AND version=?")
       .bind(passed?"DONE":"FAILED",stamp,stamp,JSON.stringify({...parseJson(task.result_json,{}),validation:{passed,evidence,validatedBy:user.github_login,validatedAt:stamp}}),task.id,user.id,task.version).run();
     if(passed){
-      const remaining=await env.DB.prepare("SELECT COUNT(*) AS n FROM project_tasks WHERE plan_id=? AND owner_id=? AND state!='DONE'").bind(task.plan_id,user.id).first();
+      const remaining=await env.DB.prepare("SELECT COUNT(*) AS n FROM project_tasks WHERE project_id=? AND owner_id=? AND plan_id=? AND state!='DONE'").bind(id,user.id,task.plan_id).first();
       if(Number(remaining?.n||0)===0)await env.DB.prepare("UPDATE project_plans SET status='COMPLETED',updated_at=? WHERE id=? AND project_id=? AND owner_id=?").bind(stamp,task.plan_id,id,user.id).run();
     }
     await projectEvent(env,user.id,id,"task.validated",{taskId:task.id,passed,evidenceCount:evidence.length});
