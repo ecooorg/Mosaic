@@ -7,6 +7,7 @@ on:
       - 'server/immogr/**'
       - 'tests/immogr-archive-collector.test.mjs'
       - 'tests/immogr-canonical-registry.test.mjs'
+      - 'tests/immogr-candidates-catalog.test.mjs'
       - 'server/immogr/canonical-registry.ts'
       - 'scripts/**'
       - 'scripts/immogr-archive-process.mjs'
