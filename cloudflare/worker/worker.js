@@ -894,10 +894,20 @@ async function handleProject(request, env, user, url, requestId = "") {
     return json(apiOk({id,name:row.name,status:"active",state:JSON.parse(next),state_version:Number(row.version)+1,updated_at:stamp}));
   }
   if(parts[1]==="plans"&&parts.length===2&&method==="GET"){
-    const result=await env.DB.prepare("SELECT * FROM project_plans WHERE project_id=? AND owner_id=? ORDER BY created_at DESC").bind(id,user.id).all();
-    const plans=await Promise.all((result.results||[]).map(async p=>{
-      const tasks=await env.DB.prepare("SELECT id,title,description,state,priority,version,blocked_reason FROM project_tasks WHERE plan_id=? AND owner_id=? ORDER BY priority,created_at").bind(p.id,user.id).all();
-      return {id:p.id,projectId:p.project_id,version:Number(p.version),status:p.status,source:p.source,template:p.template,goal:p.goal,nodes:(tasks.results||[]).map(t=>({id:t.id,title:t.title,description:t.description,state:t.state,priority:Number(t.priority),version:Number(t.version),blockedReason:t.blocked_reason||null})),createdAt:p.created_at,updatedAt:p.updated_at};
+    const [result,taskResult]=await Promise.all([
+      env.DB.prepare("SELECT * FROM project_plans WHERE project_id=? AND owner_id=? ORDER BY created_at DESC").bind(id,user.id).all(),
+      env.DB.prepare("SELECT id,plan_id,title,description,state,priority,version,blocked_reason FROM project_tasks WHERE project_id=? AND owner_id=? ORDER BY priority,created_at").bind(id,user.id).all()
+    ]);
+    const tasksByPlan=new Map();
+    for(const task of taskResult.results||[]){
+      const nodes=tasksByPlan.get(task.plan_id)||[];
+      nodes.push(task);
+      tasksByPlan.set(task.plan_id,nodes);
+    }
+    const plans=(result.results||[]).map(p=>({
+      id:p.id,projectId:p.project_id,version:Number(p.version),status:p.status,source:p.source,template:p.template,goal:p.goal,
+      nodes:(tasksByPlan.get(p.id)||[]).map(t=>({id:t.id,title:t.title,description:t.description,state:t.state,priority:Number(t.priority),version:Number(t.version),blockedReason:t.blocked_reason||null})),
+      createdAt:p.created_at,updatedAt:p.updated_at
     }));
     return json(apiOk(plans));
   }

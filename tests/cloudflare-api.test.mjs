@@ -7,7 +7,7 @@ import { generateKeyPairSync } from 'node:crypto';
 import { handleDelivery } from '../cloudflare/worker/delivery.js';
 
 class FakeDB {
-  users = new Map(); sessions = new Map(); projects = new Map(); projectArtifacts = []; projectBuildJobs = [];
+  users = new Map(); sessions = new Map(); projects = new Map(); projectArtifacts = []; projectBuildJobs = []; projectPlans = []; projectTasks = []; allQueries = [];
   prepare(sql) {
     let values = [];
     const stmt = { bind: (...args) => { values = args; return stmt; },
@@ -26,8 +26,11 @@ class FakeDB {
         return null;
       },
       all: async () => {
+        this.allQueries.push(sql);
         if (sql.includes('FROM project_artifacts WHERE project_id=')) return {results:this.projectArtifacts.filter(item=>item.project_id===values[0]&&item.owner_id===values[1]).map(item=>({object_key:item.object_key}))};
         if (sql.includes('FROM project_build_jobs WHERE project_id=')) return {results:this.projectBuildJobs.filter(item=>item.project_id===values[0]&&item.owner_id===values[1]).map(item=>({files_json:item.files_json}))};
+        if (sql.includes('FROM project_plans WHERE project_id=')) return {results:this.projectPlans.filter(item=>item.project_id===values[0]&&item.owner_id===values[1]).map(item=>({...item}))};
+        if (sql.includes('FROM project_tasks WHERE project_id=')) return {results:this.projectTasks.filter(item=>item.project_id===values[0]&&item.owner_id===values[1]).map(item=>({...item}))};
         if (sql.includes('FROM projects WHERE owner_id=')) return {results:[...this.projects.values()].filter(p=>p.owner_id===values[0]).map(p=>({...p}))};
         return {results:[]};
       },
@@ -574,4 +577,37 @@ test("Project deletion retains the project when an R2 object deletion fails", as
   assert.equal(retried.status, 200);
   assert.deepEqual(deleted.sort(), ["artifact/one", "build/one"]);
   assert.equal(e.DB.projects.has(project.id), false);
+});
+
+
+test("Project plan listing fetches tasks in one project-scoped query", async () => {
+  const e = env();
+  const user = { id: "gh:123", github_user_id: "123", github_login: "owner" };
+  const token = "project-plans-session";
+  e.DB.users.set("123", user);
+  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token));
+  const tokenHash = Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, "0")).join("");
+  e.DB.sessions.set("plans-session", { id: "plans-session", user_id: user.id, token_hash: tokenHash, expires_at: new Date(Date.now() + 3600000).toISOString(), created_at: new Date().toISOString(), last_seen_at: new Date().toISOString() });
+  const created = await worker.fetch(request("/api/projects", "POST", { name: "Plans query test", goal: "Verify grouped tasks" }, token), e);
+  const project = (await created.json()).data;
+  assert.equal(created.status, 201);
+  e.DB.projectPlans.push(
+    { id: "plan-a", project_id: project.id, owner_id: user.id, version: 1, status: "active", source: "manual", template: "custom", goal: "Plan A", created_at: "2026-01-01", updated_at: "2026-01-01" },
+    { id: "plan-b", project_id: project.id, owner_id: user.id, version: 1, status: "active", source: "manual", template: "custom", goal: "Plan B", created_at: "2026-01-02", updated_at: "2026-01-02" }
+  );
+  e.DB.projectTasks.push(
+    { id: "task-a1", plan_id: "plan-a", project_id: project.id, owner_id: user.id, title: "A1", description: "First", state: "READY", priority: 1, version: 1, blocked_reason: null, created_at: "2026-01-01" },
+    { id: "task-a2", plan_id: "plan-a", project_id: project.id, owner_id: user.id, title: "A2", description: "Second", state: "READY", priority: 2, version: 1, blocked_reason: null, created_at: "2026-01-02" },
+    { id: "task-b1", plan_id: "plan-b", project_id: project.id, owner_id: user.id, title: "B1", description: "Third", state: "READY", priority: 1, version: 1, blocked_reason: null, created_at: "2026-01-03" }
+  );
+  e.DB.allQueries.length = 0;
+  const response = await worker.fetch(request("/api/projects/" + project.id + "/plans", "GET", undefined, token), e);
+  const body = await response.json();
+  assert.equal(response.status, 200);
+  const plans = new Map(body.data.map(plan => [plan.id, plan]));
+  assert.deepEqual(plans.get("plan-a").nodes.map(node => node.id), ["task-a1", "task-a2"]);
+  assert.deepEqual(plans.get("plan-b").nodes.map(node => node.id), ["task-b1"]);
+  const taskQueries = e.DB.allQueries.filter(sql => sql.includes("FROM project_tasks"));
+  assert.equal(taskQueries.length, 1);
+  assert.ok(taskQueries[0].includes("WHERE project_id=? AND owner_id=?"));
 });
