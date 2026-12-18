@@ -6,8 +6,9 @@ const ui = readFileSync(new URL('../src/ImmoGR.tsx', import.meta.url), 'utf8');
 const worker = readFileSync(new URL('../cloudflare/worker/worker.js', import.meta.url), 'utf8');
 
 test('ImmoGR exposes a separate Candidates view and loads the dedicated all-leads endpoint', () => {
-  assert.match(ui, /data-testid="immogr-candidates-catalog"[^>]*>Кандидаты/);
-  assert.ok(ui.indexOf('data-testid="immogr-save-html"') < ui.indexOf('data-testid="immogr-candidates-catalog"'), 'Candidates is the fourth button in the default top row.');
+  assert.ok(ui.includes('data-testid="immogr-candidates-catalog"'));
+  assert.ok(ui.includes('>Кандидаты{candidateCatalogLoading?'));
+  assert.ok(ui.indexOf('<button type="button" data-testid="immogr-save-html"') < ui.indexOf('<button type="button" data-testid="immogr-candidates-catalog"'), 'Candidates is the fourth button in the default top row.');
   assert.match(ui, /fetch\('\/api\/immogr\/candidates'/);
   assert.match(ui, /data-testid="immogr-candidate-catalog"/);
   assert.match(ui, /data-testid="immogr-candidate-cards"/);
