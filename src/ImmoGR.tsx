@@ -108,11 +108,12 @@ function PropertyCard({card:stored}:{card:ArchiveCard}) {
  </article>;
 }
 const SORTED_LOCALITIES=[...LOCALITIES].sort((a,b)=>a[1].localeCompare(b[1],'de-CH'));
+function immogrReadHeaders(headers:Record<string,string>={}):Record<string,string>{let guest=false;try{guest=sessionStorage.getItem('mosaic-guest-mode')==='1';}catch{}return {...headers,...(guest?{'X-Mosaic-Guest':'1'}:{})};}
 const REGISTRY_SNAPSHOT_KEY='immogr.canonical-registry-snapshot.v1';
 async function loadCanonicalArchive(): Promise<ArchiveReport> {
  let offset=0;const cards:ArchiveCard[]=[];let totalBytes=0;let first:ArchiveReport|null=null;
  for(let page=0;page<128;page++){
-  const response=await fetch('/api/immogr/search-all?offset='+offset,{method:'POST',credentials:'same-origin',headers:{'Content-Type':'application/json'},body:JSON.stringify({})});
+  const response=await fetch('/api/immogr/search-all?offset='+offset,{method:'POST',credentials:'same-origin',headers:immogrReadHeaders({'Content-Type':'application/json'}),body:JSON.stringify({})});
   const body=await response.json().catch(()=>({}));
   if(!response.ok||!body.success||body.localityId!=='all'||!Array.isArray(body.cards))throw new Error(body.error||('Registry load failed ('+response.status+')'));
   if(!first)first=body as ArchiveReport;
@@ -139,7 +140,7 @@ export default function ImmoGR() {
   if(diagnosticsBusy)return;
   setDiagnosticsBusy(true);setDiagnosticsError("");
   try{
-   const response=await fetch('/api/diagnostics/immogr',{method:'GET',credentials:'same-origin',headers:{'Accept':'application/json'}});
+   const response=await fetch('/api/diagnostics/immogr',{method:'GET',credentials:'same-origin',headers:immogrReadHeaders({'Accept':'application/json'})});
    const payload=await response.json().catch(()=>({}));
    if(!response.ok||!payload.success)throw new Error(payload.error||payload.code||('Diagnostics failed ('+response.status+')'));
    setDiagnostics(payload.data||payload);
