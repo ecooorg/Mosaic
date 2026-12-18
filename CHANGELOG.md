@@ -1,3 +1,17 @@
+## 2026-12-18 — Mosaic standalone operating model
+
+### Change record
+- Owner decision: the existing Mosaic Cloudflare resources and GitHub Pages deployment are the single primary operating environment. No duplicate production stack, resource renaming or live-data migration is planned merely to remove historical `staging` labels.
+- Updated README, repository instructions, current-state snapshot, architecture, migration plan, operations and documentation hierarchy to identify the current system and distinguish observed facts from outstanding verification.
+- Recorded that `ecooorg/bf` is archived and the legacy Render service `forge` is paused by the Owner.
+- Recorded the legacy Cloudflare Worker `biforge` as still present; its schedule/dependencies must be audited before any suspension or deletion.
+- No Cloudflare resources, bindings, secrets, databases, buckets, queues, domains or deployments were changed.
+
+### Verification boundary
+- Documentation-only update. No application code, package version, lockfile, database or deployment changed.
+- Cloudflare inventory observed existing Mosaic Worker/D1/R2/Queue/auth resources. Render service pause is Owner-reported.
+- Full signed-in E2E and R2 restore remain open; see `docs/CURRENT_STATE.md`.
+
 ## 2026-12-18 — P133.130 — Isolate guest ImmoGR catalogue read budget\n\n### Change record\n- Guest access to the canonical ImmoGR registry and the Candidates catalogue now uses a dedicated rate-limit bucket, so registry pagination or guest chat traffic cannot exhaust the budget before Candidates is opened. Both catalogue endpoints remain read-only and rate-limited.\n- The candidate endpoint continues to return all saved discovery leads, including unverified and inactive records.\n\n### Verification\n- Added a Worker regression assertion that the guest Candidates request is admitted through the dedicated ImmoGR read bucket.\n- D1 read-only inspection confirmed the staging discovery ledger contains 75 candidate records.\n- Hosted Worker tests, CI and Pages deployment are required before claiming the live UI is fixed.\n\n## 2026-12-18 — P133.131 — External audit fixes: bounded request bodies, address rate limits, migration ledger
 
 ### Change record
