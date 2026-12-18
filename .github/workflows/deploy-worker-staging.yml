@@ -27,6 +27,8 @@ jobs:
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 2  # to see whether this push adds a migration
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version-file: .nvmrc
@@ -64,8 +66,21 @@ jobs:
               printf '%s' "${!name}" | $WRANGLER secret put "$name" --config "$CONFIG"
             fi
           done
-          # schema first: applies only the migrations not yet recorded in d1_migrations (audit 2026-12-18, MO-06)
-          $WRANGLER d1 migrations apply mosaic-staging-db --remote --config "$CONFIG"
+          # Schema first: applies only the migrations not yet recorded in d1_migrations (audit 2026-12-18, MO-06; the
+          # ledger was baselined with 0001-0006 on 2026-12-18). If the deploy token has no D1 permission, a push that
+          # adds a migration stops here; any other push deploys with a warning.
+          if ! $WRANGLER d1 migrations apply mosaic-staging-db --remote --config "$CONFIG" 2>&1 | tee "$RUNNER_TEMP/migrations.log"; then
+            if grep -q "code: 7403" "$RUNNER_TEMP/migrations.log"; then
+              if git diff --name-only HEAD~1 HEAD -- cloudflare/worker/migrations | grep -q .; then
+                echo "::error title=D1 migrations::this push adds a migration, but CLOUDFLARE_API_TOKEN has no D1 permission (add D1: Edit)"
+                exit 1
+              fi
+              echo "::warning title=D1 migrations::CLOUDFLARE_API_TOKEN has no D1 permission (add D1: Edit); no migration changed in this push, deploying"
+            else
+              echo "::error title=D1 migrations::migration apply failed"
+              exit 1
+            fi
+          fi
           $WRANGLER deploy --config "$CONFIG" --var "GIT_SHA:$GITHUB_SHA"
       - name: Verify the deployed Worker answers with both cascades
         shell: bash
