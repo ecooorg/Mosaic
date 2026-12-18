@@ -40,19 +40,19 @@ function manifestResponse(latest) {
   }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 }
 
-test('guest mode can read the complete ImmoGR candidate catalogue through the rate-limited read-only route', async () => {
+test('guest mode can read the complete ImmoGR candidate catalogue without a rate limit', async () => {
   const rows = [{ id: 'guest-lead', canonical_url: 'https://example.test/listing/1', title: 'Guest-visible candidate', description: 'Public listing summary', locality_id: 'chur', source_host: 'example.test', source_provider: 'public-web', published_at: null, discovered_at: '2026-12-18T00:00:00.000Z', last_seen_at: '2026-12-18T00:00:00.000Z', source_status: 'page_accessible', verification_status: 'unverified', extracted_json: JSON.stringify({ rooms: 3.5 }), evidence_json: JSON.stringify({ url: 'https://example.test/listing/1' }) }];
-  let limiterKey = '';
+  let limiterCalls = 0;
   const DB = { prepare(sql) { assert.ok(sql.startsWith('SELECT * FROM immogr_discovery_leads')); return { all: async () => ({ results: rows }) }; } };
   const response = await worker.fetch(new Request('https://mosaic-api-staging.ecooorg.workers.dev/api/immogr/candidates', { method: 'GET', headers: { 'X-Mosaic-Guest': '1', 'CF-Connecting-IP': '203.0.113.9', Accept: 'application/json' } }), {
-    DB, RESULTS: { get: async () => null, put: async () => {} }, GUEST_CHAT_LIMITER: { limit: async ({ key }) => { limiterKey = key; return { success: true }; } },
+    DB, RESULTS: { get: async () => null, put: async () => {} }, GUEST_CHAT_LIMITER: { limit: async () => { limiterCalls += 1; return { success: true }; } },
   });
   assert.equal(response.status, 200);
   const body = await response.json();
   assert.equal(body.count, 1);
   assert.equal(body.candidates[0].title, 'Guest-visible candidate');
   assert.equal(body.candidates[0].discoveryRecord.extracted.rooms, 3.5);
-  assert.equal(limiterKey, 'guest-immogr-read:203.0.113.9', 'Candidate reads use a dedicated rate-limit bucket, isolated from guest chat traffic.');
+  assert.equal(limiterCalls, 0, 'Read-only ImmoGR catalog access does not consume or require a rate-limit bucket.');
 });
 
 test('private ImmoGR source fails closed when the Worker secret is missing', async () => {
