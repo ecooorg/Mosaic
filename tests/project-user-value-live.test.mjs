@@ -19,6 +19,6 @@ test('P127.23 live prompt set is well-formed, unique and states its authorship',
 test('P127.23 live runner needs no input: fixed default URL, lists scenarios offline', () => {
   const r = spawnSync(process.execPath, ['scripts/project-user-value-live.mjs', '--list'], { env: { ...process.env, EVAL_BASE_URL: '' }, encoding: 'utf8' });
   assert.equal(r.status, 0);
-  assert.match(r.stdout, /base=https:\/\/biforge\.onrender\.com repeats=2/);
+  assert.match(r.stdout, /base=https:\/\/mosaic-api-staging\.ecooorg\.workers\.dev repeats=2/);
   assert.match(r.stdout, /uv-calc/);
 });
