@@ -10,6 +10,7 @@ test('ImmoGR exposes a separate Candidates view and loads the dedicated all-lead
   assert.ok(ui.includes('>Candidates{candidateCatalogLoading?'));
   assert.ok(ui.indexOf('<button type="button" data-testid="immogr-save-html"') < ui.indexOf('<button type="button" data-testid="immogr-candidates-catalog"'), 'Candidates is the fourth button in the default top row.');
   assert.ok(ui.includes("flexWrap:'nowrap'"), 'The four controls stay on one row at every viewport width.');
+  assert.ok(ui.includes("width:'100%',minWidth:0,boxSizing:'border-box'"), 'The controls fit inside the viewport without horizontal overflow.');
   assert.ok(ui.includes("flex:'1 1 0',minWidth:0"), 'Controls shrink evenly without forcing a wrap.');
   assert.match(ui, /fetch\('\/api\/immogr\/candidates'/);
   assert.match(ui, /data-testid="immogr-candidate-catalog"/);
