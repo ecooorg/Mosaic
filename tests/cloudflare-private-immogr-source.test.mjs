@@ -206,3 +206,52 @@ test('live private Mosaic-data registry source passes the deployed Worker reader
     assert.match(stored.metadata.sourceSha256, /^sha256:[a-f0-9]{64}$/);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+test('ImmoGR candidate catalogue returns every D1 lead regardless of status or URL classification', async () => {
+  const rows = [
+    {
+      id: 'inactive-lead', canonical_url: 'https://example.test/search/results', title: 'Inactive legacy candidate',
+      description: 'Legacy result page retained in discovery ledger', locality_id: 'chur', source_host: 'example.test',
+      source_provider: 'tavily', published_at: null, discovered_at: '2026-12-17T00:00:00.000Z',
+      last_seen_at: '2026-12-18T00:00:00.000Z', source_status: 'listing_inactive', verification_status: 'verified',
+      extracted_json: JSON.stringify({ rawFoundField: 'retained', rooms: 3.5 }),
+      evidence_json: JSON.stringify({ provider: 'tavily', note: 'all persisted evidence retained' }),
+    },
+    {
+      id: 'blocked-lead', canonical_url: 'https://flatfox.ch/en/flat/blocked', title: 'Blocked candidate',
+      description: 'Page could not be opened', locality_id: 'laax', source_host: 'flatfox.ch',
+      source_provider: 'flatfox', published_at: null, discovered_at: '2026-12-16T00:00:00.000Z',
+      last_seen_at: '2026-12-18T00:00:00.000Z', source_status: 'http_403', verification_status: 'unverified',
+      extracted_json: JSON.stringify({ rawFoundField: 'also retained' }),
+      evidence_json: JSON.stringify({ provider: 'flatfox', response: 403 }),
+    },
+  ];
+  const DB = {
+    prepare(sql) {
+      return {
+        bind() {
+          return {
+            first: async () => ({ id: 'gh:42', github_user_id: '42', github_login: 'owner', session_id: 'session-1' }),
+            run: async () => ({ success: true }),
+          };
+        },
+        all: async () => ({ results: rows }),
+      };
+    },
+  };
+  const request = new Request('https://mosaic-api-staging.ecooorg.workers.dev/api/immogr/candidates', {
+    method: 'GET', headers: { Authorization: 'Bearer ' + token, Accept: 'application/json' },
+  });
+  const response = await worker.fetch(request, { DB });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.success, true);
+  assert.equal(body.count, 2);
+  assert.deepEqual(body.candidates.map(item => item.id), ['inactive-lead', 'blocked-lead']);
+  assert.equal(body.candidates[0].sourceStatus, 'listing_inactive');
+  assert.equal(body.candidates[0].verificationStatus, 'verified');
+  assert.equal(body.candidates[0].rawFoundField, 'retained');
+  assert.equal(body.candidates[0].discoveryRecord.extracted.rawFoundField, 'retained');
+  assert.equal(body.candidates[0].discoveryRecord.evidence.note, 'all persisted evidence retained');
+  assert.equal(body.candidates[1].sourceStatus, 'http_403');
+});

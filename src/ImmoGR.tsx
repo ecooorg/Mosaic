@@ -101,6 +101,7 @@ function PropertyCard({card:stored}:{card:ArchiveCard}) {
     {card.contacts.length>0&&<div style={rowStyle}><strong>Contact roles and provenance:</strong> {card.contacts.map((item,index)=><p key={item.type+item.value+index}>{[item.type,item.value,item.role,item.directness].filter(Boolean).join(' — ')} {[...(item.sources||[]),...(item.source?[item.source]:[])].map((source,sourceIndex)=>source.url?<a key={source.url+sourceIndex} href={source.url} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}> · {source.title||'Source'}</a>:null)}</p>)}</div>}
     {Boolean(card.reviewFlags?.length)&&<p style={rowStyle}><strong>Review flags:</strong> {card.reviewFlags.join('; ')}</p>}
     {card.evidence.length>0&&<div style={rowStyle}><strong>Evidence excerpts:</strong> {card.evidence.map((item,index)=><p key={item.url+String(item.page)+index}>{item.url?<a href={item.url} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}>{item.title||item.entry||'Source'}</a>:item.title||'Source'}{item.page!=null?' · p. '+item.page:''}{item.quote?<span> — {item.quote}</span>:null}</p>)}</div>}
+    {card.discoveryRecord&&<details data-testid="immogr-candidate-source-data" style={{marginTop:8,borderTop:'1px solid #e4e8ec',paddingTop:7}}><summary>All discovered source and extraction data</summary><pre style={{whiteSpace:'pre-wrap',overflowWrap:'anywhere',maxHeight:720,overflow:'auto',padding:10,background:'#f7f9fb',borderRadius:7,fontSize:11}}>{JSON.stringify(card.discoveryRecord,null,2)}</pre></details>}
     {backupFields.map(key=><p key={key} style={rowStyle}><strong>{key}:</strong> {JSON.stringify((card as any)[key])}</p>)}
    </div>
   </details>
@@ -131,7 +132,7 @@ export default function ImmoGR() {
  const [filterDraft,setFilterDraft]=useState({minRooms:'',maxRooms:'',minPrice:'',maxPrice:'',minArea:'',maxArea:''});
  const [activeFilters,setActiveFilters]=useState<PropertyCardFilters>({});
  const [report,setReport]=useState<ArchiveReport|null>(null),[error,setError]=useState('');
- const [processingReport,setProcessingReport]=useState<Record<string,any>|null>(null),[externalCandidates,setExternalCandidates]=useState<ArchiveCard[]>([]);
+ const [processingReport,setProcessingReport]=useState<Record<string,any>|null>(null),[externalCandidates,setExternalCandidates]=useState<ArchiveCard[]>([]),[candidateCatalog,setCandidateCatalog]=useState<ArchiveCard[]|null>(null),[candidateCatalogLoading,setCandidateCatalogLoading]=useState(false),[catalogView,setCatalogView]=useState<'registry'|'candidates'>('registry');
  const requestSequence=useRef(0);
  const [diagnostics,setDiagnostics]=useState<any|null>(null),[diagnosticsBusy,setDiagnosticsBusy]=useState(false),[diagnosticsError,setDiagnosticsError]=useState("");
  async function runBackendDiagnostics(){
@@ -186,15 +187,33 @@ export default function ImmoGR() {
   clone.querySelectorAll('[data-testid="immogr-save-html"]').forEach(button=>button.remove());
   const styles:string[]=[];
   for(const sheet of Array.from(document.styleSheets)){try{styles.push(Array.from(sheet.cssRules).map(rule=>rule.cssText).join('\n'));}catch{/* Computed styles are embedded inline below. */}}
-  const html='<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>ImmoGR — Saved view</title><style>'+styles.join('\n')+'\n</style></head><body style="margin:0">'+clone.outerHTML+'</body></html>';
+  if(catalogView==='candidates'){
+   const candidateOnly=clone.querySelector<HTMLElement>('[data-testid="immogr-candidate-catalog"]');
+   const embeddedStyle=clone.querySelector('style');
+   clone.replaceChildren(...[embeddedStyle,candidateOnly].filter((node):node is HTMLElement=>node instanceof HTMLElement));
+  }
+  const pageTitle=catalogView==='candidates'?'ImmoGR — Candidates':'ImmoGR — Saved view';
+  const html='<!doctype html>\n<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>'+pageTitle+'</title><style>'+styles.join('\n')+'\n</style></head><body style="margin:0">'+clone.outerHTML+'</body></html>';
   const blob=new Blob([html],{type:'text/html;charset=utf-8'});
   const url=URL.createObjectURL(blob);const link=document.createElement('a');link.href=url;
-  link.download='immogr-view-'+new Date().toISOString().replace(/[:.]/g,'-')+'.html';
+  link.download=(catalogView==='candidates'?'immogr-candidates-':'immogr-view-')+new Date().toISOString().replace(/[:.]/g,'-')+'.html';
   document.body.appendChild(link);link.click();link.remove();window.setTimeout(()=>URL.revokeObjectURL(url),30000);
+ }
+ async function openCandidateCatalog() {
+  setCatalogView('candidates');setError('');setProcessingReport(null);setExternalCandidates([]);
+  if(candidateCatalogLoading)return;
+  setCandidateCatalogLoading(true);
+  try{
+   const response=await fetch('/api/immogr/candidates',{method:'GET',credentials:'same-origin',headers:{'Accept':'application/json'}});
+   const payload=await response.json().catch(()=>({}));
+   if(!response.ok||!payload.success||!Array.isArray(payload.candidates))throw new Error(payload.error||('Candidate catalog failed ('+response.status+')'));
+   setCandidateCatalog(payload.candidates);
+  }catch(reason){setError(reason instanceof Error?reason.message:'Could not load the candidate catalog.');}
+  finally{setCandidateCatalogLoading(false);}
  }
  async function runLocalSearch() {
   const localityId=selectedLocalities.length===1?selectedLocalities[0]:null;if(!localityId||busy)return;const sequence=++requestSequence.current;
-  setBusy(true);setLoadingSaved(false);setError('');setProcessingReport(null);setExternalCandidates([]);
+  setCatalogView('registry');  setBusy(true);setLoadingSaved(false);setError('');setProcessingReport(null);setExternalCandidates([]);
   try {
    // Local mode reads only the canonical private-data registry; it never calls web search or writes data.
    const next=await loadCanonicalArchive();
@@ -230,7 +249,7 @@ export default function ImmoGR() {
   id,name,cards:filteredCards.filter(card=>(card.localityId||String(card.id||'').split(':')[0])===id).sort((a,b)=>a.title.localeCompare(b.title,'de-CH'))
  }));
  function startOver(){
-  setSelectedLocalities(LOCALITIES.map(([id])=>id));setLocalityPickerOpen(false);setFiltersOpen(false);
+  setCatalogView('registry');setSelectedLocalities(LOCALITIES.map(([id])=>id));setLocalityPickerOpen(false);setFiltersOpen(false);
   setFilterDraft({minRooms:'',maxRooms:'',minPrice:'',maxPrice:'',minArea:'',maxArea:''});setActiveFilters({});
   setProcessingReport(null);setExternalCandidates([]);setError('');window.scrollTo(0,0);
  }
@@ -244,6 +263,7 @@ export default function ImmoGR() {
     <button type="button" data-testid="immogr-source-first-search" title="Read the saved canonical archive only; no internet search or data writes." onClick={()=>void runLocalSearch()} disabled={busy} style={{flex:'1 1 160px',minHeight:48,padding:'10px 14px',border:0,borderRadius:9,background:busy?'#526b83':'#267db8',color:'white',fontWeight:750,cursor:busy?'wait':'pointer'}}>{busy?'Working…':'Local search'}</button>
     <button type="button" data-testid="immogr-external-search" title="Search the public web for unverified listing candidates; candidates are not imported automatically." onClick={()=>void runExternalSearch()} disabled={busy} style={{flex:'1 1 160px',minHeight:48,padding:'10px 14px',border:0,borderRadius:9,background:busy?'#526b83':'#176b55',color:'white',fontWeight:750,cursor:busy?'wait':'pointer'}}>External search</button>
    </> : <button type="button" data-testid="immogr-filter-settings" aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(value=>!value)} style={{flex:'1 1 190px',minHeight:48,padding:'0 14px',border:'1px solid #52708e',borderRadius:9,background:'#14283e',color:'#eef4ff',fontWeight:700,cursor:'pointer'}}>⚙ Settings{Object.values(activeFilters).some(value=>value!=null)?' · active':''}</button>}
+   <button type="button" data-testid="immogr-candidates-catalog" onClick={()=>void openCandidateCatalog()} disabled={candidateCatalogLoading} title="Open every saved discovery candidate, including unverified and inactive records; nothing is imported into the canonical registry." style={{flex:'1 1 140px',minHeight:48,padding:'0 14px',border:'1px solid #52708e',borderRadius:9,background:candidateCatalogLoading?'#526b83':'#14283e',color:'#eef4ff',fontWeight:750,cursor:candidateCatalogLoading?'wait':'pointer'}}>Кандидаты{candidateCatalogLoading?'…':''}</button>
    <button type="button" data-testid="immogr-save-html" onClick={saveCurrentViewAsHtml} style={{flex:'1 1 140px',minHeight:48,padding:'0 14px',border:'1px solid #52708e',borderRadius:9,background:'#14283e',color:'#eef4ff',fontWeight:700,cursor:'pointer'}}>↓ Save</button>
   </section>
   <section data-testid="immogr-backend-diagnostics" style={{margin:'0 0 14px',padding:12,border:'1px solid #9bb0c4',borderRadius:10,background:'#f2f6fa',color:'#17212b'}}>
@@ -317,12 +337,12 @@ export default function ImmoGR() {
    <span> · Discovery candidates are unverified until their original listing pages are checked.</span>
   </p>}
   {error&&<div role="alert" style={{padding:10,marginBottom:12,borderRadius:8,background:'#38271f',border:'1px solid #79523c',color:'#ffd0bd'}}>{error}</div>}
-  {externalCandidates.length>0&&<section data-testid="immogr-external-candidates" style={{margin:'0 0 18px',padding:12,border:'1px solid #d2b47a',borderRadius:10,background:'#fff9eb'}}>
+  {catalogView==='registry'&&externalCandidates.length>0&&<section data-testid="immogr-external-candidates" style={{margin:'0 0 18px',padding:12,border:'1px solid #d2b47a',borderRadius:10,background:'#fff9eb'}}>
     <h2 style={{fontSize:18,margin:'0 0 6px'}}>External search candidates · {externalCandidates.length}</h2>
     <p style={{margin:'0 0 12px',fontSize:13,color:'#654d22'}}>Unverified public-web leads. Check the original listing, property identity, address, availability and terms manually. These candidates are not part of the canonical archive.</p>
     <div className="immogr-card-list">{externalCandidates.map(card=><PropertyCard key={card.id} card={card}/>)}</div>
    </section>}
-  <nav data-testid="immogr-locality-toc" aria-label="Locality index" style={{background:'#fff',border:'1px solid #d6dce3',borderRadius:10,padding:12,marginBottom:20}}>
+  {catalogView==='registry'&&<><nav data-testid="immogr-locality-toc" aria-label="Locality index" style={{background:'#fff',border:'1px solid #d6dce3',borderRadius:10,padding:12,marginBottom:20}}>
    <h2 style={{fontSize:18,margin:'0 0 10px'}}>Locality index</h2>
    <div className="immogr-toc-list">
     <a href="#immogr-property-cards" onClick={event=>{if(selectedLocalities.length!==45){event.preventDefault();setSelectedLocalities(LOCALITIES.map(([id])=>id));}}}>All-{allFilteredCards.length}</a>
@@ -338,7 +358,22 @@ export default function ImmoGR() {
      {section.cards.map(card=><PropertyCard key={card.id} card={card}/>)}
     </div>:<p style={{color:'#000'}}>No properties yet.</p>}
    </section>)}
-  </section>
+  </section></>}
+  {catalogView==='candidates'&&<section data-testid="immogr-candidate-catalog" aria-label="All discovery candidates">
+   <h2 style={{fontSize:21,margin:'4px 0 8px'}}>Кандидаты <span style={{fontSize:14,fontWeight:400,color:'#65717d'}}>({candidateCatalog?.length??0})</span></h2>
+   <p style={{margin:'0 0 14px',color:'#526273'}}>Полный отдельный каталог discovery-кандидатов. Включены все записи независимо от статуса проверки, доступности страницы и подтверждения. Кандидаты не объединяются с основным реестром.</p>
+   {candidateCatalogLoading&&<p role="status">Loading all candidates…</p>}
+   {!candidateCatalogLoading&&candidateCatalog&&candidateCatalog.length===0&&<p data-testid="immogr-candidate-catalog-empty">No discovery candidates have been recorded.</p>}
+   {(candidateCatalog||[]).reduce((groups,card)=>{
+    const id=card.localityId||'unknown';
+    let group=groups.find(item=>item.id===id);
+    if(!group){group={id,name:LOCALITIES.find(item=>item[0]===id)?.[1]||card.locality||id,cards:[]};groups.push(group);}
+    group.cards.push(card);return groups;
+   },[] as Array<{id:string;name:string;cards:ArchiveCard[]}>).sort((a,b)=>a.name.localeCompare(b.name,'de-CH')).map(group=><section key={group.id} data-testid="immogr-candidate-locality-section" style={{marginBottom:26}}>
+    <h3 style={{fontSize:19,borderBottom:'2px solid #d8e0e7',paddingBottom:6,margin:'0 0 10px'}}>{group.name} <span style={{fontSize:13,fontWeight:400,color:'#65717d'}}>({group.cards.length})</span></h3>
+    <div className="immogr-card-list" data-testid="immogr-candidate-cards">{group.cards.map(card=><PropertyCard key={card.id} card={card}/>)}</div>
+   </section>)}
+  </section>}
  </main>
  </div>;
 }
