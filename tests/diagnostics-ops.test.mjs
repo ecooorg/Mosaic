@@ -264,6 +264,11 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
       assert.doesNotMatch(source, /PRODUCT_LAB_SESSION_TOKEN/);
       assert.match(source, /PRODUCT_LAB_GUEST/);
       assert.match(source, /actions: read/);
+    } else if (name === 'codeql.yml') {
+      // public repository: the scan costs no Actions minutes; code pushes only, never Markdown-only changes
+      assert.deepEqual(events, ['push', 'workflow_dispatch']);
+      assert.ok(source.includes('branches: [main]'));
+      assert.doesNotMatch(source, /\*\*\.md/);
     } else assert.deepEqual(events, ['workflow_dispatch'], name + ' must remain manual-only');
   }
 });

@@ -10,7 +10,7 @@
 - CHANGE: `IMMOGR_GITHUB_REPOSITORY` defaults to `ecooorg/Mosaic-data` in `server/immogr/run-diagnostics.ts`, `server/immogr/batch-processing.ts` and `.env.example` (they still named `ecooorg/Mosaic`, which no longer holds ImmoGR data); `tests/immogr-run-diagnostics.test.mjs` follows.
 - CHANGE: `server/weatherConnector.ts` contact URL and `scripts/project-user-value-live.mjs` default base URL no longer point at `ecooorg/bf` / `biforge.onrender.com`; removed `scripts/restore-verify-test.mjs` (restored a file that no longer exists, from `ecooorg/bf`).
 - CHANGE: removed 44 test cases in `tests/immogr-{deduplication,deterministic-extractor,discovery-scope,foundation,listing-analysis}.test.mjs` that asserted source text of the provider-based discovery, crawl and tablet features removed when ImmoGR became registry-only (the same cases fail in `bf` since 2026-11-30); the remaining 77 cases in those files pass. `immogr-discovery.yml` runs them.
-- CHANGE: `codeql.yml` triggers on code pushes to `main`.
+- CHANGE: `codeql.yml` triggers on code pushes to `main`; `tests/diagnostics-ops.test.mjs` allows exactly that.
 
 ## 2026-12-17 — P133.129 — Short requests become full specifications
 
