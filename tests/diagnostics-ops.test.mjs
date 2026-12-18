@@ -291,3 +291,13 @@ test('diagnostics-only changes do not trigger live Product Lab', () => {
   assert.ok(!workflow.includes('tests/diagnostics-ops.test.mjs'));
   assert.ok(!workflow.includes('.github/workflows/product-lab-live.yml'));
 });
+
+
+test('production entry bundle stays within its size budget', () => {
+  const pkg = JSON.parse(read('package.json'));
+  const script = read('scripts/check-bundle-budget.mjs');
+  assert.ok(pkg.scripts.build.includes('check-bundle-budget.mjs'));
+  assert.ok(script.includes('ENTRY_MAX_BYTES = 500 * 1024'));
+  assert.ok(script.includes('ENTRY_MAX_GZIP_BYTES = 160 * 1024'));
+  assert.ok(script.includes("/^index-[A-Za-z0-9_-]+\\\\.js$/"));
+});

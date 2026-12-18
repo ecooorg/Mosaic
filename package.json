@@ -7,7 +7,7 @@
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",
-    "build": "node scripts/write-build-stamp.mjs && vite build && npm run build:server",
+    "build": "node scripts/write-build-stamp.mjs && vite build && node scripts/check-bundle-budget.mjs && npm run build:server",
     "start": "node scripts/start.mjs",
     "clean": "rm -rf dist",
     "lint": "node --stack-size=4000 node_modules/typescript/bin/tsc --noEmit",
