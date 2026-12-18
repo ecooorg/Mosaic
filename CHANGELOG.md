@@ -1,3 +1,12 @@
+## 2026-12-18 — P133.137 — Fresh sources for time-sensitive questions
+
+### Change record
+- Questions about this winter, the forecast, now or the current period now trigger a web search, and every answer is told today's date. Before, a Russian question about this winter was answered from memory about 2024-2025.
+
+### Technical record
+- CHANGE: `cloudflare/worker/worker.js` (`TIME_SENSITIVE_PROMPT`, date line in the system message).
+- VERIFY: `tests/cloudflare-architect-immogr.test.mjs`.
+
 ## 2026-12-18 — P133.136 — Separate history per agent, stricter build completeness, rentals only in discovery
 
 ### Change record

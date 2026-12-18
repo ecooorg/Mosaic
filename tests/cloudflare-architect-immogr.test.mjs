@@ -495,3 +495,13 @@ test('Discovery separates single rental listings from sale offers and portal cat
     assert.equal(nonRentalReason(title), 'catalogue_page', title);
   }
 });
+
+test('Time-sensitive questions trigger web search without the word search', async () => {
+  const src = (await import('node:fs')).readFileSync(new URL('../cloudflare/worker/worker.js', import.meta.url), 'utf8');
+  const match = /const TIME_SENSITIVE_PROMPT=(.*);\n/.exec(src);
+  assert.ok(match);
+  const re = eval(match[1]);
+  assert.equal(re.test('\u043a\u0430\u043a\u0430\u044f \u043e\u0436\u0438\u0434\u0430\u0435\u0442\u0441\u044f \u043f\u043e\u0433\u043e\u0434\u0430 \u044d\u0442\u043e\u0439 \u0437\u0438\u043c\u043e\u0439'), true);
+  assert.equal(re.test('what is a monad'), false);
+  assert.ok(src.includes('Today is " + now().slice(0, 10)'));
+});

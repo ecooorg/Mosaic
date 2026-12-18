@@ -403,8 +403,11 @@ async function weatherEvidence(text) {
     return "WEATHER_LOOKUP_FAILED: current weather could not be retrieved (" + reason + ").";
   } finally { clearTimeout(timer); }
 }
+// Questions about the present or the near future ("this winter", "forecast", "now") need fresh sources even without the word "search".
+const TIME_SENSITIVE_PROMPT=/(?:\b(?:this (?:winter|summer|spring|autumn|fall|year|month|week)|forecast|currently|right now|nowadays|this season|next (?:year|month|winter))\b|\u044d\u0442\u043e\u0439 (?:\u0437\u0438\u043c\u043e\u0439|\u043b\u0435\u0442\u043e\u043c|\u0432\u0435\u0441\u043d\u043e\u0439|\u043e\u0441\u0435\u043d\u044c\u044e)|\u0432 \u044d\u0442\u043e\u043c (?:\u0433\u043e\u0434\u0443|\u043c\u0435\u0441\u044f\u0446\u0435)|\u043d\u0430 \u044d\u0442\u043e\u0439 \u043d\u0435\u0434\u0435\u043b\u0435|\u043f\u0440\u043e\u0433\u043d\u043e\u0437\p{L}*|\u0441\u0435\u0439\u0447\u0430\u0441|\u0432 \u043d\u0430\u0441\u0442\u043e\u044f\u0449\u0435\u0435 \u0432\u0440\u0435\u043c\u044f|\u0442\u0435\u043a\u0443\u0449\p{L}*|\u043f\u043e\u0433\u043e\u0434\p{L}*)/iu;
 function shouldSearchWeb(prompt) {
   const text = String(prompt || "").trim();
+  if(TIME_SENSITIVE_PROMPT.test(text))return true;
   return /(?:\b(?:search (?:the )?web|look up (?:online|on the web)|find (?:this )?online|browse (?:the )?web|check (?:the )?latest|latest (?:news|version|price|status)|current (?:price|rate|news|status)|today'?s (?:news|price)|who won)\b|\u043d\u0430\u0439\u0434\u0438 \u0432 \u0438\u043d\u0442\u0435\u0440\u043d\u0435\u0442\u0435|\u043f\u043e\u0438\u0449\u0438 \u0432 \u0441\u0435\u0442\u0438|\u043f\u043e\u0438\u0441\u043a \u0432 \u0438\u043d\u0442\u0435\u0440\u043d\u0435\u0442\u0435|\u043f\u0440\u043e\u0432\u0435\u0440\u044c \u043f\u043e\u0441\u043b\u0435\u0434\u043d\u0438\u0435|\u0430\u043a\u0442\u0443\u0430\u043b\u044c\u043d\p{L}* (?:\u043d\u043e\u0432\u043e\u0441\u0442\p{L}*|\u0446\u0435\u043d\p{L}*|\u043a\u0443\u0440\u0441\p{L}*|\u0432\u0435\u0440\u0441\u0438\p{L}*)|\u043f\u043e\u0441\u043b\u0435\u0434\u043d\p{L}* (?:\u043d\u043e\u0432\u043e\u0441\u0442\p{L}*|\u0432\u0435\u0440\u0441\u0438\p{L}*|\u0446\u0435\u043d\p{L}*)|\u0441\u0435\u0439\u0447\u0430\u0441 \u0441\u0442\u043e\u0438\u0442)/iu.test(text);
 }
 async function webSearchEvidence(env, prompt, requestId = "", options = {}) {
@@ -484,7 +487,7 @@ async function generate(env, { workspace, prompt, history = [], modelPreference 
     : weatherUnavailable
       ? "\n\nNo verified current weather data is available for this request. If the user has not specified a location, ask which location they mean. If a location is present but could not be resolved, explain that current conditions cannot be verified. Never guess current weather. Continue answering unrelated parts of the request normally."
       : "";
-  const messages = [{ role: "system", content: system + (weather ? "\n\n" + weather : "") + weatherGuard + (search.evidence ? "\n\n" + search.evidence : "") + searchGuard }];
+  const messages = [{ role: "system", content: system + "\n\nToday is " + now().slice(0, 10) + ". Do not present earlier years as the current or upcoming period." + (weather ? "\n\n" + weather : "") + weatherGuard + (search.evidence ? "\n\n" + search.evidence : "") + searchGuard }];
   for (const item of Array.isArray(history) ? history.slice(-12) : []) {
     if ((item?.role === "user" || item?.role === "assistant") && typeof item.content === "string") {
       messages.push({ role: item.role, content: item.content.slice(0, 6000) });
