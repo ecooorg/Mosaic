@@ -1,3 +1,11 @@
+## 2026-12-18 — P133.134 — Security updates: vite and ws
+
+### Change record
+- Two open Dependabot alerts are closed: `vite` 8.3.3 to 8.4.4 (a development-server remote-code-execution flaw; it never ran in production) and `ws` 8.22.0 to 8.23.4 (memory exhaustion through unbounded pong replies).
+
+### Technical record
+- CHANGE: `package.json` (`vite ^8.3.7`), `package-lock.json`. VERIFY: full test suite, typecheck, production build with the Pages settings.
+
 ## 2026-12-18 — P133.133 — Background work housekeeping and recovery
 
 ### Change record
