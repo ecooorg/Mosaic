@@ -1,4 +1,4 @@
-name: Core CI — Tests and build
+name: Core CI — Product Lab and PGlite compatibility
 on:
   push:
     branches: [main]
@@ -20,7 +20,7 @@ jobs:
   core:
     if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -57,29 +57,8 @@ jobs:
           node --check scripts/product-lab-finalize.mjs
           MODEL_MIN_INTERVAL_MS=0 node --import tsx --test --test-timeout=60000 tests/product-lab.test.mjs
           npm run product-lab
-      - name: Repository copy and language policy
-        run: npm run lint:copy
-      - name: Documentation and scripts integrity
-        run: npm run docs:integrity
-      - name: TypeScript typecheck
-        run: npm run typecheck
-      - name: Core tests
-        env:
-          MOSAIC_DATA_GITHUB_TOKEN: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
-        run: |
-          if ! npm run test:core > "$RUNNER_TEMP/core-tests-private.log" 2>&1; then
-            echo "::error::Core tests failed; detailed output was withheld because private ImmoGR fixtures were loaded."
-            echo "Failing test names:"
-            grep -E '^not ok [0-9]+ - ' "$RUNNER_TEMP/core-tests-private.log" | sed -E 's/^not ok [0-9]+ - //' | cut -c1-180 || true
-            exit 1
-          fi
-          echo "Core tests passed; detailed test output was withheld."
       - name: PGlite migration and pool-adapter compatibility
         run: npm install --no-save --package-lock=false @electric-sql/pglite@0.6.3 && node --import tsx tests/pglite-migration-compatibility.run.mjs && node --import tsx --test tests/pglite-pool-adapter.test.mjs
       - name: Registered source-first public-page smoke (no legacy engine or provider calls)
         run: npm run smoke:immogr:source-first
         continue-on-error: true
-      - name: Remove private test data before production build
-        run: rm -rf data private-data
-      - name: Production build
-        run: npm run build

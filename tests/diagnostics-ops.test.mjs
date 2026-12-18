@@ -158,8 +158,10 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
     if (name === 'core-ci.yml') {
       assert.deepEqual(events, ['push', 'workflow_dispatch', 'workflow_run']);
       assert.ok(source.includes('branches: [main]'));
-      assert.match(source, /npm run test:core/);
-      assert.match(source, /npm run build/);
+      assert.match(source, /npm run product-lab/);
+      assert.match(source, /PGlite migration and pool-adapter compatibility/);
+      assert.match(source, /smoke:immogr:source-first/);
+      assert.doesNotMatch(source, /npm run test:core|npm run typecheck|npm run build/, 'full verification DAG owns shared tests, typecheck and build');
       assert.ok(!source.includes('SERPER_API_KEY') && !source.includes('GEMINI_API_KEY') && !source.includes('/api/immogr/search'));
     } else if (name === 'immogr-archive.yml') {
       assert.deepEqual(events, ['push', 'workflow_dispatch']);
@@ -231,6 +233,8 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
       assert.ok(source.includes("- 'server/**'"));
       assert.ok(source.includes("- 'cloudflare/**'"));
       assert.ok(source.includes("- 'migrations/**'"));
+      assert.ok(source.includes("- 'tests/**'"));
+      assert.ok(source.includes("- '.github/workflows/**'"));
       assert.ok(source.includes('cancel-in-progress: true'), 'superseded Pages builds are cancelled');
       assert.ok(source.includes('group: mosaic-pages-${{ github.ref }}'));
       assert.ok(source.includes("github.event_name != 'pull_request'"));
