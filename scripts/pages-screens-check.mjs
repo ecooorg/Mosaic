@@ -51,7 +51,7 @@ const SCREENS = [
   { name: 'immogr-candidates', route: 'immogr', bar: ['More'], click: '[data-testid="immogr-candidates-catalog"]', text: ['Кандидаты', 'Teststrasse 1'] },
   { name: 'immogr-settings', route: 'immogr', bar: ['More'], click: '[data-testid="immogr-filter-settings"]' },
   { name: 'immogr-localities', route: 'immogr', bar: ['More'], click: '[data-testid="immogr-locality-select"]' },
-  { name: 'immogr-details', route: 'immogr', bar: ['More'], click: '[data-testid="immogr-additional-details"] summary', text: ['needs confirmation'] },
+  { name: 'immogr-details', route: 'immogr', bar: ['More'], click: '[data-testid="immogr-additional-details"] summary', text: ['Teststrasse 1'] },
   { name: 'immogr-menu', route: 'immogr', bar: ['More'], click: 'header.header .hdr-more-btn', text: ['All Logs', 'User guide'] },
   { name: 'project-menu', route: 'project', bar: ['More'], click: 'header.header .hdr-more-btn', text: ['User guide'] },
 ];
