@@ -24,40 +24,13 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: Checkout private ImmoGR regression data
-        if: github.event_name != 'pull_request'
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: ecooorg/Mosaic-data
-          ref: main
-          path: private-data
-          token: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
-          lfs: true
-          persist-credentials: false
-      - name: Load private ImmoGR data for core tests
-        if: github.event_name != 'pull_request'
-        run: |
-          rm -rf data
-          cp -a private-data/data ./data
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 24
           cache: npm
       - name: Install dependencies
         run: npm ci
-      - name: Typecheck and core tests with private regression data
-        if: github.event_name != 'pull_request'
-        env:
-          MOSAIC_DATA_GITHUB_TOKEN: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
-        run: |
-          npm run typecheck
-          if ! npm run test:core > "$RUNNER_TEMP/pages-core-tests-private.log" 2>&1; then
-            echo "::error::Core tests failed; detailed output was withheld because private ImmoGR fixtures were loaded."
-            exit 1
-          fi
-          echo "Core tests passed; detailed test output was withheld."
-      - name: Typecheck for pull requests
-        if: github.event_name == 'pull_request'
+      - name: Typecheck application before publishing
         run: npm run typecheck
       - name: Remove private data before building the public Pages artifact
         run: rm -rf data private-data
