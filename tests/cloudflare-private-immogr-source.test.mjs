@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import worker from '../cloudflare/worker/worker.js';
+import { createCloudflareApiAdapter } from '../src/platform/cloudflareApiAdapter.ts';
 
 const token = 'mosaic-session-token';
 const path = '/api/immogr/search-all?offset=99999999';
@@ -39,6 +40,26 @@ function manifestResponse(latest) {
     content: Buffer.from(JSON.stringify(latest)).toString('base64'),
   }), { status: 200, headers: { 'Content-Type': 'application/json' } });
 }
+
+
+test('Cloudflare browser adapter forwards the public Candidates GET without a token or guest marker', async () => {
+  const calls = [];
+  const adapter = createCloudflareApiAdapter(async (url, init = {}) => {
+    calls.push({ url: String(url), method: init.method, headers: new Headers(init.headers) });
+    return new Response(JSON.stringify({ success: true, count: 75, candidates: Array.from({ length: 75 }, (_, i) => ({ id: String(i) })) }), {
+      status: 200, headers: { 'content-type': 'application/json' },
+    });
+  });
+  const response = await adapter.fetch('/api/immogr/candidates', { method: 'GET', headers: { Accept: 'application/json' } });
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.count, 75);
+  assert.equal(body.candidates.length, 75);
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, 'https://mosaic-api-staging.ecooorg.workers.dev/api/immogr/candidates');
+  assert.equal(calls[0].method, 'GET');
+  assert.equal(calls[0].headers.has('Authorization'), false);
+});
 
 test('guest mode can read the complete ImmoGR candidate catalogue without a rate limit or guest marker', async () => {
   const rows = [{ id: 'guest-lead', canonical_url: 'https://example.test/listing/1', title: 'Guest-visible candidate', description: 'Public listing summary', locality_id: 'chur', source_host: 'example.test', source_provider: 'public-web', published_at: null, discovered_at: '2026-12-18T00:00:00.000Z', last_seen_at: '2026-12-18T00:00:00.000Z', source_status: 'page_accessible', verification_status: 'unverified', extracted_json: JSON.stringify({ rooms: 3.5 }), evidence_json: JSON.stringify({ url: 'https://example.test/listing/1' }) }];
