@@ -1827,7 +1827,8 @@ export default {
           logEvent("product_lab_oidc_authenticated", { requestId, path: url.pathname, method: request.method, runId: String(productLabClaims.run_id || "").slice(0,80) });
         }
         const guestRoutes = new Set(["/api/agent/conversational","/api/agent/expert","/api/agent/architect","/api/immogr/external-search","/api/understand","/api/neutralize","/api/radar","/api/knowledge-map","/api/expand","/api/redteam-pair","/api/redteam","/api/premortem","/api/experiment-draft","/api/forecast-wording","/api/synthesis","/api/review","/api/revise-document","/api/export-document"]);
-        const guestChat = (request.method === "POST" && guestRoutes.has(url.pathname) || request.method === "GET" && url.pathname === "/api/immogr/status") && request.headers.get("X-Mosaic-Guest") === "1";
+        const guestImmoGRRead = request.method === "POST" && url.pathname === "/api/immogr/search-all" || request.method === "GET" && url.pathname === "/api/immogr/candidates";
+        const guestChat = (request.method === "POST" && guestRoutes.has(url.pathname) || request.method === "GET" && url.pathname === "/api/immogr/status" || guestImmoGRRead) && request.headers.get("X-Mosaic-Guest") === "1";
         if (!user && guestChat) {
           const ip = request.headers.get("CF-Connecting-IP") || "unknown";
           const limit = await env.GUEST_CHAT_LIMITER.limit({key:"guest-api:" + ip});
