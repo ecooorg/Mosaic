@@ -26,6 +26,11 @@ export function createCloudflareApiAdapter(fetchImpl: FetchLike = globalThis.fet
       return json({...result,token:undefined,requestId:result.requestId||response.headers.get("x-request-id")||undefined},response.status);
     }
     const token = readToken();
+    // Public candidate catalogue is a read-only GET. Forward it directly to the Worker even
+    // when there is no Mosaic token and the tab has not set the optional guest-mode flag.
+    if (!token && route === "immogr/candidates" && method === "GET") {
+      return fetchImpl(API_BASE + url.pathname + url.search, { method, headers, signal: init?.signal, redirect: init?.redirect, cache: "no-store" });
+    }
     let guestMode = false;
     try { guestMode = sessionStorage.getItem("mosaic-guest-mode") === "1"; } catch {}
     const guestRoutes = new Set(["agent/conversational","agent/expert","agent/architect","immogr/external-search","immogr/search-all","immogr/process","immogr/status","understand","neutralize","radar","knowledge-map","expand","redteam-pair","redteam","premortem","experiment-draft","forecast-wording","synthesis","review","revise-document","export-document"]);
