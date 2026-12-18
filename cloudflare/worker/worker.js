@@ -1194,6 +1194,9 @@ function isImmoListingResult(source,localityName) {
   const localitySignal=!locality||text.includes(locality)||path.includes(locality.normalize("NFKD").replace(/[^a-z0-9]+/g,"-"));
   return housing&&localitySignal&&path.split("/").filter(Boolean).length>=2;
 }
+// One registry page per request. 256 KB meant ~31 requests for the 7.8 MB registry on every ImmoGR screen load
+// (7.7k search-all calls a day); 2 MB keeps the response small for a Worker and needs ~4.
+const IMMOGR_REGISTRY_PAGE_BYTES=2*1024*1024;
 async function refreshImmoGRRegistry(env, requestId = "", options = {}) {
   if(!env.RESULTS?.get)return null;
   const key="immogr/properties.jsonl";
@@ -1659,7 +1662,7 @@ async function handleApi(request, env, user, url, requestId) {
     if(!object)return json({success:false,error:"The canonical ImmoGR registry could not be read from the private Mosaic-data source.",code:"IMMOGR_SOURCE_UNAVAILABLE"},503);
     const offset=Math.max(0,Math.floor(Number(url.searchParams.get("offset")||0)));
     if(offset>=object.size)return json({success:true,localityId:"all",mode:"canonical-registry",cards:[],page:{offset,nextOffset:null,totalBytes:object.size}});
-    let length=Math.min(256*1024,object.size-offset),raw="",isLast=false,lastNewline=-1,chunk=null;
+    let length=Math.min(IMMOGR_REGISTRY_PAGE_BYTES,object.size-offset),raw="",isLast=false,lastNewline=-1,chunk=null;
     while(true){
       chunk=await env.RESULTS.get("immogr/properties.jsonl",{range:{offset,length}});
       if(!chunk)return json({success:false,error:"The ImmoGR registry page could not be read from R2.",code:"IMMOGR_R2_RANGE_FAILED"},503);

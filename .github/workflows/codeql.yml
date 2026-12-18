@@ -4,6 +4,10 @@
 name: CodeQL
 
 on:
+  # it never ran while it was manual-only; the repository is public, so the scan costs no Actions minutes
+  push:
+    branches: [main]
+    paths: ["**.ts", "**.tsx", "**.js", "**.mjs", "**.cjs", ".github/workflows/codeql.yml"]
   workflow_dispatch:
 
 concurrency:

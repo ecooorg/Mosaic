@@ -5,7 +5,7 @@
  *            -> open the package in headless Chromium -> interact -> optional independent LLM judge.
  * Reports (never mixes): INFRA failures (login/API/quota/timeout) vs PRODUCT outcomes (what the person got).
  * Evidence honesty (G5): anything not executed is NOT_RUN. Deployed commit is compared with GITHUB_SHA, never assumed.
- * Zero-input defaults: EVAL_BASE_URL=https://biforge.onrender.com, UV_REPEATS=2, waits for the deploy of UV_EXPECTED_SHA (if set).
+ * Zero-input defaults: EVAL_BASE_URL=https://mosaic-api-staging.ecooorg.workers.dev, UV_REPEATS=2, waits for the deploy of UV_EXPECTED_SHA (if set).
  *      `--list` prints scenarios and exits (no network).
  * Env: EVAL_BASE_URL (optional), UV_REPEATS, UV_EXPECTED_SHA, UV_DEPLOY_WAIT_MS, APP_PASSWORD|EVAL_APP_PASSWORD, GEMINI_API_KEY (judge, optional),
  *      UV_SCENARIOS (comma ids), UV_BUILD_TIMEOUT_MS (default 720000), UV_MIN_PASS_RATE (default 0 = measure only),
@@ -18,7 +18,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const env = process.env;
-const BASE = String(env.EVAL_BASE_URL || 'https://biforge.onrender.com').replace(/\/+$/, '');
+const BASE = String(env.EVAL_BASE_URL || 'https://mosaic-api-staging.ecooorg.workers.dev').replace(/\/+$/, '');
 const REPEATS = Math.max(1, Number(env.UV_REPEATS) || 2);
 const EXPECTED_SHA = String(env.UV_EXPECTED_SHA || '').trim();
 const DEPLOY_WAIT_MS = Number(env.UV_DEPLOY_WAIT_MS) || 25 * 60_000;

@@ -60,27 +60,6 @@ test('seasonal chalet and weekly price do not qualify as Search Results',()=>{
  assert.equal(result.candidates[0].qualification,'rejected');
 });
 
-test('search pipeline runs deterministic extraction and exposes an authenticated event stream',()=>{
- const server=readFileSync(new URL('../server/immogr/index.ts',import.meta.url),'utf8');
- assert.match(server,/extractImmoGRDeterministicCandidates/);
- assert.match(server,/deterministicHasQualified/);
- assert.ok(server.includes('events/stream'));
- assert.match(server,/INSERT INTO immogr_events/);
- assert.match(server,/run_completed/);
- assert.ok(server.includes('directPollSources = searchableSources.map'));
- assert.ok(server.includes('const recheckSources = selectedSources;'));
- assert.doesNotMatch(server,/source\.searchMode/);
- const ui=readFileSync(new URL('../src/ImmoGR.tsx',import.meta.url),'utf8');
- assert.ok(ui.includes('no_search_adapter'));
- assert.ok(!ui.includes('Not checked yet'));
- assert.ok(ui.includes('staleRechecks'));
- assert.ok(ui.includes('Technical search details'));
- assert.ok(ui.includes('discovery_provider_result'));
- assert.ok(ui.includes('searchDiagnostics.queries'));
- assert.ok(ui.includes('searchDiagnostics.successfulModel'));
- assert.ok(ui.includes('publicIndexOnly'));
-});
-
 test('French and Italian public listings retain localized rental and price evidence',()=>{
  const french={title:'Appartement à louer à Chur',description:'',canonicalUrl:pageUrl,text:'Appartement à louer à Chur. CHF 1’750 par mois. Disponible dès maintenant. 4.5 pièces.',links:[],jsonLd:[]};
  const frenchRaw=extractImmoGRDeterministicCandidates({page:french,pageUrl,localities:['Chur']});
@@ -133,14 +112,6 @@ test('source adapter profiles are selected for classified, community and public-
  assert.equal(resolveImmoGRSourceAdapter('tutti','tutti.ch'),'classified_visible_text');
  assert.equal(resolveImmoGRSourceAdapter('ronorp','ronorp.ch'),'community_visible_text');
  assert.equal(resolveImmoGRSourceAdapter('facebook_public','facebook.com'),'public_social_only');
-});
-test('pipeline keeps deterministic extraction and live event journal contracts',()=>{
- const server=readFileSync(new URL('../server/immogr/index.ts',import.meta.url),'utf8');
- assert.match(server,/extractImmoGRDeterministicCandidates/);
- assert.match(server,/deterministicNeedsInterpretation/);
- assert.ok(server.includes('events/stream'));
- assert.match(server,/INSERT INTO immogr_events/);
- assert.match(server,/run_completed/);
 });
 
 test('French and Italian room-count labels are extracted deterministically',()=>{

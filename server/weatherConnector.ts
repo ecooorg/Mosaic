@@ -255,7 +255,7 @@ export async function fetchWeatherEvidence(opts: {
   try {
     const geo = await geocodePlace(opts.place, opts.country, f, now, ctrl.signal);
     if (!geo) return null;
-    const contact = (opts.contact || process.env.WEATHER_CONNECTOR_CONTACT || 'https://github.com/ecooorg/bf').trim();
+    const contact = (opts.contact || process.env.WEATHER_CONNECTOR_CONTACT || 'https://github.com/ecooorg/Mosaic').trim();
     const offset = timezoneOffsetSeconds(geo.best.timezone, now);
     // The two forecast providers are independent after geocoding; do not serialize their network latency.
     const [om, met] = await Promise.all([

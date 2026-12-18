@@ -92,81 +92,9 @@ test('source polling concurrency gives every source one full equal-time attempt 
 
 
 test('observed locality search seeds are configured for source adapters',async()=>{const {readFileSync}=await import('node:fs');const c=JSON.parse(readFileSync(new URL('../config/immogr/sources.json',import.meta.url),'utf8'));assert.ok(c.sources.find(s=>s.id==='immoscout24').searchUrlTemplates.includes('https://www.immoscout24.ch/de/immobilien/mieten/ort-{slug}'));assert.ok(c.sources.find(s=>s.id==='realadvisor').searchUrlTemplatesByLocality.tschiertschen.includes('https://realadvisor.ch/de/mieten/7064-tschiertschen'));assert.ok(c.sources.find(s=>s.id==='urbanhome').searchUrlTemplates.includes('https://www.urbanhome.ch/graubuenden'));assert.ok(c.sources.find(s=>s.id==='newhome').searchUrlTemplates.includes('https://www.newhome.ch/de/mieten/suchen/haus-wohnung/kanton-graubuenden/liste'));});
-test('crawl state persists and background continuation suppresses paid provider fallbacks',()=>{const s=readFileSync(new URL('../server/immogr/index.ts',import.meta.url),'utf8');assert.match(s,/immogr_source_crawl_state/);assert.match(s,/backgroundCrawlTimer/);assert.match(s,/!req.body\?\.__backgroundResume/);});
-
-
-test('each foreground search gets a new run ID and never loads historical session leads',()=>{const s=readFileSync(new URL('../server/immogr/index.ts',import.meta.url),'utf8');assert.doesNotMatch(s,/SELECT id FROM immogr_discovery_sessions WHERE active=true AND locality_ids/);assert.doesNotMatch(s,/SELECT canonical_url,page_title,snippet,source_id FROM immogr_discovery_leads/);assert.match(s,/search_run_id/);assert.match(s,/searchRunId/);assert.match(s,/freshLinksFound/);assert.match(s,/historicalRowsLoaded/);assert.match(s,/DO NOTHING RETURNING id/);});
-
-
-test('foreground run ID is created before discovery and bound to a fresh session',()=>{const s=readFileSync(new URL('../server/immogr/index.ts',import.meta.url),'utf8');const ui=readFileSync(new URL('../src/ImmoGR.tsx',import.meta.url),'utf8');assert.match(s,/SELECT created_at,search_run_id FROM immogr_discovery_sessions WHERE id=\$1/);assert.match(s,/DISCOVERY_RUN_MISMATCH/);assert.match(ui,/const runId = crypto\.randomUUID\(\)/);assert.ok(ui.indexOf('const runId = crypto.randomUUID()')<ui.indexOf("fetch('/api/immogr/discovery'"));assert.match(ui,/searchRunId: runId/);});
-
-
-test('source crawl collapses language variants and prioritizes German rental links',()=>{const s=readFileSync(new URL('../server/immogr/index.ts',import.meta.url),'utf8');assert.match(s,/const crawlUrlKey=/);assert.match(s,/localePriority/);assert.match(s,/fetchImmoGRPage\(requestedUrl/);assert.match(s,/visited\.has\(key\)\|\|visited\.has\(requestedUrl\)/);});
-
-
-test('background continuation resumes one persisted source at a time and retains run diagnostics',()=>{const s=readFileSync(new URL('../server/immogr/index.ts',import.meta.url),'utf8');assert.match(s,/JOIN immogr_source_crawl_state c ON c\.session_id=s\.id/);assert.match(s,/sourceIds:\[session\.source_id\]/);assert.match(s,/diagnostics=CASE WHEN \$4 THEN diagnostics ELSE \$3::jsonb END/);});
-
-
-test('Render KeepAlive is a liveness-only 12-minute pinger; scheduled writers run in GitHub Actions',()=>{
- const keep=readFileSync(new URL('../server/keepAlive.ts',import.meta.url),'utf8');
- const server=readFileSync(new URL('../server.ts',import.meta.url),'utf8');
- const collector=readFileSync(new URL('../.github/workflows/immogr-archive-collector.yml',import.meta.url),'utf8');
- const processor=readFileSync(new URL('../.github/workflows/immogr-archive-processing.yml',import.meta.url),'utf8');
- assert.match(keep,/MAX_GAP_MS = 12 \* 60_000/);
- assert.match(keep,/request\('\/health', 'api', home, budget\.signal\)/);
- assert.doesNotMatch(keep,/onScheduledVisit/);
- assert.match(server,/startKeepAlive\(\)/);
- assert.match(collector,/cron: '1-56\/5 \* \* \* \*'/);
- assert.match(processor,/cron: '4-54\/10 \* \* \* \*'/);
-});
-
-
-test('large sitemap queues use bounded Set-based deduplication and yield to the event loop',()=>{const s=readFileSync(new URL('../server/immogr/index.ts',import.meta.url),'utf8');const d=readFileSync(new URL('../server/immogr/discovery-scope.ts',import.meta.url),'utf8');assert.match(s,/let queueKeys=new Set<string>\(\)/);assert.match(s,/!queueKeys\.has\(key\)/);assert.match(s,/queue\.length<5000/);assert.match(s,/sitemapIndex%250===0\)await new Promise<void>\(resolve=>setImmediate\(resolve\)\)/);assert.doesNotMatch(s,/queue\.some\(\(entry\)=>crawlUrlKey\(entry\.url\)/);assert.match(d,/Math\.min\(maxUrls, 5000\)/);});
 
 
 test('KeepAlive pings the dedicated public liveness endpoint only',()=>{const keep=readFileSync(new URL('../server/keepAlive.ts',import.meta.url),'utf8');const routes=readFileSync(new URL('../server/healthRoutes.ts',import.meta.url),'utf8');assert.match(keep,/request\('\/health', 'api', home, budget\.signal\)/);assert.match(routes,/app\.get\('\/health'/);assert.doesNotMatch(keep,/onScheduledVisit/);});
-
-
-test('provider leads are locality hints and personal Facebook profile URLs are rejected', async () => {
- const { isFacebookPersonalProfileUrl } = await import('../server/immogr/discovery-scope.ts');
- assert.equal(isFacebookPersonalProfileUrl('https://www.facebook.com/profile.php?id=123456789'), true);
- assert.equal(isFacebookPersonalProfileUrl('https://www.facebook.com/people/Jane-Doe/123456789'), true);
- assert.equal(isFacebookPersonalProfileUrl('https://www.facebook.com/immobilien-example'), false);
- const s=readFileSync(new URL('../server/immogr/index.ts',import.meta.url),'utf8');
- assert.match(s,/const accepted = inSelectedScope && !duplicate && !facebookProfile/);
- assert.doesNotMatch(s,/no_selected_locality_mention/);
-});
-
-test('incremental discovery page journal is persisted per source URL and bounded by the crawl page ceiling', () => {
- const s=readFileSync(new URL('../server/immogr/index.ts',import.meta.url),'utf8');
- const migration=readFileSync(new URL('../migrations/052_immogr_incremental_page_progress_and_lead_relevance.sql',import.meta.url),'utf8');
- assert.match(s,/INSERT INTO immogr_discovery_page_progress/);
- assert.match(s,/recordCrawlPageProgress\(seed.url,'queued','seed'/);
- assert.match(s,/recordCrawlPageProgress\(requestedUrl,'retrieved','html'/);
- assert.match(s,/recordCrawlPageProgress\(requestedUrl,'retrieved','sitemap'/);
- assert.match(migration,/PRIMARY KEY \(session_id,source_id,canonical_url\)/);
- assert.match(migration,/CREATE INDEX IF NOT EXISTS immogr_discovery_page_progress_updated_idx/);
-});
-
-test('provider locality snippets are diagnostic only; fetched-page evidence qualifies listing candidates', () => {
- const s=readFileSync(new URL('../server/immogr/index.ts',import.meta.url),'utf8');
- assert.match(s,/const localityRelevant=pageMentionsSelectedLocality\(String\(source\.title\|\|''\)\+' '\+String\(source\.snippet\|\|''\)\+' '\+String\(source\.url\|\|''\),localityNames\)/);
- assert.match(s,/const accepted = inSelectedScope && !duplicate && !facebookProfile/);
- assert.doesNotMatch(s,/no_selected_locality_mention/);
- assert.match(s,/facebook_personal_profile/);
-});
-
-
-test('foreground discovery makes one bounded pass and leaves unfinished queues to provider-free continuation',()=>{
- const s=readFileSync(new URL('../server/immogr/index.ts',import.meta.url),'utf8');
- assert.match(s,/One bounded pass per source; locality seed exceptions are 30 seconds/);
- assert.match(s,/directPollRetryStageDurationMs=0/);
- assert.match(s,/directPollRetryBudgetMs:0/);
- assert.match(s,/directPollRetryPolicy:'provider_free_background_continuation'/);
- assert.doesNotMatch(s,/pollOneSource\(entry,'retry'/);
- assert.match(s,/backgroundCrawlTimer/);
- assert.match(s,/__backgroundResume:true/);
-});
 
 test('queue budget enforces the global remainder and per-source ceiling',async()=>{
  const {limitImmoGRQueue,IMMOGR_GLOBAL_QUEUE_LIMIT,IMMOGR_PER_SOURCE_QUEUE_LIMIT}=await import('../server/immogr/discovery-queue-budget.ts');
@@ -197,20 +125,6 @@ test('page classifier requires locality in fetched content, not URL or title',as
  assert.equal(classifyImmoGRPage({page:{...base,text:base.text+' in Tschiertschen'},pageUrl:url,localityNames:['Tschiertschen']}),'listing_detail');
 });
 
-test('expired background sessions cannot be reactivated by a resume tick',()=>{
- const s=readFileSync(new URL('../server/immogr/index.ts',import.meta.url),'utf8');
- assert.match(s,/DISCOVERY_SESSION_EXPIRED/);
- assert.match(s,/active=CASE WHEN \$6 THEN immogr_discovery_sessions\.active ELSE true END/);
-});
-
-test('run diagnostics keep fresh, historical, fetched, verified and qualified counts separate',()=>{
- const s=readFileSync(new URL('../server/immogr/index.ts',import.meta.url),'utf8');
- for(const field of ['freshLinks','historicalDiscoveryRowsLoaded','fetchedPages','verifiedDetailPages','qualifiedListings'])assert.ok(s.includes(field),field);
-});
-
-
-test('configured locality search pages precede homepage and sitemap fallback seeds',()=>{const s=readFileSync(new URL('../server/immogr/index.ts',import.meta.url),'utf8');assert.match(s,/const localitySeeds=localityIds\.flatMap/);assert.match(s,/const templateSeeds=/);assert.match(s,/queue=\[\.\.\.localitySeedsQueued,\.\.\.regionalSeeds,\.\.\.fallbackSeeds\]/);assert.ok(s.indexOf("new URL('/sitemap.xml',homepage)") < s.indexOf("new URL('/sitemap_index.xml',homepage)"));assert.match(s,/seedKind:'sitemap'/);assert.match(s,/sitemap_index\.xml/);});
-
 test('configured locality search routes stay on the registered HTTPS source host',()=>{const c=JSON.parse(readFileSync(new URL('../config/immogr/sources.json',import.meta.url),'utf8'));for(const source of c.sources){for(const url of [...(source.searchUrlTemplates||[]),...Object.values(source.searchUrlTemplatesByLocality||{}).flat()]){const parsed=new URL(url.replaceAll('{slug}','tschiertschen'));const home=new URL(source.homepageUrl);const host=home.hostname.toLowerCase().replace(/^www\./,'');const candidate=parsed.hostname.toLowerCase().replace(/^www\./,'');assert.equal(parsed.protocol,'https:',source.id);assert.ok(candidate===host||candidate.endsWith('.'+host),source.id+' '+url);}}});
 
 
@@ -220,22 +134,7 @@ test('verified regional and locality search routes are configured for the observ
 test('Flatradar starts from its dedicated search route, not its marketing homepage',()=>{const c=JSON.parse(readFileSync(new URL('../config/immogr/sources.json',import.meta.url),'utf8'));assert.ok(c.sources.find(s=>s.id==='flatradar_ch').searchUrlTemplates.includes('https://flatradar.ch/en/search'));});
 
 
-test('locality seeds precede regional and fallback seeds, with bounded extended timeout',()=>{const s=readFileSync(new URL('../server/immogr/index.ts',import.meta.url),'utf8');assert.match(s,/queue=\[\.\.\.localitySeedsQueued,\.\.\.regionalSeeds,\.\.\.fallbackSeeds\]/);assert.match(s,/item\.seedKind==='locality'&&!backgroundResume\?30_000:15_000/);assert.match(s,/hasConfiguredLocalitySeed&&!backgroundResume\?30_000:sourceTimeoutMs/);assert.match(s,/localityUrlPriority/);});
-
-test('Jina fallback applies only to sparse JS shells and records provenance',()=>{const s=readFileSync(new URL('../server/immogr/page-fetcher.ts',import.meta.url),'utf8');assert.match(s,/sparseClientRenderedHtml/);assert.match(s,/fetchJinaReadable/);assert.match(s,/retrievalMethod/);assert.match(s,/checkRobots\(current/);assert.match(s,/if \(!response\.ok\) return \{ ok: false/);});
-
-test('foreground providers run independently of direct-source yields and merge candidates',()=>{const s=readFileSync(new URL('../server/immogr/index.ts',import.meta.url),'utf8');assert.match(s,/if \(!req\.body\?\.__backgroundResume && serperEnabled/);assert.match(s,/if \(!req\.body\?\.__backgroundResume && searchClient && searchModels/);assert.match(s,/directCandidateSources/);assert.match(s,/let serperPrimaryAttempted = false/);assert.match(s,/let geminiStatus =/);assert.match(s,/Foreground methods are additive/);});
-
-test('provider URL discovery does not require locality text in snippets; page evidence remains downstream',()=>{const s=readFileSync(new URL('../server/immogr/index.ts',import.meta.url),'utf8');assert.match(s,/const accepted = inSelectedScope && !duplicate && !facebookProfile/);assert.doesNotMatch(s,/if\(!localityRelevant\|\|facebookProfile\)/);});
-
-
 test('verified additional locality entry points are configured for Flatli, Lookmove, WGZimmer and e-domizil',()=>{const c=JSON.parse(readFileSync(new URL('../config/immogr/sources.json',import.meta.url),'utf8'));assert.ok(c.sources.find(s=>s.id==='flatli').searchUrlTemplatesByLocality.chur.includes('https://flatli.ch/de/mieten/chur'));assert.ok(c.sources.find(s=>s.id==='lookmove_portal').searchUrlTemplatesByLocality.chur.includes('https://www.lookmove.ch/de/immobilien/mieten/wohnung-haus%2C3/chur%2C200719'));assert.ok(c.sources.find(s=>s.id==='wgzimmer').searchUrlTemplatesByLocality.chur.includes('https://wg27.wgzimmer.ch/wg-zimmer/chur.html'));assert.ok(c.sources.find(s=>s.id==='edomizil').searchUrlTemplatesByLocality.tschiertschen.includes('https://www.e-domizil.ch/ferienhaeuser/ch/chur-und-umgebung/tschiertschen/1375/1043412/'));});
-
-
-test('discovery stage records each candidate source method, including merged duplicates',()=>{const s=readFileSync(new URL('../server/immogr/index.ts',import.meta.url),'utf8');assert.match(s,/discoveryMethods:source\.discoveryMethods\|\|\[source\.discoveryMethod\|\|provider\]/);assert.match(s,/discoveryMethods\)\?\(lead as any\)\.discoveryMethods\.join\('\+'\):String\(\(lead as any\)\.discoveryMethod\|\|provider\)/);assert.match(s,/serperCandidateSources\.push/);});
-
-
-test('locality URL ranking includes configured Chur and Tschiertschen postcodes',()=>{const s=readFileSync(new URL('../server/immogr/index.ts',import.meta.url),'utf8');assert.match(s,/chur:\['7000','7001'\],tschiertschen:\['7064'\]/);assert.match(s,/postcodes\.some\(postcode=>text\.includes\(postcode\)\)/);});
 
 
 test('Jina fallback explicitly excludes login and challenge/access-gate pages',()=>{const s=readFileSync(new URL('../server/immogr/page-fetcher.ts',import.meta.url),'utf8');assert.match(s,/looksLikeAccessGate/);assert.match(s,/captcha\|recaptcha\|hcaptcha\|turnstile/);assert.match(s,/sparseClientRenderedHtml\(html\)&&!looksLikeAccessGate\(html\)/);});

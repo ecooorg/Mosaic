@@ -68,29 +68,6 @@ test('numeric values must match the numbers inside their own currency quote', ()
  assert.equal(result.candidates[0].qualification, 'rejected');
 });
 
-test('server endpoint is owner-authenticated and never fetches the remote page', () => {
- const server = readFileSync(new URL('../server/immogr/index.ts', import.meta.url), 'utf8');
- const start = server.indexOf("app.post('/api/immogr/analyze-local-page'");
- const end = server.indexOf('const discoveryHandler', start);
- assert.ok(start >= 0 && end > start);
- const route = server.slice(start, end);
- assert.match(route, /requireOwner\(req, res\)/);
- assert.match(route, /\.slice\(0, 30000\)/);
- assert.match(route, /generateContent/);
- assert.doesNotMatch(route, /fetchPageText|fetchSerperDigestMulti|fetch\(/);
- assert.match(route, /remotePageFetched: false/);
-});
-test('UI sends only extracted text and same-source links, not the original local file', () => {
- const ui = readFileSync(new URL('../src/ImmoGR.tsx', import.meta.url), 'utf8');
- const start = ui.indexOf('async function analyzeLocalPage()');
- const end = ui.indexOf('function downloadSelectedProbeBatch()', start);
- const action = ui.slice(start, end);
- assert.match(action, /pageText: localPageInspection\.text/);
- assert.match(action, /links: localPageInspection\.links/);
- assert.doesNotMatch(action, /localPageSnapshot|setLocalPageSnapshot/);
- assert.match(ui, /immogr-ai-listing-cards/);
-});
-
 test('contact details are excluded from evidence and catalog pages cannot qualify as private-owner detail listings', () => {
  const withPhone = { ...good.candidates[0], directContact: 'phone', evidence: [...good.candidates[0].evidence, { field: 'directContact', quote: 'Telefon +41 81 123 45 67' }] };
  const phoneText = pageText + ' Telefon +41 81 123 45 67';
@@ -103,29 +80,6 @@ test('contact details are excluded from evidence and catalog pages cannot qualif
  assert.equal(catalogResult.candidates.length, 0, 'catalogue pages must never produce listing cards');
 });
 
-test('remote URL Context works for registered sources and candidates remain review-only', () => {
- const server = readFileSync(new URL('../server/immogr/index.ts', import.meta.url), 'utf8');
- const start = server.indexOf("app.post('/api/immogr/analyze-url'");
- const end = server.indexOf("// AI analysis of a user-selected local page copy", start);
- assert.ok(start >= 0 && end > start);
- const route = server.slice(start, end);
- assert.match(route, /requireOwner\(req, res\)/);
- assert.match(route, /hostMatches|host === sourceHost/);
- assert.match(route, /tools: \[\{ urlContext: \{\} \}\]/);
- assert.match(route, /urlRetrievalStatus/);
- assert.match(route, /qualification: 'needs_review'/);
- assert.match(route, /allCandidatesRequireReview: true/);
- assert.doesNotMatch(route, /fetchPageText|fetchSerperDigestMulti|fetch\(/);
-});
-
-test('remote URL Context UI is available for registered sources and keeps results review-only', () => {
- const ui = readFileSync(new URL('../src/ImmoGR.tsx', import.meta.url), 'utf8');
- assert.match(ui, /Analyze URL with Gemini/);
- assert.match(ui, /\/api\/immogr\/analyze-url/);
- assert.match(ui, /Needs review · URL Context/);
- assert.match(ui, /not saved automatically/);
-});
-
 
 test('evidence quote matching is case-insensitive and whitespace-normalized', () => {
  const mixedCasePage = "4.5 ZIMMER WOHNUNG ZU VERMIETEN IN CHUR. NETTOMIETE CHF 1'850 PRO MONAT. FREI AB 1. DEZEMBER 2026. 4.5 ZIMMER, 64 M².";
@@ -133,22 +87,6 @@ test('evidence quote matching is case-insensitive and whitespace-normalized', ()
  assert.equal(result.candidates.length, 1);
  assert.ok(result.candidates[0].evidence.length >= 8);
  assert.equal(result.candidates[0].priceAmount, 1850);
-});
-
-
-test('ImmoGR screen renders only canonical registry snapshots and never publishes unverified discovery leads', () => {
- const ui = readFileSync(new URL('../src/ImmoGR.tsx', import.meta.url), 'utf8');
- const startup = ui.indexOf("fetch('/api/immogr/search-all'");
- const process = ui.indexOf("fetch('/api/immogr/process'");
- const refresh = ui.indexOf("fetch('/api/immogr/search-all'", process);
- assert.ok(startup >= 0 && process > startup && refresh > process);
- assert.match(ui, /REGISTRY_SNAPSHOT_KEY/);
- assert.match(ui, /sessionStorage\.setItem/);
- assert.match(ui, /const cards=allCards\.filter/);
- assert.doesNotMatch(ui, /fetch\('\/api\/immogr\/discovery'/);
- assert.doesNotMatch(ui, /setLeads\(discoveredLeads\)/);
- const server = readFileSync(new URL('../server/immogr/index.ts', import.meta.url), 'utf8');
- assert.match(server, /Array\.isArray\(req\.body\?\.discoveryLeads\)/);
 });
 
 test('direct rental qualification does not require private-owner or contact evidence',()=>{
@@ -166,8 +104,6 @@ test('weekly and nightly prices never satisfy the CHF monthly price gate',()=>{
   assert.equal(result.candidates[0].qualification,'rejected',quote);
  }
 });
-
-test('discovery snippets remain unverified leads and are not inserted as listing rows',()=>{const s=readFileSync(new URL('../server/immogr/index.ts',import.meta.url),'utf8');assert.match(s,/INSERT INTO immogr_discovery_leads/);assert.match(s,/INSERT INTO immogr_discovery_evidence/);assert.match(s,/snippet_quote/);assert.match(s,/verification_state/);assert.match(s,/candidate_rejected/);assert.equal(s.includes("INSERT INTO immogr_listings (canonical_url,category,locality_id,property_type,owner_class,price_period,qualification_state,last_checked_at,availability_state,first_seen_at,last_seen_at,listing_title,discovery_snippet"),false);});
 test('page classifier rejects login gates and non-locality pages',async()=>{const {classifyImmoGRPage}=await import('../server/immogr/page-classifier.ts');const page={title:'',description:'',canonicalUrl:null,text:'',contentBlocks:[],links:[],jsonLd:[]};const base={page,pageUrl:'https://portal.example/listing/123',localityNames:['Tschiertschen']};assert.equal(classifyImmoGRPage({...base,page:{...page,text:'Please log in to continue'}}),'login_gate');assert.equal(classifyImmoGRPage({...base,page:{...page,text:'Apartment in Zurich CHF 1800 per month'}}),'other');assert.equal(classifyImmoGRPage({...base,page:{...page,text:'Apartment in Tschiertschen CHF 1800 per month'}}),'listing_detail');});
 
 

@@ -1,3 +1,17 @@
+## 2026-12-18 — P133.130 — Audit fixes: no legacy bf dependency, faster ImmoGR loading, stale tests removed
+
+### Change record
+- The ImmoGR screen loads the property registry in about 4 requests instead of about 31.
+- Nothing in Mosaic reads from or points at the legacy `ecooorg/bf` repository or the BiForge Render service any more; `bf` can be archived.
+- Code scanning (CodeQL) runs on every code push to `main`; it had never run while it was manual-only.
+
+### Technical record
+- CHANGE: `cloudflare/worker/worker.js` registry page 256 KB -> 2 MB (`IMMOGR_REGISTRY_PAGE_BYTES`).
+- CHANGE: `IMMOGR_GITHUB_REPOSITORY` defaults to `ecooorg/Mosaic-data` in `server/immogr/run-diagnostics.ts`, `server/immogr/batch-processing.ts` and `.env.example` (they still named `ecooorg/Mosaic`, which no longer holds ImmoGR data); `tests/immogr-run-diagnostics.test.mjs` follows.
+- CHANGE: `server/weatherConnector.ts` contact URL and `scripts/project-user-value-live.mjs` default base URL no longer point at `ecooorg/bf` / `biforge.onrender.com`; removed `scripts/restore-verify-test.mjs` (restored a file that no longer exists, from `ecooorg/bf`).
+- CHANGE: removed 44 test cases in `tests/immogr-{deduplication,deterministic-extractor,discovery-scope,foundation,listing-analysis}.test.mjs` that asserted source text of the provider-based discovery, crawl and tablet features removed when ImmoGR became registry-only (the same cases fail in `bf` since 2026-11-30); the remaining 77 cases in those files pass. `immogr-discovery.yml` runs them.
+- CHANGE: `codeql.yml` triggers on code pushes to `main`.
+
 ## 2026-12-17 — P133.129 — Short requests become full specifications
 
 ### Change record
