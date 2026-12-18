@@ -203,9 +203,9 @@ test('PWA manifest resolves correctly from a subpath deployment', () => {
   assert.equal(manifest.start_url, './');
   assert.equal(manifest.scope, './');
   assert.ok(manifest.icons.every((icon) => icon.src.startsWith('./')));
-  assert.match(read('index.html'), /href="%BASE_URL%manifest\\.webmanifest"/);
+  assert.match(read('index.html'), /href="%BASE_URL%manifest\.webmanifest"/);
 });
 
 test('broker deployment runs when package-lock.json changes', () => {
-  assert.match(read('.github/workflows/deploy-github-auth-broker.yml'), /- 'package-lock\\.json'/);
+  assert.match(read('.github/workflows/deploy-github-auth-broker.yml'), /- 'package-lock\.json'/);
 });
