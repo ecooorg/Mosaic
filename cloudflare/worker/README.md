@@ -101,7 +101,7 @@ Every setting the Worker reads. A test keeps this list complete. The generated f
 | `MOSAIC_DATA_GITHUB_TOKEN` | secret | reading the private registry | no ImmoGR search |
 | `TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY` (or `BRAVE_API_KEY`) | secrets, optional | web search | no live sources |
 | `WEB_SEARCH_PROVIDER` | variable, optional | `brave` forces Brave | Tavily first |
-| `MOSAIC_DIAGNOSTICS_TRIGGER_TOKEN` | secret, optional | bearer token for `POST /__ops/immogr-diagnostics` | address answers 404 |
+| `MOSAIC_DIAGNOSTICS_TRIGGER_TOKEN` | secret, optional | bearer token for the `/__ops/` routes | address answers 404 |
 | `GIT_SHA` | variable, set by the deploy workflow | commit reported by `/health` | `commit: null` |
 | `CODE_APP_ID`, `CODE_APP_PRIVATE_KEY`, `CODE_REPOSITORY` | optional, see above | returning code | delivery stops at the task package |
 | `CODE_REPOSITORY_WRITE` | variable, optional | writing to the task branch | read only |
@@ -125,6 +125,8 @@ Every setting the Worker reads. A test keeps this list complete. The generated f
 | `/api/projects/:id/code` with `build`, `continue`, `manual` | signed in |
 | `/api/projects/:id/tasks/:taskId/gates` and `code/:codeId` with `package`, `download`, `approve`, `cancel`, `result`, `refresh`, `commit-package`, `review`, `decide`, `repair` | signed in |
 | `POST /__ops/immogr-diagnostics` | `Authorization: Bearer <diagnostics token>`, staging only |
+| `GET /__ops/queue-health` | same token; counts and age of queued, running and failed work, dead-lettered items in the last 24 hours |
+| `POST /__ops/replay` | same token; body `{kind:"task"\|"build", id}`; puts one item that failed by queue exhaustion or a stall back on the queue |
 
 ## Limits
 

@@ -1,5 +1,6 @@
 import { parse as parseJavaScript } from "acorn";
 import { handleDelivery, repositoryCapabilities } from "./delivery.js";
+import { queueHealth, replayFailed, runMaintenance } from "./maintenance.js";
 import { handleDiagnostics, purgeOldEvents, recordEvent } from "./diagnostics-api.js";
 import { EXPERT_STAGE_ROUTES, chatAttachments, handleAttach, handleExpertStage, handleExportDocument, purgeExpiredAttachments } from "./expert-files.js";
 const ALLOWED_ORIGINS = new Set([
@@ -1788,6 +1789,19 @@ export default {
     const requestStartedAt = Date.now();
     logEvent("request_started",{requestId,path:url.pathname,method:request.method,environment:env.ENVIRONMENT||"unset"});
     try {
+      if (url.pathname === "/__ops/queue-health" || url.pathname === "/__ops/replay") {
+        const suppliedKey = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
+        const expectedKey = String(env.MOSAIC_DIAGNOSTICS_TRIGGER_TOKEN || "");
+        if (env.ENVIRONMENT !== "staging" || !expectedKey || !constantTimeStringEqual(suppliedKey, expectedKey)) {
+          response = json({ success: false, error: "Not found." }, 404);
+        } else if (url.pathname === "/__ops/queue-health" && request.method === "GET") {
+          response = json(apiOk(await queueHealth(env)));
+        } else if (url.pathname === "/__ops/replay" && request.method === "POST") {
+          const body = await request.json().catch(() => ({}));
+          const result = await replayFailed(env, String(body?.kind || ""), String(body?.id || ""));
+          response = json(result.ok ? apiOk({ replayed: true }) : { success: false, error: "Not replayable.", code: result.code }, result.ok ? 200 : 409);
+        } else response = json({ success: false, error: "Not found." }, 404);
+      } else
       if (request.method === "POST" && url.pathname === "/__ops/immogr-diagnostics") {
         // The token travels in the Authorization header, never in the URL, so it cannot land in history or URL logs.
         const suppliedKey = (request.headers.get("Authorization") || "").replace(/^Bearer\s+/i, "").trim();
@@ -1978,6 +1992,7 @@ export default {
   },
   async scheduled(controller, env, ctx) {
     ctx.waitUntil(purgeOldEvents(env).catch(error => logEvent("diagnostic_purge_failed", { code: diagnosticSafeText(error?.message, 120) })));
+    ctx.waitUntil(runMaintenance(env, logEvent));
     ctx.waitUntil(purgeExpiredAttachments(env).catch(error => logEvent("attachment_purge_failed", { code: diagnosticSafeText(error?.message, 120) })));
     // The only cron is "0 */3 * * *" (wrangler.jsonc). A deep-diagnostics branch for "* * * * *" was unreachable and is
     // gone (audit 2026-12-18, MO-04); deep diagnostics run through POST /__ops/immogr-diagnostics and /api/diagnostics.

@@ -419,3 +419,55 @@ test('A short build request is expanded into a detailed specification and a stub
   assert.equal(report.completeness.looksIncomplete,false);
   assert.equal(report.failureReason,'runtime_validation_not_performed');
 });
+
+function scriptedDB(handlers) {
+  const calls = [];
+  return { calls, prepare(sql) {
+    const make = (args) => {
+      const run = (kind) => { calls.push({ sql, args }); const handler = handlers.find((item) => sql.includes(item.match)); return handler ? handler[kind]?.(args) : undefined; };
+      return { run: async () => run('run') ?? { meta: { changes: 0 } }, all: async () => run('all') ?? { results: [] }, first: async () => run('first') ?? null };
+    };
+    return { bind: (...args) => make(args), ...make([]) };
+  } };
+}
+
+test('Scheduled maintenance removes expired sessions, recovers stalled work and sweeps only old unreferenced files', async () => {
+  const { purgeExpiredSessions, recoverStuckWork, sweepOrphanObjects, replayFailed } = await import('../cloudflare/worker/maintenance.js');
+  const nowMs = Date.parse('2026-12-18T12:00:00Z');
+  const sent = [];
+  const DB = scriptedDB([
+    { match: 'DELETE FROM sessions', run: () => ({ meta: { changes: 4 } }) },
+    { match: 'FROM project_tasks WHERE (state', all: () => ({ results: [
+      { id: 't1', project_id: 'p', owner_id: 'o', state: 'RUNNING', attempt: 1 },
+      { id: 't2', project_id: 'p', owner_id: 'o', state: 'RUNNING', attempt: 3 },
+      { id: 't3', project_id: 'p', owner_id: 'o', state: 'QUEUED', attempt: 0 } ] }) },
+  ]);
+  const env = { DB, TASKS: { send: async (message) => sent.push(message) } };
+  assert.equal(await purgeExpiredSessions(env, nowMs), 4);
+  const outcome = await recoverStuckWork(env, nowMs);
+  assert.deepEqual(outcome, { requeued: 1, failed: 1, resent: 1 });
+  assert.deepEqual(sent.map((message) => message.taskId), ['t1', 't3']);
+  assert.ok(DB.calls.some((call) => call.sql.includes("blocked_reason='STUCK_TIMEOUT'") && call.args[2] === 't2'));
+
+  const deleted = [];
+  const old = new Date(nowMs - 3 * 24 * 3600 * 1000), young = new Date(nowMs - 3600 * 1000);
+  const sweepEnv = { DB: scriptedDB([{ match: 'FROM project_artifacts', first: ([key]) => (key === 'known' ? { found: 1 } : null) }]),
+    RESULTS: { list: async () => ({ objects: [{ key: 'orphan', uploaded: old }, { key: 'known', uploaded: old }, { key: 'fresh', uploaded: young }] }), delete: async (key) => deleted.push(key) } };
+  assert.deepEqual(await sweepOrphanObjects(sweepEnv, nowMs), { scanned: 3, deleted: 1 });
+  assert.deepEqual(deleted, ['orphan']);
+
+  assert.deepEqual(await replayFailed({ DB: scriptedDB([]), TASKS: { send: async () => {} } }, 'task', 'x'), { ok: false, code: 'NOT_REPLAYABLE' });
+  const replayed = [];
+  const replayEnv = { DB: scriptedDB([{ match: "FROM project_build_jobs WHERE id=?", first: () => ({ id: 'j1', project_id: 'p', owner_id: 'o' }) }]), TASKS: { send: async (message) => replayed.push(message) } };
+  assert.deepEqual(await replayFailed(replayEnv, 'build', 'j1'), { ok: true });
+  assert.equal(replayed[0].type, 'architect_code_build');
+});
+
+test('Queue health and replay routes are hidden without the operator token', async () => {
+  const env = { DB: scriptedDB([]), ENVIRONMENT: 'staging', MOSAIC_DIAGNOSTICS_TRIGGER_TOKEN: 'op-secret' };
+  const denied = await worker.fetch(new Request('https://example.test/__ops/queue-health'), env);
+  assert.equal(denied.status, 404);
+  const allowed = await worker.fetch(new Request('https://example.test/__ops/queue-health', { headers: { authorization: 'Bearer op-secret' } }), env);
+  assert.equal(allowed.status, 200);
+  assert.deepEqual((await allowed.json()).data.deadLetteredLast24h, 0);
+});

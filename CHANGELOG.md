@@ -1,3 +1,15 @@
+## 2026-12-18 — P133.133 — Background work housekeeping and recovery
+
+### Change record
+- Every three hours the system now removes expired sessions, finds tasks and builds that stopped moving and restarts them (or marks them failed after three attempts), and deletes stored project files that nothing refers to and that are over a day old.
+- An operator can read queue health (counts, oldest waiting age, items lost in the last 24 hours) and put one failed item back on the queue.
+- A task that is delivered twice is still safe: finished work is acknowledged and never run again.
+
+### Technical record
+- CHANGE: `cloudflare/worker/maintenance.js` (`purgeExpiredSessions`, `recoverStuckWork`, `sweepOrphanObjects`, `queueHealth`, `replayFailed`, `runMaintenance`), called from `scheduled`; routes `GET /__ops/queue-health` and `POST /__ops/replay` behind the existing diagnostics token on staging; README routes updated. No schema change, no new binding.
+- LIMITS: 25 stalled rows per kind and 200 stored objects per run; a RUNNING row is stalled after 20 minutes, a QUEUED row after 30; objects younger than 24 hours are never removed.
+- VERIFY: `tests/cloudflare-architect-immogr.test.mjs` (maintenance steps and route gate).
+
 ## 2026-12-18 — P133.132 — Blinded answer evaluation, in-browser test run of built programs, project names
 
 ### Change record
