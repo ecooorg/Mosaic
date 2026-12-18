@@ -80,7 +80,26 @@ async function readBounded(response: Response, maxBytes: number): Promise<{ text
 }
 
 type RobotsRule={allow:boolean;path:string};
+const ROBOTS_CACHE_TTL_MS=15*60_000;
+const ROBOTS_CACHE_MAX_ENTRIES=128;
 const robotsCache=new Map<string,{checkedAt:number;rules:RobotsRule[];blockedCode:string|null}>();
+function getRobotsCache(origin:string,now:number){
+ const cached=robotsCache.get(origin);
+ if(!cached)return undefined;
+ if(now-cached.checkedAt>=ROBOTS_CACHE_TTL_MS){robotsCache.delete(origin);return undefined;}
+ robotsCache.delete(origin);
+ robotsCache.set(origin,cached);
+ return cached;
+}
+function setRobotsCache(origin:string,value:{checkedAt:number;rules:RobotsRule[];blockedCode:string|null}){
+ robotsCache.delete(origin);
+ robotsCache.set(origin,value);
+ while(robotsCache.size>ROBOTS_CACHE_MAX_ENTRIES){
+  const oldest=robotsCache.keys().next().value;
+  if(oldest===undefined)break;
+  robotsCache.delete(oldest);
+ }
+}
 function robotsRulesFor(text:string,userAgent:string):RobotsRule[]{
  const groups:Array<{agents:string[];rules:RobotsRule[]}>=[];let agents:string[]=[],rules:RobotsRule[]=[];
  const flush=()=>{if(agents.length)groups.push({agents,rules});agents=[];rules=[];};
@@ -106,8 +125,8 @@ function robotsAllows(path:string,rules:RobotsRule[]):boolean{
  return matching.length?matching[0].allow:true;
 }
 async function checkRobots(url:URL,options:FetcherOptions,fetchImpl:typeof fetch,resolver:typeof lookup,timeoutMs:number):Promise<{allowed:boolean;code:string|null}>{
- const origin=url.origin,now=Date.now(),cached=robotsCache.get(origin);
- if(cached&&now-cached.checkedAt<15*60_000)return {allowed:!cached.blockedCode&&robotsAllows(url.pathname+url.search,cached.rules),code:cached.blockedCode||(!robotsAllows(url.pathname+url.search,cached.rules)?'robots_disallowed':null)};
+ const origin=url.origin,now=Date.now(),cached=getRobotsCache(origin,now);
+ if(cached)return {allowed:!cached.blockedCode&&robotsAllows(url.pathname+url.search,cached.rules),code:cached.blockedCode||(!robotsAllows(url.pathname+url.search,cached.rules)?'robots_disallowed':null)};
  const robotsUrl=new URL('/robots.txt',origin),controller=new AbortController(),timer=setTimeout(()=>controller.abort(),Math.min(timeoutMs,5000));
  const abortFromParent=()=>controller.abort();
  if(options.signal?.aborted)controller.abort();else options.signal?.addEventListener('abort',abortFromParent,{once:true});
@@ -115,19 +134,19 @@ async function checkRobots(url:URL,options:FetcherOptions,fetchImpl:typeof fetch
   await assertPublicTarget(robotsUrl,resolver);
   if(controller.signal.aborted)return {allowed:false,code:'robots_timeout'};
   const response=await fetchImpl(robotsUrl,{method:'GET',redirect:'manual',signal:controller.signal,headers:{'user-agent':options.userAgent||'ImmoGR/1.0 (+personal property research)',accept:'text/plain,*/*;q=0.1'}});
-  if(response.status===404){robotsCache.set(origin,{checkedAt:now,rules:[],blockedCode:null});return {allowed:true,code:null};}
-  if(response.status>=300&&response.status<400){robotsCache.set(origin,{checkedAt:now,rules:[],blockedCode:'robots_redirect_blocked'});return {allowed:false,code:'robots_redirect_blocked'};}
-  if(!response.ok){const code=response.status===401||response.status===403?'robots_access_denied':'robots_unavailable';robotsCache.set(origin,{checkedAt:now,rules:[],blockedCode:code});return {allowed:false,code};}
+  if(response.status===404){setRobotsCache(origin,{checkedAt:now,rules:[],blockedCode:null});return {allowed:true,code:null};}
+  if(response.status>=300&&response.status<400){setRobotsCache(origin,{checkedAt:now,rules:[],blockedCode:'robots_redirect_blocked'});return {allowed:false,code:'robots_redirect_blocked'};}
+  if(!response.ok){const code=response.status===401||response.status===403?'robots_access_denied':'robots_unavailable';setRobotsCache(origin,{checkedAt:now,rules:[],blockedCode:code});return {allowed:false,code};}
   const robotsType=response.headers.get('content-type')||'';
-  if(robotsType&&!/text[/]plain/i.test(robotsType)){robotsCache.set(origin,{checkedAt:now,rules:[],blockedCode:'robots_unexpected_content_type'});return {allowed:false,code:'robots_unexpected_content_type'};}
+  if(robotsType&&!/text[/]plain/i.test(robotsType)){setRobotsCache(origin,{checkedAt:now,rules:[],blockedCode:'robots_unexpected_content_type'});return {allowed:false,code:'robots_unexpected_content_type'};}
   const body=await readBounded(response,128_000);
   const rules=robotsRulesFor(body.text,options.userAgent||'ImmoGR');
   const allowed=robotsAllows(url.pathname+url.search,rules);
-  robotsCache.set(origin,{checkedAt:now,rules,blockedCode:null});
+  setRobotsCache(origin,{checkedAt:now,rules,blockedCode:null});
   return {allowed,code:allowed?null:'robots_disallowed'};
  }catch(error){
   const code=controller.signal.aborted?'robots_timeout':'robots_unavailable';
-  if(!options.signal?.aborted)robotsCache.set(origin,{checkedAt:now,rules:[],blockedCode:code});
+  if(!options.signal?.aborted)setRobotsCache(origin,{checkedAt:now,rules:[],blockedCode:code});
   return {allowed:false,code};
  }finally{clearTimeout(timer);options.signal?.removeEventListener('abort',abortFromParent);}
 }

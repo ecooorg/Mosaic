@@ -228,6 +228,9 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
       assert.ok(source.includes('paths-ignore:'));
       assert.ok(source.includes("- '**/*.md'"));
       assert.ok(source.includes("- 'docs/**'"));
+      assert.ok(source.includes("- 'server/**'"));
+      assert.ok(source.includes("- 'cloudflare/**'"));
+      assert.ok(source.includes("- 'migrations/**'"));
       assert.ok(source.includes('cancel-in-progress: true'), 'superseded Pages builds are cancelled');
       assert.ok(source.includes('group: mosaic-pages-${{ github.ref }}'));
       assert.ok(source.includes("github.event_name != 'pull_request'"));

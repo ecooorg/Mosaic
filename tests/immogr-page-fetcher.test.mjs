@@ -143,3 +143,24 @@ test('page fetcher rejects CAPTCHA and access-gate HTML returned with HTTP 200',
   assert.equal(result.ok,false);
   if(!result.ok)assert.equal(result.code,'challenge_or_access_gate');
 });
+
+
+test('robots cache stays bounded and evicts least-recently-used origins', async () => {
+  const robotsHits = new Map();
+  const fetchImpl = async (url) => {
+    const parsed = new URL(String(url));
+    if (parsed.pathname === '/robots.txt') {
+      robotsHits.set(parsed.hostname, (robotsHits.get(parsed.hostname) || 0) + 1);
+      return new Response('', { status: 404 });
+    }
+    return new Response('<html><body>Public listing</body></html>', { status: 200, headers: { 'content-type': 'text/html' } });
+  };
+  const fetchHost = (index) => fetchImmoGRPage('https://robots-cache-' + index + '.example/listing', { lookupImpl: publicLookup, fetchImpl });
+  for (let index = 0; index < 128; index += 1) assert.equal((await fetchHost(index)).ok, true);
+  assert.equal((await fetchHost(0)).ok, true);
+  assert.equal((await fetchHost(128)).ok, true);
+  assert.equal((await fetchHost(0)).ok, true);
+  assert.equal(robotsHits.get('robots-cache-0.example'), 1);
+  assert.equal((await fetchHost(1)).ok, true);
+  assert.equal(robotsHits.get('robots-cache-1.example'), 2);
+});
