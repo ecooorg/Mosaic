@@ -16,7 +16,7 @@ const ALLOW = new Set([
   'architectureVerifyChange.mjs', 'assistant-run-summary.mjs',
   'backup-restore-check.mjs', 'baseline-eval.mjs', 'capabilityGenerateGraph.mjs', 'capabilityGraphLib.mjs',
   'carousel-live-smoke.mjs', 'carousel-ops-probe.mjs', 'carousel-render-probe.mjs', 'carousel-search-smoke.mjs',
-  'carousel-verify.mjs', 'check-version.mjs', 'ci-evidence-gate.mjs', 'ci-run-history.mjs', 'ci-summary.mjs',
+  'carousel-verify.mjs', 'check-bundle-budget.mjs', 'check-version.mjs', 'ci-evidence-gate.mjs', 'ci-run-history.mjs', 'ci-summary.mjs',
   'collect-platform-logs.mjs', 'contextSelect.mjs', 'contextSelectLib.mjs', 'copy-server-config.mjs',
   'dagLib.mjs', 'diagnostics-report.mjs', 'diagnostics-summary.mjs', 'docs-env-example-check.mjs',
   'docs-integrity.mjs', 'docs-reference-integrity.mjs', 'openai-live-smoke.mjs', 'docsCheckInventories.mjs', 'docsGenerateInventories.mjs',
