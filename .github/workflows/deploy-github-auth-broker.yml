@@ -10,6 +10,7 @@ on:
       - 'tests/github-auth-broker.test.mjs'
       - 'tests/github-task-upload-broker.test.mjs'
       - 'package.json'
+      - 'package-lock.json'
       - '.github/workflows/deploy-github-auth-broker.yml'
 
 permissions:

@@ -195,3 +195,17 @@ test('carousel test command runs the intended tests without a masking fallback',
   assert.ok(command.includes("--test-name-pattern='carousel|Carousel|allowlist'"));
   assert.ok(!command.includes('||'), 'carousel test failures must not be masked by a fallback');
 });
+
+
+test('PWA manifest resolves correctly from a subpath deployment', () => {
+  const manifest = JSON.parse(read('public/manifest.webmanifest'));
+  assert.equal(manifest.id, './');
+  assert.equal(manifest.start_url, './');
+  assert.equal(manifest.scope, './');
+  assert.ok(manifest.icons.every((icon) => icon.src.startsWith('./')));
+  assert.match(read('index.html'), /href="%BASE_URL%manifest\\.webmanifest"/);
+});
+
+test('broker deployment runs when package-lock.json changes', () => {
+  assert.match(read('.github/workflows/deploy-github-auth-broker.yml'), /- 'package-lock\\.json'/);
+});
