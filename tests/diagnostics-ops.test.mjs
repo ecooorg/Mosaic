@@ -227,7 +227,7 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
       assert.ok(!events.includes('schedule'), 'static Pages publishing is event-driven');
       assert.ok(source.includes('cancel-in-progress: true'), 'superseded Pages builds are cancelled');
       assert.ok(source.includes('group: mosaic-pages-${{ github.ref }}'));
-      assert.match(source, /github\\.event_name != 'pull_request'/);
+      assert.ok(source.includes("github.event_name != 'pull_request'"));
       assert.doesNotMatch(source, /MOSAIC_PAGES_DEPLOY_ENABLED/);
       assert.match(source, /VITE_BASE_PATH: \/Mosaic\//);
       assert.match(source, /VITE_GITHUB_ONLY_MODE: 'true'/);
