@@ -1,6 +1,17 @@
-# BiForge — AGENTS.md
+# Mosaic — AGENTS.md
 
-> **Owner rule 0 (binding, first rule of this file):** AI assistants make changes directly on `main`, without pull requests, new branches or additional confirmations from the Owner.
+> **Owner rule 0 (binding):** AI assistants make changes directly on `main`, without pull requests, new branches or additional confirmations from the Owner.
+
+## Current product and operating authority (2026-12-18)
+
+- This repository is `ecooorg/Mosaic`; Mosaic is the standalone product. Do not describe it as a BiForge migration awaiting cutover.
+- `ecooorg/bf` is archived. The legacy Render service `forge` is paused by the Owner.
+- The existing Cloudflare resources whose names contain `staging` are the single primary Mosaic operating environment. Their names are retained identifiers. Do not create duplicate infrastructure, rename resources or migrate live data merely to make names look production-oriented.
+- GitHub Pages is the frontend; the existing Cloudflare Worker, D1, R2, queues/DLQ and auth broker are the runtime.
+- Cloudflare Worker `biforge` remains a legacy resource. Do not pause/delete it until its triggers, bindings and dependencies are inspected.
+- Current implementation facts and evidence are in `docs/CURRENT_STATE.md`; architecture in `docs/CLOUDFLARE_GITHUB_ARCHITECTURE.md`; releases and recovery in `docs/OPERATIONS_AND_RELEASES.md`; authority map in `docs/DOCUMENTATION_HIERARCHY.md`.
+
+Older BiForge-specific rules and Render deployment sections later in this file are historical where they conflict with this current operating decision. Preserve unrelated security, quality, data and workflow requirements.
 
 ## GitHub Actions minutes: binding economy rules for all AI assistants
 
@@ -366,3 +377,16 @@ Module-specific instructions are stored with the relevant module. They apply onl
 ## ImmoGR
 
 For any ImmoGR code, UI, API, data, archive, research, test or documentation task, read the module-specific instruction file: `docs/AGENTS_IMMOGR.md`. It owns ImmoGR task modes, module invariants, evidence rules, delivery requirements and the module's canonical document index. Do not duplicate ImmoGR rules in this root file.
+
+
+## Supersession note — standalone Mosaic operating model (2026-12-18)
+
+The current operating decision at the top of this file supersedes historical instructions that:
+- name BiForge as the product or Render as Mosaic's primary deployment;
+- require `ecooorg/bf` to remain live or unarchived;
+- prohibit a cutover from BiForge;
+- require a future second production/staging stack or resource renaming.
+
+The Render `forge` service is paused by the Owner. Do not assume it is an active deployment target. The Cloudflare `biforge` Worker still exists; its schedule and dependencies require a read-only audit before any suspension or deletion.
+
+All other security, authorization, testing, privacy, data-handling and direct-to-main rules remain in force. Documentation-only changes normally do not require version/lockfile changes or product deployment.
