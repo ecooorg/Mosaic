@@ -25,7 +25,8 @@ test('candidate API queries the complete discovery ledger without filtering or l
   const end = worker.indexOf('async function handleApi', start);
   assert.ok(start >= 0 && end > start);
   const query = worker.slice(start, end);
-  assert.match(query, /SELECT \* FROM immogr_discovery_leads/);
-  assert.doesNotMatch(query, /\bWHERE\b|\bLIMIT\b/);
+  const sql = query.match(/prepare\("(SELECT [^"]+)"\)/)?.[1] || '';
+  assert.match(sql, /^SELECT \* FROM immogr_discovery_leads/);
+  assert.doesNotMatch(sql, /\bWHERE\b|\bLIMIT\b/);
   assert.match(query, /discoveryRecord:\{\.\.\.row,extracted,evidence\}/);
 });
