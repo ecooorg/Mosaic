@@ -13,7 +13,16 @@ const manifest = JSON.parse(readFileSync(join(dir, 'manifest.json'), 'utf8'));
 const schema = readFileSync(join(dir, 'd1/_schema.sql'), 'utf8').split(/;\n/).map((s) => s.trim()).filter(Boolean);
 for (const statement of schema) await client.d1(databaseId, statement.replace(/^CREATE TABLE (?!IF NOT EXISTS)/i, 'CREATE TABLE IF NOT EXISTS ').replace(/^CREATE INDEX (?!IF NOT EXISTS)/i, 'CREATE INDEX IF NOT EXISTS ').replace(/^CREATE UNIQUE INDEX (?!IF NOT EXISTS)/i, 'CREATE UNIQUE INDEX IF NOT EXISTS '));
 const problems = [];
-for (const [table, expected] of Object.entries(manifest.tables)) {
+// Parents first: a table that REFERENCES another is restored after it.
+const parentsOf = (table) => {
+  const create = schema.find((statement) => new RegExp('^CREATE TABLE (IF NOT EXISTS )?"?' + table + '"?[ (]', 'i').test(statement)) || '';
+  return [...create.matchAll(/REFERENCES\s+"?(\w+)"?/gi)].map((m) => m[1]).filter((name) => name !== table);
+};
+const ordered = []; const visiting = new Set();
+const visit = (table) => { if (ordered.includes(table) || visiting.has(table) || !(table in manifest.tables)) return; visiting.add(table); parentsOf(table).forEach(visit); visiting.delete(table); ordered.push(table); };
+Object.keys(manifest.tables).forEach(visit);
+for (const table of ordered) {
+  const expected = manifest.tables[table];
   const text = readFileSync(join(dir, 'd1', table + '.jsonl'), 'utf8');
   const rows = text.split('\n').filter(Boolean).map((line) => JSON.parse(line));
   for (let i = 0; i < rows.length; i += 25) await client.d1(databaseId, rows.slice(i, i + 25).map((row) => insertStatement(table, row)).join(';\n'));

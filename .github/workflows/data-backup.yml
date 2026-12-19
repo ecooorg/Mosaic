@@ -43,12 +43,6 @@ jobs:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
         run: node scripts/data-backup.mjs private-data/backup
-      - name: Rehearse a full restore into temporary resources
-        if: ${{ inputs.rehearse_restore }}
-        env:
-          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
-          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-        run: node scripts/data-restore-rehearsal.mjs private-data/backup
       - name: Commit the backup
         run: |
           set -euo pipefail
@@ -58,3 +52,10 @@ jobs:
           git -C private-data config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C private-data commit -m "data: nightly backup of Cloudflare D1 and R2"
           git -C private-data push origin HEAD:main
+
+      - name: Rehearse a full restore into temporary resources
+        if: ${{ inputs.rehearse_restore }}
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/data-restore-rehearsal.mjs private-data/backup
