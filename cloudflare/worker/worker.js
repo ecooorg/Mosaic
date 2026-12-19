@@ -2109,25 +2109,26 @@ export default {
     // The only cron is "0 * * * *" (wrangler.jsonc). A deep-diagnostics branch for "* * * * *" was unreachable and is
     // gone (audit 2026-12-18, MO-04); deep diagnostics run through POST /__ops/immogr-diagnostics and /api/diagnostics.
     ctx.waitUntil((async()=>{
+      // Two cron triggers, so each invocation has its own subrequest budget: "0 * * * *" sweeps one third of the
+      // localities on Flatfox; "30 */3 * * *" refreshes the registry, runs web search for five localities and reads
+      // provider credits. Any other cron string (the older "0 */3 * * *") keeps the single-cycle behaviour.
+      const sweepOnly=controller.cron==="0 * * * *";
+      const hour=new Date(controller.scheduledTime||Date.now()).getUTCHours();
+      if(sweepOnly){
+        try{const sweep=await runImmoGRDiscoveryCycle(env,{flatfoxOnly:true,sweepSlice:hour%3});logEvent("immogr_flatfox_sweep",{...sweep,localities:undefined});}
+        catch(error){logEvent("immogr_flatfox_sweep_failed",{code:String(error?.message||"SWEEP_FAILED").slice(0,100)});}
+        return;
+      }
       let registryStatus="not_configured";
       try { await refreshImmoGRRegistry(env); registryStatus="refreshed_or_cached"; }
       catch(error) { registryStatus="refresh_failed"; logEvent("immogr_registry_refresh_failed",{code:String(error?.message||"REGISTRY_REFRESH_FAILED").slice(0,100)}); }
       try {
-        // Hourly cron: Flatfox sweep of all localities every run, web search (five localities) every third hour.
-        // The older three-hourly cron string keeps the previous single-cycle behaviour.
-        const hourly=controller.cron==="0 * * * *";
-        const hour=new Date(controller.scheduledTime||Date.now()).getUTCHours();
-        if(hourly){
-          try{const sweep=await runImmoGRDiscoveryCycle(env,{flatfoxOnly:true,sweepSlice:hour%3});logEvent("immogr_flatfox_sweep",{...sweep,localities:undefined});}
-          catch(error){logEvent("immogr_flatfox_sweep_failed",{code:String(error?.message||"SWEEP_FAILED").slice(0,100)});}
-        }
-        if(hour%3===0)ctx.waitUntil(providerUsage(env).then(usage=>logEvent("provider_usage",{usage})).catch(()=>{}));
-        if(hourly&&hour%3!==0)return;
         const result=await runImmoGRDiscoveryCycle(env);
         logEvent("immogr_scheduled_run",{cron:controller.cron||"",scheduledTime:controller.scheduledTime||0,registryStatus,...result});
       } catch(error) {
         logEvent("immogr_scheduled_run_failed",{cron:controller.cron||"",registryStatus,code:String(error?.message||"SCHEDULE_FAILED").slice(0,100)});
       }
+      try{logEvent("provider_usage",{usage:await providerUsage(env)});}catch{}
     })());
   },
 };
