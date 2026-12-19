@@ -151,3 +151,7 @@ Every setting the Worker reads. A test keeps this list complete. The generated f
 ## ImmoGR registry rule
 
 Listing cards are never deleted or removed from the registry, even when the property is no longer offered: the project keeps every property rented out over the last 20 years. Discovery only sets `source_status` (for example `listing_inactive`, `sale_offer`, `catalogue_page`) and never runs `DELETE` on `immogr_discovery_leads`. Web search runs in a weighted ring (localities with readable listings and the large places appear twice per round), the Flatfox sweep reads up to 15 listings in large places and 5 elsewhere, and pages that portals block (HTTP 403 or 429) are read through Firecrawl once and then stored.
+
+## Provider benchmark (temporary)
+
+Until 2026-12-20 05:00 UTC the crons `50 * * * *` and `55 * * * *` ask every configured search provider (half of them per cron) the same general query for Chur, Landquart, Flims, Thusis and Maienfeld and store one row per provider, locality and run in `immogr_provider_benchmark` (result count, URLs not yet in the registry, duration, error code). After the deadline both crons do nothing and can be removed from `wrangler.jsonc`.

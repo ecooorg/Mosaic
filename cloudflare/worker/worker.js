@@ -1642,6 +1642,29 @@ async function immoGRExternalSearchEvidence(env, prompt, requestId = "", extraOp
   return { ...(last || { evidence: "", status: "failed", provider: "none", failureCode: "SEARCH_FAILED", durationMs: 0 }), chain, fallbackUsed: chain.length > 1 };
 }
 
+// Time-boxed benchmark: every configured provider answers the same general query for five fixed localities; the
+// results are stored per provider so the rotation can be tuned from real numbers. Two crons (50 and 55 past the hour)
+// split the providers into halves to stay inside one invocation's subrequest budget. Ends at the deadline below.
+const IMMOGR_BENCHMARK_UNTIL = Date.parse("2026-12-20T05:00:00Z");
+const IMMOGR_BENCHMARK_LOCALITIES = [["chur","Chur"],["landquart","Landquart"],["flims","Flims"],["thusis","Thusis"],["maienfeld","Maienfeld"]];
+async function runProviderBenchmark(env, half) {
+  if (Date.now() >= IMMOGR_BENCHMARK_UNTIL || !env.DB?.prepare) return;
+  const names = Object.keys(IMMOGR_PROVIDER_KEYS);
+  const chosen = (half === 0 ? names.slice(0, Math.ceil(names.length / 2)) : names.slice(Math.ceil(names.length / 2))).filter(name => env[IMMOGR_PROVIDER_KEYS[name]]);
+  const normal = url => String(url || "").replace(/#.*$/, "").replace(/\/+$/, "").toLowerCase();
+  const known = new Set(((await env.DB.prepare("SELECT canonical_url FROM immogr_discovery_leads").all()).results || []).map(row => normal(row.canonical_url)));
+  const ranAt = now();
+  const rows = await Promise.all(IMMOGR_BENCHMARK_LOCALITIES.flatMap(([localityId, localityName]) => chosen.map(async provider => {
+    const query = "current residential apartments, houses and rental property listings in " + localityName + ", Graubünden, Switzerland";
+    const result = await webSearchEvidence({ ...env, WEB_SEARCH_PROVIDER: provider }, query, "bench-" + provider + "-" + localityId, { includeDomains: IMMOGR_DISCOVERY_DOMAINS, maxResults: 20 });
+    const urls = (result.sources || []).map(item => item.url);
+    return { provider, localityId, status: result.status, failureCode: result.failureCode || null, count: urls.length, fresh: urls.filter(url => !known.has(normal(url))).length, durationMs: result.durationMs || 0, urls };
+  })));
+  await env.DB.batch(rows.map(row => env.DB.prepare("INSERT INTO immogr_provider_benchmark(id,ran_at,provider,locality_id,status,failure_code,result_count,new_url_count,duration_ms,urls_json) VALUES(?,?,?,?,?,?,?,?,?,?)")
+    .bind(crypto.randomUUID(), ranAt, row.provider, row.localityId, row.status, row.failureCode, row.count, row.fresh, row.durationMs, JSON.stringify(row.urls.slice(0, 20)))));
+  logEvent("provider_benchmark", { half, rows: rows.length, used: rows.filter(row => row.status === "used").length });
+}
+
 // Remaining credits per search provider, read with the stored keys. Only numbers are returned, never keys or raw bodies.
 async function providerUsage(env) {
   const numbers=object=>Object.fromEntries(Object.entries(object&&typeof object==="object"?object:{}).filter(([,value])=>typeof value==="number"||typeof value==="string"&&/^\d{4}-\d\d-\d\d/.test(value)).slice(0,12));
@@ -2156,6 +2179,7 @@ export default {
       // Two cron triggers, so each invocation has its own subrequest budget: "0 * * * *" sweeps one third of the
       // localities on Flatfox; "30 */3 * * *" refreshes the registry, runs web search for five localities and reads
       // provider credits. Any other cron string (the older "0 */3 * * *") keeps the single-cycle behaviour.
+      if(controller.cron==="50 * * * *"||controller.cron==="55 * * * *"){try{await runProviderBenchmark(env,controller.cron==="50 * * * *"?0:1);}catch(error){logEvent("provider_benchmark_failed",{code:String(error?.message||"BENCHMARK_FAILED").slice(0,100)});}return;}
       if(controller.cron==="10 */3 * * *"){try{logEvent("provider_usage",{usage:await providerUsage(env)});}catch{}return;}
       const sweepOnly=controller.cron==="0 * * * *";
       const hour=new Date(controller.scheduledTime||Date.now()).getUTCHours();
