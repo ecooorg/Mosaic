@@ -2,6 +2,7 @@
  * P127.15 — Chat-first Project Mode surface.
  * One transcript + one composer. Build and continue are driven by messages, not panels.
  */
+import { putConversation } from './conversationSync.ts';
 import React, { useEffect, useRef, useState } from 'react';
 import { downloadViaFetch } from './downloadFile.ts';
 import { checkBuiltProgram, type ProgramCheckVerdict } from './builtProgramCheck.ts';
@@ -188,6 +189,16 @@ export function ProjectChat({
   useEffect(() => {
     bottomRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
   }, [messages, statusLine]);
+
+  // Server copy of this project's chat for the nightly GitHub backup (best effort, never blocks the chat).
+  useEffect(() => {
+    if (!projectId || messages.length < 2) return;
+    const timer = window.setTimeout(() => {
+      const last = messages[messages.length - 1];
+      void putConversation('project-chat:' + projectId, 'project', projectName || 'Project chat', last?.at || Date.now(), { projectId, projectName, messages }).catch(() => undefined);
+    }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [messages, projectId, projectName]);
 
   const push = (msg: Omit<ChatMessage, 'id' | 'at'> & { id?: string }) => {
     const full: ChatMessage = {

@@ -1,3 +1,15 @@
+## 2026-12-19 — P133.139 — Every project datum has a copy in GitHub
+
+### Change record
+- A nightly workflow copies all database tables and all stored files from Cloudflare into the private `Mosaic-data` repository, and a restore script rebuilds the system from that copy. A manual option proves the restore on temporary resources.
+- Simple, Expert and Project dialogues are now also copied to the server (after a short pause, only when signed in), so they are part of the backup. A browser that lacks a dialogue gets it back from the server.
+
+### Technical record
+- NEW: `.github/workflows/data-backup.yml`, `scripts/data-backup.mjs`, `scripts/data-backup-lib.mjs`, `scripts/data-restore.mjs`, `scripts/data-restore-rehearsal.mjs`, migration `0007_conversations.sql`, `/api/conversations` routes, `src/conversationSync.ts`.
+- CHANGE: `src/App.tsx`, `src/ProjectChat.tsx`, `docs/DATA_AND_ARTIFACTS.md`, `docs/OPERATIONS_AND_RELEASES.md`.
+- DECISION: the `sessions` table is excluded from the copy (hashed login tokens).
+- VERIFY: `tests/conversation-sync.test.mjs`.
+
 ## 2026-12-19 — P133.138 — Daily candidates file in private data
 
 ### Change record

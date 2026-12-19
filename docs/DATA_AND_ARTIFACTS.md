@@ -1,5 +1,21 @@
 > **Document control (2026-12-05):** Data ownership, schema and artifact lifecycle; ImmoGR card identity is additionally governed by docs/AGENTS_IMMOGR.md. See [the documentation hierarchy](DOCUMENTATION_HIERARCHY.md) for authority and conflict resolution.
 
+## Rule: GitHub holds a complete, restorable copy of all project data
+
+Cloudflare (D1, R2, Workers) and Render are runtime hosts only. They may be replaced at any time, so nothing that matters may exist only there. The owner makes local backups from GitHub, so GitHub must hold everything needed to rebuild a working system:
+
+- **Code and agents:** `ecooorg/Mosaic` (this repository).
+- **All data:** the private `ecooorg/Mosaic-data` repository.
+  - `backup/d1/<table>.jsonl` — every D1 table, one JSON row per line, plus `backup/d1/_schema.sql`. Login sessions are the only exclusion because they hold hashed tokens.
+  - `backup/r2/files/...` — every R2 object (build ZIPs, project artifacts, attachments), with `backup/r2/_manifest.json` mapping keys to files. Objects are never removed from the repository, even if they later vanish from R2.
+  - `backup/manifest.json` — row counts per table at backup time.
+  - Dialogues: Simple, Expert and Project chats are copied from the browser to the D1 table `conversations` (routes `/api/conversations`), so they are included in the D1 dump.
+  - `data/immogr-candidates.html` — readable list of external-search candidates.
+- **Schedule:** `.github/workflows/data-backup.yml` runs nightly and on demand. `rehearse_restore` restores the backup into temporary D1 and R2 resources, compares counts, and deletes them.
+- **Restore:** `node scripts/data-restore.mjs <backup-dir> <d1-database-id> <r2-bucket>` (see `scripts/data-restore.mjs`). Deploy the Worker, restore the data, then set the secrets listed in `docs/INFRASTRUCTURE_SETUP.md` (names only; values are never stored in GitHub).
+- **Rule for new features:** any new table, bucket prefix or stored file must be covered by the backup in the same change.
+
+
 ## Property-search data boundary (2026-11-27)
 Legacy immofinder_* database tables and historical diagnostic reports/logs are preserved read-only; ImmoGR MUST NOT read or write them. The retired encrypted listings snapshot and its publisher are removed from the active branch. New records and evidence belong only to the immogr_* schema and data/immogr/ namespace.
 

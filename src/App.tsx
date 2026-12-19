@@ -56,6 +56,7 @@ import { StateNotice, driveLabel as sharedDriveLabel, driveTitle, historyLabel, 
 import { briefSections, BRIEF_EMPTY_TEXT } from './briefView.ts';
 
 import { api, stageIndex, sessionStatus } from './appApi.ts';
+import { pushDecisions, pullMissingDecisions } from './conversationSync.ts';
 import { createGitHubAppAuth, createGitHubAuthBrokerExchange } from './platform/githubAppAuth.ts';
 import { makeIdempotencyKey, formatExpertFailure, createOperationTracker } from './expertWorkflow.ts';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
@@ -281,6 +282,20 @@ export default function App() {
   useEffect(() => {
     if (active?.id) setActiveDecisionId(active.id);
   }, [active?.id]);
+
+  // Server copy of the dialogues (for the nightly GitHub backup): push changes after a pause, restore ones this browser lacks.
+  useEffect(() => {
+    if (!authenticated) return;
+    const timer = window.setTimeout(() => { void pushDecisions(decisions); }, 4000);
+    return () => window.clearTimeout(timer);
+  }, [decisions, authenticated]);
+  useEffect(() => {
+    if (!authenticated) return;
+    void pullMissingDecisions(new Set(decisions.map((d) => d.id))).then((found) => {
+      if (found.length) setDecisions((prev) => [...prev, ...found.filter((f) => !prev.some((d) => d.id === f.id))]);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [authenticated]);
 
   const update = useCallback(
     (patch: Partial<Decision> | ((d: Decision) => Decision)) => {

@@ -1696,10 +1696,36 @@ async function listAllImmoGRCandidateCards(env) {
     };
   });
 }
+// Dialogues live in the browser; these routes keep a server copy so the nightly backup can put them in GitHub.
+async function handleConversations(request, env, user, path) {
+  if(!user?.id)return json({success:false,error:"Sign in required.",code:"AUTH_REQUIRED"},401);
+  const id=decodeURIComponent(path.replace(/^conversations\/?/,"")).slice(0,200);
+  if(!id&&request.method==="GET"){
+    const rows=await env.DB.prepare("SELECT id,workspace,title,updated_at FROM conversations WHERE owner_id=? ORDER BY updated_at DESC LIMIT 2000").bind(user.id).all();
+    return json(apiOk(rows.results||[]));
+  }
+  if(id&&request.method==="GET"){
+    const row=await env.DB.prepare("SELECT id,workspace,title,updated_at,data_json FROM conversations WHERE owner_id=? AND id=?").bind(user.id,id).first();
+    return row?json(apiOk({id:row.id,workspace:row.workspace,title:row.title,updatedAt:row.updated_at,data:parseJson(row.data_json,null)})):json({success:false,error:"Not found.",code:"NOT_FOUND"},404);
+  }
+  if(id&&request.method==="PUT"){
+    const raw=await request.text();
+    if(raw.length>2_000_000)return json({success:false,error:"Conversation is too large.",code:"TOO_LARGE"},413);
+    let body;try{body=JSON.parse(raw);}catch{return json({success:false,error:"Invalid JSON.",code:"BAD_REQUEST"},400);}
+    const updatedAt=Number(body?.updatedAt);
+    if(!Number.isFinite(updatedAt)||body?.data===undefined)return json({success:false,error:"updatedAt and data are required.",code:"BAD_REQUEST"},400);
+    const workspace=String(body.workspace||"simple").slice(0,40),title=String(body.title||"").slice(0,200);
+    await env.DB.prepare("INSERT INTO conversations(id,owner_id,workspace,title,data_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(owner_id,id) DO UPDATE SET workspace=excluded.workspace,title=excluded.title,data_json=excluded.data_json,updated_at=excluded.updated_at WHERE excluded.updated_at>=conversations.updated_at")
+      .bind(id,user.id,workspace,title,JSON.stringify(body.data),now(),updatedAt).run();
+    return json(apiOk({saved:true}));
+  }
+  return json({success:false,error:"Method not allowed.",code:"METHOD_NOT_ALLOWED"},405);
+}
 async function handleApi(request, env, user, url, requestId) {
   const path = url.pathname.replace(/^\/api\/?/, "");
   const method = request.method;
   if (path === "health" && method === "GET") return json({success:true,status:"ok",backend:"google-gemini",environment:env.ENVIRONMENT,requestId,bindings:{d1:Boolean(env.DB),r2:Boolean(env.RESULTS),queue:Boolean(env.TASKS),ai:geminiKeys(env).length>0}});
+  if (path === "conversations" || path.startsWith("conversations/")) return handleConversations(request,env,user,path);
   if (path === "projects") return handleProject(request,env,user,url,requestId);
   if (path.startsWith("projects/")) return handleProject(request,env,user,url,requestId);
   if (path === "conversation" || path === "agent/conversational" || path === "agent/expert" || path === "agent/architect") {
