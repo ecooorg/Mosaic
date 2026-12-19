@@ -1,3 +1,12 @@
+## 2026-12-19 — P133.140 — Candidates use the same card as verified properties
+
+### Change record
+- The candidates file `data/immogr-candidates.html` now uses the same card layout and fields as the registry file (address, type, page, rooms, price, map, contacts, description, evidence), so candidates and verified properties can be compared directly. Fields the search did not find show as not specified.
+
+### Technical record
+- CHANGE: `cloudflare/worker/immogr-leads.js` (`leadRowToCard`, shared with the app's candidate list), `scripts/immogr-candidates-export.mjs` (renders with `renderPropertyCardsHtml`), `.github/workflows/immogr-candidates-export.yml` (installs dependencies).
+- VERIFY: `tests/cloudflare-architect-immogr.test.mjs`.
+
 ## 2026-12-19 — P133.139 — Every project datum has a copy in GitHub
 
 ### Change record

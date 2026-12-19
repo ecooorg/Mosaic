@@ -1,7 +1,7 @@
 import { parse as parseJavaScript } from "acorn";
 import { handleDelivery, repositoryCapabilities } from "./delivery.js";
 import { queueHealth, replayFailed, runMaintenance } from "./maintenance.js";
-import { nonRentalReason } from "./immogr-leads.js";
+import { nonRentalReason, leadRowToCard } from "./immogr-leads.js";
 import { handleDiagnostics, purgeOldEvents, recordEvent } from "./diagnostics-api.js";
 import { EXPERT_STAGE_ROUTES, chatAttachments, handleAttach, handleExpertStage, handleExportDocument, purgeExpiredAttachments } from "./expert-files.js";
 const ALLOWED_ORIGINS = new Set([
@@ -1670,31 +1670,7 @@ async function listAllImmoGRCandidateCards(env) {
   if(!env.DB?.prepare)throw new Error("D1 binding unavailable");
   // Deliberately no WHERE, status filter or LIMIT: this catalogue is the complete discovery ledger.
   const result=await env.DB.prepare("SELECT * FROM immogr_discovery_leads ORDER BY discovered_at DESC,last_seen_at DESC,id ASC").all();
-  return (result.results||[]).map(row=>{
-    const evidence=parseJson(row.evidence_json,{}),extracted=parseJson(row.extracted_json,{});
-    const fallbackEvidence={sourceId:"immogr-auto-discovery",url:row.canonical_url,title:row.title,quote:row.description,retrievedAt:row.discovered_at,confidence:"unverified"};
-    return {
-      ...extracted,
-      propertyId:row.id,id:row.id,displayName:row.title,title:row.title,
-      localityId:row.locality_id,locality:extracted.locality||row.locality_id,
-      address:extracted.address||"",unitType:extracted.unitType||"residential_candidate",
-      description:extracted.description||row.description,url:row.canonical_url,
-      host:row.source_host,sourceId:row.source_provider,excerpt:row.description,
-      supportingDocuments:Array.isArray(extracted.supportingDocuments)?extracted.supportingDocuments:[],
-      contacts:Array.isArray(extracted.contacts)?extracted.contacts:[],
-      roles:Array.isArray(extracted.roles)?extracted.roles:[],
-      aliases:Array.isArray(extracted.aliases)?extracted.aliases:[],
-      rentalEpisodes:Array.isArray(extracted.rentalEpisodes)?extracted.rentalEpisodes:[],
-      evidence:[...(Array.isArray(extracted.evidence)?extracted.evidence:[]),fallbackEvidence],
-      reviewStatus:extracted.reviewStatus||"requires_confirmation",
-      marketingStatus:extracted.marketingStatus||"discovery_lead",
-      sourceStatus:row.source_status,verificationStatus:row.verification_status,
-      publishedAt:row.published_at,discoveredAt:row.discovered_at,lastSeenAt:row.last_seen_at,
-      sourceProvider:row.source_provider,discoveryEvidence:evidence,
-      // Keep every persisted column and both parsed JSON payloads available in the card and HTML export.
-      discoveryRecord:{...row,extracted,evidence}
-    };
-  });
+  return (result.results||[]).map(leadRowToCard);
 }
 // Dialogues live in the browser; these routes keep a server copy so the nightly backup can put them in GitHub.
 async function handleConversations(request, env, user, path) {

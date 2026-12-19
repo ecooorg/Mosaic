@@ -512,6 +512,7 @@ test('Candidate export keeps rental listings only and escapes text', async () =>
   const rows = [row('Untere Gasse 18 - CHF 1\u2019630 per month'), row('Alte Strasse 2 - CHF 3\u2019190\u2019000'), row('29 Apartment for sale in Laax'), row('Gone - CHF 900 per month', 'listing_inactive')];
   assert.equal(selectRentalCandidates(rows).length, 1);
   const html = renderCandidatesHtml(rows, '2026-12-19T00:00:00Z');
-  assert.match(html, /candidates: 1/);
+  assert.equal((html.match(/<article class="card"/g) || []).length, 1);
+  for (const label of ['Address:', 'Type and characteristics:', 'Property page:', 'Number of rooms:', 'Price:', 'Google Maps:', 'Contact information:', 'Description:']) assert.ok(html.includes('<strong>' + label + '</strong>'), label);
   assert.ok(!html.includes('<b>'));
 });
