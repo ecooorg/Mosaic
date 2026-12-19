@@ -1646,15 +1646,19 @@ async function immoGRExternalSearchEvidence(env, prompt, requestId = "", extraOp
 // results are stored per provider so the rotation can be tuned from real numbers. Two crons (50 and 55 past the hour)
 // split the providers into halves to stay inside one invocation's subrequest budget. Ends at the deadline below.
 const IMMOGR_BENCHMARK_UNTIL = Date.parse("2026-12-20T05:00:00Z");
-const IMMOGR_BENCHMARK_LOCALITIES = [["chur","Chur"],["landquart","Landquart"],["flims","Flims"],["thusis","Thusis"],["maienfeld","Maienfeld"]];
+const IMMOGR_BENCHMARK_START = Date.parse("2026-12-19T20:00:00Z");
 async function runProviderBenchmark(env, half) {
   if (Date.now() >= IMMOGR_BENCHMARK_UNTIL || !env.DB?.prepare) return;
+  // Hour n after the start covers localities 5n..5n+4, so nine hourly runs pass through all 45 localities.
+  const slot = Math.floor((Date.now() - IMMOGR_BENCHMARK_START) / 3600000);
+  const benchmarkLocalities = IMMOGR_LOCALITIES.slice(slot * 5, slot * 5 + 5);
+  if (slot < 0 || !benchmarkLocalities.length) return;
   const names = Object.keys(IMMOGR_PROVIDER_KEYS);
   const chosen = (half === 0 ? names.slice(0, Math.ceil(names.length / 2)) : names.slice(Math.ceil(names.length / 2))).filter(name => env[IMMOGR_PROVIDER_KEYS[name]]);
   const normal = url => String(url || "").replace(/#.*$/, "").replace(/\/+$/, "").toLowerCase();
   const known = new Set(((await env.DB.prepare("SELECT canonical_url FROM immogr_discovery_leads").all()).results || []).map(row => normal(row.canonical_url)));
   const ranAt = now();
-  const rows = await Promise.all(IMMOGR_BENCHMARK_LOCALITIES.flatMap(([localityId, localityName]) => chosen.map(async provider => {
+  const rows = await Promise.all(benchmarkLocalities.flatMap(([localityId, localityName]) => chosen.map(async provider => {
     const query = "current residential apartments, houses and rental property listings in " + localityName + ", Graubünden, Switzerland";
     const result = await webSearchEvidence({ ...env, WEB_SEARCH_PROVIDER: provider }, query, "bench-" + provider + "-" + localityId, { includeDomains: IMMOGR_DISCOVERY_DOMAINS, maxResults: 20 });
     const urls = (result.sources || []).map(item => item.url);
@@ -1662,7 +1666,7 @@ async function runProviderBenchmark(env, half) {
   })));
   await env.DB.batch(rows.map(row => env.DB.prepare("INSERT INTO immogr_provider_benchmark(id,ran_at,provider,locality_id,status,failure_code,result_count,new_url_count,duration_ms,urls_json) VALUES(?,?,?,?,?,?,?,?,?,?)")
     .bind(crypto.randomUUID(), ranAt, row.provider, row.localityId, row.status, row.failureCode, row.count, row.fresh, row.durationMs, JSON.stringify(row.urls.slice(0, 20)))));
-  logEvent("provider_benchmark", { half, rows: rows.length, used: rows.filter(row => row.status === "used").length });
+  logEvent("provider_benchmark", { half, slot, rows: rows.length, used: rows.filter(row => row.status === "used").length });
 }
 
 // Remaining credits per search provider, read with the stored keys. Only numbers are returned, never keys or raw bodies.

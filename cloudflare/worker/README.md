@@ -154,4 +154,4 @@ Listing cards are never deleted or removed from the registry, even when the prop
 
 ## Provider benchmark (temporary)
 
-Until 2026-12-20 05:00 UTC the crons `50 * * * *` and `55 * * * *` ask every configured search provider (half of them per cron) the same general query for Chur, Landquart, Flims, Thusis and Maienfeld and store one row per provider, locality and run in `immogr_provider_benchmark` (result count, URLs not yet in the registry, duration, error code). After the deadline both crons do nothing and can be removed from `wrangler.jsonc`.
+Until 2026-12-20 05:00 UTC the crons `50 * * * *` and `55 * * * *` ask every configured search provider (half of them per cron) the same general query for five localities per hour (hour 0 = 20:00 UTC on 2026-12-19, five consecutive localities of the 45 each hour, so nine runs cover all of them) and store one row per provider, locality and run in `immogr_provider_benchmark` (result count, URLs not yet in the registry, duration, error code). After the deadline both crons do nothing and can be removed from `wrangler.jsonc`.
