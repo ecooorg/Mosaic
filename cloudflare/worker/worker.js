@@ -1499,7 +1499,7 @@ async function inspectFlatfoxListing(id,url) {
 }
 const immoPlaceKey=value=>String(value||"").normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[^a-z0-9]+/g," ").trim();
 // Listings currently online around a locality: the portal's map pins, then each listing checked by town name.
-async function flatfoxLocalityListings(localityName,limit,requestId) {
+async function flatfoxLocalityListings(localityName,limit,requestId,known=null) {
   try{
     let point=immoGeoCache.get(localityName);
     if(!point){
@@ -1512,7 +1512,9 @@ async function flatfoxLocalityListings(localityName,limit,requestId) {
     // Newest first; a few extra lookups cover parking spaces and neighbouring towns.
     const ids=(Array.isArray(pins)?pins:[]).map(pin=>Number(pin.pk)).filter(Number.isSafeInteger).sort((a,b)=>b-a).slice(0,limit+3);
     const wanted=immoPlaceKey(localityName);
-    const checked=await Promise.all(ids.map(async id=>{
+    // Listings already stored are not opened again (saves subrequests); the caller only refreshes their last_seen_at.
+    const freshIds=ids.filter(id=>{const stored=known?.map?.get(String(id));if(stored){known.seen.add(stored);return false;}return true;});
+    const checked=await Promise.all(freshIds.map(async id=>{
       const url=FLATFOX_API.replace("/api/v1","")+"/en/flat/"+id+"/";
       return {id,inspection:await inspectFlatfoxListing(id,url)};
     }));
@@ -1655,7 +1657,9 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
   }
   await env.DB.prepare("INSERT INTO immogr_discovery_runs(id,started_at,status,localities_json) VALUES(?,?,'running',?)").bind(runId,startedAt,JSON.stringify(selected.map(x=>x[0]))).run();
   let queries=0,resultsCount=0,newLeads=0,updatedLeads=0,failedQueries=0;
+  const knownFlatfox={map:new Map(),seen:new Set()};
   try {
+    try{for(const row of (await env.DB.prepare("SELECT canonical_url FROM immogr_discovery_leads WHERE source_provider='flatfox'").all()).results||[]){const id=flatfoxListingId(row.canonical_url);if(id)knownFlatfox.map.set(id,row.canonical_url);}}catch{}
     if(!flatfoxOnly&&!env.TAVILY_API_KEY&&!env.BRAVE_SEARCH_API_KEY&&!env.EXA_API_KEY&&!env.FIRECRAWL_API_KEY&&!env.BRIGHTDATA_API_KEY)throw new Error("WEB_SEARCH_KEY_UNAVAILABLE");
     const searched=flatfoxOnly
       ? selected.map(([localityId,localityName])=>({localityId,localityName,result:{status:"skipped",provider:"flatfox",sources:[]}}))
@@ -1675,11 +1679,11 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
     queries=flatfoxOnly?0:searched.length*2;
     // Flatfox sweep: one third of the localities per hourly run (a Worker invocation allows a limited number of subrequests), nine at a time.
     const portalListings=new Map();
-    if(flatfoxOnly)for(let i=0;i<searched.length;i+=9)await Promise.all(searched.slice(i,i+9).map(async item=>portalListings.set(item.localityId,await flatfoxLocalityListings(item.localityName,IMMOGR_LARGE_LOCALITIES.has(item.localityId)?15:5,runId))));
+    if(flatfoxOnly)for(let i=0;i<searched.length;i+=9)await Promise.all(searched.slice(i,i+9).map(async item=>portalListings.set(item.localityId,await flatfoxLocalityListings(item.localityName,IMMOGR_LARGE_LOCALITIES.has(item.localityId)?15:5,runId,knownFlatfox))));
     // Up to five listings per locality: ones the portal reports as online first, then web search finds.
     const candidates=[];
     for(const item of searched) {
-      const listed=(portalListings.get(item.localityId)||await flatfoxLocalityListings(item.localityName,IMMOGR_LARGE_LOCALITIES.has(item.localityId)?15:5,runId)).map(found=>({...found,item:{...item,result:{provider:"flatfox"}}}));
+      const listed=(portalListings.get(item.localityId)||await flatfoxLocalityListings(item.localityName,IMMOGR_LARGE_LOCALITIES.has(item.localityId)?15:5,runId,knownFlatfox)).map(found=>({...found,item:{...item,result:{provider:"flatfox"}}}));
       candidates.push(...listed);
       if(item.result.status!=="used"){if(!listed.length&&!flatfoxOnly)failedQueries++;continue;}
       const known=new Set(listed.map(found=>flatfoxListingId(found.canonicalUrl)));
@@ -1708,6 +1712,8 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
       await env.DB.prepare("UPDATE immogr_discovery_leads SET source_status='listing_inactive' WHERE canonical_url=?").bind(candidate.canonicalUrl).run();
     }
     resultsCount=inspected.length;
+    const seenUrls=[...knownFlatfox.seen];
+    try{for(let i=0;i<seenUrls.length;i+=50){const stamp=now();await env.DB.batch(seenUrls.slice(i,i+50).map(url=>env.DB.prepare("UPDATE immogr_discovery_leads SET last_seen_at=? WHERE canonical_url=?").bind(stamp,url)));}}catch{}
     for(const candidate of inspected) {
       const {item,source,canonicalUrl,inspection}=candidate;
       const extracted=inspection.extracted||{};
