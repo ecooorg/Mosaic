@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 
 const ui = readFileSync(new URL('../src/ImmoGR.tsx', import.meta.url), 'utf8');
 const worker = readFileSync(new URL('../cloudflare/worker/worker.js', import.meta.url), 'utf8');
+const leads = readFileSync(new URL('../cloudflare/worker/immogr-leads.js', import.meta.url), 'utf8');
 
 test('ImmoGR exposes a separate Candidates view and loads the dedicated all-leads endpoint', () => {
   assert.ok(ui.includes('data-testid="immogr-candidates-catalog"'));
@@ -27,13 +28,14 @@ test('candidate HTML export contains only the candidate catalogue and uses its o
 test('candidate API queries the complete discovery ledger without filtering or limiting records', () => {
   assert.match(worker, /path === "immogr\/candidates" && method === "GET"/);
   const start = worker.indexOf('async function listAllImmoGRCandidateCards');
-  const end = worker.indexOf('async function handleApi', start);
+  const end = worker.indexOf('\nasync function ', start + 10);
   assert.ok(start >= 0 && end > start);
   const query = worker.slice(start, end);
   const sql = query.match(/prepare\("(SELECT [^"]+)"\)/)?.[1] || '';
   assert.match(sql, /^SELECT \* FROM immogr_discovery_leads/);
   assert.doesNotMatch(sql, /\bWHERE\b|\bLIMIT\b/);
-  assert.match(query, /discoveryRecord:\{\.\.\.row,extracted,evidence\}/);
+  assert.match(query, /\.map\(leadRowToCard\)/);
+  assert.match(leads, /discoveryRecord:\{\.\.\.row,extracted,evidence\}/);
 });
 
 

@@ -1,3 +1,11 @@
+## 2026-12-19 — P133.140b — Candidate catalogue test follows the shared card builder
+
+### Change record
+- The "ImmoGR archive self-test" workflow had failed since P133.140 because its source-reading test still expected the candidate card fields in the Worker file. The test now reads the shared card builder; product behaviour is unchanged.
+
+### Technical record
+- CHANGE: `tests/immogr-candidates-catalog.test.mjs` (the Worker function range ends at the next function; `discoveryRecord` is checked in `cloudflare/worker/immogr-leads.js`). OBSERVED: the two suites of that workflow pass locally (10 tests). NOT_RUN: hosted run of this commit at the time of writing.
+
 ## 2026-12-19 — P133.140a — CI typecheck no longer reads the private data tree
 
 ### Change record
