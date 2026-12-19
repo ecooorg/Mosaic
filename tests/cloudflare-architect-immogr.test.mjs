@@ -321,7 +321,10 @@ test('ImmoGR local and external search actions remain isolated', () => {
 test('ImmoGR external discovery prefers Tavily and falls back to Brave', () => {
   const workerSource = readFileSync(new URL('../cloudflare/worker/worker.js', import.meta.url), 'utf8');
   const helper = workerSource.slice(workerSource.indexOf('async function immoGRExternalSearchEvidence'), workerSource.indexOf('async function runImmoGRDiscoveryCycle'));
-  assert.ok(helper.indexOf('provider: "tavily"') < helper.indexOf('provider: "brave"'));
+  const providerMap = workerSource.slice(workerSource.indexOf('const IMMOGR_PROVIDER_KEYS'), workerSource.indexOf('let providerHealthEvents'));
+  assert.ok(providerMap.indexOf('tavily:') < providerMap.indexOf('brave:'));
+  for (const name of ['exa', 'keenable', 'tinysearch', 'langsearch', 'linkup', 'parallel', 'firecrawl', 'brightdata']) assert.match(providerMap, new RegExp(name + ':'));
+  assert.match(helper, /rotate/);
   assert.match(helper, /fallbackUsed/);
   assert.match(workerSource, /immoGRExternalSearchEvidence\(env,query/);
   assert.match(helper, /includeDomains: IMMOGR_DISCOVERY_DOMAINS/);
