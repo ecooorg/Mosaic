@@ -221,7 +221,7 @@ test('Pages builds are event-driven and superseded builds are cancelled', () => 
 
 test('AGENTS.md carries the unchanged Shared Core and the required structure', () => {
   const out = execFileSync(process.execPath, ['.github/scripts/agents-core-check.mjs', 'AGENTS.md'], { cwd: root, encoding: 'utf8' });
-  assert.match(out, /Shared Core v1 intact/);
+  assert.match(out, /Shared Core v2 intact/);
   const agents = read('AGENTS.md');
   assert.match(agents, /^## Project rules/m);
   assert.match(agents, /original\s+external source material/);

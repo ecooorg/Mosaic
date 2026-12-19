@@ -1,3 +1,11 @@
+## 2026-12-19 — P133.140c — AGENTS.md: Shared Core v2 and stale deployment rules removed
+
+### Change record
+- AGENTS.md carries Shared Core v2. Rules that said a commit triggers Render auto-deploy are replaced by the current model (Render stopped, GitHub Pages frontend, Cloudflare runtime), the "superseded rules" note at the end is gone, the rule against prescribing the next session's task no longer conflicts with the short next steps in reports, and commits are one coherent commit per change.
+
+### Technical record
+- CHANGE: `AGENTS.md`, `.github/scripts/agents-core-check.mjs`, `tests/governance-repo.test.mjs` (Core v2 message). Documentation-only; no product behavior changed.
+
 ## 2026-12-19 — P133.140b — Candidate catalogue test follows the shared card builder
 
 ### Change record
