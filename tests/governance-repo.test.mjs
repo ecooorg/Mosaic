@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, readdirSync, existsSync, statSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { execFileSync } from 'node:child_process';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => readFileSync(path.join(root, rel), 'utf8');
@@ -216,4 +217,12 @@ test('Pages builds are event-driven and superseded builds are cancelled', () => 
   assert.doesNotMatch(workflow, /^  schedule:/m, 'static app publishing does not need periodic rebuilds');
   assert.ok(workflow.includes('cancel-in-progress: true'));
   assert.ok(workflow.includes('group: mosaic-pages-${{ github.ref }}'));
+});
+
+test('AGENTS.md carries the unchanged Shared Core and the required structure', () => {
+  const out = execFileSync(process.execPath, ['.github/scripts/agents-core-check.mjs', 'AGENTS.md'], { cwd: root, encoding: 'utf8' });
+  assert.match(out, /Shared Core v1 intact/);
+  const agents = read('AGENTS.md');
+  assert.match(agents, /^## Project rules/m);
+  assert.match(agents, /original\s+external source material/);
 });
