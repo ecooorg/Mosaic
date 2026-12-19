@@ -100,6 +100,7 @@ Every setting the Worker reads. A test keeps this list complete. The generated f
 | `GEMINI_API_KEY`, `GEMINI_API_KEY_1`..`_10` | secrets | model calls, rotated in turn | no answers |
 | `MOSAIC_DATA_GITHUB_TOKEN` | secret | reading the private registry | no ImmoGR search |
 | `TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY` (or `BRAVE_API_KEY`) | secrets, optional | web search | no live sources |
+| `EXA_API_KEY`, `FIRECRAWL_API_KEY` | secrets, optional | ImmoGR discovery fallback search, used in this order after Tavily (`WEB_SEARCH_PROVIDER=exa` or `firecrawl` forces one) | discovery uses the providers that have a key |
 | `WEB_SEARCH_PROVIDER` | variable, optional | `brave` forces Brave | Tavily first |
 | `MOSAIC_DIAGNOSTICS_TRIGGER_TOKEN` | secret, optional | bearer token for the `/__ops/` routes | address answers 404 |
 | `GIT_SHA` | variable, set by the deploy workflow | commit reported by `/health` | `commit: null` |
