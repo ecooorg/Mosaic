@@ -100,7 +100,7 @@ Every setting the Worker reads. A test keeps this list complete. The generated f
 | `GEMINI_API_KEY`, `GEMINI_API_KEY_1`..`_10` | secrets | model calls, rotated in turn | no answers |
 | `MOSAIC_DATA_GITHUB_TOKEN` | secret | reading the private registry | no ImmoGR search |
 | `TAVILY_API_KEY`, `BRAVE_SEARCH_API_KEY` (or `BRAVE_API_KEY`) | secrets, optional | web search | no live sources |
-| `EXA_API_KEY`, `FIRECRAWL_API_KEY`, `BRIGHTDATA_API_KEY` | secrets, optional | ImmoGR discovery search providers: the general query tries Tavily, Exa, Firecrawl, Bright Data in that order; the fresh-listings query tries Exa first (`WEB_SEARCH_PROVIDER=exa`, `firecrawl` or `brightdata` forces one) | discovery uses the providers that have a key |
+| `EXA_API_KEY`, `FIRECRAWL_API_KEY`, `BRIGHTDATA_API_KEY`, `KEENABLE_API_KEY`, `TINYSEARCH_API_KEY`, `LANGSEARCH_API_KEY`, `LINKUP_API_KEY`, `PARALLEL_API_KEY` | secrets, optional | ImmoGR discovery search providers. Every query starts at a different provider (rotation across all configured providers) and falls through to the next on failure or empty results; providers answering 401, 402, 403 or 429 go into a cooldown stored in `immogr_provider_health`. `WEB_SEARCH_PROVIDER` forces one | discovery uses the providers that have a key |
 | `BRIGHTDATA_SERP_ZONE` | variable, optional | name of the Bright Data SERP zone | the first active zone of type serp is used |
 | `WEB_SEARCH_PROVIDER` | variable, optional | `brave` forces Brave | Tavily first |
 | `MOSAIC_DIAGNOSTICS_TRIGGER_TOKEN` | secret, optional | bearer token for the `/__ops/` routes | address answers 404 |

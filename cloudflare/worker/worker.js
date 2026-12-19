@@ -412,8 +412,8 @@ function shouldSearchWeb(prompt) {
 }
 async function webSearchEvidence(env, prompt, requestId = "", options = {}) {
   const configured = String(env.WEB_SEARCH_PROVIDER || "").toLowerCase();
-  const selected = ["exa", "firecrawl", "brightdata"].includes(configured) ? configured : configured === "brave" || (!env.TAVILY_API_KEY && env.BRAVE_SEARCH_API_KEY) ? "brave" : "tavily";
-  const key = { exa: env.EXA_API_KEY, firecrawl: env.FIRECRAWL_API_KEY, brightdata: env.BRIGHTDATA_API_KEY, brave: env.BRAVE_SEARCH_API_KEY, tavily: env.TAVILY_API_KEY }[selected];
+  const selected = ["exa", "firecrawl", "brightdata", "keenable", "tinysearch", "langsearch", "linkup", "parallel"].includes(configured) ? configured : configured === "brave" || (!env.TAVILY_API_KEY && env.BRAVE_SEARCH_API_KEY) ? "brave" : "tavily";
+  const key = { exa: env.EXA_API_KEY, firecrawl: env.FIRECRAWL_API_KEY, brightdata: env.BRIGHTDATA_API_KEY, keenable: env.KEENABLE_API_KEY, tinysearch: env.TINYSEARCH_API_KEY, langsearch: env.LANGSEARCH_API_KEY, linkup: env.LINKUP_API_KEY, parallel: env.PARALLEL_API_KEY, brave: env.BRAVE_SEARCH_API_KEY, tavily: env.TAVILY_API_KEY }[selected];
   if (!key) {
     logEvent("web_search_unavailable", { requestId, reason: "SEARCH_KEY_MISSING" });
     return { evidence: "", status: "unavailable", provider: "none", failureCode: "SEARCH_KEY_MISSING", durationMs: 0 };
@@ -441,6 +441,16 @@ async function webSearchEvidence(env, prompt, requestId = "", options = {}) {
           const google = "https://www.google.com/search?q=" + encodeURIComponent(query + siteFilter) + "&num=" + Math.min(options.maxResults || 5, 20) + "&brd_json=1" + (options.timeRange === "week" ? "&tbs=qdr:w" : "");
           return fetch("https://api.brightdata.com/request", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + key }, body: JSON.stringify({ zone, url: google, format: "raw" }), signal: controller.signal });
         })()
+      : selected === "keenable"
+      ? await fetch("https://api.keenable.ai/v1/search", { method: "POST", headers: { "content-type": "application/json", "x-api-key": key }, body: JSON.stringify({ query: query + siteFilter, max_results: Math.min(options.maxResults || 5, 20), ...(options.timeRange === "week" ? { published_after: "7d" } : {}) }), signal: controller.signal })
+      : selected === "tinysearch"
+      ? await fetch("https://api.search.tinyfish.ai/?query=" + encodeURIComponent(query + siteFilter) + "&location=CH&language=de", { headers: { "x-api-key": key }, signal: controller.signal })
+      : selected === "langsearch"
+      ? await fetch("https://api.langsearch.com/v1/web-search", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + key }, body: JSON.stringify({ query: query + siteFilter, count: Math.min(options.maxResults || 5, 50), summary: false, freshness: options.timeRange === "week" ? "week" : "noLimit" }), signal: controller.signal })
+      : selected === "linkup"
+      ? await fetch("https://api.linkup.so/v1/search", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + key }, body: JSON.stringify({ q: query, depth: "standard", outputType: "searchResults", ...(options.includeDomains ? { includeDomains: options.includeDomains } : {}), ...(options.timeRange === "week" ? { fromDate: new Date(Date.now() - 7 * 86400000).toISOString().slice(0, 10) } : {}) }), signal: controller.signal })
+      : selected === "parallel"
+      ? await fetch("https://api.parallel.ai/v1/search", { method: "POST", headers: { "content-type": "application/json", "x-api-key": key }, body: JSON.stringify({ objective: query + siteFilter, search_queries: [query + siteFilter] }), signal: controller.signal })
       : selected === "firecrawl"
       ? await fetch("https://api.firecrawl.dev/v2/search", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + key }, body: JSON.stringify({ query: query + siteFilter, limit: Math.min(options.maxResults || 5, 20), ...(options.timeRange === "week" ? { tbs: "qdr:w" } : {}) }), signal: controller.signal })
       : selected === "brave"
@@ -448,7 +458,7 @@ async function webSearchEvidence(env, prompt, requestId = "", options = {}) {
       : await fetch("https://api.tavily.com/search", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ api_key: key, query, search_depth: newsIntent ? "advanced" : "basic", topic: newsIntent ? "news" : "general", ...(newsIntent ? { time_range: "day" } : options.timeRange ? { time_range: options.timeRange } : {}), max_results: options.maxResults || 5, ...(options.includeDomains ? { include_domains: options.includeDomains } : {}), include_answer: false }), signal: controller.signal });
     if (!response.ok) throw new Error("SEARCH_HTTP_" + response.status);
     const data = await response.json();
-    const rows = selected === "brave" ? (data.web?.results || []) : selected === "firecrawl" ? (Array.isArray(data.data) ? data.data : (data.data?.web || [])) : selected === "brightdata" ? (data.organic || []) : (data.results || []);
+    const rows = selected === "brave" ? (data.web?.results || []) : selected === "firecrawl" ? (Array.isArray(data.data) ? data.data : (data.data?.web || [])) : selected === "brightdata" ? (data.organic || []) : selected === "langsearch" ? (data.data?.webPages?.value || data.webPages?.value || []) : (data.results || data.data?.results || []);
     const results = rows.slice(0, options.maxResults || 5).map(item => {
       let url = "";
       try { const parsed = new URL(String(item.url || item.link || "")); if (parsed.protocol === "https:") url = parsed.href; } catch {}
@@ -458,7 +468,7 @@ async function webSearchEvidence(env, prompt, requestId = "", options = {}) {
       const paginatedListing = Boolean(parsedUrl && ["page","offset","cursor"].some(key => parsedUrl.searchParams.has(key)));
       const socialHost = Boolean(parsedUrl && /(?:^|\.)(?:instagram|facebook|x|twitter|tiktok|linkedin|youtube)\.com$/i.test(parsedUrl.hostname));
       if (!pathSegments.length || categoryPath || paginatedListing || socialHost) url = "";
-      return { title: String(item.title || "").slice(0, 180), url, snippet: String(item.description || item.content || item.text || "").replace(/<[^>]*>/g, " ").slice(0, 420), publishedDate: String(item.published_date || item.publishedDate || item.age || "").slice(0, 40) };
+      return { title: String(item.title || item.name || "").slice(0, 180), url, snippet: String(item.description || item.content || item.text || item.snippet || (Array.isArray(item.excerpts) ? item.excerpts.join(" ") : "") || item.summary || "").replace(/<[^>]*>/g, " ").slice(0, 420), publishedDate: String(item.published_date || item.publishedDate || item.publish_date || item.datePublished || item.age || "").slice(0, 40) };
     }).filter(item => item.url && item.title);
     if (!results.length) throw new Error("SEARCH_NO_USABLE_RESULTS");
     const durationMs = Date.now() - startedAt;
@@ -1592,16 +1602,40 @@ async function inspectImmoListingDirect(url) {
     return {sourceStatus:controller.signal.aborted?"fetch_timeout":"fetch_failed",finalUrl:url,errorCode:message.slice(0,80),extracted:{}};
   }finally{clearTimeout(timer);}
 }
+const IMMOGR_PROVIDER_KEYS = { tavily: "TAVILY_API_KEY", exa: "EXA_API_KEY", keenable: "KEENABLE_API_KEY", tinysearch: "TINYSEARCH_API_KEY", langsearch: "LANGSEARCH_API_KEY", linkup: "LINKUP_API_KEY", parallel: "PARALLEL_API_KEY", firecrawl: "FIRECRAWL_API_KEY", brightdata: "BRIGHTDATA_API_KEY", brave: "BRAVE_SEARCH_API_KEY" };
+// Health events of one cycle are collected here and written in one batch at the end (one subrequest instead of many).
+let providerHealthEvents = [];
+async function loadProviderHealth(env) {
+  try { const rows = (await env.DB.prepare("SELECT provider,cooldown_until FROM immogr_provider_health").all()).results || []; return new Map(rows.map(row => [row.provider, String(row.cooldown_until || "")])); } catch { return new Map(); }
+}
+async function flushProviderHealth(env) {
+  const events = providerHealthEvents; providerHealthEvents = [];
+  if (!events.length || !env.DB?.batch) return;
+  const stamp = now();
+  try {
+    await env.DB.batch(events.map(event => {
+      const cooldown = event.ok ? null : ({ 401: 720, 402: 720, 403: 720, 429: 60 }[event.status] ? new Date(Date.now() + { 401: 720, 402: 720, 403: 720, 429: 60 }[event.status] * 60000).toISOString() : null);
+      return env.DB.prepare("INSERT INTO immogr_provider_health(provider,cooldown_until,last_status,last_error,ok_count,fail_count,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(provider) DO UPDATE SET cooldown_until=CASE WHEN ?8=1 THEN NULL ELSE COALESCE(excluded.cooldown_until,immogr_provider_health.cooldown_until) END,last_status=excluded.last_status,last_error=excluded.last_error,ok_count=immogr_provider_health.ok_count+excluded.ok_count,fail_count=immogr_provider_health.fail_count+excluded.fail_count,updated_at=excluded.updated_at")
+        .bind(event.provider, cooldown, event.ok ? "ok" : "failed", event.ok ? null : String(event.error || "").slice(0, 80), event.ok ? 1 : 0, event.ok ? 0 : 1, stamp, event.ok ? 1 : 0);
+    }));
+  } catch (error) { logEvent("provider_health_write_failed", { code: String(error?.message || "HEALTH_WRITE_FAILED").slice(0, 80) }); }
+}
 async function immoGRExternalSearchEvidence(env, prompt, requestId = "", extraOptions = {}) {
-  const { providerOrder, ...searchExtras } = extraOptions;
+  const { providerOrder, rotate, health, ...searchExtras } = extraOptions;
   const searchOptions = { includeDomains: IMMOGR_DISCOVERY_DOMAINS, maxResults: 20, ...searchExtras };
-  const providers = [{ provider: "tavily", key: env.TAVILY_API_KEY }, { provider: "brave", key: env.BRAVE_SEARCH_API_KEY }, { provider: "exa", key: env.EXA_API_KEY }, { provider: "firecrawl", key: env.FIRECRAWL_API_KEY }, { provider: "brightdata", key: env.BRIGHTDATA_API_KEY }].filter(item => Boolean(item.key))
-    .sort((a, b) => { const rank = name => { const at = (providerOrder || []).indexOf(name); return at < 0 ? 99 : at; }; return rank(a.provider) - rank(b.provider); });
+  let providers = Object.entries(IMMOGR_PROVIDER_KEYS).map(([provider, keyName]) => ({ provider, key: env[keyName] })).filter(item => Boolean(item.key));
+  if (Array.isArray(providerOrder)) providers.sort((a, b) => { const rank = name => { const at = providerOrder.indexOf(name); return at < 0 ? 99 : at; }; return rank(a.provider) - rank(b.provider); });
+  // Rotation: start at a different provider for every query, so all providers share the load; providers in cooldown go last.
+  else if (Number.isInteger(rotate) && providers.length) { const start = ((rotate % providers.length) + providers.length) % providers.length; providers = providers.slice(start).concat(providers.slice(0, start)); }
+  if (health instanceof Map) { const nowIso = now(); providers = [...providers.filter(item => !(health.get(item.provider) > nowIso)), ...providers.filter(item => health.get(item.provider) > nowIso)]; }
   if (!providers.length) return { evidence: "", status: "unavailable", provider: "none", failureCode: "SEARCH_KEY_MISSING", durationMs: 0, chain: [] };
   const chain = []; let last = null;
   for (const item of providers) {
     const result = await webSearchEvidence({ ...env, WEB_SEARCH_PROVIDER: item.provider }, prompt, requestId + "-" + item.provider, searchOptions);
     chain.push({ provider: item.provider, status: result.status, failureCode: result.failureCode || null, resultCount: result.sources?.length || 0, durationMs: result.durationMs || 0 });
+    const httpStatus = Number(String(result.failureCode || "").match(/^SEARCH_HTTP_(\d+)/)?.[1] || 0);
+    if (result.status === "used") providerHealthEvents.push({ provider: item.provider, ok: true });
+    else if (httpStatus || /TIMEOUT|ZONE/.test(String(result.failureCode || ""))) providerHealthEvents.push({ provider: item.provider, ok: false, status: httpStatus, error: result.failureCode });
     last = result;
     if (result.status === "used" && Array.isArray(result.sources) && result.sources.length) return { ...result, chain, fallbackUsed: chain.length > 1 };
   }
@@ -1611,11 +1645,11 @@ async function immoGRExternalSearchEvidence(env, prompt, requestId = "", extraOp
 // Remaining credits per search provider, read with the stored keys. Only numbers are returned, never keys or raw bodies.
 async function providerUsage(env) {
   const numbers=object=>Object.fromEntries(Object.entries(object&&typeof object==="object"?object:{}).filter(([,value])=>typeof value==="number"||typeof value==="string"&&/^\d{4}-\d\d-\d\d/.test(value)).slice(0,12));
-  const ask=async(name,key,url)=>{
+  const ask=async(name,key,url,headers)=>{
     if(!key)return [name,{configured:false}];
     const controller=new AbortController(),timer=setTimeout(()=>controller.abort("usage timeout"),8000);
     try{
-      const response=await fetch(url,{headers:{authorization:"Bearer "+key},signal:controller.signal});
+      const response=await fetch(url,{headers:headers||{authorization:"Bearer "+key},signal:controller.signal});
       if(!response.ok)return [name,{configured:true,error:"HTTP_"+response.status}];
       const data=await response.json();
       return [name,{configured:true,...numbers(data),...numbers(data?.account),...numbers(data?.data)}];
@@ -1625,7 +1659,8 @@ async function providerUsage(env) {
   const entries=await Promise.all([
     ask("tavily",env.TAVILY_API_KEY,"https://api.tavily.com/usage"),
     ask("firecrawl",env.FIRECRAWL_API_KEY,"https://api.firecrawl.dev/v2/team/credit-usage"),
-    ask("brightdata",env.BRIGHTDATA_API_KEY,"https://api.brightdata.com/customer/balance")
+    ask("brightdata",env.BRIGHTDATA_API_KEY,"https://api.brightdata.com/customer/balance"),
+    ask("tinysearch",env.TINYSEARCH_API_KEY,"https://api.search.tinyfish.ai/usage",{"x-api-key":env.TINYSEARCH_API_KEY})
   ]);
   const result=Object.fromEntries(entries);
   result.exa={configured:Boolean(env.EXA_API_KEY),note:"no public usage API; read the Exa dashboard"};
@@ -1660,16 +1695,18 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
   const knownFlatfox={map:new Map(),seen:new Set()};
   try {
     try{for(const row of (await env.DB.prepare("SELECT canonical_url FROM immogr_discovery_leads WHERE source_provider='flatfox'").all()).results||[]){const id=flatfoxListingId(row.canonical_url);if(id)knownFlatfox.map.set(id,row.canonical_url);}}catch{}
-    if(!flatfoxOnly&&!env.TAVILY_API_KEY&&!env.BRAVE_SEARCH_API_KEY&&!env.EXA_API_KEY&&!env.FIRECRAWL_API_KEY&&!env.BRIGHTDATA_API_KEY)throw new Error("WEB_SEARCH_KEY_UNAVAILABLE");
+    if(!flatfoxOnly&&!Object.values(IMMOGR_PROVIDER_KEYS).some(name=>env[name]))throw new Error("WEB_SEARCH_KEY_UNAVAILABLE");
+    const health=flatfoxOnly?new Map():await loadProviderHealth(env);
     const searched=flatfoxOnly
       ? selected.map(([localityId,localityName])=>({localityId,localityName,result:{status:"skipped",provider:"flatfox",sources:[]}}))
-      : await Promise.all(selected.map(async ([localityId,localityName])=>{
+      : await Promise.all(selected.map(async ([localityId,localityName],localityIndex)=>{
+      const rotation=Math.floor(Date.now()/(3*3600*1000))*5+localityIndex;
       const query="current residential apartments, houses and rental property listings in "+localityName+", Graubünden, Switzerland";
       // Second query: freshly posted rentals only (Tavily time_range week), listed first so new finds are not crowded out.
       const freshQuery="neu inserierte Mietwohnungen und Häuser zur Miete in "+localityName+", Graubünden";
       const [general,fresh]=await Promise.all([
-        immoGRExternalSearchEvidence(env,query,runId+"-"+localityId,{providerOrder:["tavily","exa","firecrawl","brightdata"]}),
-        immoGRExternalSearchEvidence(env,freshQuery,runId+"-fresh-"+localityId,{timeRange:"week",providerOrder:["exa","tavily","firecrawl","brightdata"]})
+        immoGRExternalSearchEvidence(env,query,runId+"-"+localityId,{rotate:rotation*2,health}),
+        immoGRExternalSearchEvidence(env,freshQuery,runId+"-fresh-"+localityId,{timeRange:"week",rotate:rotation*2+1,health})
       ]);
       const seenSourceUrls=new Set(),sources=[];
       for(const source of [...(fresh.sources||[]),...(general.sources||[])]){const key=String(source?.url||"");if(!key||seenSourceUrls.has(key))continue;seenSourceUrls.add(key);sources.push(source);}
@@ -1677,6 +1714,7 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
       return {localityId,localityName,result};
     }));
     queries=flatfoxOnly?0:searched.length*2;
+    await flushProviderHealth(env);
     // Flatfox sweep: one third of the localities per hourly run (a Worker invocation allows a limited number of subrequests), nine at a time.
     const portalListings=new Map();
     if(flatfoxOnly)for(let i=0;i<searched.length;i+=9)await Promise.all(searched.slice(i,i+9).map(async item=>portalListings.set(item.localityId,await flatfoxLocalityListings(item.localityName,IMMOGR_LARGE_LOCALITIES.has(item.localityId)?15:5,runId,knownFlatfox))));
