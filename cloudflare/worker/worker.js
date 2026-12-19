@@ -1591,8 +1591,10 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
   if(!claimed.meta?.changes)return {status:"already_running"};
   const state=await env.DB.prepare("SELECT cursor FROM immogr_discovery_state WHERE id=1").first();
   const startIndex=Number(state?.cursor||0)%IMMOGR_LOCALITIES.length;
+  const flatfoxOnly=Boolean(options.flatfoxOnly);
   const selected=options.localityId
     ? IMMOGR_LOCALITIES.filter(item=>item[0]===String(options.localityId))
+    : flatfoxOnly ? IMMOGR_LOCALITIES.slice()
     : Array.from({length:5},(_,i)=>IMMOGR_LOCALITIES[(startIndex+i)%IMMOGR_LOCALITIES.length]);
   if(!selected.length) {
     await env.DB.prepare("UPDATE immogr_discovery_state SET lease_until=NULL,last_status='invalid_locality',last_error='UNKNOWN_LOCALITY',updated_at=? WHERE id=1").bind(now()).run();
@@ -1601,8 +1603,10 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
   await env.DB.prepare("INSERT INTO immogr_discovery_runs(id,started_at,status,localities_json) VALUES(?,?,'running',?)").bind(runId,startedAt,JSON.stringify(selected.map(x=>x[0]))).run();
   let queries=0,resultsCount=0,newLeads=0,updatedLeads=0,failedQueries=0;
   try {
-    if(!env.TAVILY_API_KEY&&!env.BRAVE_SEARCH_API_KEY&&!env.EXA_API_KEY&&!env.FIRECRAWL_API_KEY&&!env.BRIGHTDATA_API_KEY)throw new Error("WEB_SEARCH_KEY_UNAVAILABLE");
-    const searched=await Promise.all(selected.map(async ([localityId,localityName])=>{
+    if(!flatfoxOnly&&!env.TAVILY_API_KEY&&!env.BRAVE_SEARCH_API_KEY&&!env.EXA_API_KEY&&!env.FIRECRAWL_API_KEY&&!env.BRIGHTDATA_API_KEY)throw new Error("WEB_SEARCH_KEY_UNAVAILABLE");
+    const searched=flatfoxOnly
+      ? selected.map(([localityId,localityName])=>({localityId,localityName,result:{status:"skipped",provider:"flatfox",sources:[]}}))
+      : await Promise.all(selected.map(async ([localityId,localityName])=>{
       const query="current residential apartments, houses and rental property listings in "+localityName+", Graubünden, Switzerland";
       // Second query: freshly posted rentals only (Tavily time_range week), listed first so new finds are not crowded out.
       const freshQuery="neu inserierte Mietwohnungen und Häuser zur Miete in "+localityName+", Graubünden";
@@ -1615,13 +1619,16 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
       const result={...general,sources,status:general.status==="used"||fresh.status==="used"?"used":general.status,freshStatus:fresh.status};
       return {localityId,localityName,result};
     }));
-    queries=searched.length*2;
+    queries=flatfoxOnly?0:searched.length*2;
+    // Flatfox sweep: every locality, nine at a time, so one run stays well inside the subrequest budget per chunk.
+    const portalListings=new Map();
+    if(flatfoxOnly)for(let i=0;i<searched.length;i+=9)await Promise.all(searched.slice(i,i+9).map(async item=>portalListings.set(item.localityId,await flatfoxLocalityListings(item.localityName,5,runId))));
     // Up to five listings per locality: ones the portal reports as online first, then web search finds.
     const candidates=[];
     for(const item of searched) {
-      const listed=(await flatfoxLocalityListings(item.localityName,5,runId)).map(found=>({...found,item:{...item,result:{provider:"flatfox"}}}));
+      const listed=(portalListings.get(item.localityId)||await flatfoxLocalityListings(item.localityName,5,runId)).map(found=>({...found,item:{...item,result:{provider:"flatfox"}}}));
       candidates.push(...listed);
-      if(item.result.status!=="used"){if(!listed.length)failedQueries++;continue;}
+      if(item.result.status!=="used"){if(!listed.length&&!flatfoxOnly)failedQueries++;continue;}
       const known=new Set(listed.map(found=>flatfoxListingId(found.canonicalUrl)));
       let localityCount=0; // web finds have their own cap of five; Flatfox pins no longer use it up
       for(const source of item.result.sources||[]) {
@@ -1660,12 +1667,13 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
     // Leads stored before this check existed: mark sale offers and catalogue pages instead of deleting them.
     const stored=await env.DB.prepare("SELECT id,title,description,canonical_url,source_status FROM immogr_discovery_leads WHERE source_status NOT IN ('sale_offer','catalogue_page') LIMIT 400").all();
     for(const row of stored.results||[]){const reason=nonRentalReason(row.title,row.description,row.canonical_url);if(reason)await env.DB.prepare("UPDATE immogr_discovery_leads SET source_status=? WHERE id=?").bind(reason,row.id).run();}
-    const completedAt=now(),status=failedQueries===queries?"failed":failedQueries?"partial":"completed";
+    const completedAt=now(),status=queries&&failedQueries===queries?"failed":failedQueries?"partial":"completed";
     const total=await env.DB.prepare("SELECT COUNT(*) AS n FROM immogr_discovery_leads").first();
     const nextCursor=options.localityId?startIndex:(startIndex+selected.length)%IMMOGR_LOCALITIES.length;
     await env.DB.prepare("UPDATE immogr_discovery_runs SET completed_at=?,status=?,queries_count=?,results_count=?,new_leads_count=?,updated_leads_count=?,error_code=? WHERE id=?")
       .bind(completedAt,status,queries,resultsCount,newLeads,updatedLeads,failedQueries?"SEARCH_PROVIDER_FAILED":null,runId).run();
-    await env.DB.prepare("UPDATE immogr_discovery_state SET cursor=?,lease_until=NULL,last_completed_at=?,last_status=?,last_error=?,last_localities_json=?,last_found_count=?,total_leads=?,updated_at=? WHERE id=1")
+    if(flatfoxOnly)await env.DB.prepare("UPDATE immogr_discovery_state SET lease_until=NULL,last_status=?,updated_at=? WHERE id=1").bind(status,completedAt).run();
+    else await env.DB.prepare("UPDATE immogr_discovery_state SET cursor=?,lease_until=NULL,last_completed_at=?,last_status=?,last_error=?,last_localities_json=?,last_found_count=?,total_leads=?,updated_at=? WHERE id=1")
       .bind(nextCursor,completedAt,status,failedQueries?"SEARCH_PROVIDER_FAILED":null,JSON.stringify(selected.map(x=>x[0])),newLeads+updatedLeads,Number(total?.n||0),completedAt).run();
     logEvent("immogr_discovery_cycle_completed",{runId,status,localities:selected.map(x=>x[0]),queries,resultsCount,newLeads,updatedLeads,failedQueries,skippedNonRental,totalLeads:Number(total?.n||0)});
     return {status,runId,localities:selected.map(x=>x[0]),queries,resultsCount,newLeads,updatedLeads,totalLeads:Number(total?.n||0)};
@@ -1683,7 +1691,7 @@ async function getImmoGRStatus(env) {
     env.DB.prepare("SELECT COUNT(*) AS n FROM immogr_discovery_leads").first(),
     env.DB.prepare("SELECT id,started_at,completed_at,status,localities_json,queries_count,results_count,new_leads_count,updated_leads_count,error_code FROM immogr_discovery_runs ORDER BY started_at DESC LIMIT 5").all()
   ]);
-  return {status:state?.last_status||"never_run",lastStartedAt:state?.last_started_at||null,lastCompletedAt:state?.last_completed_at||null,lastError:state?.last_error||null,lastLocalities:parseJson(state?.last_localities_json,[]),lastFoundCount:Number(state?.last_found_count||0),totalLeads:Number(leads?.n||0),cursor:Number(state?.cursor||0),localityCount:IMMOGR_LOCALITIES.length,cadence:"every 3 hours; five localities per cycle",recentRuns:(runs.results||[]).map(r=>({...r,localities:parseJson(r.localities_json,[])}))};
+  return {status:state?.last_status||"never_run",lastStartedAt:state?.last_started_at||null,lastCompletedAt:state?.last_completed_at||null,lastError:state?.last_error||null,lastLocalities:parseJson(state?.last_localities_json,[]),lastFoundCount:Number(state?.last_found_count||0),totalLeads:Number(leads?.n||0),cursor:Number(state?.cursor||0),localityCount:IMMOGR_LOCALITIES.length,cadence:"hourly Flatfox sweep of all localities; web search every 3 hours, five localities per cycle",recentRuns:(runs.results||[]).map(r=>({...r,localities:parseJson(r.localities_json,[])}))};
 }
 async function listImmoGRLeadCards(env,limit=100,localityId="") {
   const locality=String(localityId||"").slice(0,80);
@@ -2039,13 +2047,22 @@ export default {
     ctx.waitUntil(purgeOldEvents(env).catch(error => logEvent("diagnostic_purge_failed", { code: diagnosticSafeText(error?.message, 120) })));
     ctx.waitUntil(runMaintenance(env, logEvent));
     ctx.waitUntil(purgeExpiredAttachments(env).catch(error => logEvent("attachment_purge_failed", { code: diagnosticSafeText(error?.message, 120) })));
-    // The only cron is "0 */3 * * *" (wrangler.jsonc). A deep-diagnostics branch for "* * * * *" was unreachable and is
+    // The only cron is "0 * * * *" (wrangler.jsonc). A deep-diagnostics branch for "* * * * *" was unreachable and is
     // gone (audit 2026-12-18, MO-04); deep diagnostics run through POST /__ops/immogr-diagnostics and /api/diagnostics.
     ctx.waitUntil((async()=>{
       let registryStatus="not_configured";
       try { await refreshImmoGRRegistry(env); registryStatus="refreshed_or_cached"; }
       catch(error) { registryStatus="refresh_failed"; logEvent("immogr_registry_refresh_failed",{code:String(error?.message||"REGISTRY_REFRESH_FAILED").slice(0,100)}); }
       try {
+        // Hourly cron: Flatfox sweep of all localities every run, web search (five localities) every third hour.
+        // The older three-hourly cron string keeps the previous single-cycle behaviour.
+        const hourly=controller.cron==="0 * * * *";
+        const hour=new Date(controller.scheduledTime||Date.now()).getUTCHours();
+        if(hourly){
+          try{const sweep=await runImmoGRDiscoveryCycle(env,{flatfoxOnly:true});logEvent("immogr_flatfox_sweep",{...sweep,localities:undefined});}
+          catch(error){logEvent("immogr_flatfox_sweep_failed",{code:String(error?.message||"SWEEP_FAILED").slice(0,100)});}
+        }
+        if(hourly&&hour%3!==0)return;
         const result=await runImmoGRDiscoveryCycle(env);
         logEvent("immogr_scheduled_run",{cron:controller.cron||"",scheduledTime:controller.scheduledTime||0,registryStatus,...result});
       } catch(error) {
