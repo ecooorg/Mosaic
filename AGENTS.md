@@ -63,9 +63,9 @@ Report failures and anything you did not do plainly.
 
 **C6. Working with the Owner.**
 - Chat in the language the Owner writes in (Russian or English). Applications, UI, documentation,
-  all code, comments, repository files and commits are in English. The only exception is original
-  external source material (for example property data or language-learning materials), which may
-  be in any language and is stored as found.
+  all code, comments, repository files and commits are in English. The only exception is stored
+  data kept as found, in any language: original external source material (for example property
+  data or language-learning materials) and copies of dialogues and model answers.
 - Reports are extremely short and concrete: a few sentences on what was done, very short next
   steps, Owner actions only if unavoidable. If everything planned was done without remarks, say
   "all planned work done" with no explanation.
