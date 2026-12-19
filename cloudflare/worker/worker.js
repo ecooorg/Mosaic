@@ -2112,6 +2112,7 @@ export default {
       // Two cron triggers, so each invocation has its own subrequest budget: "0 * * * *" sweeps one third of the
       // localities on Flatfox; "30 */3 * * *" refreshes the registry, runs web search for five localities and reads
       // provider credits. Any other cron string (the older "0 */3 * * *") keeps the single-cycle behaviour.
+      if(controller.cron==="10 */3 * * *"){try{logEvent("provider_usage",{usage:await providerUsage(env)});}catch{}return;}
       const sweepOnly=controller.cron==="0 * * * *";
       const hour=new Date(controller.scheduledTime||Date.now()).getUTCHours();
       if(sweepOnly){
@@ -2128,7 +2129,6 @@ export default {
       } catch(error) {
         logEvent("immogr_scheduled_run_failed",{cron:controller.cron||"",registryStatus,code:String(error?.message||"SCHEDULE_FAILED").slice(0,100)});
       }
-      try{logEvent("provider_usage",{usage:await providerUsage(env)});}catch{}
     })());
   },
 };
