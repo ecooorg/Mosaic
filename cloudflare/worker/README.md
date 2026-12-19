@@ -146,3 +146,7 @@ Every setting the Worker reads. A test keeps this list complete. The generated f
 | Queue retention | 24 hours |
 | Diagnostic log | 72 hours |
 | Returned code | 10 files and 400 changed lines by default; diff 512 KB; 2 repair attempts |
+
+## ImmoGR registry rule
+
+Listing cards are never deleted or removed from the registry, even when the property is no longer offered: the project keeps every property rented out over the last 20 years. Discovery only sets `source_status` (for example `listing_inactive`, `sale_offer`, `catalogue_page`) and never runs `DELETE` on `immogr_discovery_leads`. Web search runs in a weighted ring (localities with readable listings and the large places appear twice per round), the hourly Flatfox sweep reads up to 15 listings in large places and 5 elsewhere, and pages that portals block (HTTP 403 or 429) are read through Firecrawl once and then stored.

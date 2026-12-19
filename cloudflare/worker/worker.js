@@ -1223,6 +1223,8 @@ const IMMOGR_LOCALITIES = [
   ["trin-mulin","Trin Mulin"],["tschiertschen","Tschiertschen"],["untervaz","Untervaz"],["valbella","Valbella"],["zizers","Zizers"]
 ];
 // Portals searched by discovery. comparis.ch answers 403 to page inspection and mostly returns result lists.
+// Places with many portal listings: take more than five per sweep so newer ones are not lost behind the cap.
+const IMMOGR_LARGE_LOCALITIES = new Set(["chur","landquart","flims","laax","lenzerheide","churwalden","domat-ems","thusis","zizers","trimmis","untervaz","bonaduz","cazis"]);
 const IMMOGR_DISCOVERY_DOMAINS = ["flatfox.ch","newhome.ch","homegate.ch","immoscout24.ch","tutti.ch","anibis.ch","womilo.ch"];
 // An individual listing URL carries a numeric object id; result lists, price pages and PDF attachments do not.
 function isImmoListingUrl(value) {
@@ -1501,12 +1503,12 @@ async function flatfoxLocalityListings(localityName,limit,requestId) {
   try{
     let point=immoGeoCache.get(localityName);
     if(!point){
-      const geo=await fetchImmoJson("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(localityName.split("/")[0])+"&count=5&countryCode=CH&language=de&format=json");
+      const geo=await fetchImmoJson("https://geocoding-api.open-meteo.com/v1/search?name="+encodeURIComponent(localityName.split("/")[0])+"&count=10&countryCode=CH&language=de&format=json");
       const hit=(geo.results||[]).find(item=>/graub|grison/i.test(item.admin1||""));
-      if(!hit)return [];
+      if(!hit){logEvent("immogr_geocode_failed",{requestId,locality:localityName});return [];}
       point={lat:hit.latitude,lon:hit.longitude};immoGeoCache.set(localityName,point);
     }
-    const pins=await fetchImmoJson(FLATFOX_API+"/pin/?north="+(point.lat+0.025)+"&south="+(point.lat-0.025)+"&east="+(point.lon+0.035)+"&west="+(point.lon-0.035)+"&max_count=40");
+    const pins=await fetchImmoJson(FLATFOX_API+"/pin/?north="+(point.lat+0.025)+"&south="+(point.lat-0.025)+"&east="+(point.lon+0.035)+"&west="+(point.lon-0.035)+"&max_count=80");
     // Newest first; a few extra lookups cover parking spaces and neighbouring towns.
     const ids=(Array.isArray(pins)?pins:[]).map(pin=>Number(pin.pk)).filter(Number.isSafeInteger).sort((a,b)=>b-a).slice(0,limit+3);
     const wanted=immoPlaceKey(localityName);
@@ -1528,7 +1530,30 @@ async function flatfoxLocalityListings(localityName,limit,requestId) {
     return [];
   }
 }
-async function inspectImmoListing(url) {
+// Portals such as homegate.ch answer the Worker with 403; Firecrawl reads those pages. Paid credit, so only for pages not yet stored as readable.
+async function inspectImmoListingViaFirecrawl(env,url) {
+  if(!env?.FIRECRAWL_API_KEY)return null;
+  const controller=new AbortController(),timer=setTimeout(()=>controller.abort("firecrawl scrape timeout"),20000);
+  try{
+    const response=await fetch("https://api.firecrawl.dev/v2/scrape",{method:"POST",headers:{"content-type":"application/json",authorization:"Bearer "+env.FIRECRAWL_API_KEY},body:JSON.stringify({url,formats:["html"],onlyMainContent:false}),signal:controller.signal});
+    if(!response.ok)return null;
+    const data=await response.json();
+    const html=String(data?.data?.html||"");
+    if(!html)return null;
+    const finalUrl=String(data?.data?.metadata?.sourceURL||url);
+    try{if(!allowedImmoHost(new URL(finalUrl).hostname))return null;}catch{return null;}
+    return {sourceStatus:"page_accessible",finalUrl,extracted:parseImmoListingHtml(html.slice(0,512*1024)),via:"firecrawl"};
+  }catch{return null;}finally{clearTimeout(timer);}
+}
+async function inspectImmoListing(url,env,allowPaid=false) {
+  const direct=await inspectImmoListingDirect(url);
+  if(allowPaid&&env&&["http_403","http_429","fetch_failed","fetch_timeout"].includes(direct.sourceStatus)){
+    const viaFirecrawl=await inspectImmoListingViaFirecrawl(env,url);
+    if(viaFirecrawl)return viaFirecrawl;
+  }
+  return direct;
+}
+async function inspectImmoListingDirect(url) {
   const flatfoxId=flatfoxListingId(url);
   if(flatfoxId)return inspectFlatfoxListing(flatfoxId,url);
   const controller=new AbortController(),timer=setTimeout(()=>controller.abort("listing inspection timeout"),4500);
@@ -1590,12 +1615,17 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
     .bind(leaseUntil,startedAt,startedAt,startedAt).run();
   if(!claimed.meta?.changes)return {status:"already_running"};
   const state=await env.DB.prepare("SELECT cursor FROM immogr_discovery_state WHERE id=1").first();
-  const startIndex=Number(state?.cursor||0)%IMMOGR_LOCALITIES.length;
   const flatfoxOnly=Boolean(options.flatfoxOnly);
+  // Web-search order: every locality once, localities that already produced readable listings a second time, spread across the ring.
+  const activeRows=await env.DB.prepare("SELECT DISTINCT locality_id FROM immogr_discovery_leads WHERE source_status='page_accessible'").all().catch(()=>({results:[]}));
+  const activeIds=new Set((activeRows.results||[]).map(row=>row.locality_id));
+  const webRing=[...IMMOGR_LOCALITIES];
+  IMMOGR_LOCALITIES.filter(item=>activeIds.has(item[0])||IMMOGR_LARGE_LOCALITIES.has(item[0])).forEach((item,i,all)=>webRing.splice(Math.floor((i+0.5)*webRing.length/(all.length+1)),0,item));
+  const startIndex=Number(state?.cursor||0)%webRing.length;
   const selected=options.localityId
     ? IMMOGR_LOCALITIES.filter(item=>item[0]===String(options.localityId))
     : flatfoxOnly ? IMMOGR_LOCALITIES.slice()
-    : Array.from({length:5},(_,i)=>IMMOGR_LOCALITIES[(startIndex+i)%IMMOGR_LOCALITIES.length]);
+    : webRing.slice(startIndex%webRing.length).concat(webRing).filter((item,i,all)=>all.findIndex(x=>x[0]===item[0])===i).slice(0,5);
   if(!selected.length) {
     await env.DB.prepare("UPDATE immogr_discovery_state SET lease_until=NULL,last_status='invalid_locality',last_error='UNKNOWN_LOCALITY',updated_at=? WHERE id=1").bind(now()).run();
     return {status:"invalid_locality"};
@@ -1622,11 +1652,11 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
     queries=flatfoxOnly?0:searched.length*2;
     // Flatfox sweep: every locality, nine at a time, so one run stays well inside the subrequest budget per chunk.
     const portalListings=new Map();
-    if(flatfoxOnly)for(let i=0;i<searched.length;i+=9)await Promise.all(searched.slice(i,i+9).map(async item=>portalListings.set(item.localityId,await flatfoxLocalityListings(item.localityName,5,runId))));
+    if(flatfoxOnly)for(let i=0;i<searched.length;i+=9)await Promise.all(searched.slice(i,i+9).map(async item=>portalListings.set(item.localityId,await flatfoxLocalityListings(item.localityName,IMMOGR_LARGE_LOCALITIES.has(item.localityId)?15:5,runId))));
     // Up to five listings per locality: ones the portal reports as online first, then web search finds.
     const candidates=[];
     for(const item of searched) {
-      const listed=(portalListings.get(item.localityId)||await flatfoxLocalityListings(item.localityName,5,runId)).map(found=>({...found,item:{...item,result:{provider:"flatfox"}}}));
+      const listed=(portalListings.get(item.localityId)||await flatfoxLocalityListings(item.localityName,IMMOGR_LARGE_LOCALITIES.has(item.localityId)?15:5,runId)).map(found=>({...found,item:{...item,result:{provider:"flatfox"}}}));
       candidates.push(...listed);
       if(item.result.status!=="used"){if(!listed.length&&!flatfoxOnly)failedQueries++;continue;}
       const known=new Set(listed.map(found=>flatfoxListingId(found.canonicalUrl)));
@@ -1641,7 +1671,11 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
         localityCount++;
       }
     }
-    const checked=await Promise.all(candidates.map(async candidate=>({...candidate,inspection:candidate.inspection||await inspectImmoListing(candidate.canonicalUrl)})));
+    const checked=await Promise.all(candidates.map(async candidate=>{
+      if(candidate.inspection)return candidate;
+      const known=await env.DB.prepare("SELECT source_status FROM immogr_discovery_leads WHERE canonical_url=?").bind(candidate.canonicalUrl).first();
+      return {...candidate,inspection:await inspectImmoListing(candidate.canonicalUrl,env,known?.source_status!=="page_accessible")};
+    }));
     const inspected=[];
     let skippedNonRental=0;
     for(const candidate of checked) {
@@ -1669,7 +1703,7 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
     for(const row of stored.results||[]){const reason=nonRentalReason(row.title,row.description,row.canonical_url);if(reason)await env.DB.prepare("UPDATE immogr_discovery_leads SET source_status=? WHERE id=?").bind(reason,row.id).run();}
     const completedAt=now(),status=queries&&failedQueries===queries?"failed":failedQueries?"partial":"completed";
     const total=await env.DB.prepare("SELECT COUNT(*) AS n FROM immogr_discovery_leads").first();
-    const nextCursor=options.localityId?startIndex:(startIndex+selected.length)%IMMOGR_LOCALITIES.length;
+    const nextCursor=options.localityId?startIndex:(startIndex+selected.length)%webRing.length;
     await env.DB.prepare("UPDATE immogr_discovery_runs SET completed_at=?,status=?,queries_count=?,results_count=?,new_leads_count=?,updated_leads_count=?,error_code=? WHERE id=?")
       .bind(completedAt,status,queries,resultsCount,newLeads,updatedLeads,failedQueries?"SEARCH_PROVIDER_FAILED":null,runId).run();
     if(flatfoxOnly)await env.DB.prepare("UPDATE immogr_discovery_state SET lease_until=NULL,last_status=?,updated_at=? WHERE id=1").bind(status,completedAt).run();
