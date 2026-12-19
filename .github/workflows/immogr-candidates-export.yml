@@ -1,0 +1,49 @@
+name: Export ImmoGR candidates to private data
+
+on:
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: immogr-private-data-writer
+  cancel-in-progress: false
+  queue: max
+
+jobs:
+  export:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Checkout private data
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ecooorg/Mosaic-data
+          ref: main
+          path: private-data
+          token: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+          persist-credentials: true
+      - name: Render candidates from D1
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/immogr-candidates-export.mjs private-data/data/immogr-candidates.html
+      - name: Commit only when the file changed
+        run: |
+          set -euo pipefail
+          git -C private-data add data/immogr-candidates.html
+          if git -C private-data diff --cached --quiet; then echo "No change."; exit 0; fi
+          git -C private-data config user.name "github-actions[bot]"
+          git -C private-data config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C private-data commit -m "data: update ImmoGR external-search candidates"
+          git -C private-data push origin HEAD:main

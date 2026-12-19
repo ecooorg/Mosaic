@@ -281,6 +281,10 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
       assert.deepEqual(events, ['push', 'workflow_dispatch']);
       assert.ok(source.includes('branches: [main]'));
       assert.doesNotMatch(source, /\*\*\.md/);
+    } else if (name === 'immogr-candidates-export.yml') {
+      // one short job a day (about a minute): the owner wants the candidates file kept current without a manual run
+      assert.deepEqual(events, ['schedule', 'workflow_dispatch']);
+      assert.ok(source.includes('immogr-private-data-writer'));
     } else assert.deepEqual(events, ['workflow_dispatch'], name + ' must remain manual-only');
   }
 });

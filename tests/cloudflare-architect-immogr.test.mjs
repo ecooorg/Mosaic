@@ -505,3 +505,13 @@ test('Time-sensitive questions trigger web search without the word search', asyn
   assert.equal(re.test('what is a monad'), false);
   assert.ok(src.includes('Today is " + now().slice(0, 10)'));
 });
+
+test('Candidate export keeps rental listings only and escapes text', async () => {
+  const { renderCandidatesHtml, selectRentalCandidates } = await import('../scripts/immogr-candidates-export.mjs');
+  const row = (title, status = 'page_accessible') => ({ title, description: 'd <b>', canonical_url: 'https://flatfox.ch/x', source_host: 'flatfox.ch', source_status: status, verification_status: 'unverified', locality_id: 'chur', discovered_at: '2026-12-18T10:00:00Z', last_seen_at: '2026-12-19T10:00:00Z', extracted_json: '{}' });
+  const rows = [row('Untere Gasse 18 - CHF 1\u2019630 per month'), row('Alte Strasse 2 - CHF 3\u2019190\u2019000'), row('29 Apartment for sale in Laax'), row('Gone - CHF 900 per month', 'listing_inactive')];
+  assert.equal(selectRentalCandidates(rows).length, 1);
+  const html = renderCandidatesHtml(rows, '2026-12-19T00:00:00Z');
+  assert.match(html, /candidates: 1/);
+  assert.ok(!html.includes('<b>'));
+});

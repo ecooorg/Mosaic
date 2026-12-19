@@ -1,3 +1,12 @@
+## 2026-12-19 — P133.138 — Daily candidates file in private data
+
+### Change record
+- A daily workflow writes the external-search candidates (single rental listings only) to `data/immogr-candidates.html` in the private `Mosaic-data` repository. It can also be run by hand.
+
+### Technical record
+- NEW: `.github/workflows/immogr-candidates-export.yml`, `scripts/immogr-candidates-export.mjs` (reads D1 through the Cloudflare API with the existing deploy secrets, filters with `nonRentalReason`).
+- VERIFY: `tests/cloudflare-architect-immogr.test.mjs`.
+
 ## 2026-12-18 — P133.137 — Fresh sources for time-sensitive questions
 
 ### Change record
