@@ -484,3 +484,14 @@ Module-specific instructions are stored with the relevant module. They apply onl
 ### ImmoGR
 
 For any ImmoGR code, UI, API, data, archive, research, test or documentation task, read the module-specific instruction file: `docs/AGENTS_IMMOGR.md`. It owns ImmoGR task modes, module invariants, evidence rules, delivery requirements and the module's canonical document index. Do not duplicate ImmoGR rules in this root file.
+
+## Recommended connectors — Mosaic
+
+Connectors the AI assistant should have enabled for this project:
+
+- **github**: commit directly to main (rule 0), read workflow runs and deploy logs
+- **Cloudflare**: Worker `mosaic-api-staging`, D1 `mosaic-staging-db`, queues, cron schedule, observability logs: verify every discovery change in D1 table `immogr_discovery_runs` and in the Worker logs
+- **Tavily, Exa, Firecrawl**: the assistant's own web research; the Worker uses its stored keys for ImmoGR discovery, and remaining credits are read with `GET /__ops/provider-usage` or the `provider_usage` log event
+- **Render**: only for the legacy BiForge service during the migration
+
+Check what is actually connected with `ListConnectors` at the start of a session; if a needed connector is missing, say which one in one line instead of asking the owner to edit files. Bright Data is not a connector here: its key is a Worker secret (`BRIGHTDATA_API_KEY`) and it is reached only through the Mosaic Worker. Secret values are never printed or committed.
