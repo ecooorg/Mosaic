@@ -1645,12 +1645,13 @@ async function immoGRExternalSearchEvidence(env, prompt, requestId = "", extraOp
 // Time-boxed benchmark: every configured provider answers the same general query for five fixed localities; the
 // results are stored per provider so the rotation can be tuned from real numbers. Two crons (50 and 55 past the hour)
 // split the providers into halves to stay inside one invocation's subrequest budget. Ends at the deadline below.
-const IMMOGR_BENCHMARK_UNTIL = Date.parse("2026-12-20T05:00:00Z");
+const IMMOGR_BENCHMARK_UNTIL = Date.parse("2026-12-20T06:00:00Z");
 const IMMOGR_BENCHMARK_START = Date.parse("2026-12-19T20:00:00Z");
 async function runProviderBenchmark(env, half) {
   if (Date.now() >= IMMOGR_BENCHMARK_UNTIL || !env.DB?.prepare) return;
   // Hour n after the start covers localities 5n..5n+4, so nine hourly runs pass through all 45 localities.
-  const slot = Math.floor((Date.now() - IMMOGR_BENCHMARK_START) / 3600000);
+  const rawSlot = Math.floor((Date.now() - IMMOGR_BENCHMARK_START) / 3600000);
+  const slot = rawSlot === 9 ? 0 : rawSlot; // the tenth run repeats the first five localities (its first half was missed at deploy time)
   const benchmarkLocalities = IMMOGR_LOCALITIES.slice(slot * 5, slot * 5 + 5);
   if (slot < 0 || !benchmarkLocalities.length) return;
   const names = Object.keys(IMMOGR_PROVIDER_KEYS);
