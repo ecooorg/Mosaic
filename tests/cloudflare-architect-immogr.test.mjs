@@ -318,12 +318,12 @@ test('ImmoGR local and external search actions remain isolated', () => {
   assert.doesNotMatch(localRegistryRoute, /listImmoGRLeadCards|cards\.push\(\.\.\.leads\)/);
 });
 
-test('ImmoGR external discovery prefers Tavily and falls back to Brave', () => {
+test('ImmoGR external discovery rotates across all search providers', () => {
   const workerSource = readFileSync(new URL('../cloudflare/worker/worker.js', import.meta.url), 'utf8');
   const helper = workerSource.slice(workerSource.indexOf('async function immoGRExternalSearchEvidence'), workerSource.indexOf('async function runImmoGRDiscoveryCycle'));
   const providerMap = workerSource.slice(workerSource.indexOf('const IMMOGR_PROVIDER_KEYS'), workerSource.indexOf('let providerHealthEvents'));
-  assert.ok(providerMap.indexOf('tavily:') < providerMap.indexOf('brave:'));
-  for (const name of ['exa', 'keenable', 'tinysearch', 'langsearch', 'linkup', 'parallel', 'firecrawl', 'brightdata']) assert.match(providerMap, new RegExp(name + ':'));
+  assert.doesNotMatch(providerMap, /brave/i);
+  for (const name of ['exa', 'keenable', 'tinysearch', 'langsearch', 'linkup', 'parallel', 'youcom', 'firecrawl', 'brightdata']) assert.match(providerMap, new RegExp(name + ':'));
   assert.match(helper, /rotate/);
   assert.match(helper, /fallbackUsed/);
   assert.match(workerSource, /immoGRExternalSearchEvidence\(env,query/);

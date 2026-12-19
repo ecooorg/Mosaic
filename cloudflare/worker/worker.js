@@ -16,7 +16,7 @@ const GEMINI_CASCADES = Object.freeze({
   strong: Object.freeze(["gemini-3.5-flash-lite", "gemini-3.1-flash-lite"])
 });
 function diagnosticKeys(env) {
-  return { ai: geminiKeys(env).length, search: Boolean(env.TAVILY_API_KEY || env.BRAVE_API_KEY || env.BRAVE_SEARCH_API_KEY) };
+  return { ai: geminiKeys(env).length, search: Boolean(env.TAVILY_API_KEY) };
 }
 function geminiKeys(env) {
   const names = ["GEMINI_API_KEY", ...Array.from({ length: 10 }, (_, i) => "GEMINI_API_KEY_" + (i + 1))];
@@ -412,8 +412,8 @@ function shouldSearchWeb(prompt) {
 }
 async function webSearchEvidence(env, prompt, requestId = "", options = {}) {
   const configured = String(env.WEB_SEARCH_PROVIDER || "").toLowerCase();
-  const selected = ["exa", "firecrawl", "brightdata", "keenable", "tinysearch", "langsearch", "linkup", "parallel"].includes(configured) ? configured : configured === "brave" || (!env.TAVILY_API_KEY && env.BRAVE_SEARCH_API_KEY) ? "brave" : "tavily";
-  const key = { exa: env.EXA_API_KEY, firecrawl: env.FIRECRAWL_API_KEY, brightdata: env.BRIGHTDATA_API_KEY, keenable: env.KEENABLE_API_KEY, tinysearch: env.TINYSEARCH_API_KEY, langsearch: env.LANGSEARCH_API_KEY, linkup: env.LINKUP_API_KEY, parallel: env.PARALLEL_API_KEY, brave: env.BRAVE_SEARCH_API_KEY, tavily: env.TAVILY_API_KEY }[selected];
+  const selected = ["exa", "firecrawl", "brightdata", "keenable", "tinysearch", "langsearch", "linkup", "parallel", "youcom"].includes(configured) ? configured : "tavily";
+  const key = { exa: env.EXA_API_KEY, firecrawl: env.FIRECRAWL_API_KEY, brightdata: env.BRIGHTDATA_API_KEY, keenable: env.KEENABLE_API_KEY, tinysearch: env.TINYSEARCH_API_KEY, langsearch: env.LANGSEARCH_API_KEY, linkup: env.LINKUP_API_KEY, parallel: env.PARALLEL_API_KEY, youcom: env.YOU_API_KEY, tavily: env.TAVILY_API_KEY }[selected];
   if (!key) {
     logEvent("web_search_unavailable", { requestId, reason: "SEARCH_KEY_MISSING" });
     return { evidence: "", status: "unavailable", provider: "none", failureCode: "SEARCH_KEY_MISSING", durationMs: 0 };
@@ -441,6 +441,8 @@ async function webSearchEvidence(env, prompt, requestId = "", options = {}) {
           const google = "https://www.google.com/search?q=" + encodeURIComponent(query + siteFilter) + "&num=" + Math.min(options.maxResults || 5, 20) + "&brd_json=1" + (options.timeRange === "week" ? "&tbs=qdr:w" : "");
           return fetch("https://api.brightdata.com/request", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + key }, body: JSON.stringify({ zone, url: google, format: "raw" }), signal: controller.signal });
         })()
+      : selected === "youcom"
+      ? await fetch("https://ydc-index.io/v1/search?" + new URLSearchParams({ query: query + siteFilter, count: String(Math.min(options.maxResults || 5, 20)), ...(options.timeRange === "week" ? { freshness: "week" } : {}) }), { headers: { "x-api-key": key }, signal: controller.signal })
       : selected === "keenable"
       ? await fetch("https://api.keenable.ai/v1/search", { method: "POST", headers: { "content-type": "application/json", "x-api-key": key }, body: JSON.stringify({ query: query + siteFilter, max_results: Math.min(options.maxResults || 5, 20), ...(options.timeRange === "week" ? { published_after: "7d" } : {}) }), signal: controller.signal })
       : selected === "tinysearch"
@@ -453,12 +455,10 @@ async function webSearchEvidence(env, prompt, requestId = "", options = {}) {
       ? await fetch("https://api.parallel.ai/v1/search", { method: "POST", headers: { "content-type": "application/json", "x-api-key": key }, body: JSON.stringify({ objective: query + siteFilter, search_queries: [query + siteFilter] }), signal: controller.signal })
       : selected === "firecrawl"
       ? await fetch("https://api.firecrawl.dev/v2/search", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + key }, body: JSON.stringify({ query: query + siteFilter, limit: Math.min(options.maxResults || 5, 20), ...(options.timeRange === "week" ? { tbs: "qdr:w" } : {}) }), signal: controller.signal })
-      : selected === "brave"
-      ? await fetch("https://api.search.brave.com/res/v1/web/search?q=" + encodeURIComponent(query) + "&count=" + (options.maxResults || 5) + (options.includeDomains ? "" : "&freshness=pd"), { headers: { Accept: "application/json", "X-Subscription-Token": key }, signal: controller.signal })
       : await fetch("https://api.tavily.com/search", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ api_key: key, query, search_depth: newsIntent ? "advanced" : "basic", topic: newsIntent ? "news" : "general", ...(newsIntent ? { time_range: "day" } : options.timeRange ? { time_range: options.timeRange } : {}), max_results: options.maxResults || 5, ...(options.includeDomains ? { include_domains: options.includeDomains } : {}), include_answer: false }), signal: controller.signal });
     if (!response.ok) throw new Error("SEARCH_HTTP_" + response.status);
     const data = await response.json();
-    const rows = selected === "brave" ? (data.web?.results || []) : selected === "firecrawl" ? (Array.isArray(data.data) ? data.data : (data.data?.web || [])) : selected === "brightdata" ? (data.organic || []) : selected === "langsearch" ? (data.data?.webPages?.value || data.webPages?.value || []) : (data.results || data.data?.results || []);
+    const rows = selected === "youcom" ? (data.results?.web || []) : selected === "firecrawl" ? (Array.isArray(data.data) ? data.data : (data.data?.web || [])) : selected === "brightdata" ? (data.organic || []) : selected === "langsearch" ? (data.data?.webPages?.value || data.webPages?.value || []) : (data.results || data.data?.results || []);
     const results = rows.slice(0, options.maxResults || 5).map(item => {
       let url = "";
       try { const parsed = new URL(String(item.url || item.link || "")); if (parsed.protocol === "https:") url = parsed.href; } catch {}
@@ -468,7 +468,7 @@ async function webSearchEvidence(env, prompt, requestId = "", options = {}) {
       const paginatedListing = Boolean(parsedUrl && ["page","offset","cursor"].some(key => parsedUrl.searchParams.has(key)));
       const socialHost = Boolean(parsedUrl && /(?:^|\.)(?:instagram|facebook|x|twitter|tiktok|linkedin|youtube)\.com$/i.test(parsedUrl.hostname));
       if (!pathSegments.length || categoryPath || paginatedListing || socialHost) url = "";
-      return { title: String(item.title || item.name || "").slice(0, 180), url, snippet: String(item.description || item.content || item.text || item.snippet || (Array.isArray(item.excerpts) ? item.excerpts.join(" ") : "") || item.summary || "").replace(/<[^>]*>/g, " ").slice(0, 420), publishedDate: String(item.published_date || item.publishedDate || item.publish_date || item.datePublished || item.age || "").slice(0, 40) };
+      return { title: String(item.title || item.name || "").slice(0, 180), url, snippet: String(item.description || (Array.isArray(item.snippets) ? item.snippets.join(" ") : "") || item.content || item.text || item.snippet || (Array.isArray(item.excerpts) ? item.excerpts.join(" ") : "") || item.summary || "").replace(/<[^>]*>/g, " ").slice(0, 420), publishedDate: String(item.published_date || item.publishedDate || item.publish_date || item.datePublished || item.age || "").slice(0, 40) };
     }).filter(item => item.url && item.title);
     if (!results.length) throw new Error("SEARCH_NO_USABLE_RESULTS");
     const durationMs = Date.now() - startedAt;
@@ -1602,7 +1602,7 @@ async function inspectImmoListingDirect(url) {
     return {sourceStatus:controller.signal.aborted?"fetch_timeout":"fetch_failed",finalUrl:url,errorCode:message.slice(0,80),extracted:{}};
   }finally{clearTimeout(timer);}
 }
-const IMMOGR_PROVIDER_KEYS = { tavily: "TAVILY_API_KEY", exa: "EXA_API_KEY", keenable: "KEENABLE_API_KEY", tinysearch: "TINYSEARCH_API_KEY", langsearch: "LANGSEARCH_API_KEY", linkup: "LINKUP_API_KEY", parallel: "PARALLEL_API_KEY", firecrawl: "FIRECRAWL_API_KEY", brightdata: "BRIGHTDATA_API_KEY", brave: "BRAVE_SEARCH_API_KEY" };
+const IMMOGR_PROVIDER_KEYS = { tavily: "TAVILY_API_KEY", exa: "EXA_API_KEY", keenable: "KEENABLE_API_KEY", tinysearch: "TINYSEARCH_API_KEY", langsearch: "LANGSEARCH_API_KEY", linkup: "LINKUP_API_KEY", parallel: "PARALLEL_API_KEY", youcom: "YOU_API_KEY", firecrawl: "FIRECRAWL_API_KEY", brightdata: "BRIGHTDATA_API_KEY" };
 // Health events of one cycle are collected here and written in one batch at the end (one subrequest instead of many).
 let providerHealthEvents = [];
 async function loadProviderHealth(env) {
