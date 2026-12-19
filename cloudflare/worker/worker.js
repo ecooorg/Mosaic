@@ -1647,7 +1647,7 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
   const startIndex=Number(state?.cursor||0)%webRing.length;
   const selected=options.localityId
     ? IMMOGR_LOCALITIES.filter(item=>item[0]===String(options.localityId))
-    : flatfoxOnly ? IMMOGR_LOCALITIES.slice()
+    : flatfoxOnly ? IMMOGR_LOCALITIES.filter((item,i)=>Number.isInteger(options.sweepSlice)?i%3===options.sweepSlice:true)
     : webRing.slice(startIndex%webRing.length).concat(webRing).filter((item,i,all)=>all.findIndex(x=>x[0]===item[0])===i).slice(0,5);
   if(!selected.length) {
     await env.DB.prepare("UPDATE immogr_discovery_state SET lease_until=NULL,last_status='invalid_locality',last_error='UNKNOWN_LOCALITY',updated_at=? WHERE id=1").bind(now()).run();
@@ -1673,7 +1673,7 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
       return {localityId,localityName,result};
     }));
     queries=flatfoxOnly?0:searched.length*2;
-    // Flatfox sweep: every locality, nine at a time, so one run stays well inside the subrequest budget per chunk.
+    // Flatfox sweep: one third of the localities per hourly run (a Worker invocation allows a limited number of subrequests), nine at a time.
     const portalListings=new Map();
     if(flatfoxOnly)for(let i=0;i<searched.length;i+=9)await Promise.all(searched.slice(i,i+9).map(async item=>portalListings.set(item.localityId,await flatfoxLocalityListings(item.localityName,IMMOGR_LARGE_LOCALITIES.has(item.localityId)?15:5,runId))));
     // Up to five listings per locality: ones the portal reports as online first, then web search finds.
@@ -2118,7 +2118,7 @@ export default {
         const hourly=controller.cron==="0 * * * *";
         const hour=new Date(controller.scheduledTime||Date.now()).getUTCHours();
         if(hourly){
-          try{const sweep=await runImmoGRDiscoveryCycle(env,{flatfoxOnly:true});logEvent("immogr_flatfox_sweep",{...sweep,localities:undefined});}
+          try{const sweep=await runImmoGRDiscoveryCycle(env,{flatfoxOnly:true,sweepSlice:hour%3});logEvent("immogr_flatfox_sweep",{...sweep,localities:undefined});}
           catch(error){logEvent("immogr_flatfox_sweep_failed",{code:String(error?.message||"SWEEP_FAILED").slice(0,100)});}
         }
         if(hour%3===0)ctx.waitUntil(providerUsage(env).then(usage=>logEvent("provider_usage",{usage})).catch(()=>{}));
