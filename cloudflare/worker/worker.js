@@ -1606,6 +1606,29 @@ async function immoGRExternalSearchEvidence(env, prompt, requestId = "", extraOp
   return { ...(last || { evidence: "", status: "failed", provider: "none", failureCode: "SEARCH_FAILED", durationMs: 0 }), chain, fallbackUsed: chain.length > 1 };
 }
 
+// Remaining credits per search provider, read with the stored keys. Only numbers are returned, never keys or raw bodies.
+async function providerUsage(env) {
+  const numbers=object=>Object.fromEntries(Object.entries(object&&typeof object==="object"?object:{}).filter(([,value])=>typeof value==="number"||typeof value==="string"&&/^\d{4}-\d\d-\d\d/.test(value)).slice(0,12));
+  const ask=async(name,key,url)=>{
+    if(!key)return [name,{configured:false}];
+    const controller=new AbortController(),timer=setTimeout(()=>controller.abort("usage timeout"),8000);
+    try{
+      const response=await fetch(url,{headers:{authorization:"Bearer "+key},signal:controller.signal});
+      if(!response.ok)return [name,{configured:true,error:"HTTP_"+response.status}];
+      const data=await response.json();
+      return [name,{configured:true,...numbers(data),...numbers(data?.account),...numbers(data?.data)}];
+    }catch(error){return [name,{configured:true,error:String(error?.message||"USAGE_FAILED").slice(0,60)}];}
+    finally{clearTimeout(timer);}
+  };
+  const entries=await Promise.all([
+    ask("tavily",env.TAVILY_API_KEY,"https://api.tavily.com/usage"),
+    ask("firecrawl",env.FIRECRAWL_API_KEY,"https://api.firecrawl.dev/v2/team/credit-usage"),
+    ask("brightdata",env.BRIGHTDATA_API_KEY,"https://api.brightdata.com/customer/balance")
+  ]);
+  const result=Object.fromEntries(entries);
+  result.exa={configured:Boolean(env.EXA_API_KEY),note:"no public usage API; read the Exa dashboard"};
+  return result;
+}
 async function runImmoGRDiscoveryCycle(env, options={}) {
   if(!env.DB?.prepare)return {status:"unavailable",error:"D1 binding unavailable"};
   const startedAt=now(),runId=crypto.randomUUID();
@@ -1881,6 +1904,8 @@ export default {
         const expectedKey = String(env.MOSAIC_DIAGNOSTICS_TRIGGER_TOKEN || "");
         if (env.ENVIRONMENT !== "staging" || !expectedKey || !constantTimeStringEqual(suppliedKey, expectedKey)) {
           response = json({ success: false, error: "Not found." }, 404);
+        } else if (url.pathname === "/__ops/provider-usage" && request.method === "GET") {
+          response = json(apiOk(await providerUsage(env)));
         } else if (url.pathname === "/__ops/queue-health" && request.method === "GET") {
           response = json(apiOk(await queueHealth(env)));
         } else if (url.pathname === "/__ops/replay" && request.method === "POST") {
@@ -2096,6 +2121,7 @@ export default {
           try{const sweep=await runImmoGRDiscoveryCycle(env,{flatfoxOnly:true});logEvent("immogr_flatfox_sweep",{...sweep,localities:undefined});}
           catch(error){logEvent("immogr_flatfox_sweep_failed",{code:String(error?.message||"SWEEP_FAILED").slice(0,100)});}
         }
+        if(hour%3===0)ctx.waitUntil(providerUsage(env).then(usage=>logEvent("provider_usage",{usage})).catch(()=>{}));
         if(hourly&&hour%3!==0)return;
         const result=await runImmoGRDiscoveryCycle(env);
         logEvent("immogr_scheduled_run",{cron:controller.cron||"",scheduledTime:controller.scheduledTime||0,registryStatus,...result});
