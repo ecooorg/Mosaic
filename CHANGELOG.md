@@ -1,3 +1,11 @@
+## 2026-12-19 — P133.140a — CI typecheck no longer reads the private data tree
+
+### Change record
+- The full CI check had failed since P133.140 because the TypeScript check also read generated app files from the private data backup that CI checks out beside the code. The check now ignores the private data folders. Also in this delivery: `AGENTS.md` now has the shared ecooorg Core followed by the Mosaic project rules.
+
+### Technical record
+- CHANGE: `tsconfig.json` excludes `data` and `private-data`; `AGENTS.md` restructured (Shared Core v1 + project rules), `.github/scripts/agents-core-check.mjs`, governance test. OBSERVED: `npm run typecheck` fails with a copy of the backup in `private-data/` before the change and passes after; local verification DAG with a Postgres database 18 PASS. NOT_RUN: hosted CI of this commit at the time of writing.
+
 ## 2026-12-19 — P133.140 — Candidates use the same card as verified properties
 
 ### Change record
