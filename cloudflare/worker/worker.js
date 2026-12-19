@@ -426,7 +426,7 @@ async function webSearchEvidence(env, prompt, requestId = "", options = {}) {
     const newsIntent = /(?:\b(?:news|headlines|breaking|latest updates)\b|\u{43f}\u{43e}\u{441}\u{43b}\u{435}\u{434}\u{43d}\p{L}*\s+\u{43d}\u{43e}\u{432}\u{43e}\u{441}\u{442}\p{L}*|\u{43d}\u{43e}\u{432}\u{43e}\u{441}\u{442}\p{L}*\s+\u{437}\u{430}\s+\u{441}\u{435}\u{433}\u{43e}\u{434}\u{43d}\u{44f}|\u{441}\u{435}\u{433}\u{43e}\u{434}\u{43d}\u{44f}\u{448}\u{43d}\p{L}*\s+\u{43d}\u{43e}\u{432}\u{43e}\u{441}\u{442}\p{L}*)/iu.test(prompt);
     const response = selected === "brave"
       ? await fetch("https://api.search.brave.com/res/v1/web/search?q=" + encodeURIComponent(query) + "&count=" + (options.maxResults || 5) + (options.includeDomains ? "" : "&freshness=pd"), { headers: { Accept: "application/json", "X-Subscription-Token": key }, signal: controller.signal })
-      : await fetch("https://api.tavily.com/search", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ api_key: key, query, search_depth: newsIntent ? "advanced" : "basic", topic: newsIntent ? "news" : "general", ...(newsIntent ? { time_range: "day" } : {}), max_results: options.maxResults || 5, ...(options.includeDomains ? { include_domains: options.includeDomains } : {}), include_answer: false }), signal: controller.signal });
+      : await fetch("https://api.tavily.com/search", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ api_key: key, query, search_depth: newsIntent ? "advanced" : "basic", topic: newsIntent ? "news" : "general", ...(newsIntent ? { time_range: "day" } : options.timeRange ? { time_range: options.timeRange } : {}), max_results: options.maxResults || 5, ...(options.includeDomains ? { include_domains: options.includeDomains } : {}), include_answer: false }), signal: controller.signal });
     if (!response.ok) throw new Error("SEARCH_HTTP_" + response.status);
     const data = await response.json();
     const rows = selected === "brave" ? (data.web?.results || []) : (data.results || []);
@@ -1546,8 +1546,8 @@ async function inspectImmoListing(url) {
     return {sourceStatus:controller.signal.aborted?"fetch_timeout":"fetch_failed",finalUrl:url,errorCode:message.slice(0,80),extracted:{}};
   }finally{clearTimeout(timer);}
 }
-async function immoGRExternalSearchEvidence(env, prompt, requestId = "") {
-  const searchOptions = { includeDomains: IMMOGR_DISCOVERY_DOMAINS, maxResults: 20 };
+async function immoGRExternalSearchEvidence(env, prompt, requestId = "", extraOptions = {}) {
+  const searchOptions = { includeDomains: IMMOGR_DISCOVERY_DOMAINS, maxResults: 20, ...extraOptions };
   const providers = [{ provider: "tavily", key: env.TAVILY_API_KEY }, { provider: "brave", key: env.BRAVE_SEARCH_API_KEY }].filter(item => Boolean(item.key));
   if (!providers.length) return { evidence: "", status: "unavailable", provider: "none", failureCode: "SEARCH_KEY_MISSING", durationMs: 0, chain: [] };
   const chain = []; let last = null;
@@ -1583,9 +1583,18 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
     if(!env.TAVILY_API_KEY&&!env.BRAVE_SEARCH_API_KEY)throw new Error("WEB_SEARCH_KEY_UNAVAILABLE");
     const searched=await Promise.all(selected.map(async ([localityId,localityName])=>{
       const query="current residential apartments, houses and rental property listings in "+localityName+", Graubünden, Switzerland";
-      return {localityId,localityName,result:await immoGRExternalSearchEvidence(env,query,runId+"-"+localityId)};
+      // Second query: freshly posted rentals only (Tavily time_range week), listed first so new finds are not crowded out.
+      const freshQuery="neu inserierte Mietwohnungen und Häuser zur Miete in "+localityName+", Graubünden";
+      const [general,fresh]=await Promise.all([
+        immoGRExternalSearchEvidence(env,query,runId+"-"+localityId),
+        immoGRExternalSearchEvidence(env,freshQuery,runId+"-fresh-"+localityId,{timeRange:"week"})
+      ]);
+      const seenSourceUrls=new Set(),sources=[];
+      for(const source of [...(fresh.sources||[]),...(general.sources||[])]){const key=String(source?.url||"");if(!key||seenSourceUrls.has(key))continue;seenSourceUrls.add(key);sources.push(source);}
+      const result={...general,sources,status:general.status==="used"||fresh.status==="used"?"used":general.status,freshStatus:fresh.status};
+      return {localityId,localityName,result};
     }));
-    queries=searched.length;
+    queries=searched.length*2;
     // Up to five listings per locality: ones the portal reports as online first, then web search finds.
     const candidates=[];
     for(const item of searched) {
@@ -1593,7 +1602,7 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
       candidates.push(...listed);
       if(item.result.status!=="used"){if(!listed.length)failedQueries++;continue;}
       const known=new Set(listed.map(found=>flatfoxListingId(found.canonicalUrl)));
-      let localityCount=listed.length;
+      let localityCount=0; // web finds have their own cap of five; Flatfox pins no longer use it up
       for(const source of item.result.sources||[]) {
         if(localityCount>=5)break;
         const canonicalUrl=normalizeImmoUrl(source.url);
