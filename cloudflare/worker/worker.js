@@ -412,8 +412,8 @@ function shouldSearchWeb(prompt) {
 }
 async function webSearchEvidence(env, prompt, requestId = "", options = {}) {
   const configured = String(env.WEB_SEARCH_PROVIDER || "").toLowerCase();
-  const selected = configured === "exa" || configured === "firecrawl" ? configured : configured === "brave" || (!env.TAVILY_API_KEY && env.BRAVE_SEARCH_API_KEY) ? "brave" : "tavily";
-  const key = { exa: env.EXA_API_KEY, firecrawl: env.FIRECRAWL_API_KEY, brave: env.BRAVE_SEARCH_API_KEY, tavily: env.TAVILY_API_KEY }[selected];
+  const selected = ["exa", "firecrawl", "brightdata"].includes(configured) ? configured : configured === "brave" || (!env.TAVILY_API_KEY && env.BRAVE_SEARCH_API_KEY) ? "brave" : "tavily";
+  const key = { exa: env.EXA_API_KEY, firecrawl: env.FIRECRAWL_API_KEY, brightdata: env.BRIGHTDATA_API_KEY, brave: env.BRAVE_SEARCH_API_KEY, tavily: env.TAVILY_API_KEY }[selected];
   if (!key) {
     logEvent("web_search_unavailable", { requestId, reason: "SEARCH_KEY_MISSING" });
     return { evidence: "", status: "unavailable", provider: "none", failureCode: "SEARCH_KEY_MISSING", durationMs: 0 };
@@ -427,6 +427,20 @@ async function webSearchEvidence(env, prompt, requestId = "", options = {}) {
     const siteFilter = options.includeDomains?.length ? " (" + options.includeDomains.map(domain => "site:" + domain).join(" OR ") + ")" : "";
     const response = selected === "exa"
       ? await fetch("https://api.exa.ai/search", { method: "POST", headers: { "content-type": "application/json", "x-api-key": key }, body: JSON.stringify({ query, type: "auto", numResults: Math.min(options.maxResults || 5, 25), ...(options.includeDomains ? { includeDomains: options.includeDomains } : {}), ...(options.timeRange === "week" ? { startPublishedDate: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString() } : {}), contents: { text: { maxCharacters: 400 } } }), signal: controller.signal })
+      : selected === "brightdata"
+      ? await (async () => {
+          // Google through Bright Data's SERP API; the zone is BRIGHTDATA_SERP_ZONE or the first active zone of type serp.
+          let zone = String(env.BRIGHTDATA_SERP_ZONE || "").trim();
+          if (!zone) {
+            const zones = await fetch("https://api.brightdata.com/zone/get_active_zones", { headers: { authorization: "Bearer " + key }, signal: controller.signal });
+            if (!zones.ok) throw new Error("SEARCH_ZONE_HTTP_" + zones.status);
+            const list = await zones.json();
+            zone = String((Array.isArray(list) ? list : []).find(item => /serp/i.test(String(item?.type || "")) || /serp/i.test(String(item?.name || "")))?.name || "");
+            if (!zone) throw new Error("SEARCH_ZONE_MISSING");
+          }
+          const google = "https://www.google.com/search?q=" + encodeURIComponent(query + siteFilter) + "&num=" + Math.min(options.maxResults || 5, 20) + "&brd_json=1" + (options.timeRange === "week" ? "&tbs=qdr:w" : "");
+          return fetch("https://api.brightdata.com/request", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + key }, body: JSON.stringify({ zone, url: google, format: "raw" }), signal: controller.signal });
+        })()
       : selected === "firecrawl"
       ? await fetch("https://api.firecrawl.dev/v2/search", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + key }, body: JSON.stringify({ query: query + siteFilter, limit: Math.min(options.maxResults || 5, 20), ...(options.timeRange === "week" ? { tbs: "qdr:w" } : {}) }), signal: controller.signal })
       : selected === "brave"
@@ -434,10 +448,10 @@ async function webSearchEvidence(env, prompt, requestId = "", options = {}) {
       : await fetch("https://api.tavily.com/search", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ api_key: key, query, search_depth: newsIntent ? "advanced" : "basic", topic: newsIntent ? "news" : "general", ...(newsIntent ? { time_range: "day" } : options.timeRange ? { time_range: options.timeRange } : {}), max_results: options.maxResults || 5, ...(options.includeDomains ? { include_domains: options.includeDomains } : {}), include_answer: false }), signal: controller.signal });
     if (!response.ok) throw new Error("SEARCH_HTTP_" + response.status);
     const data = await response.json();
-    const rows = selected === "brave" ? (data.web?.results || []) : selected === "firecrawl" ? (Array.isArray(data.data) ? data.data : (data.data?.web || [])) : (data.results || []);
+    const rows = selected === "brave" ? (data.web?.results || []) : selected === "firecrawl" ? (Array.isArray(data.data) ? data.data : (data.data?.web || [])) : selected === "brightdata" ? (data.organic || []) : (data.results || []);
     const results = rows.slice(0, options.maxResults || 5).map(item => {
       let url = "";
-      try { const parsed = new URL(String(item.url || "")); if (parsed.protocol === "https:") url = parsed.href; } catch {}
+      try { const parsed = new URL(String(item.url || item.link || "")); if (parsed.protocol === "https:") url = parsed.href; } catch {}
       const parsedUrl = (() => { try { return new URL(url); } catch { return null; } })();
       const pathSegments = parsedUrl?.pathname.split("/").filter(Boolean) || [];
       const categoryPath = pathSegments.some(segment => /^(?:tag|tags|category|categories|topic|topics|search|authors?|sections?|rubric)$/i.test(segment));
@@ -1552,8 +1566,10 @@ async function inspectImmoListing(url) {
   }finally{clearTimeout(timer);}
 }
 async function immoGRExternalSearchEvidence(env, prompt, requestId = "", extraOptions = {}) {
-  const searchOptions = { includeDomains: IMMOGR_DISCOVERY_DOMAINS, maxResults: 20, ...extraOptions };
-  const providers = [{ provider: "tavily", key: env.TAVILY_API_KEY }, { provider: "brave", key: env.BRAVE_SEARCH_API_KEY }, { provider: "exa", key: env.EXA_API_KEY }, { provider: "firecrawl", key: env.FIRECRAWL_API_KEY }].filter(item => Boolean(item.key));
+  const { providerOrder, ...searchExtras } = extraOptions;
+  const searchOptions = { includeDomains: IMMOGR_DISCOVERY_DOMAINS, maxResults: 20, ...searchExtras };
+  const providers = [{ provider: "tavily", key: env.TAVILY_API_KEY }, { provider: "brave", key: env.BRAVE_SEARCH_API_KEY }, { provider: "exa", key: env.EXA_API_KEY }, { provider: "firecrawl", key: env.FIRECRAWL_API_KEY }, { provider: "brightdata", key: env.BRIGHTDATA_API_KEY }].filter(item => Boolean(item.key))
+    .sort((a, b) => { const rank = name => { const at = (providerOrder || []).indexOf(name); return at < 0 ? 99 : at; }; return rank(a.provider) - rank(b.provider); });
   if (!providers.length) return { evidence: "", status: "unavailable", provider: "none", failureCode: "SEARCH_KEY_MISSING", durationMs: 0, chain: [] };
   const chain = []; let last = null;
   for (const item of providers) {
@@ -1585,14 +1601,14 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
   await env.DB.prepare("INSERT INTO immogr_discovery_runs(id,started_at,status,localities_json) VALUES(?,?,'running',?)").bind(runId,startedAt,JSON.stringify(selected.map(x=>x[0]))).run();
   let queries=0,resultsCount=0,newLeads=0,updatedLeads=0,failedQueries=0;
   try {
-    if(!env.TAVILY_API_KEY&&!env.BRAVE_SEARCH_API_KEY&&!env.EXA_API_KEY&&!env.FIRECRAWL_API_KEY)throw new Error("WEB_SEARCH_KEY_UNAVAILABLE");
+    if(!env.TAVILY_API_KEY&&!env.BRAVE_SEARCH_API_KEY&&!env.EXA_API_KEY&&!env.FIRECRAWL_API_KEY&&!env.BRIGHTDATA_API_KEY)throw new Error("WEB_SEARCH_KEY_UNAVAILABLE");
     const searched=await Promise.all(selected.map(async ([localityId,localityName])=>{
       const query="current residential apartments, houses and rental property listings in "+localityName+", Graubünden, Switzerland";
       // Second query: freshly posted rentals only (Tavily time_range week), listed first so new finds are not crowded out.
       const freshQuery="neu inserierte Mietwohnungen und Häuser zur Miete in "+localityName+", Graubünden";
       const [general,fresh]=await Promise.all([
-        immoGRExternalSearchEvidence(env,query,runId+"-"+localityId),
-        immoGRExternalSearchEvidence(env,freshQuery,runId+"-fresh-"+localityId,{timeRange:"week"})
+        immoGRExternalSearchEvidence(env,query,runId+"-"+localityId,{providerOrder:["tavily","exa","firecrawl","brightdata"]}),
+        immoGRExternalSearchEvidence(env,freshQuery,runId+"-fresh-"+localityId,{timeRange:"week",providerOrder:["exa","tavily","firecrawl","brightdata"]})
       ]);
       const seenSourceUrls=new Set(),sources=[];
       for(const source of [...(fresh.sources||[]),...(general.sources||[])]){const key=String(source?.url||"");if(!key||seenSourceUrls.has(key))continue;seenSourceUrls.add(key);sources.push(source);}
