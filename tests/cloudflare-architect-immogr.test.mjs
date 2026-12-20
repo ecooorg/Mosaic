@@ -318,14 +318,19 @@ test('ImmoGR local and external search actions remain isolated', () => {
   assert.doesNotMatch(localRegistryRoute, /listImmoGRLeadCards|cards\.push\(\.\.\.leads\)/);
 });
 
-test('ImmoGR external discovery rotates across all search providers', () => {
+test('ImmoGR external discovery queries providers in productivity order until enough listing URLs are found (P133.141)', () => {
   const workerSource = readFileSync(new URL('../cloudflare/worker/worker.js', import.meta.url), 'utf8');
   const helper = workerSource.slice(workerSource.indexOf('async function immoGRExternalSearchEvidence'), workerSource.indexOf('async function runImmoGRDiscoveryCycle'));
   const providerMap = workerSource.slice(workerSource.indexOf('const IMMOGR_PROVIDER_KEYS'), workerSource.indexOf('let providerHealthEvents'));
   assert.doesNotMatch(providerMap, /brave/i);
   for (const name of ['exa', 'keenable', 'tinysearch', 'langsearch', 'linkup', 'parallel', 'youcom', 'firecrawl', 'brightdata']) assert.match(providerMap, new RegExp(name + ':'));
-  assert.match(helper, /rotate/);
+  assert.match(helper, /IMMOGR_PROVIDER_PRIORITY/);
+  assert.match(workerSource, /IMMOGR_PROVIDER_PRIORITY = \["keenable", "exa", "tinysearch", "parallel", "langsearch"/);
+  assert.match(helper, /isImmoListingUrl\(source\.url\)\)\.length >= target/);
+  assert.match(helper, /IMMOGR_BRIGHTDATA_ENABLED/);
   assert.match(helper, /fallbackUsed/);
+  assert.match(workerSource, /SEARCH_EMPTY_BODY/);
+  assert.match(workerSource, /google\\\.\[a-z\.\]\+\$/);
   assert.match(workerSource, /immoGRExternalSearchEvidence\(env,query/);
   assert.match(helper, /includeDomains: IMMOGR_DISCOVERY_DOMAINS/);
 });

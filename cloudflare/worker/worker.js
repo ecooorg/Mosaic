@@ -410,6 +410,7 @@ function shouldSearchWeb(prompt) {
   if(TIME_SENSITIVE_PROMPT.test(text))return true;
   return /(?:\b(?:search (?:the )?web|look up (?:online|on the web)|find (?:this )?online|browse (?:the )?web|check (?:the )?latest|latest (?:news|version|price|status)|current (?:price|rate|news|status)|today'?s (?:news|price)|who won)\b|\u043d\u0430\u0439\u0434\u0438 \u0432 \u0438\u043d\u0442\u0435\u0440\u043d\u0435\u0442\u0435|\u043f\u043e\u0438\u0449\u0438 \u0432 \u0441\u0435\u0442\u0438|\u043f\u043e\u0438\u0441\u043a \u0432 \u0438\u043d\u0442\u0435\u0440\u043d\u0435\u0442\u0435|\u043f\u0440\u043e\u0432\u0435\u0440\u044c \u043f\u043e\u0441\u043b\u0435\u0434\u043d\u0438\u0435|\u0430\u043a\u0442\u0443\u0430\u043b\u044c\u043d\p{L}* (?:\u043d\u043e\u0432\u043e\u0441\u0442\p{L}*|\u0446\u0435\u043d\p{L}*|\u043a\u0443\u0440\u0441\p{L}*|\u0432\u0435\u0440\u0441\u0438\p{L}*)|\u043f\u043e\u0441\u043b\u0435\u0434\u043d\p{L}* (?:\u043d\u043e\u0432\u043e\u0441\u0442\p{L}*|\u0432\u0435\u0440\u0441\u0438\p{L}*|\u0446\u0435\u043d\p{L}*)|\u0441\u0435\u0439\u0447\u0430\u0441 \u0441\u0442\u043e\u0438\u0442)/iu.test(text);
 }
+let BRIGHTDATA_ZONE_CACHE = "";
 async function webSearchEvidence(env, prompt, requestId = "", options = {}) {
   const configured = String(env.WEB_SEARCH_PROVIDER || "").toLowerCase();
   const selected = ["exa", "firecrawl", "brightdata", "keenable", "tinysearch", "langsearch", "linkup", "parallel", "youcom"].includes(configured) ? configured : "tavily";
@@ -419,7 +420,7 @@ async function webSearchEvidence(env, prompt, requestId = "", options = {}) {
     return { evidence: "", status: "unavailable", provider: "none", failureCode: "SEARCH_KEY_MISSING", durationMs: 0 };
   }
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort("web search timeout"), 12000);
+  const timer = setTimeout(() => controller.abort("web search timeout"), selected === "firecrawl" ? 20000 : 12000);
   const startedAt = Date.now();
   try {
     const query = String(prompt).slice(0, 400);
@@ -430,13 +431,14 @@ async function webSearchEvidence(env, prompt, requestId = "", options = {}) {
       : selected === "brightdata"
       ? await (async () => {
           // Google through Bright Data's SERP API; the zone is BRIGHTDATA_SERP_ZONE or the first active zone of type serp.
-          let zone = String(env.BRIGHTDATA_SERP_ZONE || "").trim();
+          let zone = String(env.BRIGHTDATA_SERP_ZONE || "").trim() || BRIGHTDATA_ZONE_CACHE;
           if (!zone) {
             const zones = await fetch("https://api.brightdata.com/zone/get_active_zones", { headers: { authorization: "Bearer " + key }, signal: controller.signal });
             if (!zones.ok) throw new Error("SEARCH_ZONE_HTTP_" + zones.status);
             const list = await zones.json();
             zone = String((Array.isArray(list) ? list : []).find(item => /serp/i.test(String(item?.type || "")) || /serp/i.test(String(item?.name || "")))?.name || "");
             if (!zone) throw new Error("SEARCH_ZONE_MISSING");
+            BRIGHTDATA_ZONE_CACHE = zone;
           }
           const google = "https://www.google.com/search?q=" + encodeURIComponent(query + siteFilter) + "&num=" + Math.min(options.maxResults || 5, 20) + "&brd_json=1" + (options.timeRange === "week" ? "&tbs=qdr:w" : "");
           return fetch("https://api.brightdata.com/request", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + key }, body: JSON.stringify({ zone, url: google, format: "raw" }), signal: controller.signal });
@@ -457,7 +459,10 @@ async function webSearchEvidence(env, prompt, requestId = "", options = {}) {
       ? await fetch("https://api.firecrawl.dev/v2/search", { method: "POST", headers: { "content-type": "application/json", authorization: "Bearer " + key }, body: JSON.stringify({ query: query + siteFilter, limit: Math.min(options.maxResults || 5, 20), ...(options.timeRange === "week" ? { tbs: "qdr:w" } : {}) }), signal: controller.signal })
       : await fetch("https://api.tavily.com/search", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ api_key: key, query, search_depth: newsIntent ? "advanced" : "basic", topic: newsIntent ? "news" : "general", ...(newsIntent ? { time_range: "day" } : options.timeRange ? { time_range: options.timeRange } : {}), max_results: options.maxResults || 5, ...(options.includeDomains ? { include_domains: options.includeDomains } : {}), include_answer: false }), signal: controller.signal });
     if (!response.ok) throw new Error("SEARCH_HTTP_" + response.status);
-    const data = await response.json();
+    // An empty or non-JSON 200 body (seen on Bright Data in the 2026-12-19 benchmark) gets its own failure code so provider health can see it.
+    const bodyText = await response.text();
+    if (!bodyText.trim()) throw new Error("SEARCH_EMPTY_BODY");
+    let data; try { data = JSON.parse(bodyText); } catch { throw new Error("SEARCH_BAD_JSON"); }
     const rows = selected === "youcom" ? (data.results?.web || []) : selected === "firecrawl" ? (Array.isArray(data.data) ? data.data : (data.data?.web || [])) : selected === "brightdata" ? (data.organic || []) : selected === "langsearch" ? (data.data?.webPages?.value || data.webPages?.value || []) : (data.results || data.data?.results || []);
     const results = rows.slice(0, options.maxResults || 5).map(item => {
       let url = "";
@@ -466,7 +471,7 @@ async function webSearchEvidence(env, prompt, requestId = "", options = {}) {
       const pathSegments = parsedUrl?.pathname.split("/").filter(Boolean) || [];
       const categoryPath = pathSegments.some(segment => /^(?:tag|tags|category|categories|topic|topics|search|authors?|sections?|rubric)$/i.test(segment));
       const paginatedListing = Boolean(parsedUrl && ["page","offset","cursor"].some(key => parsedUrl.searchParams.has(key)));
-      const socialHost = Boolean(parsedUrl && /(?:^|\.)(?:instagram|facebook|x|twitter|tiktok|linkedin|youtube)\.com$/i.test(parsedUrl.hostname));
+      const socialHost = Boolean(parsedUrl && (/(?:^|\.)(?:instagram|facebook|x|twitter|tiktok|linkedin|youtube)\.com$/i.test(parsedUrl.hostname) || /(?:^|\.)google\.[a-z.]+$/i.test(parsedUrl.hostname)));
       if (!pathSegments.length || categoryPath || paginatedListing || socialHost) url = "";
       return { title: String(item.title || item.name || "").slice(0, 180), url, snippet: String(item.description || (Array.isArray(item.snippets) ? item.snippets.join(" ") : "") || item.content || item.text || item.snippet || (Array.isArray(item.excerpts) ? item.excerpts.join(" ") : "") || item.summary || "").replace(/<[^>]*>/g, " ").slice(0, 420), publishedDate: String(item.published_date || item.publishedDate || item.publish_date || item.datePublished || item.age || "").slice(0, 40) };
     }).filter(item => item.url && item.title);
@@ -1614,32 +1619,48 @@ async function flushProviderHealth(env) {
   const stamp = now();
   try {
     await env.DB.batch(events.map(event => {
-      const cooldown = event.ok ? null : ({ 401: 720, 402: 720, 403: 720, 429: 60 }[event.status] ? new Date(Date.now() + { 401: 720, 402: 720, 403: 720, 429: 60 }[event.status] * 60000).toISOString() : null);
+      const minutes = { 401: 720, 402: 720, 403: 720, 429: 60 }[event.status] || (/EMPTY_BODY|BAD_JSON|ZONE/.test(String(event.error || "")) ? 30 : 0);
+      const cooldown = event.ok || !minutes ? null : new Date(Date.now() + minutes * 60000).toISOString();
       return env.DB.prepare("INSERT INTO immogr_provider_health(provider,cooldown_until,last_status,last_error,ok_count,fail_count,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(provider) DO UPDATE SET cooldown_until=CASE WHEN ?8=1 THEN NULL ELSE COALESCE(excluded.cooldown_until,immogr_provider_health.cooldown_until) END,last_status=excluded.last_status,last_error=excluded.last_error,ok_count=immogr_provider_health.ok_count+excluded.ok_count,fail_count=immogr_provider_health.fail_count+excluded.fail_count,updated_at=excluded.updated_at")
         .bind(event.provider, cooldown, event.ok ? "ok" : "failed", event.ok ? null : String(event.error || "").slice(0, 80), event.ok ? 1 : 0, event.ok ? 0 : 1, stamp, event.ok ? 1 : 0);
     }));
   } catch (error) { logEvent("provider_health_write_failed", { code: String(error?.message || "HEALTH_WRITE_FAILED").slice(0, 80) }); }
 }
+// Provider order by productivity, from the 2026-12-19/20 benchmark (immogr_provider_benchmark, 475 rows, 45 localities): unique
+// listing URLs per call were keenable 9.1, exa 8.6, tinysearch 4.6, parallel 1.9, langsearch 0.9, and about 0.2 or less for
+// tavily, youcom, firecrawl and linkup (they mostly return catalogue pages). Bright Data returned no listing URLs and is
+// outside the automatic chain unless IMMOGR_BRIGHTDATA_ENABLED is set.
+const IMMOGR_PROVIDER_PRIORITY = ["keenable", "exa", "tinysearch", "parallel", "langsearch", "tavily", "youcom", "linkup", "firecrawl"];
+const IMMOGR_LISTING_TARGET = 8;
 async function immoGRExternalSearchEvidence(env, prompt, requestId = "", extraOptions = {}) {
-  const { providerOrder, rotate, health, ...searchExtras } = extraOptions;
+  // `rotate` is still accepted for old callers but no longer reorders anything: the order is by productivity.
+  const { providerOrder, rotate, health, listingTarget, ...searchExtras } = extraOptions;
   const searchOptions = { includeDomains: IMMOGR_DISCOVERY_DOMAINS, maxResults: 20, ...searchExtras };
   let providers = Object.entries(IMMOGR_PROVIDER_KEYS).map(([provider, keyName]) => ({ provider, key: env[keyName] })).filter(item => Boolean(item.key));
-  if (Array.isArray(providerOrder)) providers.sort((a, b) => { const rank = name => { const at = providerOrder.indexOf(name); return at < 0 ? 99 : at; }; return rank(a.provider) - rank(b.provider); });
-  // Rotation: start at a different provider for every query, so all providers share the load; providers in cooldown go last.
-  else if (Number.isInteger(rotate) && providers.length) { const start = ((rotate % providers.length) + providers.length) % providers.length; providers = providers.slice(start).concat(providers.slice(0, start)); }
+  if (!env.IMMOGR_BRIGHTDATA_ENABLED) providers = providers.filter(item => item.provider !== "brightdata");
+  const order = Array.isArray(providerOrder) ? providerOrder : IMMOGR_PROVIDER_PRIORITY;
+  const rank = name => { const at = order.indexOf(name); return at < 0 ? 99 : at; };
+  providers.sort((a, b) => rank(a.provider) - rank(b.provider));
   if (health instanceof Map) { const nowIso = now(); providers = [...providers.filter(item => !(health.get(item.provider) > nowIso)), ...providers.filter(item => health.get(item.provider) > nowIso)]; }
   if (!providers.length) return { evidence: "", status: "unavailable", provider: "none", failureCode: "SEARCH_KEY_MISSING", durationMs: 0, chain: [] };
-  const chain = []; let last = null;
+  const target = Number.isInteger(listingTarget) && listingTarget > 0 ? listingTarget : IMMOGR_LISTING_TARGET;
+  const chain = [], merged = [], seen = new Set(); let last = null, firstUsed = null;
+  // The chain goes on until enough individual listing URLs are collected; catalogue pages do not count as success.
   for (const item of providers) {
     const result = await webSearchEvidence({ ...env, WEB_SEARCH_PROVIDER: item.provider }, prompt, requestId + "-" + item.provider, searchOptions);
-    chain.push({ provider: item.provider, status: result.status, failureCode: result.failureCode || null, resultCount: result.sources?.length || 0, durationMs: result.durationMs || 0 });
+    const found = Array.isArray(result.sources) ? result.sources : [];
+    for (const source of found) { const key = String(source?.url || ""); if (!key || seen.has(key)) continue; seen.add(key); merged.push(source); }
+    chain.push({ provider: item.provider, status: result.status, failureCode: result.failureCode || null, resultCount: found.length, listingCount: found.filter(source => isImmoListingUrl(source.url)).length, durationMs: result.durationMs || 0 });
     const httpStatus = Number(String(result.failureCode || "").match(/^SEARCH_HTTP_(\d+)/)?.[1] || 0);
     if (result.status === "used") providerHealthEvents.push({ provider: item.provider, ok: true });
-    else if (httpStatus || /TIMEOUT|ZONE/.test(String(result.failureCode || ""))) providerHealthEvents.push({ provider: item.provider, ok: false, status: httpStatus, error: result.failureCode });
+    else if (httpStatus || /TIMEOUT|ZONE|EMPTY_BODY|BAD_JSON|NO_USABLE/.test(String(result.failureCode || ""))) providerHealthEvents.push({ provider: item.provider, ok: false, status: httpStatus, error: result.failureCode });
     last = result;
-    if (result.status === "used" && Array.isArray(result.sources) && result.sources.length) return { ...result, chain, fallbackUsed: chain.length > 1 };
+    if (result.status === "used" && !firstUsed) firstUsed = result;
+    if (merged.filter(source => isImmoListingUrl(source.url)).length >= target) break;
   }
-  return { ...(last || { evidence: "", status: "failed", provider: "none", failureCode: "SEARCH_FAILED", durationMs: 0 }), chain, fallbackUsed: chain.length > 1 };
+  if (!merged.length) return { ...(last || { evidence: "", status: "failed", provider: "none", failureCode: "SEARCH_FAILED", durationMs: 0 }), chain, fallbackUsed: chain.length > 1 };
+  merged.sort((a, b) => Number(isImmoListingUrl(b.url)) - Number(isImmoListingUrl(a.url)));
+  return { ...(firstUsed || last), status: "used", sources: merged, chain, fallbackUsed: chain.length > 1 };
 }
 
 // Time-boxed benchmark: every configured provider answers the same general query for five fixed localities; the
@@ -1728,13 +1749,12 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
     const searched=flatfoxOnly
       ? selected.map(([localityId,localityName])=>({localityId,localityName,result:{status:"skipped",provider:"flatfox",sources:[]}}))
       : await Promise.all(selected.map(async ([localityId,localityName],localityIndex)=>{
-      const rotation=Math.floor(Date.now()/(3*3600*1000))*5+localityIndex;
       const query="current residential apartments, houses and rental property listings in "+localityName+", Graubünden, Switzerland";
       // Second query: freshly posted rentals only (Tavily time_range week), listed first so new finds are not crowded out.
       const freshQuery="neu inserierte Mietwohnungen und Häuser zur Miete in "+localityName+", Graubünden";
       const [general,fresh]=await Promise.all([
-        immoGRExternalSearchEvidence(env,query,runId+"-"+localityId,{rotate:rotation*2,health}),
-        immoGRExternalSearchEvidence(env,freshQuery,runId+"-fresh-"+localityId,{timeRange:"week",rotate:rotation*2+1,health})
+        immoGRExternalSearchEvidence(env,query,runId+"-"+localityId,{health}),
+        immoGRExternalSearchEvidence(env,freshQuery,runId+"-fresh-"+localityId,{timeRange:"week",health})
       ]);
       const seenSourceUrls=new Set(),sources=[];
       for(const source of [...(fresh.sources||[]),...(general.sources||[])]){const key=String(source?.url||"");if(!key||seenSourceUrls.has(key))continue;seenSourceUrls.add(key);sources.push(source);}

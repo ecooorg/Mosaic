@@ -1,3 +1,11 @@
+## 2026-12-20 — P133.141 — ImmoGR discovery queries providers by productivity and counts only listing URLs
+
+### Change record
+- Discovery used to stop at the first search provider that returned any URL, so catalogue pages from weak providers blocked the ones that find real listings. The chain now goes in a fixed order (keenable, exa, tinysearch, parallel, langsearch, then tavily, youcom, linkup, firecrawl) and continues until 8 individual listing URLs are collected. Bright Data is outside the automatic chain, and Google redirect links are dropped from all search results.
+
+### Technical record
+- OBSERVED: the provider benchmark (`immogr_provider_benchmark`, 475 rows, 2026-12-19/20) gave unique listing URLs per call of keenable 9.1, exa 8.6, tinysearch 4.6, parallel 1.9, langsearch 0.9, the rest 0.2 or less; Bright Data returned 0 listings, 110 of its 135 URLs were `google.com/goto` redirects, and 31 of 50 calls returned an empty 200 body (cause not confirmed). CHANGE: `cloudflare/worker/worker.js` (`immoGRExternalSearchEvidence`, `IMMOGR_PROVIDER_PRIORITY`, empty/non-JSON body codes `SEARCH_EMPTY_BODY` and `SEARCH_BAD_JSON` with a 30-minute health cooldown, Firecrawl timeout 20 s, Bright Data zone cached per isolate, `IMMOGR_BRIGHTDATA_ENABLED` switch), `tests/cloudflare-architect-immogr.test.mjs`. NOT_RUN: live discovery run after deploy; Bright Data root cause (needs single calls with its key); listing relevance per locality.
+
 ## 2026-12-19 — P133.140c — AGENTS.md: Shared Core v2 and stale deployment rules removed
 
 ### Change record

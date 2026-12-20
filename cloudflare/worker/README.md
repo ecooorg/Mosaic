@@ -102,6 +102,7 @@ Every setting the Worker reads. A test keeps this list complete. The generated f
 | `TAVILY_API_KEY` | secrets, optional | web search | no live sources |
 | `EXA_API_KEY`, `FIRECRAWL_API_KEY`, `BRIGHTDATA_API_KEY`, `KEENABLE_API_KEY`, `TINYSEARCH_API_KEY`, `LANGSEARCH_API_KEY`, `LINKUP_API_KEY`, `PARALLEL_API_KEY`, `YOU_API_KEY` | secrets, optional | ImmoGR discovery search providers. Every query starts at a different provider (rotation across all configured providers) and falls through to the next on failure or empty results; providers answering 401, 402, 403 or 429 go into a cooldown stored in `immogr_provider_health`. `WEB_SEARCH_PROVIDER` forces one | discovery uses the providers that have a key |
 | `BRIGHTDATA_SERP_ZONE` | variable, optional | name of the Bright Data SERP zone | the first active zone of type serp is used |
+| `IMMOGR_BRIGHTDATA_ENABLED` | variable, optional | set to `1` to put Bright Data back into the ImmoGR discovery chain (off by default since P133.141: no listing URLs, empty bodies in the 2026-12-19 benchmark) | off |
 | `WEB_SEARCH_PROVIDER` | variable, optional | name of a search provider forces it | Tavily first |
 | `MOSAIC_DIAGNOSTICS_TRIGGER_TOKEN` | secret, optional | bearer token for the `/__ops/` routes | address answers 404 |
 | `GIT_SHA` | variable, set by the deploy workflow | commit reported by `/health` | `commit: null` |
