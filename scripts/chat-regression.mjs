@@ -90,6 +90,7 @@ async function main() {
       const problems = judge(item, answer);
       rows.push({ id: item.id, kind: item.kind, mode, question: item.q, problems, reply: answer.reply, searchStatus: answer.meta.searchStatus || '', searchProvider: answer.meta.searchProvider || '', weather: Boolean(answer.meta.weatherEvidence) });
       console.log((problems.length ? 'FAIL ' : 'PASS ') + mode + ' ' + item.id + (problems.length ? ' :: ' + problems.join('; ') : ''));
+      console.log('   [search ' + (answer.meta.searchStatus || '-') + ' ' + (answer.meta.searchProvider || '') + ', weather ' + Boolean(answer.meta.weatherEvidence) + '] ' + answer.reply.replace(/\s+/g, ' ').slice(0, 420));
     }
   }
   const failed = rows.filter((row) => row.problems.length);

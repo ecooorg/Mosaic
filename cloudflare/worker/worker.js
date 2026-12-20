@@ -2041,7 +2041,7 @@ export default {
         let user = await currentUser(request,env);
         // The Product Lab is a separate service account verified by GitHub OIDC; it sees only its own records.
         const productLabRoute = url.pathname === "/api/projects" || url.pathname.startsWith("/api/projects/")
-          || request.method === "POST" && ["/api/immogr/search-all", "/api/attach", "/api/export-document", "/api/agent/conversational"].includes(url.pathname)
+          || request.method === "POST" && ["/api/immogr/search-all", "/api/attach", "/api/export-document", "/api/agent/conversational", "/api/agent/expert"].includes(url.pathname)
           || request.method === "POST" && EXPERT_STAGE_ROUTES.includes(url.pathname.slice("/api/".length));
         const productLabClaims = !user && productLabRoute ? await verifyProductLabOidc(request,env) : false;
         if (productLabClaims) {

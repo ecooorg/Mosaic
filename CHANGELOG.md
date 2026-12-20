@@ -1,3 +1,11 @@
+## 2026-12-20 — P133.148 — The Product Lab service account can reach the Expert chat
+
+### Change record
+- The first run of the chat probe showed that the Expert chat answered the test account with "not authorised", so Expert could not be probed. The test account may now call the Expert route like the Simple one. The probe also prints a short excerpt of each answer in the run log.
+
+### Technical record
+- `cloudflare/worker/worker.js`: `/api/agent/expert` added to `productLabRoute` (still verified by GitHub OIDC, staging only). `scripts/chat-regression.mjs`: log excerpt per answer.
+
 ## 2026-12-20 — P133.147 — Chat regression probe: two dozen varied questions to both chats
 
 ### Change record
