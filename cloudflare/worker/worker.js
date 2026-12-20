@@ -1619,7 +1619,10 @@ async function flushProviderHealth(env) {
   const stamp = now();
   try {
     await env.DB.batch(events.map(event => {
-      const minutes = { 401: 720, 402: 720, 403: 720, 429: 60 }[event.status] || (/EMPTY_BODY|BAD_JSON|ZONE/.test(String(event.error || "")) ? 30 : 0);
+      // Productive providers recover quickly after a transient fault; the weak ones are rested for a day so they do not burn credits on retries.
+      const weak = !IMMOGR_CORE_PROVIDERS.includes(event.provider);
+      const transient = /EMPTY_BODY|BAD_JSON|ZONE|TIMEOUT|NO_USABLE/.test(String(event.error || ""));
+      const minutes = { 401: 720, 402: 720, 403: 720, 429: weak ? 1440 : 60 }[event.status] || (transient ? (weak ? 1440 : 30) : 0);
       const cooldown = event.ok || !minutes ? null : new Date(Date.now() + minutes * 60000).toISOString();
       return env.DB.prepare("INSERT INTO immogr_provider_health(provider,cooldown_until,last_status,last_error,ok_count,fail_count,updated_at) VALUES(?,?,?,?,?,?,?) ON CONFLICT(provider) DO UPDATE SET cooldown_until=CASE WHEN ?8=1 THEN NULL ELSE COALESCE(excluded.cooldown_until,immogr_provider_health.cooldown_until) END,last_status=excluded.last_status,last_error=excluded.last_error,ok_count=immogr_provider_health.ok_count+excluded.ok_count,fail_count=immogr_provider_health.fail_count+excluded.fail_count,updated_at=excluded.updated_at")
         .bind(event.provider, cooldown, event.ok ? "ok" : "failed", event.ok ? null : String(event.error || "").slice(0, 80), event.ok ? 1 : 0, event.ok ? 0 : 1, stamp, event.ok ? 1 : 0);
@@ -1631,10 +1634,13 @@ async function flushProviderHealth(env) {
 // tavily, youcom, firecrawl and linkup (they mostly return catalogue pages). Bright Data returned no listing URLs and is
 // outside the automatic chain unless IMMOGR_BRIGHTDATA_ENABLED is set.
 const IMMOGR_PROVIDER_PRIORITY = ["keenable", "exa", "tinysearch", "parallel", "langsearch", "tavily", "youcom", "linkup", "firecrawl"];
+// Only these four are asked in the normal chain. The weak providers (0.9 listing URLs per call or less) are a fallback that is used
+// only when none of the core providers returned a usable answer, so their credits are not spent on every locality.
+const IMMOGR_CORE_PROVIDERS = ["keenable", "exa", "tinysearch", "parallel"];
 const IMMOGR_LISTING_TARGET = 8;
 async function immoGRExternalSearchEvidence(env, prompt, requestId = "", extraOptions = {}) {
   // `rotate` is still accepted for old callers but no longer reorders anything: the order is by productivity.
-  const { providerOrder, rotate, health, listingTarget, ...searchExtras } = extraOptions;
+  const { providerOrder, rotate, health, listingTarget, fallbackOnly = true, ...searchExtras } = extraOptions;
   const searchOptions = { includeDomains: IMMOGR_DISCOVERY_DOMAINS, maxResults: 20, ...searchExtras };
   let providers = Object.entries(IMMOGR_PROVIDER_KEYS).map(([provider, keyName]) => ({ provider, key: env[keyName] })).filter(item => Boolean(item.key));
   if (!env.IMMOGR_BRIGHTDATA_ENABLED) providers = providers.filter(item => item.provider !== "brightdata");
@@ -1646,7 +1652,9 @@ async function immoGRExternalSearchEvidence(env, prompt, requestId = "", extraOp
   const target = Number.isInteger(listingTarget) && listingTarget > 0 ? listingTarget : IMMOGR_LISTING_TARGET;
   const chain = [], merged = [], seen = new Set(); let last = null, firstUsed = null;
   // The chain goes on until enough individual listing URLs are collected; catalogue pages do not count as success.
+  const coreAnswered = () => chain.some(entry => IMMOGR_CORE_PROVIDERS.includes(entry.provider) && entry.status === "used");
   for (const item of providers) {
+    if (!IMMOGR_CORE_PROVIDERS.includes(item.provider) && fallbackOnly && coreAnswered()) break;
     const result = await webSearchEvidence({ ...env, WEB_SEARCH_PROVIDER: item.provider }, prompt, requestId + "-" + item.provider, searchOptions);
     const found = Array.isArray(result.sources) ? result.sources : [];
     for (const source of found) { const key = String(source?.url || ""); if (!key || seen.has(key)) continue; seen.add(key); merged.push(source); }
@@ -1661,34 +1669,6 @@ async function immoGRExternalSearchEvidence(env, prompt, requestId = "", extraOp
   if (!merged.length) return { ...(last || { evidence: "", status: "failed", provider: "none", failureCode: "SEARCH_FAILED", durationMs: 0 }), chain, fallbackUsed: chain.length > 1 };
   merged.sort((a, b) => Number(isImmoListingUrl(b.url)) - Number(isImmoListingUrl(a.url)));
   return { ...(firstUsed || last), status: "used", sources: merged, chain, fallbackUsed: chain.length > 1 };
-}
-
-// Time-boxed benchmark: every configured provider answers the same general query for five fixed localities; the
-// results are stored per provider so the rotation can be tuned from real numbers. Two crons (50 and 55 past the hour)
-// split the providers into halves to stay inside one invocation's subrequest budget. Ends at the deadline below.
-const IMMOGR_BENCHMARK_UNTIL = Date.parse("2026-12-20T06:00:00Z");
-const IMMOGR_BENCHMARK_START = Date.parse("2026-12-19T20:00:00Z");
-async function runProviderBenchmark(env, half) {
-  if (Date.now() >= IMMOGR_BENCHMARK_UNTIL || !env.DB?.prepare) return;
-  // Hour n after the start covers localities 5n..5n+4, so nine hourly runs pass through all 45 localities.
-  const rawSlot = Math.floor((Date.now() - IMMOGR_BENCHMARK_START) / 3600000);
-  const slot = rawSlot === 9 ? 0 : rawSlot; // the tenth run repeats the first five localities (its first half was missed at deploy time)
-  const benchmarkLocalities = IMMOGR_LOCALITIES.slice(slot * 5, slot * 5 + 5);
-  if (slot < 0 || !benchmarkLocalities.length) return;
-  const names = Object.keys(IMMOGR_PROVIDER_KEYS);
-  const chosen = (half === 0 ? names.slice(0, Math.ceil(names.length / 2)) : names.slice(Math.ceil(names.length / 2))).filter(name => env[IMMOGR_PROVIDER_KEYS[name]]);
-  const normal = url => String(url || "").replace(/#.*$/, "").replace(/\/+$/, "").toLowerCase();
-  const known = new Set(((await env.DB.prepare("SELECT canonical_url FROM immogr_discovery_leads").all()).results || []).map(row => normal(row.canonical_url)));
-  const ranAt = now();
-  const rows = await Promise.all(benchmarkLocalities.flatMap(([localityId, localityName]) => chosen.map(async provider => {
-    const query = "current residential apartments, houses and rental property listings in " + localityName + ", Graubünden, Switzerland";
-    const result = await webSearchEvidence({ ...env, WEB_SEARCH_PROVIDER: provider }, query, "bench-" + provider + "-" + localityId, { includeDomains: IMMOGR_DISCOVERY_DOMAINS, maxResults: 20 });
-    const urls = (result.sources || []).map(item => item.url);
-    return { provider, localityId, status: result.status, failureCode: result.failureCode || null, count: urls.length, fresh: urls.filter(url => !known.has(normal(url))).length, durationMs: result.durationMs || 0, urls };
-  })));
-  await env.DB.batch(rows.map(row => env.DB.prepare("INSERT INTO immogr_provider_benchmark(id,ran_at,provider,locality_id,status,failure_code,result_count,new_url_count,duration_ms,urls_json) VALUES(?,?,?,?,?,?,?,?,?,?)")
-    .bind(crypto.randomUUID(), ranAt, row.provider, row.localityId, row.status, row.failureCode, row.count, row.fresh, row.durationMs, JSON.stringify(row.urls.slice(0, 20)))));
-  logEvent("provider_benchmark", { half, slot, rows: rows.length, used: rows.filter(row => row.status === "used").length });
 }
 
 // Remaining credits per search provider, read with the stored keys. Only numbers are returned, never keys or raw bodies.
@@ -1746,9 +1726,13 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
     try{for(const row of (await env.DB.prepare("SELECT canonical_url FROM immogr_discovery_leads WHERE source_provider='flatfox'").all()).results||[]){const id=flatfoxListingId(row.canonical_url);if(id)knownFlatfox.map.set(id,row.canonical_url);}}catch{}
     if(!flatfoxOnly&&!Object.values(IMMOGR_PROVIDER_KEYS).some(name=>env[name]))throw new Error("WEB_SEARCH_KEY_UNAVAILABLE");
     const health=flatfoxOnly?new Map():await loadProviderHealth(env);
+    // A locality that already produced at least IMMOGR_LISTING_TARGET web-search leads in the last 24 hours is not queried again today.
+    const recentlyCovered=new Set();
+    if(!flatfoxOnly&&!options.localityId){try{for(const row of (await env.DB.prepare("SELECT locality_id,COUNT(*) AS n FROM immogr_discovery_leads WHERE source_provider!='flatfox' AND last_seen_at>=? GROUP BY locality_id").bind(new Date(Date.now()-86400000).toISOString()).all()).results||[])if(Number(row.n)>=IMMOGR_LISTING_TARGET)recentlyCovered.add(row.locality_id);}catch{}}
     const searched=flatfoxOnly
       ? selected.map(([localityId,localityName])=>({localityId,localityName,result:{status:"skipped",provider:"flatfox",sources:[]}}))
       : await Promise.all(selected.map(async ([localityId,localityName],localityIndex)=>{
+      if(recentlyCovered.has(localityId))return {localityId,localityName,result:{status:"skipped",provider:"covered_24h",sources:[]}};
       const query="current residential apartments, houses and rental property listings in "+localityName+", Graubünden, Switzerland";
       // Second query: freshly posted rentals only (Tavily time_range week), listed first so new finds are not crowded out.
       const freshQuery="neu inserierte Mietwohnungen und Häuser zur Miete in "+localityName+", Graubünden";
@@ -1761,7 +1745,7 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
       const result={...general,sources,status:general.status==="used"||fresh.status==="used"?"used":general.status,freshStatus:fresh.status};
       return {localityId,localityName,result};
     }));
-    queries=flatfoxOnly?0:searched.length*2;
+    queries=flatfoxOnly?0:searched.filter(item=>item.result.provider!=="covered_24h").length*2;
     await flushProviderHealth(env);
     // Flatfox sweep: one third of the localities per hourly run (a Worker invocation allows a limited number of subrequests), nine at a time.
     const portalListings=new Map();
@@ -2204,7 +2188,6 @@ export default {
       // Two cron triggers, so each invocation has its own subrequest budget: "0 * * * *" sweeps one third of the
       // localities on Flatfox; "30 */3 * * *" refreshes the registry, runs web search for five localities and reads
       // provider credits. Any other cron string (the older "0 */3 * * *") keeps the single-cycle behaviour.
-      if(controller.cron==="50 * * * *"||controller.cron==="55 * * * *"){try{await runProviderBenchmark(env,controller.cron==="50 * * * *"?0:1);}catch(error){logEvent("provider_benchmark_failed",{code:String(error?.message||"BENCHMARK_FAILED").slice(0,100)});}return;}
       if(controller.cron==="10 */3 * * *"){try{logEvent("provider_usage",{usage:await providerUsage(env)});}catch{}return;}
       const sweepOnly=controller.cron==="0 * * * *";
       const hour=new Date(controller.scheduledTime||Date.now()).getUTCHours();

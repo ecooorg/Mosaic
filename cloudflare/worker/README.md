@@ -153,8 +153,11 @@ Every setting the Worker reads. A test keeps this list complete. The generated f
 
 Listing cards are never deleted or removed from the registry, even when the property is no longer offered: the project keeps every property rented out over the last 20 years. Discovery only sets `source_status` (for example `listing_inactive`, `sale_offer`, `catalogue_page`) and never runs `DELETE` on `immogr_discovery_leads`. Web search runs in a weighted ring (localities with readable listings and the large places appear twice per round), the Flatfox sweep reads up to 15 listings in large places and 5 elsewhere, and pages that portals block (HTTP 403 or 429) are read through Firecrawl once and then stored.
 
-## Provider benchmark (temporary)
+## Provider credits and spending rules
 
-Until 2026-12-20 06:00 UTC the crons `50 * * * *` and `55 * * * *` ask every configured search provider (half of them per cron) the same general query for five localities per hour (hour 0 = 20:00 UTC on 2026-12-19, five consecutive localities of the 45 each hour, so nine runs cover all of them) and store one row per provider, locality and run in `immogr_provider_benchmark` (result count, URLs not yet in the registry, duration, error code). After the deadline both crons do nothing and can be removed from `wrangler.jsonc`.
+The temporary provider benchmark ended on 2026-12-20 and is removed (the crons `50 * * * *` and `55 * * * *` are gone; the stored `immogr_provider_benchmark` table is kept). The credit-check cron `10 */3 * * *` is back and logs `provider_usage`; credits are also readable through `GET /__ops/provider-usage`.
 
-The free plan allows 5 cron triggers per account (one is used by `ecooorg-scheduler`), so the credit-check cron `10 */3 * * *` is removed for the duration of the benchmark; credits stay readable through `GET /__ops/provider-usage`. Restore that cron in `wrangler.jsonc` after the benchmark.
+Spending rules of the ImmoGR discovery chain (P133.144):
+- Only keenable, exa, tinysearch and parallel are asked in the normal chain. The other providers (langsearch, tavily, youcom, linkup, firecrawl) are asked only when none of the four returned a usable answer.
+- A locality with at least 8 web-search leads seen in the last 24 hours is not queried again (no search calls for it in that run).
+- A weak provider that fails (HTTP 429, empty body, bad JSON, timeout, no usable result) rests for 24 hours; the core four rest 30 minutes (60 minutes on HTTP 429).

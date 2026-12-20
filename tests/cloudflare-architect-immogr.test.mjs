@@ -330,6 +330,13 @@ test('ImmoGR external discovery queries providers in productivity order until en
   assert.match(helper, /IMMOGR_BRIGHTDATA_ENABLED/);
   assert.match(helper, /fallbackUsed/);
   assert.match(workerSource, /SEARCH_EMPTY_BODY/);
+  // P133.144 spending rules: weak providers only as fallback, rested a day after a fault, covered localities skipped, benchmark gone.
+  assert.match(workerSource, /IMMOGR_CORE_PROVIDERS = \["keenable", "exa", "tinysearch", "parallel"\]/);
+  assert.match(helper, /fallbackOnly && coreAnswered\(\)/);
+  assert.match(workerSource, /weak \? 1440/);
+  assert.match(workerSource, /covered_24h/);
+  assert.doesNotMatch(workerSource, /runProviderBenchmark/);
+  assert.match(readFileSync(new URL('../cloudflare/worker/wrangler.jsonc', import.meta.url), 'utf8'), /"crons": \["0 \* \* \* \*", "10 \*\/3 \* \* \*", "30 \*\/3 \* \* \*"\]/);
   assert.match(workerSource, /google\\\.\[a-z\.\]\+\$/);
   assert.match(workerSource, /immoGRExternalSearchEvidence\(env,query/);
   assert.match(helper, /includeDomains: IMMOGR_DISCOVERY_DOMAINS/);

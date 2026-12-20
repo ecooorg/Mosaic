@@ -1,3 +1,11 @@
+## 2026-12-20 — P133.144 — Search providers cost less: core four only, covered localities skipped, weak providers rest a day
+
+### Change record
+- The discovery chain now asks only Keenable, Exa, Tinysearch and Parallel; the other providers (about 0.2 to 0.9 listings per call) are a fallback used only when none of the four answered. A locality that already has at least 8 search leads from the last 24 hours is not queried again. A weak provider that fails rests for 24 hours instead of 30 minutes. The finished provider benchmark and its two hourly crons are removed, and the credit-check cron is back.
+
+### Technical record
+- CHANGE: `cloudflare/worker/worker.js` (`IMMOGR_CORE_PROVIDERS`, `fallbackOnly`, `recentlyCovered` skip with provider `covered_24h`, weak cooldown 1440 min, `runProviderBenchmark` removed), `cloudflare/worker/wrangler.jsonc` (crons `0 * * * *`, `10 */3 * * *`, `30 */3 * * *`), `cloudflare/worker/README.md`, `tests/cloudflare-architect-immogr.test.mjs`. Reason: benchmark 2026-12-19/20 showed the five weak providers add under 1 listing URL per call.
+
 ## 2026-12-20 — P133.143a — Live Evaluation no longer leaves a cancelled red run on every commit
 
 ### Change record

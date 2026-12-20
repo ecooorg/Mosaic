@@ -25,7 +25,7 @@
     // POST /api/login: per address, checked before GitHub is asked to verify a token
     { "name": "LOGIN_LIMITER", "namespace_id": "8732194504", "simple": { "limit": 10, "period": 60 } }
   ],
-  "triggers": { "crons": ["0 * * * *", "30 */3 * * *", "50 * * * *", "55 * * * *"] },
+  "triggers": { "crons": ["0 * * * *", "10 */3 * * *", "30 */3 * * *"] },
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1,
