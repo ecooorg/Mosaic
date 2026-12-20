@@ -59,4 +59,9 @@ jobs:
           git -C private-data config user.name "github-actions[bot]"
           git -C private-data config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git -C private-data commit -m "data: refresh private official GWR enrichment"
+          # Other writers (collector API commits) can move main between checkout and push: rebase and retry.
+          for attempt in 1 2 3 4; do
+            if git -C private-data push origin HEAD:main; then exit 0; fi
+            git -C private-data pull --rebase origin main
+          done
           git -C private-data push origin HEAD:main

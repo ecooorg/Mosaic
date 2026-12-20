@@ -4,7 +4,7 @@
 - Every workflow that reads or writes the private data repository failed at its checkout step since the old secret `MOSAIC_DATA_REPOSITORY_TOKEN` stopped working on 2026-12-20, so Core CI, archive tests, backup and exports were red. Workflows now use `ECOOORG_DATA_TOKEN` where they write to Mosaic-data and `ECOOORG_READ_TOKEN` (falling back to `ECOOORG_DATA_TOKEN`) where they only read it.
 
 ### Technical record
-- OBSERVED: last green Core CI was 6d66997 (2026-12-19); runs of 95614c5 and c38971d fail with "could not read Username" in the private-data checkout, not in tests. CHANGE: 13 workflows under `.github/workflows/`, `tests/diagnostics-ops.test.mjs` (secret name in three assertions). NOT_RUN: the token scopes of the new secrets could not be read from here; the hosted runs of this commit show whether they cover Mosaic-data.
+- OBSERVED: last green Core CI was 6d66997 (2026-12-19); runs of 95614c5 and c38971d fail with "could not read Username" in the private-data checkout, not in tests. CHANGE: 13 workflows under `.github/workflows/`, `tests/diagnostics-ops.test.mjs` (secret name in three assertions). OBSERVED: with the new secrets the hosted Core CI, archive regression/self-test, extraction and collection runs pass; the GWR enrichment push was rejected because the collector moved Mosaic-data `main` meanwhile, so the four writers that did a single `git push` (GWR enrichment, compact render, candidates export, backup) now rebase and retry.
 
 ## 2026-12-20 — P133.142 — Candidates screen gets the locality index with counts
 
