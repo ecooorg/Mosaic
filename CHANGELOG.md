@@ -1,3 +1,11 @@
+## 2026-12-20 — P133.143a — Live Evaluation no longer leaves a cancelled red run on every commit
+
+### Change record
+- Each product commit showed a red mark because the push-triggered Product Lab Live Evaluation run was cancelled by the run that follows the staging Worker deploy. The push trigger is removed; the post-deploy run (always started, since every delivery changes `package-lock.json`) still evaluates the product.
+
+### Technical record
+- OBSERVED: runs on 6331b05 and c38971d: push run cancelled by the shared concurrency group `mosaic-product-lab-<ref>`, workflow_run run success. CHANGE: `.github/workflows/product-lab-live.yml` (no `push`), `tests/diagnostics-ops.test.mjs` (event list).
+
 ## 2026-12-20 — P133.143 — Settings filters apply to the list on screen, registry or candidates
 
 ### Change record

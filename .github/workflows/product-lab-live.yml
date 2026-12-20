@@ -1,16 +1,8 @@
 name: Mosaic Product Lab — Live Evaluation
 on:
   workflow_dispatch:
-  push:
-    branches: [main]
-    paths:
-      - 'scripts/product-lab*.mjs'
-      - 'tests/product-lab.test.mjs'
-      - 'config/product-lab-scenarios.json'
-      - 'src/App.tsx'
-      - 'src/ImmoGR.tsx'
-      - 'src/platform/cloudflareApiAdapter.ts'
-      - 'src/ProjectMode.tsx'
+  # No push trigger: every product delivery bumps package-lock.json, which always starts the staging Worker deploy,
+  # and the workflow_run below then evaluates it. A parallel push run was cancelled by that run and showed red.
   # Worker changes are evaluated after the deploy finishes, never against the previous version.
   workflow_run:
     workflows: ['Deploy Cloudflare Worker (staging)']
