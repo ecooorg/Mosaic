@@ -502,7 +502,10 @@ async function generate(env, { workspace, prompt, history = [], modelPreference 
   const start = Date.now();
   const weatherRequested = /(?:\b(?:what(?:'s| is)?\s+(?:the\s+)?weather|current\s+weather|weather\s+(?:in|for|today|tomorrow)|forecast\s+(?:in|for)|temperature\s+(?:in|for|now)|is\s+it\s+raining|will\s+it\s+(?:rain|snow))\b|(?:\u043a\u0430\u043a\u0430\u044f(?:\s+\u0441\u0435\u0439\u0447\u0430\u0441)?\s+\u043f\u043e\u0433\u043e\u0434\u0430|\u043f\u043e\u0433\u043e\u0434\u0430\s+(?:\u0441\u0435\u0439\u0447\u0430\u0441|\u0441\u0435\u0433\u043e\u0434\u043d\u044f|\u0437\u0430\u0432\u0442\u0440\u0430|\u0432|\u043d\u0430)|\u043f\u0440\u043e\u0433\u043d\u043e\u0437\s+\u043f\u043e\u0433\u043e\u0434\u044b|\u0442\u0435\u043c\u043f\u0435\u0440\u0430\u0442\u0443\u0440[\u0430\u044b\u0443\u0435]\s+(?:\u0441\u0435\u0439\u0447\u0430\u0441|\u0432|\u043d\u0430)))/iu.test(prompt);
   const weather = weatherRequested ? await weatherEvidence(prompt) : "";
-  const searchRequested = allowSearch && shouldSearchWeb(prompt);
+  // A successful live weather lookup is the verified source for a weather question: a parallel web search would only add
+  // unrelated pages and its "use ONLY the search results" guard made the model ignore the weather data (2026-12-20).
+  const weatherVerified = Boolean(weather) && !weather.startsWith("WEATHER_LOOKUP_FAILED:");
+  const searchRequested = allowSearch && !weatherVerified && shouldSearchWeb(prompt);
   const search = searchRequested ? await webSearchEvidence(env, prompt, requestId) : { evidence: "", status: "skipped", provider: "none", durationMs: 0 };
   const system = workspace === "expert"
     ? "You are Mosaic Expert, a rigorous decision-support agent. Help with questions across domains. Distinguish facts, assumptions, uncertainty and recommendations. Ask a focused clarifying question only when essential. Do not invent sources or evidence. If tools are unavailable, still provide the useful analysis possible from your knowledge and state limitations."

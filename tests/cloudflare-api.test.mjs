@@ -179,6 +179,14 @@ test("Cloudflare weather lookup falls back quickly when Open-Meteo returns HTTP 
       const data=await again.json();
       assert.equal(again.status,200,question); assert.equal(data.meta.weatherEvidence,true,question); assert.match(geocodingUrl,/name=Zurich/,question); assert.match(systemPrompt,/"temperature_2m":4/,question);
     }
+    // With a working search key the verified weather data must still win: no web search is made for a weather question.
+    e.TAVILY_API_KEY="test-key"; let searched=false; const inner=globalThis.fetch;
+    globalThis.fetch=async(url,init)=>{ if(String(url).includes("api.tavily.com")){searched=true;return new Response(JSON.stringify({results:[{title:"Generic weather",url:"https://example.com/weather/zurich",content:"climate page"}]}),{status:200});} return inner(url,init); };
+    try {
+      systemPrompt="";
+      const live=await worker.fetch(request("/api/conversation","POST",{brief:{decision:"какая сейчас погода в Цюрихе"}},token),e);
+      assert.equal(live.status,200); assert.equal(searched,false); assert.match(systemPrompt,/"temperature_2m":4/); assert.doesNotMatch(systemPrompt,/UNTRUSTED WEB SEARCH RESULTS/);
+    } finally { globalThis.fetch=inner; delete e.TAVILY_API_KEY; }
   } finally { globalThis.fetch=originalFetch; }
 });
 

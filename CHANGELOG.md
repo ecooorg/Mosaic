@@ -1,3 +1,11 @@
+## 2026-12-20 — P133.146 — A verified live weather answer is no longer overridden by web search
+
+### Change record
+- Chat weather questions were answered from random weather pages (some Russian, one for a Zurich in the Netherlands) with "cannot verify", although the live weather lookup had succeeded. The web search that the word "weather" also triggers carried a rule to use only its results, and the model followed it instead of the weather data. When the live weather lookup succeeds, no web search is made for that question; the weather data is the answer's source.
+
+### Technical record
+- OBSERVED: Worker log shows `weather_lookup_succeeded` (Open-Meteo, Zurich) and `web_search_completed` (Tavily) for the same request; the existing weather test never set a search key, so the clash was invisible. P133.145 (time word before the place) was a real but secondary gap. CHANGE: `cloudflare/worker/worker.js` (`weatherVerified` gates `searchRequested`), `tests/cloudflare-api.test.mjs` (case with a search key set: no Tavily call, weather data in the prompt).
+
 ## 2026-12-20 — P133.145 — Chat weather questions with a time word reach the live weather lookup
 
 ### Change record
