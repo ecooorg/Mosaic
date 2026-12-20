@@ -180,7 +180,7 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
       assert.match(source, /cron: '1,6,11,16,21,26,31,36,41,46,51,56 \* \* \* \*'/);
       assert.match(source, /queue: max/);
       assert.match(source, /contents: read/);
-      assert.match(source, /secrets\.MOSAIC_DATA_REPOSITORY_TOKEN/);
+      assert.match(source, /secrets\.ECOOORG_DATA_TOKEN/);
       assert.match(source, /IMMOGR_GITHUB_REPOSITORY: ecooorg\/Mosaic-data/);
       assert.doesNotMatch(source, /npm run immogr:export-cards|data\/immogr-properties-compact\.html|git push origin HEAD:main/);
       const collectorRoutes = readFileSync(path.join(root, 'server/immogr/index.ts'), 'utf8');
@@ -201,7 +201,7 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
       assert.ok(source.includes('node --import tsx scripts/immogr-archive-process.mjs'));
       assert.match(source, /queue: max/);
       assert.match(source, /contents: read/);
-      assert.match(source, /secrets\.MOSAIC_DATA_REPOSITORY_TOKEN/);
+      assert.match(source, /secrets\.ECOOORG_DATA_TOKEN/);
       assert.match(source, /rsync -a --delete data\//);
       assert.match(source, /git -C private-data push origin HEAD:main/);
     } else if (name === 'immogr-compact-render.yml') {
@@ -215,7 +215,7 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
     } else if (name === 'immogr-gwr-enrichment.yml') {
       assert.deepEqual(events, ['workflow_dispatch', 'schedule', 'push'], 'official public GWR enrichment is scheduled and updates only its data snapshot');
       assert.match(source, /contents: read/);
-      assert.match(source, /secrets\.MOSAIC_DATA_REPOSITORY_TOKEN/);
+      assert.match(source, /secrets\.ECOOORG_DATA_TOKEN/);
       assert.ok(source.includes("'scripts/immogr-gwr-enrichment.py'"));
       assert.match(source, /private-data\/data/);
       assert.match(source, /git -C private-data push origin HEAD:main/);

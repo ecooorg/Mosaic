@@ -13,12 +13,12 @@ jobs:
     steps:
       - name: Verify private repository read and write access without exposing the token
         env:
-          TOKEN: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+          TOKEN: ${{ secrets.ECOOORG_DATA_TOKEN }}
           RUN_ID: ${{ github.run_id }}
         run: |
           set -euo pipefail
           if [ -z "${TOKEN:-}" ]; then
-            echo "::error::MOSAIC_DATA_REPOSITORY_TOKEN is not configured."
+            echo "::error::ECOOORG_DATA_TOKEN is not configured."
             exit 1
           fi
           api='https://api.github.com/repos/ecooorg/Mosaic-data'

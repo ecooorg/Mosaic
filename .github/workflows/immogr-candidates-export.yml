@@ -33,7 +33,7 @@ jobs:
           repository: ecooorg/Mosaic-data
           ref: main
           path: private-data
-          token: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+          token: ${{ secrets.ECOOORG_DATA_TOKEN }}
           persist-credentials: true
       - name: Render candidates from D1
         env:

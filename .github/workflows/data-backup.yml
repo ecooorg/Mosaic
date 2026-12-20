@@ -36,7 +36,7 @@ jobs:
           repository: ecooorg/Mosaic-data
           ref: main
           path: private-data
-          token: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+          token: ${{ secrets.ECOOORG_DATA_TOKEN }}
           persist-credentials: true
       - name: Copy D1 tables and R2 objects
         env:

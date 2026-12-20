@@ -41,7 +41,7 @@ jobs:
           repository: ecooorg/Mosaic-data
           ref: main
           path: private-data
-          token: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+          token: ${{ secrets.ECOOORG_DATA_TOKEN }}
           lfs: true
           persist-credentials: true
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0

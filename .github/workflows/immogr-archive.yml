@@ -30,7 +30,7 @@ jobs:
           repository: ecooorg/Mosaic-data
           ref: main
           path: private-data
-          token: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+          token: ${{ secrets.ECOOORG_READ_TOKEN || secrets.ECOOORG_DATA_TOKEN }}
           lfs: true
           persist-credentials: false
       - name: Load private data fixtures for regression tests

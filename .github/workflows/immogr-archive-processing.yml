@@ -38,7 +38,7 @@ jobs:
           repository: ecooorg/Mosaic-data
           ref: main
           path: private-data
-          token: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+          token: ${{ secrets.ECOOORG_DATA_TOKEN }}
           lfs: true
           persist-credentials: true
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -73,7 +73,7 @@ jobs:
           fi
       - name: Reprocess captured evidence against the private canonical repository
         env:
-          IMMOGR_GITHUB_TOKEN: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+          IMMOGR_GITHUB_TOKEN: ${{ secrets.ECOOORG_DATA_TOKEN }}
           IMMOGR_GITHUB_REPOSITORY: ecooorg/Mosaic-data
         run: |
           set -euo pipefail
@@ -84,7 +84,7 @@ jobs:
           echo "Private ImmoGR archive processing completed; record-level logs were withheld."
       - name: Enrich and persist the canonical registry only in Mosaic-data
         env:
-          IMMOGR_GITHUB_TOKEN: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+          IMMOGR_GITHUB_TOKEN: ${{ secrets.ECOOORG_DATA_TOKEN }}
           IMMOGR_GITHUB_REPOSITORY: ecooorg/Mosaic-data
         run: |
           set -euo pipefail
@@ -124,7 +124,7 @@ jobs:
           repository: ecooorg/Mosaic-data
           ref: main
           path: private-data-after
-          token: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+          token: ${{ secrets.ECOOORG_DATA_TOKEN }}
           sparse-checkout: |
             data/immogr
             scripts

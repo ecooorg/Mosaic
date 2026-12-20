@@ -36,7 +36,7 @@ jobs:
           repository: ecooorg/Mosaic-data
           ref: main
           path: private-data
-          token: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+          token: ${{ secrets.ECOOORG_DATA_TOKEN }}
           lfs: true
           persist-credentials: false
       - name: Load private data for local audit
@@ -58,7 +58,7 @@ jobs:
         run: node --import tsx scripts/immogr-contact-audit.mjs
       - name: Probe five localities across five sources each, capture and extract
         env:
-          IMMOGR_GITHUB_TOKEN: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+          IMMOGR_GITHUB_TOKEN: ${{ secrets.ECOOORG_DATA_TOKEN }}
           IMMOGR_GITHUB_REPOSITORY: ecooorg/Mosaic-data
         run: |
           set -euo pipefail
@@ -75,7 +75,7 @@ jobs:
           repository: ecooorg/Mosaic-data
           ref: main
           path: private-data-after
-          token: ${{ secrets.MOSAIC_DATA_REPOSITORY_TOKEN }}
+          token: ${{ secrets.ECOOORG_DATA_TOKEN }}
           sparse-checkout: |
             data/immogr
             scripts
