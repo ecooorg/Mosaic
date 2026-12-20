@@ -51,6 +51,7 @@ jobs:
           node --check scripts/product-lab.mjs
           node --check scripts/product-lab-reference.mjs
           node --check scripts/product-lab-features.mjs
+          node --check scripts/chat-regression.mjs
           node --check cloudflare/worker/worker.js
           node --check scripts/product-lab-score.mjs
           node --check scripts/product-lab-architect-browser.mjs

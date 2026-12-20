@@ -1,3 +1,11 @@
+## 2026-12-20 — P133.147 — Chat regression probe: two dozen varied questions to both chats
+
+### Change record
+- A new probe sends 24 varied questions (weather, news and rates that need sources, plain knowledge, maths, code, translation, advice) to the Simple and Expert chats of the live staging Worker and saves every answer in a readable report. It checks simple rules: weather uses live data and runs no web search, time-sensitive answers carry a source link, plain questions are not answered with "cannot verify", English questions get no Russian-language sources. For now the step reports without failing the run, until a baseline is known.
+
+### Technical record
+- `scripts/chat-regression.mjs` (new, Product Lab OIDC like `product-lab-features.mjs`), step in `.github/workflows/product-lab-live.yml` (`continue-on-error`, report uploaded with the evidence artifact), `npm run chat-regression`, syntax check in `core-ci.yml`.
+
 ## 2026-12-20 — P133.146 — A verified live weather answer is no longer overridden by web search
 
 ### Change record
