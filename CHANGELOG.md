@@ -1,3 +1,11 @@
+## 2026-12-20 — P133.149 — Questions about the latest, the current and today now reach the web search
+
+### Change record
+- The chat probe found that "latest LTS version of Node.js", "current Swiss National Bank interest rate" and "main news in Switzerland today" got no web search, so the Simple chat stated a version, a rate and even news from memory. The words latest, newest, most recent, current, today, tonight, news and headlines, and the Russian words for today, news, fresh, up-to-date and "latest version/price/rate", now start the search.
+
+### Technical record
+- `cloudflare/worker/worker.js` `TIME_SENSITIVE_PROMPT`; test in `tests/cloudflare-architect-immogr.test.mjs` (4 triggers, 4 plain questions that must not trigger). Probe baseline 2026-12-20 before this change: weather 10/10 live data; stable 28/28 answered; fresh: 5 of 10 answers without search or source.
+
 ## 2026-12-20 — P133.148 — The Product Lab service account can reach the Expert chat
 
 ### Change record

@@ -518,6 +518,10 @@ test('Time-sensitive questions trigger web search without the word search', asyn
   const re = eval(match[1]);
   assert.equal(re.test('\u043a\u0430\u043a\u0430\u044f \u043e\u0436\u0438\u0434\u0430\u0435\u0442\u0441\u044f \u043f\u043e\u0433\u043e\u0434\u0430 \u044d\u0442\u043e\u0439 \u0437\u0438\u043c\u043e\u0439'), true);
   assert.equal(re.test('what is a monad'), false);
+  // Found by the chat regression probe: these were answered from memory, one with an invented rate and version.
+  for (const q of ['What is the latest LTS version of Node.js?', 'What is the current Swiss National Bank policy interest rate?', 'What are the main news in Switzerland today?',
+    '\u041a\u0430\u043a\u0438\u0435 \u0433\u043b\u0430\u0432\u043d\u044b\u0435 \u043d\u043e\u0432\u043e\u0441\u0442\u0438 \u0432 \u0428\u0432\u0435\u0439\u0446\u0430\u0440\u0438\u0438 \u0441\u0435\u0433\u043e\u0434\u043d\u044f?']) assert.equal(re.test(q), true, q);
+  for (const q of ['What is the capital of Switzerland?', 'What is 17 times 23?', 'In what year did the Berlin Wall fall?', 'Write a one-line Python expression that reverses a string s.']) assert.equal(re.test(q), false, q);
   assert.ok(src.includes('Today is " + now().slice(0, 10)'));
 });
 
