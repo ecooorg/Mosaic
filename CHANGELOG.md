@@ -1,3 +1,11 @@
+## 2026-12-20 — P133.145 — Chat weather questions with a time word reach the live weather lookup
+
+### Change record
+- Simple and Expert answered "какая погода сегодня в Цюрихе?" with "cannot verify" and a list of generic weather pages. Web search itself works (Tavily answers every chat search); the live weather lookup was skipped because the place had to follow the word "weather" directly. A time word in between (today, tomorrow, now, сегодня, завтра, сейчас) is now accepted, in English and Russian.
+
+### Technical record
+- OBSERVED: `search_diagnostics` in the staging D1 shows 148 successful Tavily searches since 2026-12-16 and one timeout; Worker logs for the last 24 hours have no `web_search_failed` or `weather_lookup_failed`. A guest chat on the Pages site reproduced the wrong answer. CHANGE: `cloudflare/worker/worker.js` (`weatherEvidence` and `weatherRequested` patterns), `tests/cloudflare-api.test.mjs`.
+
 ## 2026-12-20 — P133.144 — Search providers cost less: core four only, covered localities skipped, weak providers rest a day
 
 ### Change record

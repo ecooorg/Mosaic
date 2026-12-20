@@ -345,7 +345,7 @@ async function verifyProductLabOidc(request, env) {
   } catch { return false; }
 }
 async function weatherEvidence(text) {
-  const match = text.match(/(?:weather|forecast|rain(?:ing)?|snow(?:ing)?|temperature|current conditions|\u043f\u043e\u0433\u043e\u0434[\u0430\u044b\u0443\u0435]|\u0442\u0435\u043c\u043f\u0435\u0440\u0430\u0442\u0443\u0440[\u0430\u044b\u0443\u0435]|\u0434\u043e\u0436\u0434[\u044c\u044f\u0438])\s+(?:in|for|\u0432|\u043d\u0430)\s+([\p{L}][\p{L}\s.'-]{1,50})/iu);
+  const match = text.match(/(?:weather|forecast|rain(?:ing)?|snow(?:ing)?|temperature|current conditions|\u043f\u043e\u0433\u043e\u0434[\u0430\u044b\u0443\u0435]|\u0442\u0435\u043c\u043f\u0435\u0440\u0430\u0442\u0443\u0440[\u0430\u044b\u0443\u0435]|\u0434\u043e\u0436\u0434[\u044c\u044f\u0438])\s+(?:(?:like|today|tomorrow|tonight|now|\u0441\u0435\u0433\u043e\u0434\u043d\u044f|\u0437\u0430\u0432\u0442\u0440\u0430|\u0441\u0435\u0439\u0447\u0430\u0441)\s+)*(?:in|for|\u0432|\u043d\u0430)\s+([\p{L}][\p{L}\s.'-]{1,50})/iu);
   if (!match) return "";
   const rawPlace = match[1].trim().split(/\s+(?:today|tomorrow|tonight|\u0441\u0435\u0433\u043e\u0434\u043d\u044f|\u0437\u0430\u0432\u0442\u0440\u0430)\b/iu)[0].replace(/[?.!,;:]+$/, "").trim();
   const cityAliases = new Map([
@@ -500,7 +500,7 @@ async function persistSearchDiagnostic(env, record) {
 async function generate(env, { workspace, prompt, history = [], modelPreference = "", requestId = "", search: allowSearch = true, maxTokens = 0, json: jsonOutput = false, files,maxPromptChars = 12000 }) {
   if (!geminiKeys(env).length) throw new Error("AI_KEY_UNAVAILABLE");
   const start = Date.now();
-  const weatherRequested = /(?:\b(?:what(?:'s| is)?\s+(?:the\s+)?weather|current\s+weather|weather\s+(?:in|for)|forecast\s+(?:in|for)|temperature\s+(?:in|for|now)|is\s+it\s+raining|will\s+it\s+(?:rain|snow))\b|(?:\u043a\u0430\u043a\u0430\u044f(?:\s+\u0441\u0435\u0439\u0447\u0430\u0441)?\s+\u043f\u043e\u0433\u043e\u0434\u0430|\u043f\u043e\u0433\u043e\u0434\u0430\s+(?:\u0441\u0435\u0439\u0447\u0430\u0441|\u0432|\u043d\u0430)|\u043f\u0440\u043e\u0433\u043d\u043e\u0437\s+\u043f\u043e\u0433\u043e\u0434\u044b|\u0442\u0435\u043c\u043f\u0435\u0440\u0430\u0442\u0443\u0440[\u0430\u044b\u0443\u0435]\s+(?:\u0441\u0435\u0439\u0447\u0430\u0441|\u0432|\u043d\u0430)))/iu.test(prompt);
+  const weatherRequested = /(?:\b(?:what(?:'s| is)?\s+(?:the\s+)?weather|current\s+weather|weather\s+(?:in|for|today|tomorrow)|forecast\s+(?:in|for)|temperature\s+(?:in|for|now)|is\s+it\s+raining|will\s+it\s+(?:rain|snow))\b|(?:\u043a\u0430\u043a\u0430\u044f(?:\s+\u0441\u0435\u0439\u0447\u0430\u0441)?\s+\u043f\u043e\u0433\u043e\u0434\u0430|\u043f\u043e\u0433\u043e\u0434\u0430\s+(?:\u0441\u0435\u0439\u0447\u0430\u0441|\u0441\u0435\u0433\u043e\u0434\u043d\u044f|\u0437\u0430\u0432\u0442\u0440\u0430|\u0432|\u043d\u0430)|\u043f\u0440\u043e\u0433\u043d\u043e\u0437\s+\u043f\u043e\u0433\u043e\u0434\u044b|\u0442\u0435\u043c\u043f\u0435\u0440\u0430\u0442\u0443\u0440[\u0430\u044b\u0443\u0435]\s+(?:\u0441\u0435\u0439\u0447\u0430\u0441|\u0432|\u043d\u0430)))/iu.test(prompt);
   const weather = weatherRequested ? await weatherEvidence(prompt) : "";
   const searchRequested = allowSearch && shouldSearchWeb(prompt);
   const search = searchRequested ? await webSearchEvidence(env, prompt, requestId) : { evidence: "", status: "skipped", provider: "none", durationMs: 0 };

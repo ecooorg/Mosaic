@@ -172,6 +172,13 @@ test("Cloudflare weather lookup falls back quickly when Open-Meteo returns HTTP 
     const body=await response.json();
     assert.equal(response.status,200); assert.equal(sawFallback,true); assert.equal(body.meta.weatherEvidence,true); assert.match(geocodingUrl,/name=Zurich/);
     assert.match(systemPrompt,/wttr.in/); assert.match(systemPrompt,/"temperature_2m":4/);
+    // A time word between the weather word and the place ("погода сегодня в Цюрихе") must still reach the live weather lookup.
+    for(const question of ["Какая погода сегодня в Цюрихе?","What is the weather today in Zurich?","Какая погода завтра в Цюрихе"]){
+      geocodingUrl=""; systemPrompt="";
+      const again=await worker.fetch(request("/api/conversation","POST",{brief:{decision:question}},token),e);
+      const data=await again.json();
+      assert.equal(again.status,200,question); assert.equal(data.meta.weatherEvidence,true,question); assert.match(geocodingUrl,/name=Zurich/,question); assert.match(systemPrompt,/"temperature_2m":4/,question);
+    }
   } finally { globalThis.fetch=originalFetch; }
 });
 
