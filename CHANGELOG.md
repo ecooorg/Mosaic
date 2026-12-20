@@ -1,3 +1,11 @@
+## 2026-12-20 — P133.143 — Settings filters apply to the list on screen, registry or candidates
+
+### Change record
+- The Settings filters (rooms, price, area) now work on the Candidates screen as well as the main registry: they apply to whichever list is open. The Settings button is available in both views, the Candidates heading shows "N of M" while filters are active, the locality index counts follow the filter, and a message appears when nothing matches.
+
+### Technical record
+- CHANGE: `src/ImmoGR.tsx` (`filteredCandidates=filterPropertyCards(candidateCatalog||[],activeFilters)` feeds groups, index and heading; Settings shown unless a locality is selected in the registry view; `immogr-candidate-filter-empty`), `tests/immogr-archive-collector.test.mjs`. OBSERVED: local browser render with stub data: registry 3 to 2 cards at min rooms 3; candidates 10 to 6 to 4, empty message at 9, 10 after clearing.
+
 ## 2026-12-20 — P133.142a — CI follows the new ECOOORG token secrets
 
 ### Change record

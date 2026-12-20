@@ -249,7 +249,9 @@ export default function ImmoGR() {
  const sections=SORTED_LOCALITIES.filter(([id])=>selectedLocalities.includes(id)).map(([id,name])=>({
   id,name,cards:filteredCards.filter(card=>(card.localityId||String(card.id||'').split(':')[0])===id).sort((a,b)=>a.title.localeCompare(b.title,'de-CH'))
  }));
- const candidateGroups=(candidateCatalog||[]).reduce((groups,card)=>{
+ const filtersActive=Object.values(activeFilters).some(value=>value!=null);
+ const filteredCandidates=filterPropertyCards(candidateCatalog||[],activeFilters);
+ const candidateGroups=filteredCandidates.reduce((groups,card)=>{
   const id=card.localityId||'unknown';
   let group=groups.find(item=>item.id===id);
   if(!group){group={id,name:LOCALITIES.find(item=>item[0]===id)?.[1]||card.locality||id,cards:[]};groups.push(group);}
@@ -267,7 +269,7 @@ export default function ImmoGR() {
   <style>{'.immogr-toc-list{display:flex;flex-wrap:wrap;align-items:center;column-gap:8px;row-gap:2px}.immogr-toc-list a,.immogr-toc-list a:visited{color:#0000ee;text-decoration:underline;white-space:nowrap}.immogr-toc-list a:hover{text-decoration:none}.immogr-toc-list a:not(:last-child)::after{content:\',\';color:#202124}a,a:visited{color:#0000ee}.immogr-card{color:#000}.immogr-card strong{color:#188038}.immogr-card .immogr-missing{color:#d93025}.immogr-card summary{color:#0000ee;cursor:pointer;text-decoration:underline}.immogr-card-list{display:grid;grid-template-columns:minmax(0,760px);gap:12px;align-items:start}'}</style>
   <section data-testid="immogr-search" style={{position:'sticky',top:'var(--top-bar-height, 0px)',zIndex:10,display:'flex',flexWrap:'nowrap',width:'100%',minWidth:0,boxSizing:'border-box',gap:8,marginBottom:12,padding:'8px 0',background:'#fff',borderBottom:'1px solid #d8e0e8'}}>
    <button type="button" data-testid="immogr-locality-select" aria-label="Show cards" aria-expanded={localityPickerOpen} onClick={()=>setLocalityPickerOpen(value=>!value)} style={{flex:'1 1 0',minWidth:0,boxSizing:'border-box',padding:'0 5px',fontSize:'clamp(10px, 2.8vw, 14px)',whiteSpace:'normal',overflowWrap:'anywhere',borderRadius:9,border:'1px solid #52708e',background:'#14283e',color:'#eef4ff',fontWeight:700,cursor:'pointer',textAlign:'left'}}>Show cards · {selectedLocalities.length}/45 <span aria-hidden="true" style={{float:'right'}}>▾</span></button>
-   {selectedLocalityId ? <>
+   {selectedLocalityId&&catalogView==='registry' ? <>
     <button type="button" data-testid="immogr-source-first-search" title="Read the saved canonical archive only; no internet search or data writes." onClick={()=>void runLocalSearch()} disabled={busy} style={{flex:'1 1 0',minWidth:0,boxSizing:'border-box',padding:'6px 5px',fontSize:'clamp(10px, 2.8vw, 14px)',whiteSpace:'normal',overflowWrap:'anywhere',border:0,borderRadius:9,background:busy?'#526b83':'#267db8',color:'white',fontWeight:750,cursor:busy?'wait':'pointer'}}>{busy?'Working…':'Local search'}</button>
     <button type="button" data-testid="immogr-external-search" title="Search the public web for unverified listing candidates; candidates are not imported automatically." onClick={()=>void runExternalSearch()} disabled={busy} style={{flex:'1 1 0',minWidth:0,boxSizing:'border-box',padding:'6px 5px',fontSize:'clamp(10px, 2.8vw, 14px)',whiteSpace:'normal',overflowWrap:'anywhere',border:0,borderRadius:9,background:busy?'#526b83':'#176b55',color:'white',fontWeight:750,cursor:busy?'wait':'pointer'}}>External search</button>
    </> : <button type="button" data-testid="immogr-filter-settings" aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(value=>!value)} style={{flex:'1 1 0',minWidth:0,boxSizing:'border-box',padding:'0 5px',fontSize:'clamp(10px, 2.8vw, 14px)',whiteSpace:'normal',overflowWrap:'anywhere',border:'1px solid #52708e',borderRadius:9,background:'#14283e',color:'#eef4ff',fontWeight:700,cursor:'pointer'}}>⚙ Settings{Object.values(activeFilters).some(value=>value!=null)?' · active':''}</button>}
@@ -368,14 +370,15 @@ export default function ImmoGR() {
    </section>)}
   </section></>}
   {catalogView==='candidates'&&<section data-testid="immogr-candidate-catalog" aria-label="All discovery candidates">
-   <h2 style={{fontSize:21,margin:'4px 0 8px'}}>Candidates <span style={{fontSize:14,fontWeight:400,color:'#65717d'}}>({candidateCatalog?.length??0})</span></h2>
+   <h2 style={{fontSize:21,margin:'4px 0 8px'}}>Candidates <span style={{fontSize:14,fontWeight:400,color:'#65717d'}}>({filteredCandidates.length}{filtersActive?' of '+(candidateCatalog?.length??0):''})</span></h2>
    <p style={{margin:'0 0 14px',color:'#526273'}}>Complete discovery catalogue. Includes every record regardless of verification status, page availability or confirmation. Candidates remain separate from the canonical registry.</p>
    {candidateCatalogLoading&&<p role="status">Loading all candidates…</p>}
    {!candidateCatalogLoading&&candidateCatalog&&candidateCatalog.length===0&&<p data-testid="immogr-candidate-catalog-empty">No discovery candidates have been recorded.</p>}
-   {candidateCatalog&&candidateCatalog.length>0&&<nav data-testid="immogr-candidate-locality-toc" aria-label="Locality index" style={{background:'#fff',border:'1px solid #d6dce3',borderRadius:10,padding:12,marginBottom:20}}>
+   {candidateCatalog&&candidateCatalog.length>0&&filteredCandidates.length===0&&<p data-testid="immogr-candidate-filter-empty">No candidates match the selected filters. Open “Settings” to adjust them.</p>}
+   {filteredCandidates.length>0&&<nav data-testid="immogr-candidate-locality-toc" aria-label="Locality index" style={{background:'#fff',border:'1px solid #d6dce3',borderRadius:10,padding:12,marginBottom:20}}>
     <h2 style={{fontSize:18,margin:'0 0 10px'}}>Locality index</h2>
     <div className="immogr-toc-list">
-     <a href="#immogr-candidate-groups">All-{candidateCatalog.length}</a>
+     <a href="#immogr-candidate-groups">All-{filteredCandidates.length}</a>
      {SORTED_LOCALITIES.map(([id,name])=><a key={id} href={'#candidate-locality-'+id}>{name}-{candidateCounts.get(id)||0}</a>)}
      {candidateCounts.has('unknown')&&<a href="#candidate-locality-unknown">Unknown-{candidateCounts.get('unknown')}</a>}
     </div>
