@@ -1256,6 +1256,11 @@ test('ImmoGR app groups locality links into one continuous wrapping index with l
  assert.ok(ui.includes('All-{allFilteredCards.length}'));
  assert.ok(ui.includes('name}-{localityCounts.get(id)||0}'));
  assert.ok(ui.includes('flex-wrap:wrap'));
+ // P133.142: the Candidates screen carries the same locality index with a count per locality.
+ assert.ok(ui.includes('data-testid="immogr-candidate-locality-toc"'));
+ assert.ok(ui.includes('All-{candidateCatalog.length}'));
+ assert.ok(ui.includes('name}-{candidateCounts.get(id)||0}'));
+ assert.ok(ui.includes("id={'candidate-locality-'+group.id}"));
  assert.ok(ui.includes('flex-wrap:wrap'));
  assert.ok(ui.includes('SORTED_LOCALITIES'));
  assert.ok(ui.includes('localityCounts.get(id)'));

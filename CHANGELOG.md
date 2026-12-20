@@ -1,3 +1,11 @@
+## 2026-12-20 — P133.142 — Candidates screen gets the locality index with counts
+
+### Change record
+- The Candidates screen now opens with the same "Locality index" as the main registry: All-N and every locality with the number of discovery candidates found for it. Each entry jumps to that locality's group; the saved candidates HTML file includes the index too.
+
+### Technical record
+- CHANGE: `src/ImmoGR.tsx` (groups computed once, `immogr-candidate-locality-toc`, group ids `candidate-locality-<id>`), `tests/immogr-archive-collector.test.mjs`. OBSERVED: typecheck, vite build, bundle budget (141.3 KiB gzip of 160) and the ImmoGR suites pass locally. The nightly candidates export already had this index through the shared card builder. NOT_RUN: visual check of the deployed page on the tablet.
+
 ## 2026-12-20 — P133.141 — ImmoGR discovery queries providers by productivity and counts only listing URLs
 
 ### Change record

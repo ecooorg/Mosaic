@@ -249,6 +249,13 @@ export default function ImmoGR() {
  const sections=SORTED_LOCALITIES.filter(([id])=>selectedLocalities.includes(id)).map(([id,name])=>({
   id,name,cards:filteredCards.filter(card=>(card.localityId||String(card.id||'').split(':')[0])===id).sort((a,b)=>a.title.localeCompare(b.title,'de-CH'))
  }));
+ const candidateGroups=(candidateCatalog||[]).reduce((groups,card)=>{
+  const id=card.localityId||'unknown';
+  let group=groups.find(item=>item.id===id);
+  if(!group){group={id,name:LOCALITIES.find(item=>item[0]===id)?.[1]||card.locality||id,cards:[]};groups.push(group);}
+  group.cards.push(card);return groups;
+ },[] as Array<{id:string;name:string;cards:ArchiveCard[]}>).sort((a,b)=>a.name.localeCompare(b.name,'de-CH'));
+ const candidateCounts=new Map(candidateGroups.map(group=>[group.id,group.cards.length]));
  function startOver(){
   setCatalogView('registry');setSelectedLocalities(LOCALITIES.map(([id])=>id));setLocalityPickerOpen(false);setFiltersOpen(false);
   setFilterDraft({minRooms:'',maxRooms:'',minPrice:'',maxPrice:'',minArea:'',maxArea:''});setActiveFilters({});
@@ -365,15 +372,20 @@ export default function ImmoGR() {
    <p style={{margin:'0 0 14px',color:'#526273'}}>Complete discovery catalogue. Includes every record regardless of verification status, page availability or confirmation. Candidates remain separate from the canonical registry.</p>
    {candidateCatalogLoading&&<p role="status">Loading all candidates…</p>}
    {!candidateCatalogLoading&&candidateCatalog&&candidateCatalog.length===0&&<p data-testid="immogr-candidate-catalog-empty">No discovery candidates have been recorded.</p>}
-   {(candidateCatalog||[]).reduce((groups,card)=>{
-    const id=card.localityId||'unknown';
-    let group=groups.find(item=>item.id===id);
-    if(!group){group={id,name:LOCALITIES.find(item=>item[0]===id)?.[1]||card.locality||id,cards:[]};groups.push(group);}
-    group.cards.push(card);return groups;
-   },[] as Array<{id:string;name:string;cards:ArchiveCard[]}>).sort((a,b)=>a.name.localeCompare(b.name,'de-CH')).map(group=><section key={group.id} data-testid="immogr-candidate-locality-section" style={{marginBottom:26}}>
+   {candidateCatalog&&candidateCatalog.length>0&&<nav data-testid="immogr-candidate-locality-toc" aria-label="Locality index" style={{background:'#fff',border:'1px solid #d6dce3',borderRadius:10,padding:12,marginBottom:20}}>
+    <h2 style={{fontSize:18,margin:'0 0 10px'}}>Locality index</h2>
+    <div className="immogr-toc-list">
+     <a href="#immogr-candidate-groups">All-{candidateCatalog.length}</a>
+     {SORTED_LOCALITIES.map(([id,name])=><a key={id} href={'#candidate-locality-'+id}>{name}-{candidateCounts.get(id)||0}</a>)}
+     {candidateCounts.has('unknown')&&<a href="#candidate-locality-unknown">Unknown-{candidateCounts.get('unknown')}</a>}
+    </div>
+   </nav>}
+   <div id="immogr-candidate-groups">
+   {candidateGroups.map(group=><section key={group.id} id={'candidate-locality-'+group.id} data-testid="immogr-candidate-locality-section" style={{marginBottom:26,scrollMarginTop:12}}>
     <h3 style={{fontSize:19,borderBottom:'2px solid #d8e0e7',paddingBottom:6,margin:'0 0 10px'}}>{group.name} <span style={{fontSize:13,fontWeight:400,color:'#65717d'}}>({group.cards.length})</span></h3>
     <div className="immogr-card-list" data-testid="immogr-candidate-cards">{group.cards.map(card=><PropertyCard key={card.id} card={card}/>)}</div>
    </section>)}
+   </div>
   </section>}
  </main>
  </div>;
