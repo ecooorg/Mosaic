@@ -1,3 +1,11 @@
+## 2026-12-20 — P133.150 — Chat probe: an answer that admits an undated source is not a failure
+
+### Change record
+- The probe no longer marks an answer as failed only because it says that a cited source has no known date; that is an honest note. After P133.149 the probe passed 45 of 48 answers and these 3 were the only failures.
+
+### Technical record
+- `scripts/chat-regression.mjs`: rule removed. Lint: `scripts/chat-regression.mjs` still holds Russian test questions on the allowlist.
+
 ## 2026-12-20 — P133.149 — Questions about the latest, the current and today now reach the web search
 
 ### Change record

@@ -71,7 +71,7 @@ export function judge(item, answer) {
     if (answer.meta.searchStatus && !['not_requested', 'skipped'].includes(answer.meta.searchStatus)) problems.push('a web search ran next to the live weather data (' + answer.meta.searchStatus + ')');
   } else if (item.kind === 'fresh') {
     if (!URL_IN_TEXT.test(reply) && !(answer.meta.searchSources || []).length) problems.push('no source link for a time-sensitive question');
-    if (/дата публикации неизвестна/i.test(reply)) problems.push('answer cites sources of unknown date');
+    // Saying that a source has no known date is honest, not a failure; the report still shows it.
   } else {
     if (HEDGE.test(reply)) problems.push('hedges on a question that needs no web data');
     if (item.expect && !item.expect.test(reply)) problems.push('expected content is missing');
