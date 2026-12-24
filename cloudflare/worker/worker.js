@@ -1726,12 +1726,12 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
   let queries=0,resultsCount=0,newLeads=0,updatedLeads=0,failedQueries=0;
   const knownFlatfox={map:new Map(),seen:new Set()};
   try {
-    try{for(const row of (await env.DB.prepare("SELECT canonical_url FROM immogr_discovery_leads WHERE source_provider='flatfox'").all()).results||[]){const id=flatfoxListingId(row.canonical_url);if(id)knownFlatfox.map.set(id,row.canonical_url);}}catch{}
+    try{for(const row of (await env.DB.prepare("SELECT canonical_url FROM immogr_discovery_leads WHERE source_provider='flatfox'").all()).results||[]){const id=flatfoxListingId(row.canonical_url);if(id)knownFlatfox.map.set(id,row.canonical_url);}}catch(error){logEvent("immogr_discovery_warning",{step:"known_flatfox",error:String(error?.message||error).slice(0,200)});}
     if(!flatfoxOnly&&!Object.values(IMMOGR_PROVIDER_KEYS).some(name=>env[name]))throw new Error("WEB_SEARCH_KEY_UNAVAILABLE");
     const health=flatfoxOnly?new Map():await loadProviderHealth(env);
     // A locality that already produced at least IMMOGR_LISTING_TARGET web-search leads in the last 24 hours is not queried again today.
     const recentlyCovered=new Set();
-    if(!flatfoxOnly&&!options.localityId){try{for(const row of (await env.DB.prepare("SELECT locality_id,COUNT(*) AS n FROM immogr_discovery_leads WHERE source_provider!='flatfox' AND last_seen_at>=? GROUP BY locality_id").bind(new Date(Date.now()-86400000).toISOString()).all()).results||[])if(Number(row.n)>=IMMOGR_LISTING_TARGET)recentlyCovered.add(row.locality_id);}catch{}}
+    if(!flatfoxOnly&&!options.localityId){try{for(const row of (await env.DB.prepare("SELECT locality_id,COUNT(*) AS n FROM immogr_discovery_leads WHERE source_provider!='flatfox' AND last_seen_at>=? GROUP BY locality_id").bind(new Date(Date.now()-86400000).toISOString()).all()).results||[])if(Number(row.n)>=IMMOGR_LISTING_TARGET)recentlyCovered.add(row.locality_id);}catch(error){logEvent("immogr_discovery_warning",{step:"recently_covered",error:String(error?.message||error).slice(0,200)});}}
     const searched=flatfoxOnly
       ? selected.map(([localityId,localityName])=>({localityId,localityName,result:{status:"skipped",provider:"flatfox",sources:[]}}))
       : await Promise.all(selected.map(async ([localityId,localityName],localityIndex)=>{
@@ -1786,7 +1786,7 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
     }
     resultsCount=inspected.length;
     const seenUrls=[...knownFlatfox.seen];
-    try{for(let i=0;i<seenUrls.length;i+=50){const stamp=now();await env.DB.batch(seenUrls.slice(i,i+50).map(url=>env.DB.prepare("UPDATE immogr_discovery_leads SET last_seen_at=? WHERE canonical_url=?").bind(stamp,url)));}}catch{}
+    try{for(let i=0;i<seenUrls.length;i+=50){const stamp=now();await env.DB.batch(seenUrls.slice(i,i+50).map(url=>env.DB.prepare("UPDATE immogr_discovery_leads SET last_seen_at=? WHERE canonical_url=?").bind(stamp,url)));}}catch(error){logEvent("immogr_discovery_warning",{step:"last_seen_update",error:String(error?.message||error).slice(0,200)});}
     for(const candidate of inspected) {
       const {item,source,canonicalUrl,inspection}=candidate;
       const extracted=inspection.extracted||{};
@@ -2191,7 +2191,7 @@ export default {
       // Two cron triggers, so each invocation has its own subrequest budget: "0 * * * *" sweeps one third of the
       // localities on Flatfox; "30 */3 * * *" refreshes the registry, runs web search for five localities and reads
       // provider credits. Any other cron string (the older "0 */3 * * *") keeps the single-cycle behaviour.
-      if(controller.cron==="10 */3 * * *"){try{logEvent("provider_usage",{usage:await providerUsage(env)});}catch{}return;}
+      if(controller.cron==="10 */3 * * *"){try{logEvent("provider_usage",{usage:await providerUsage(env)});}catch(error){logEvent("provider_usage_failed",{error:String(error?.message||error).slice(0,200)});}return;}
       const sweepOnly=controller.cron==="0 * * * *";
       const hour=new Date(controller.scheduledTime||Date.now()).getUTCHours();
       if(sweepOnly){
