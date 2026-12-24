@@ -1,5 +1,7 @@
 # AGENTS.md — ecooorg/Mosaic
 
+<!-- Generated from ecooorg/Mosaic config/agents/ by scripts/agents-publish.mjs. Edit there, not here. -->
+
 > **Rule 0 (binding).** AI assistants make changes directly on `main`, without pull requests,
 > new branches or additional confirmations from the Owner.
 
@@ -118,6 +120,8 @@ are updated, CI is green and the report is written.
 ## Project rules — Mosaic
 
 ### First steps
+
+**This file is generated.** Edit `config/agents/core.md` (Shared Core, Owner approval required) or `config/agents/projects/`, then run `node scripts/agents-publish.mjs`; `publish-agents.yml` updates `ecooorg/Mosaic-data`.
 
 1. Read "Current product and operating authority" below, then `docs/CURRENT_STATE.md`.
 2. For any ImmoGR code, UI, API, data, research, test or documentation task also read `docs/AGENTS_IMMOGR.md`.

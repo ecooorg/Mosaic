@@ -101,6 +101,12 @@ test('docs layout: only allowlisted prose and machine JSON under docs/', () => {
   }
 });
 
+test('AGENTS.md files are generated from config/agents/ with one Shared Core', async () => {
+  const { render } = await import('../scripts/agents-publish.mjs');
+  assert.equal(read('AGENTS.md'), render('Mosaic'));
+  assert.ok(render('Mosaic-data').includes(read('config/agents/core.md')));
+});
+
 test('AGENTS.md binds documentation layout rule', () => {
   const agents = read('AGENTS.md');
   assert.match(agents, /nested folders under/);

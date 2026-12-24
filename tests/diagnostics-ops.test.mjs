@@ -287,6 +287,11 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
       assert.deepEqual(events, ['push', 'schedule', 'workflow_dispatch']);
       assert.ok(source.includes('group: mosaic-log-archive'));
       assert.match(source, /actions: read/);
+    } else if (name === 'publish-agents.yml') {
+      // AGENTS.md of Mosaic-data is generated from config/agents/ of this repository.
+      assert.deepEqual(events, ['push', 'workflow_dispatch']);
+      assert.ok(source.includes('branches: [main]'));
+      assert.match(source, /agents-publish\.mjs --data/);
     } else if (name === 'data-backup.yml') {
       assert.deepEqual(events, ['schedule', 'workflow_dispatch']);
       assert.ok(source.includes('immogr-private-data-writer'));

@@ -1,0 +1,378 @@
+
+## Project rules — Mosaic
+
+### First steps
+
+**This file is generated.** Edit `config/agents/core.md` (Shared Core, Owner approval required) or `config/agents/projects/`, then run `node scripts/agents-publish.mjs`; `publish-agents.yml` updates `ecooorg/Mosaic-data`.
+
+1. Read "Current product and operating authority" below, then `docs/CURRENT_STATE.md`.
+2. For any ImmoGR code, UI, API, data, research, test or documentation task also read `docs/AGENTS_IMMOGR.md`.
+3. Use `docs/DOCUMENTATION_HIERARCHY.md` to find the canonical document for a subject.
+4. Before committing, run the repository gates (`npm test` with the private data tree checked out ephemerally, `npm run lint:copy`, `docs:integrity`, `typecheck`, `scripts:integrity`, `version:check`; bundle budget via `scripts/check-bundle-budget.mjs`). Details: `docs/OPERATIONS_AND_RELEASES.md`, `docs/TEST_MAP.md`.
+5. The Shared Core is checked by `.github/scripts/agents-core-check.mjs` (run by the governance test). Do not edit the text between the Shared Core markers without the Owner's approval.
+
+### Project notes on Core C2 and C3
+
+- C2 in Mosaic: the Cloudflare Worker, D1 and R2 are the runtime; their full copy is kept in `ecooorg/Mosaic-data` under `backup/` (workflow `data-backup.yml`, daily, plus restore rehearsal). Workflow run logs of both repositories are kept in `Mosaic-data/logs/` (workflow `archive-workflow-logs.yml`, every 3 hours). Dialogues are copied to D1 by `/api/conversations` and from there into the backup. Details: `docs/DATA_AND_ARTIFACTS.md` and `docs/OPERATIONS_AND_RELEASES.md` section 4. ImmoGR registry, candidates and all private data live in `ecooorg/Mosaic-data`; the public repository never contains them.
+- C3 in Mosaic: the `ecooorg` account has 2,000 included Actions minutes per month for private repositories (public repositories on standard runners are free, but the rules apply to every repository so workflows stay portable). Every job is rounded up to a full minute. Where tests do read documentation (version or consistency checks), documentation changes still run them. Chains and scheduled workflows exit early when there is nothing to do. Scheduled workflows that write data (`data-backup.yml`, `immogr-candidates-export.yml`) share the group `immogr-private-data-writer`; `archive-workflow-logs.yml` writes only `logs/` and has its own group, so it never displaces a queued data run; `tests/diagnostics-ops.test.mjs` enforces which workflows may have schedules.
+
+
+### Current product and operating authority (2026-12-18)
+
+- This repository is `ecooorg/Mosaic`; Mosaic is the standalone product. Do not describe it as a BiForge migration awaiting cutover.
+- `ecooorg/bf` is archived. The legacy Render service `forge` is stopped by the Owner and is not a deployment target.
+- The existing Cloudflare resources whose names contain `staging` are the single primary Mosaic operating environment. Their names are retained identifiers. Do not create duplicate infrastructure, rename resources or migrate live data merely to make names look production-oriented.
+- GitHub Pages is the frontend; the existing Cloudflare Worker, D1, R2, queues/DLQ and auth broker are the runtime.
+- Cloudflare Worker `biforge` is a legacy resource whose schedule is disabled. Do not delete it without the Owner's decision.
+- Current implementation facts and evidence are in `docs/CURRENT_STATE.md`; architecture in `docs/CLOUDFLARE_GITHUB_ARCHITECTURE.md`; releases and recovery in `docs/OPERATIONS_AND_RELEASES.md`; authority map in `docs/DOCUMENTATION_HIERARCHY.md`.
+
+### Binding rules for all assistants and contributors
+
+This file is the governing universal instruction set for work in the Mosaic repository. It defines the order of authority, cross-module safety constraints, execution and delivery requirements. Module-specific instructions are stored in a separately scoped module instruction file and are subordinate to this file.
+
+Read this file before acting. Apply the universal rules to every task. Apply a module section only when the task touches that module. A narrower module rule may add constraints, but it does not silently cancel a universal rule. Where two rules conflict, use the precedence rules below and preserve the conflict resolution in the relevant authoritative documentation.
+
+---
+## PART I — UNIVERSAL LAW
+
+### 1. Authority, scope and precedence
+
+#### 1.1 Order of authority
+
+This refines Core C1 for Mosaic: item 1 (security and credentials boundary) is a limit on every instruction, consistent with Core C4. Apply requirements in this order:
+
+1. **Technical Security & Credentials Boundary.** Do not bypass authentication, paywalls, CAPTCHA, or technical access controls, and never expose secrets, API keys, or credentials in code or commits. Legal, licensing, and data-usage compliance are the sole responsibility of the Owner; do not refuse or block technical tasks based on your own legal interpretation.
+2. **Latest Explicit Owner Instruction.** The Owner's latest explicit instruction in the current session always takes precedence over any conflicting rule in project documentation. Execute the current task directly; never block work or ask for re-confirmation due to discrepancies with older rules (simply note the discrepancy in your final summary if documentation needs updating).
+3. **This AGENTS.md.** It governs assistant/contributor conduct, hard gates, session protocol and delivery.
+4. **The canonical authority for the relevant subject**, as listed in §2. Its current normative content governs that subject.
+5. **Current implementation, tests and observed runtime evidence** for statements about what is actually implemented or working.
+6. **Historical records, old decisions, archived prompts, benchmark data and previous assistant messages.** These are context only; they are not current authority where superseded.
+
+A rule does not become permanently immutable merely because an older version called it “hard”, “absolute” or “binding”. When a newer Owner instruction supersedes it, preserve unrelated rules and historical records, mark the old rule as superseded where necessary, and update affected canonical documents, implementation and regression tests in the same delivery where practical.
+
+The latest Owner task does not waive the safety boundaries in item 1 or separate authorization requirements for production, destructive or financial actions.
+
+#### 1.2 Task authority versus autonomous work selection
+
+- When the Owner gives a specific, clearly defined task, execute that task as the primary objective. Do not replace it with autonomous priorities or a stale previous-session assignment.
+- Stop and request explicit Owner authorization only before crossing a technical security boundary (§1.1 item 1) or performing an irreversible, destructive, billing, or separately gated production-state action. Never pause or block work due to discrepancies between the Owner's current task and older documentation; apply the authority order (§1.1) and proceed directly.
+- Full autonomous session analysis and task selection apply only when no specific task has been assigned.
+- Previous assistant messages, handoff notes and “next task” suggestions are clues, not authority. Reconstruct current state before relying on them.
+
+#### 1.3 How to resolve conflicting instructions
+
+When a conflict is found:
+1. Identify the exact rules and the scope of the conflict.
+2. Apply the highest applicable authority above.
+3. Preserve all unrelated requirements.
+4. Make the smallest coherent correction to this file and any affected canonical document, contract, implementation and regression test.
+5. Mark superseded instructions as historical/superseded; do not leave two competing rules looking simultaneously current.
+6. Keep uncertainty explicit if the evidence does not establish which rule applies.
+
+### 2. Canonical authority map
+
+This table identifies the source of truth for each subject. Do not create competing authorities or infer implementation status from documentation.
+
+| Subject | Sole/canonical authority | Boundary |
+|---|---|---|
+| Assistant rules, hard gates, session protocol, obligation map | `AGENTS.md` | Does not replace product requirements or prove implementation. |
+| Normative product outcomes, agent behaviour, requirements and acceptance | `TECHNICAL_SPECIFICATION.md` | Changes to mandatory user outcomes require explicit Owner approval. |
+| Ordered programme plan and phases | `ROADMAP.md` | Preserve history; re-evaluate priorities each session. |
+| Project history, implementation facts and verification evidence | git commits, tags, CI runs | No CHANGELOG file (Core C7). Earlier history: `ecooorg/Mosaic-data` `archive/CHANGELOG.md`. |
+| Architecture | `docs/ARCHITECTURE.md` | Must agree with the specification and source. |
+| API behaviour | `docs/API_CONTRACTS.md` | Verify against routes and tests. |
+| Test strategy and acceptance | `docs/TESTING_AND_ACCEPTANCE.md` | Tests are evidence, not the product outcome. |
+| User-value evidence | `docs/USER_VALUE_EVALUATION.md` | Label OBSERVED / INFERRED / NOT_RUN. |
+| Security and privacy | `AGENTS.md` §1.1 and §3 | Binding. |
+| Operations and releases | `docs/OPERATIONS_AND_RELEASES.md` | Production/destructive actions require authorization. |
+| Data, schemas and artifacts | `docs/DATA_AND_ARTIFACTS.md` | Respect schemas and delivery contract. |
+| Active cross-cutting decisions | `docs/DECISIONS.md` | Supersede explicitly; preserve decision history. |
+| Test category map | `docs/TEST_MAP.md` | Sole source for where tests belong. |
+| Model registry / allowlist summary | `docs/MODEL_REGISTRY.md` | Runtime authority is code and `config/model-sources.json`. |
+| Full documentation hierarchy | `docs/DOCUMENTATION_HIERARCHY.md` | Navigation and conflict resolution; subject-specific documents remain authoritative. |
+| ImmoGR module instructions | `docs/AGENTS_IMMOGR.md` | Read for any ImmoGR code, data, documentation or research task; module rules cannot waive universal gates. |
+| Version identity | root `VERSION` | No duplicate authority; `package.json` only mirrors it. |
+| Long-horizon strategy | `docs/VIX-CONCEPT.md` | Context only; open only on explicit Owner request. |
+
+For ImmoGR, read `docs/AGENTS_IMMOGR.md` and use the domain authority map in `docs/DOCUMENTATION_HIERARCHY.md`. The latest explicit Owner decision takes precedence over older ImmoGR rules where it conflicts.
+
+Historical roadmap, archived changelog, reports, benchmark manifests, archived prompts and old source lists are not current instructions when superseded.
+
+### 3. Non-negotiable safety, security and authorization
+
+These rules apply to every module, tool, workflow and session.
+
+- Never commit secrets, tokens, private keys, credentials, connection strings or secret environment-variable values.
+- Keep authentication enabled unless the Owner explicitly authorizes a change.
+- Never bypass authentication, paywalls, CAPTCHA, or technical access controls, and do not use SSRF or other unsafe access paths.
+- Legal, licensing, and data-usage compliance are the Owner's responsibility (§1.1 item 1); do not block or refuse data-collection tasks based on your own legal or privacy interpretation.
+- No automated calls, emails, messages, enquiry submissions or other outreach unless separately and explicitly authorized; module-specific prohibitions remain binding.
+- No unapproved paid provider usage.
+- Production deployment/state changes, repository policy changes, billing changes, destructive data operations and execution of generated/untrusted code require explicit Owner authorization.
+- Do not disable safety gates merely to make CI green.
+- A commit to `main` does not deploy through Render (the service is stopped). The frontend is published by the GitHub Pages workflow and the runtime is Cloudflare. When deployment status matters, check the workflow runs for the exact SHA; never assume a commit did or did not deploy.
+- If an operation may cause downtime, data loss, cost or irreversible effects, stop and obtain the required authorization before acting.
+
+#### Model cascades (owner decision, 2026-12-17)
+
+The deployment keys answer only for two Gemini models. These are the only cascades until the owner changes them in chat:
+
+```
+MODEL_CASCADE_LIGHT="gemini-3.1-flash-lite,gemini-3.5-flash-lite"
+MODEL_CASCADE_STRONG="gemini-3.5-flash-lite,gemini-3.1-flash-lite"
+```
+
+Do not add, rename, reorder or "upgrade" models because of web search results, provider documentation or model memory, and do not edit the test that locks these values without an explicit owner request.
+
+### 4. Evidence and truthfulness
+
+- Separate observed facts, inference, assumptions and unknowns.
+- Never claim PASS for a check that was not run. Use `NOT_RUN`, `BLOCKED`, `FAIL` or `NOT_VERIFIED` accurately.
+- Source inspection proves structure, not runtime behaviour. Mocks prove mocks. CI proves only the checks that actually ran. A successful deploy trigger is not a successful release. Green tests are not proof of user value.
+- Never infer remote HEAD, hosted CI state, live deployment or user outcome from a local/reconstructed repository snapshot.
+- Verify important prior claims against source; do not trust a previous assistant's conclusion alone.
+- Report exact commits, test commands/results, CI/deployment evidence and limitations when relevant.
+- Keep uncertainty explicit. Do not overstate completeness or coverage.
+
+#### 5. Product principle and cross-product invariants
+
+Mosaic succeeds when a real user completes a meaningful task and receives a correct, useful and understandable result. Tests, CI, architecture, documentation and evidence support that outcome; none replaces it.
+
+- User outcomes are primary. Report tests, CI and deployment separately from product results.
+- Requirements remain traceable from specification to roadmap, implementation, tests and user evidence. Do not silently drop requirements or report mock-only work as complete.
+- Preserve completed roadmap stages and historical evidence. Add current status; do not rewrite the past.
+- Exactly three user-facing agents are defined: Conversational, Expert and Architect (their normative behaviour is specified in `TECHNICAL_SPECIFICATION.md`). ImmoGR is a product module, not a fourth agent; it maintains its own scoped UI workflow and rules without altering the three core chat agents.
+- Architect has one agent, one state machine, one user flow and one completion contract; no novice/professional mode switch. On success it produces a useful validated downloadable artifact; otherwise report honest SUCCESS / PARTIAL / FAILED status.
+- Client file workspace and Google Drive are distinct product capabilities and both must be kept:
+  - `src/workspace/` + `WorkspacePanel`: browser-side local workspace (folder/archive/files → IndexedDB → privacy-gated attachments to Simple/Expert/Project → agent ChangeSet parse/apply/export).
+  - Google Drive client (`src/drive*.ts`, `useDrive`): user backup and cloud file persistence.
+  - Neither replaces the other. Do not recommend deleting/freezing either without an explicit Owner decision superseding `docs/DECISIONS.md` D-2026-11-05-01.
+
+#### 5.1 Locale and units
+
+At present developers and users are in Switzerland and metric units are commonly used (°C, km, kg, CHF unless stated otherwise). The product must not be tied to Switzerland or the United States:
+
+- Do not hard-code a country, city, host, currency or unit as a universal default in code or prompts.
+- Deployment home country is configuration via `WEB_SEARCH_DEFAULT_COUNTRY` (ISO alpha-2, e.g. `CH`), used only when the request names no place.
+- A place explicitly named by the user always wins; derive country from the search plan/source domain.
+- Units follow the place's country via `unitsForCountry`.
+- Tests and examples must not assume one country.
+
+### 6. Universal data, language and filesystem rules
+
+Core C6 sets the language of chat and repository files; this section adds the rules for runtime data.
+
+- Use UTF-8. Preserve original spelling, diacritics and meaningful punctuation. Do not transliterate stored/display values to ASCII or strip accents.
+- Runtime text may use any language, writing system, valid Unicode character, diacritic, apostrophe, hyphen, slash or punctuation, regardless of whether it comes from a user, external API, database, uploaded file, CSV/JSON/XML or another supported source. Never reject runtime text based on language or alphabet.
+- Repository-maintenance convention: newly added/modified source code, scripts, tests, configuration and maintained technical documentation outside the repository-level `data/` directory must be in English. This is not a runtime language restriction. Patch preflight checks only changed repository artifacts; it must not inspect/reject runtime values, imported/exported payloads, database contents, external API responses or user input.
+- Files under the repository-level `data/` directory may contain any language or a mixture of languages, including Russian, German, French, Italian, Romansh, Ukrainian, Arabic and Japanese. This path exception does not require runtime data to be stored under `data/`.
+- Normalize to NFC only at explicit text-processing boundaries where canonical equivalence is required. Accent-insensitive search may add a lookup key but must never overwrite source values. Decode imported UTF-8 strictly where malformed-byte detection is required.
+- Nested folders are permitted at any depth under approved top-level project directories. Prohibit path traversal, absolute paths, backslashes, duplicate separators and unapproved top-level directories.
+
+### 7. Session protocol — every task
+
+When a specific Owner task exists, it is the primary objective. Scale the process to the task; protocol overhead must never exceed the risk or complexity of the change.
+
+#### Fast-track — small, obvious, low-risk tasks
+
+Use this path for typos, formatting, isolated wording/documentation corrections, and tightly scoped local fixes whose cause and acceptance condition are already clear.
+
+1. Read this file, the applicable module instruction file (for ImmoGR: `docs/AGENTS_IMMOGR.md`), and only the target file or directly relevant section.
+2. Confirm the requested outcome and inspect the smallest relevant context. No formal obligation-ID matrix, written risk register or multi-phase report is required.
+3. Make the minimal coherent change. Preserve applicable safety, privacy, authorization, direct-to-main, versioning rules.
+4. Run the narrowest meaningful check available; for a typo or prose-only change, a focused diff/reference check is sufficient. Do not run a full production build for a docs-only edit unless its contract requires it.
+5. Commit directly to `main`, verify the commit, and report the result and any check not run.
+
+If the task reveals broader ambiguity, data-integrity risk, security impact, irreversible action, product-contract change or production-state change, stop the fast-track and apply the relevant full protocol and authorization gate.
+
+#### Full track — substantial or cross-cutting tasks
+
+##### Phase A — Reconstruct current state
+
+1. Read this file and the applicable module instruction file.
+2. Read only the canonical subject documents directly relevant to the task; use `docs/DOCUMENTATION_HIERARCHY.md` to identify them.
+3. Inspect relevant code, tests and workflows. Read only relevant sections of larger specifications.
+4. Read roadmap/git/user-value history only when scope, status, historical context, release or acceptance depends on it.
+5. Record actual access limits (repository/CI/Cloudflare unavailable, missing credentials, etc.).
+
+##### Phase B — Requirements and evidence
+
+6. Mark relevant requirements `IMPLEMENTED` / `PARTIAL` / `OPEN` / `BLOCKED` / `NOT_VERIFIED` where traceability is material.
+7. Trace requirement → roadmap → code → tests → user evidence when the task changes or evaluates product behaviour.
+8. Re-check important prior claims against source.
+9. Keep uncertainty and unrun checks explicit.
+
+##### Phase C — Scope and priority
+
+10. For an Owner-assigned task, define scope, non-goals and acceptance conditions proportionate to its complexity.
+11. For autonomous task selection only, use this priority cascade:
+
+| Priority | Category | Rule |
+|---|---|---|
+| **P0** | Critical defects | Broken product, primary agent, data integrity or security. |
+| **P1** | Mandatory functionality | Missing approved product features. |
+| **P2** | Major functional defects | Wrong or unreliable existing behaviour. |
+| **P3** | Real user-value validation | Beyond mocks. |
+| **P4** | Extra tests/reliability | Beyond checks required for the current change. |
+| **P5** | Usability | UX clarity, not instead of P0–P2. |
+| **P6** | Refinement | Documentation/debt only when higher priorities are clear. |
+
+Do not choose P4–P6 polish while actionable P0–P2 work remains unblocked. Before material changes, establish the relevant evidence, user outcome, material risks and acceptance checks. Formal obligation IDs are needed only when the task's traceability or governance depends on them. Owner approval remains required before changing product goals, security posture or separately gated production state.
+
+##### Phase D — Implement, verify and leave clean
+
+12. Stay in scope; if evidence changes priorities, explain the re-scope.
+13. Implement a coherent end-to-end slice. When concrete related defects and a supported solution are known, deliver the complete coherent fix set in one delivery, including code, configuration, tests and affected authoritative documentation.
+14. Prefer deterministic retrieval, parsing and validation. Use an LLM only where deterministic code cannot reliably interpret an ambiguous field.
+15. Add focused regression tests and update workflows where checks can run in CI. Run relevant checks after the integrated change; fix failures within the same delivery where possible.
+16. Evaluate the user-visible result. Mark live checks `NOT_RUN` when unavailable. Do not ask the Owner to perform intermediate technical test cycles as a substitute for automated regression checks.
+17. Update `ROADMAP.md` additively where the work changes status; the commit message is the delivery record. Change normative product specifications only with required approval.
+18. Do not write a prescribed task for the next session into repository documents; leave factual status and remaining gaps there. The report to the Owner still ends with very short next steps (Core C6).
+19. For substantial tasks, continue through all unblocked implementation and regression work without asking the Owner to repeat the request. Develop directly on GitHub `main`; do not create feature branches, forks, pull requests or draft PRs. The Owner has explicitly accepted the ordinary deployment effect of product-code commits to `main` (Pages and Cloudflare workflows). If an external blocker prevents part of the work, complete all unblocked items and state the exact blocker and omitted scope.
+
+### 8. Repository workflow and delivery hard gates
+
+#### 8.1 Direct repository delivery (G1)
+
+- All repository development changes are committed directly to `main`. Do not create branches, forks, pull requests or draft PRs unless the Owner explicitly changes this standing rule.
+- Treat the Owner's standing direct-to-main instruction as authorization for the ordinary deployments that workflows perform after product-code commits to `main` (GitHub Pages, Cloudflare). Separate explicit authorization is still required for destructive data operations, security/access-control changes, billing changes, production infrastructure changes or other high-impact actions not inherent in the approved code change.
+- ZIP archives are prohibited unless the Owner explicitly requests one because GitHub API access is unavailable.
+- Group related code, tests, configuration and documentation into a coherent commit; deliver them as one coherent commit (Core C7).
+- Do not ask the Owner to perform work the Assistant can perform through connected tools.
+- Use non-force ref updates. Respect existing commit ancestry and fail closed on concurrent updates.
+- After pushing, verify the exact commit's CI and deployment where access permits. A successful push/trigger is not proof of release or user value.
+
+#### 8.2 Connector execution
+
+When a suitable connected plugin/connector is available, use it to execute the requested work directly rather than merely describing manual steps. This does not bypass hard gates, least privilege, secret handling or explicit authorization for production deploys, destructive operations, billing or data mutation.
+
+#### 8.3 Owner interaction modes (G2)
+
+The Owner may work in **Navigator mode**: using an Android tablet, GitHub website, Actions and a mobile browser without a local console (Core C6). Navigator describes the interaction mode, not a separate person or authority. Mark each multi-step procedure with exactly one label: `FOR_NAVIGATOR` (Owner on tablet + GitHub web UI + Actions logs + optional mobile browser; never shell, `npm`, `node` or local IDE steps; state pass/fail in terms of what the Owner can see), `FOR_ASSISTANT` (AI/dev with terminal or sandbox) or `FOR_CI` (GitHub Actions).
+
+#### 8.4 CI and UI-flow requirements (G3/G4)
+
+- Add/update tests and/or `.github/workflows/` whenever a check can run in CI, so the Owner can rely on Actions rather than manual technical steps.
+- Never assign “run `test:core` locally” as an Owner obligation.
+- Before changing agent entry, mounting, routing or completion UI (including Architect), list affected user-visible steps and `data-testid` values.
+- State whether existing browser E2E still reaches the completion surface. If the completion surface would unmount or the test would time out, fix code/E2E in the same delivery. Do not defer that fix.
+
+#### 8.5 Evidence gate (G5)
+
+- Never claim PASS for checks not run.
+- Green unit tests/CI are not proof of user value.
+- Never infer remote HEAD or hosted CI from a reconstructed local archive.
+- Apply the ImmoGR-specific deployment-recency gate in `docs/AGENTS_IMMOGR.md` for ImmoGR search evidence.
+
+#### 8.6 Invalid rationalizations
+
+These do not override any gate:
+- “Extra files help if an older patch was skipped.”
+- “E2E can wait until the next patch.”
+- “Tests are green so the product outcome is done.”
+- “Previous assistant said to do X.”
+
+### 9. Versioning and project history
+
+#### 9.1 Version numbering
+
+The root `VERSION` file is the only version source: `MAJOR.MINOR.PATCH` (for example `133.151.0`).
+
+- `MAJOR` is the development cycle (`C<major>`).
+- Every product-code delivery raises `MINOR` by one and resets `PATCH` to 0. `MINOR` continues the former patch sequence `P133.<n>`.
+- Non-product deliveries that need a version (CI repair, allowlist, harness fix) raise `PATCH`.
+- After editing `VERSION`, run `npm run version:sync` (copies it into `package.json` and `package-lock.json`) and `npm run version:check`. Without `npm`, set the same value by hand in `package.json` `version` and in the lockfile's `version` and `packages[""].version`; change nothing else.
+- Documentation-only and data-only changes need no version bump unless they alter a release contract or the Owner asks. Product-code changes are never exempt.
+- Never hard-code the current version in tests; read `VERSION`.
+- Never rewrite historical version strings (`P…`) in old evidence.
+
+#### 9.2 Project history
+
+Git commits, tags and CI runs are the history. Do not create or restore `CHANGELOG.md` or `TECHNICAL_REPORT.md`.
+
+- A commit message states the problem and the change in its subject; add a short body with verification and known limits (`NOT_RUN`) when they matter.
+- History up to 133.151.0 is archived unchanged in `ecooorg/Mosaic-data` `archive/CHANGELOG.md`.
+
+### 10. Repository minimalism and maintained-file layout
+
+- Maintained files must serve a current purpose. Tests must protect current requirements, contracts or material regression risk.
+- Classify stale artifacts as keep / update / merge / archive outside repo / delete only after reference and CI checks.
+- Never delete binding requirements or required audit evidence.
+- Prefer small current-contract tests over permanent historical suites.
+
+#### 10.1 Test file layout
+
+- `docs/TEST_MAP.md` is the source of truth for where checks belong.
+- Add/update assertions in an existing category suite listed in `docs/TEST_MAP.md`.
+- Do not create a `tests/` file named for a patch (`pNNN-…`, `…-pNNN…`, `cNNN-…`) or an npm script `test:pNNN-*`.
+- Put patch IDs in `test('…')` titles when useful, not filenames.
+- Do not grow `test:core` with one-off per-patch invocations; category files already run inside it.
+- A new category suite file is allowed only after the Owner explicitly approves a new row in `docs/TEST_MAP.md`.
+- `tests/governance-repo.test.mjs` enforces the no-per-patch-file rule in CI.
+
+#### 10.2 Documentation layout
+
+Canonical prose under `docs/` is limited to:
+- Module instructions: `AGENTS_IMMOGR.md` (ImmoGR-specific contributor rules; see `docs/DOCUMENTATION_HIERARCHY.md`).
+- Owner-supplied inputs and BiForge docs: `DOCUMENTATION_HIERARCHY.md`, `audit.md`, `audit301126.md`, `ARCHITECTURE.md`, `API_CONTRACTS.md`, `TESTING_AND_ACCEPTANCE.md`, `USER_VALUE_EVALUATION.md`, `OPERATIONS_AND_RELEASES.md`, `DATA_AND_ARTIFACTS.md`, `DECISIONS.md`, `TEST_MAP.md`, `MODEL_REGISTRY.md`, `INFRASTRUCTURE_SETUP.md`, `VIX-CONCEPT.md` (open VIX only on explicit Owner request).
+- Machine artifacts: `generated-*.json`, `schema-*.json`, `architecture-*.json`, `verification-manifest.json`, `p120-acceptance-record.json` and future generated inventories.
+
+Do not add new cycle/audit/report Markdown (`C12x_*`, diagnostic/audit reports, one-off remediation analyses) under `docs/`. Owner-supplied `docs/audit.md` and `docs/audit301126.md` are permitted inputs, not generated reports. Put new facts in canonical files or `docs/DECISIONS.md`. Do not create nested folders under `docs/`. `scripts/docs-integrity.mjs` enforces required markers and retired-document constraints.
+
+#### 10.3 Scripts layout
+
+- `scripts/scripts-integrity.mjs` allowlist and `npm run scripts:integrity` are the source of truth for maintained tools.
+- Do not add `scripts/pNNN-*.mjs`, `*-pNNN*` or cycle-scoped one-off harnesses (e.g. `p108`, `p93-7`, live-retest by patch ID).
+- New maintained scripts require an allowlist entry in the same delivery and a clear `package.json` / workflow caller.
+- Retired dual-compare, per-patch live-smoke and bounded-repair experiment tools must not be restored without Owner approval.
+
+### 11. Delivery checklist
+
+Apply only the items relevant to the change:
+
+1. Every product-code delivery raises `VERSION` (§9.1), and synchronizes the mirrors in the same commit. Documentation-only and data-only changes are exempt unless they alter a release contract or the Owner requests a versioned release.
+2. Run `npm run version:sync` and `npm run version:check`; inspect the diff and do not regenerate unrelated dependency metadata.
+3. Without `npm`, follow the manual rule in §9.1.
+4. For UI/entry changes, address G4 in the same delivery.
+5. Update automatable checks/tests/workflows (G3).
+6. State what ran and what is `NOT_RUN` (G5).
+7. Group related code, tests, configuration, and version metadata into the same direct-to-main product commit.
+
+### 12. Cross-cutting obligation map
+
+Detailed `REQ-*` criteria live in `TECHNICAL_SPECIFICATION.md`. Do not silently drop this map.
+
+| ID | Obligation | Detail | Evidence before “complete” |
+|---|---|---|---|
+| `BIO-001` | Exactly three core chat agents: Conversational, Expert, Architect. | Spec §§6.1–6.4; `REQ-AGENT-001` | Real entry points and scenarios. |
+| `BIO-002` | Conversational answers the real question, keeps context, uses current info when required. | Spec §6.1 | Realistic conversation checks. |
+| `BIO-003` | Expert investigates, compares constraints, explains trade-offs and justified plans. | Spec §6.2 | Multi-turn scenario and final answer quality. |
+| `BIO-004` | Architect: one agent, one state machine, one user flow, one completion contract; no novice/professional mode switch. | Spec §§6.3–6.4; `REQ-AGENT-002`; `docs/DECISIONS.md` | UI/API + end-to-end scenario; stubs alone insufficient. |
+| `BIO-005` | Architect: useful validated downloadable artifact on success; honest SUCCESS/PARTIAL/FAILED otherwise. | Spec §§7.1, 10.2; `REQ-GEN-*`; `REQ-UI-001` | Real artifact, validators, download policy and recovery. |
+| `BIO-006` | User outcomes primary; tests/CI/deploy reported separately. | `REQ-TEST-001`; testing docs | Evidence labelled by type and commit. |
+| `BIO-007` | Requirements stay traceable; none silently dropped. | Spec + `ROADMAP.md` | No orphan requirements/stages. |
+| `BIO-008` | Preserve completed stages and historical evidence; add status, do not rewrite the past. Commit messages remain concise. | Roadmap, git history, user-value docs | Additive + dense history. |
+| `BIO-009` | Each session reconstructs state and chooses its own task only when no explicit task is assigned. | This file + roadmap | Task derived from current gaps. |
+
+New obligations need Owner approval before becoming normative.
+
+---
+
+## PART II — MODULE-SPECIFIC RULES
+
+Module-specific instructions are stored with the relevant module. They apply only to that module and remain subordinate to Part I.
+
+### ImmoGR
+
+For any ImmoGR code, UI, API, data, archive, research, test or documentation task, read the module-specific instruction file: `docs/AGENTS_IMMOGR.md`. It owns ImmoGR task modes, module invariants, evidence rules, delivery requirements and the module's canonical document index. Do not duplicate ImmoGR rules in this root file.
+
+## Recommended connectors — Mosaic
+
+Connectors the AI assistant should have enabled for this project:
+
+- **github**: commit directly to main (rule 0), read workflow runs and deploy logs
+- **Cloudflare**: Worker `mosaic-api-staging`, D1 `mosaic-staging-db`, queues, cron schedule, observability logs: verify every discovery change in D1 table `immogr_discovery_runs` and in the Worker logs
+- **Tavily, Exa, Firecrawl**: the assistant's own web research; the Worker uses its stored keys for ImmoGR discovery, and remaining credits are read with `GET /__ops/provider-usage` or the `provider_usage` log event
+- **Render**: only for the legacy BiForge service during the migration
+
+Check what is actually connected with `ListConnectors` at the start of a session; if a needed connector is missing, say which one in one line instead of asking the owner to edit files. Bright Data is not a connector here: its key is a Worker secret (`BRIGHTDATA_API_KEY`) and it is reached only through the Mosaic Worker. Secret values are never printed or committed.

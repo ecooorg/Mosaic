@@ -1,0 +1,56 @@
+# Writes the generated AGENTS.md (and the Shared Core check) of ecooorg/Mosaic-data from config/agents/ of this repository.
+name: Publish AGENTS.md to Mosaic-data
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'config/agents/**'
+      - 'scripts/agents-publish.mjs'
+      - '.github/scripts/agents-core-check.mjs'
+      - '.github/workflows/publish-agents.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mosaic-publish-agents
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+      - name: Check the public AGENTS.md against its sources
+        run: |
+          node scripts/agents-publish.mjs --check
+          node .github/scripts/agents-core-check.mjs
+      - name: Write and push Mosaic-data
+        env:
+          GH_TOKEN: ${{ secrets.ECOOORG_DATA_TOKEN }}
+        run: |
+          set -euo pipefail
+          git clone -q --depth 20 --filter=blob:none --sparse --branch main \
+            "https://x-access-token:${GH_TOKEN}@github.com/ecooorg/Mosaic-data.git" "$RUNNER_TEMP/data"
+          git -C "$RUNNER_TEMP/data" sparse-checkout set .github
+          node scripts/agents-publish.mjs --data "$RUNNER_TEMP/data"
+          cd "$RUNNER_TEMP/data"
+          node .github/scripts/agents-core-check.mjs
+          git add AGENTS.md .github/scripts/agents-core-check.mjs
+          if git diff --cached --quiet; then echo "Mosaic-data is already current."; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Sync AGENTS.md from Mosaic ${GITHUB_SHA::7}"
+          for attempt in 1 2 3 4 5; do
+            if git push -q origin HEAD:main; then exit 0; fi
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" pull -q --rebase origin main
+          done
+          exit 1

@@ -18,7 +18,7 @@ const ALLOW = new Set([
   'carousel-live-smoke.mjs', 'carousel-ops-probe.mjs', 'carousel-render-probe.mjs', 'carousel-search-smoke.mjs',
   'carousel-verify.mjs', 'check-bundle-budget.mjs', 'check-version.mjs', 'ci-evidence-gate.mjs', 'ci-run-history.mjs', 'ci-summary.mjs',
   'collect-platform-logs.mjs', 'contextSelect.mjs', 'contextSelectLib.mjs', 'copy-server-config.mjs',
-  'archive-workflow-logs.py', 'dagLib.mjs', 'diagnostics-report.mjs', 'diagnostics-summary.mjs', 'docs-env-example-check.mjs',
+  'agents-publish.mjs', 'archive-workflow-logs.py', 'dagLib.mjs', 'diagnostics-report.mjs', 'diagnostics-summary.mjs', 'docs-env-example-check.mjs',
   'docs-integrity.mjs', 'docs-reference-integrity.mjs', 'openai-live-smoke.mjs', 'docsCheckInventories.mjs', 'docsGenerateInventories.mjs',
   'evidence-collect.mjs', 'evidence-to-markdown.mjs', 'evidenceLib.mjs',
   'fix-agents-contract.mjs', 'fix-ci-scripts.mjs', 'gate-eval.mjs', 'golden-eval.mjs', 'golden-tasks.json',
