@@ -12,7 +12,8 @@ Older evidence describes the retired Express deployment and names files that no 
 
 ## Current evidence — 2026-12-24
 
-- **OBSERVED:** the live Product Lab passed on commit `8dbb025` (133.152.2).
+- **OBSERVED:** the live Product Lab passed on commit `5389017` (133.155.1), after the Express server was removed, and before it on `8dbb025` (133.152.2).
+- **OBSERVED:** on `7c0faab` the Architect scenario was `PARTIAL`: the generated to-do program worked, but its Active and Completed filters did not (6 of 8 browser checks). The next complete run passed. Generated programs vary between runs, so one pass does not prove reliability.
 - **OBSERVED:** the run on `8d34250` failed: one Expert weather answer had no temperature and one chat request was rate-limited (HTTP 429). An earlier run failed once because an answer took more than 90 seconds. Both cleared on a later run, so they are treated as provider variability, not as fixed defects.
 - **NOT_VERIFIED:** signed-in journeys in a real browser session, and an independent human review of answer quality. The Product Lab evaluator is itself a model.
 
