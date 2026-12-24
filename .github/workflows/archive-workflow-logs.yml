@@ -68,3 +68,22 @@ jobs:
       - name: Report a failed Mosaic-data log copy
         if: steps.data_runs.outcome == 'failure'
         run: echo "::warning::Mosaic-data run logs were not copied. ECOOORG_DATA_TOKEN needs the repository permission Actions (read) on ecooorg/Mosaic-data."
+
+  alerts:
+    # One issue per failing workflow on main, closed after the next successful run.
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      issues: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Open or close workflow failure issues
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        run: node scripts/workflow-alerts.mjs
