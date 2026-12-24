@@ -67,4 +67,4 @@ jobs:
           exit 1
       - name: Report a failed Mosaic-data log copy
         if: steps.data_runs.outcome == 'failure'
-        run: echo "::error::Mosaic-data run logs could not be read (check the token's Actions read access)."; exit 1
+        run: echo "::warning::Mosaic-data run logs were not copied. ECOOORG_DATA_TOKEN needs the repository permission Actions (read) on ecooorg/Mosaic-data."
