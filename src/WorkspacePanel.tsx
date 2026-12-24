@@ -389,9 +389,7 @@ SHA-256: ${entry.sha256}`;
         <input
           ref={folderRef}
           type="file"
-          // @ts-expect-error webkitdirectory is non-standard but widely supported on desktop
-          webkitdirectory=""
-          directory=""
+          webkitdirectory="true"
           multiple
           style={{ display: 'none' }}
           onChange={(e) => void onAttach(e.target.files)}
