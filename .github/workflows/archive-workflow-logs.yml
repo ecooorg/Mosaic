@@ -48,7 +48,7 @@ jobs:
         id: data_runs
         continue-on-error: true
         env:
-          GH_TOKEN: ${{ secrets.ECOOORG_READ_TOKEN || secrets.ECOOORG_DATA_TOKEN }}
+          GH_TOKEN: ${{ secrets.ECOOORG_DATA_TOKEN }}
         run: python3 -I scripts/archive-workflow-logs.py --repo ecooorg/Mosaic-data --root private-data/logs/Mosaic-data --max-runs 100 --time-budget 300
       - name: Commit and push to Mosaic-data
         run: |
