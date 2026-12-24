@@ -40,6 +40,10 @@ The nightly GitHub backup (`.github/workflows/data-backup.yml`, rule in `DATA_AN
 
 Known evidence: a D1 Time Travel restore was rehearsed on a temporary database (see `CURRENT_STATE.md`). This alone does not establish R2 backup/restore readiness.
 
+### Workflow run logs
+
+`archive-workflow-logs.yml` (every 3 hours, public runner) copies the logs of completed runs of `Mosaic` and `Mosaic-data` to `Mosaic-data/logs/<repository>/workflow-logs/`: failed runs in full, successful runs as a summary, cancelled and skipped runs as one header. Nothing is deleted. Read a file with `zcat`; `_index/<day>.tsv` lists the runs of a day.
+
 ## 5. Monitoring and incident response
 
 Use Worker logs/diagnostics and GitHub Actions outcomes to identify failures. Monitor API error rates, queue age/retries/DLQ, D1 usage, R2 capacity, provider failures and provider spend. Redact tokens, prompts, personal data and ImmoGR contact data. Record incident time, affected workspace, deployed commit, safe remediation and verification.

@@ -1,3 +1,11 @@
+## 2026-12-24 — P133.150b — Workflow run logs are kept in Mosaic-data
+
+### Change record
+- Run logs of both repositories are now copied to `Mosaic-data/logs/` every 3 hours and are no longer lost when GitHub expires them.
+
+### Technical record
+- New `archive-workflow-logs.yml` and `scripts/archive-workflow-logs.py`, ported from Aether_Lab. It has its own concurrency group.
+
 ## 2026-12-24 — P133.150a — CI green again and safer private-data writes
 
 ### Change record

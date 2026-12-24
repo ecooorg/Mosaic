@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { readFileSync, existsSync, readdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { spawnSync } from 'node:child_process';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => readFileSync(path.join(root, rel), 'utf8');
@@ -281,6 +282,11 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
       assert.deepEqual(events, ['push', 'workflow_dispatch']);
       assert.ok(source.includes('branches: [main]'));
       assert.doesNotMatch(source, /\*\*\.md/);
+    } else if (name === 'archive-workflow-logs.yml') {
+      // Core C2: run logs are copied to the private data repository a few times a day.
+      assert.deepEqual(events, ['push', 'schedule', 'workflow_dispatch']);
+      assert.ok(source.includes('group: mosaic-log-archive'));
+      assert.match(source, /actions: read/);
     } else if (name === 'data-backup.yml') {
       assert.deepEqual(events, ['schedule', 'workflow_dispatch']);
       assert.ok(source.includes('immogr-private-data-writer'));
@@ -316,4 +322,24 @@ test('All Logs is loaded only when requested', () => {
     assert.ok(!source.includes("import { downloadAllLogs } from './allLogs.ts'"));
     assert.ok(source.includes("import('./allLogs.ts')"));
   }
+});
+
+
+test('log archive keeps failures in full, compacts successes and moves its cursor', () => {
+  const code = `
+import importlib.util, io, json, sys, tempfile, zipfile, gzip, pathlib, datetime as dt
+sys.dont_write_bytecode = True
+spec = importlib.util.spec_from_file_location('a', sys.argv[1]); a = importlib.util.module_from_spec(spec); spec.loader.exec_module(a)
+def run(i, c): return {'id': i, 'status': 'completed', 'conclusion': c, 'created_at': '2026-01-01T0%d:00:00Z' % i, 'path': '.github/workflows/x.yml', 'name': 'x'}
+z = io.BytesIO()
+with zipfile.ZipFile(z, 'w') as f: f.writestr('0_job.txt', '2026-01-01T00:00:00.0Z detail line\\n')
+def api(p): return z.getvalue() if p.endswith('/logs') else json.dumps({'total_count': 3, 'workflow_runs': [run(1, 'failure'), run(2, 'success'), run(3, 'cancelled')]}).encode()
+root = pathlib.Path(tempfile.mkdtemp()); ar = a.Archive(root); now = dt.datetime(2026, 1, 1, 5, tzinfo=dt.timezone.utc)
+a.run_pass(ar, 'o/r', api, now, 10, 1, 1e18); ar.save()
+files = {p.name.split('.')[-2]: gzip.decompress(p.read_bytes()).decode() for p in root.rglob('*.gz')}
+print(json.dumps([sorted(files), 'detail line' in files['log'], 'detail line' in files['summary'], ar.state['cursor']]))
+`;
+  const out = spawnSync('python3', ['-c', code, path.join(root, 'scripts/archive-workflow-logs.py')], { encoding: 'utf8' });
+  assert.equal(out.status, 0, out.stderr);
+  assert.deepEqual(JSON.parse(out.stdout), [['header', 'log', 'summary'], true, false, '2026-01-01T05:00:00Z']);
 });

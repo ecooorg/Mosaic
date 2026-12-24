@@ -1,0 +1,70 @@
+# Core C2: keeps the logs of completed workflow runs of Mosaic and Mosaic-data in logs/<repository>/ of the private
+# ecooorg/Mosaic-data. Runs here (public repository) so it costs no private Actions minutes. This is the only writer of logs/.
+name: Archive workflow logs
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/archive-workflow-logs.yml'
+      - 'scripts/archive-workflow-logs.py'
+  schedule:
+    - cron: '48 */3 * * *'
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+
+concurrency:
+  # Own group: it writes only logs/ (no other writer) and must not make GitHub cancel a queued ImmoGR data run.
+  group: mosaic-log-archive
+  cancel-in-progress: false
+
+jobs:
+  archive:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+          sparse-checkout: scripts
+      - name: Check out logs/ of Mosaic-data (index and state only)
+        env:
+          GH_TOKEN: ${{ secrets.ECOOORG_DATA_TOKEN }}
+        run: |
+          set -euo pipefail
+          git clone -q --depth 1 --filter=blob:none --sparse --branch main \
+            "https://x-access-token:${GH_TOKEN}@github.com/ecooorg/Mosaic-data.git" private-data
+          git -C private-data sparse-checkout set --no-cone '/logs/*/README.md' '/logs/*/workflow-logs/_state.json' \
+            '/logs/*/workflow-logs/_index/'
+      - name: Copy logs of completed Mosaic runs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I scripts/archive-workflow-logs.py --repo ecooorg/Mosaic --root private-data/logs/Mosaic --max-runs 250 --time-budget 600
+      - name: Copy logs of completed Mosaic-data runs
+        id: data_runs
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.ECOOORG_READ_TOKEN || secrets.ECOOORG_DATA_TOKEN }}
+        run: python3 -I scripts/archive-workflow-logs.py --repo ecooorg/Mosaic-data --root private-data/logs/Mosaic-data --max-runs 100 --time-budget 300
+      - name: Commit and push to Mosaic-data
+        run: |
+          set -euo pipefail
+          cd private-data
+          git add --sparse -A logs
+          if git diff --cached --quiet; then echo "Nothing new to archive."; exit 0; fi
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "logs: archive workflow logs [skip ci]"
+          for attempt in 1 2 3 4 5 6; do
+            if git push -q origin HEAD:refs/heads/main; then exit 0; fi
+            git fetch -q --depth 200 --filter=blob:none origin main
+            git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" rebase -q FETCH_HEAD
+            sleep $((attempt * 3))
+          done
+          exit 1
+      - name: Report a failed Mosaic-data log copy
+        if: steps.data_runs.outcome == 'failure'
+        run: echo "::error::Mosaic-data run logs could not be read (check the token's Actions read access)."; exit 1
