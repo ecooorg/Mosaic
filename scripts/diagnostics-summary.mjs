@@ -109,7 +109,7 @@ const env = [
   `workflow=${process.env.GITHUB_WORKFLOW || 'local'}`, `run=${process.env.GITHUB_RUN_ID || 'n/a'}`,
   `commit=${process.env.GITHUB_SHA || 'unknown'}`, `ref=${process.env.GITHUB_REF || 'unknown'}`,
   `event=${process.env.GITHUB_EVENT_NAME || 'unknown'}`, `status=${process.env.CI_STATUS || 'unknown'}`,
-  `patch=${pkg.patch}`, `version=${pkg.version}`, `node=${process.version}`, `platform=${os.platform()} ${os.release()} ${os.arch()}`,
+  `version=${pkg.version}`, `node=${process.version}`, `platform=${os.platform()} ${os.release()} ${os.arch()}`,
   `generated=${new Date().toISOString()}`,
 ].join('\n') + '\n';
 const checkLog = [...checks.map(c => `${c.state.padEnd(7)} ${c.file}${c.tests !== undefined ? ` — ${c.passed}/${c.tests} passed, ${c.failed} failed, ${c.skipped} skipped` : ''}`), ...stageChecks.map(c => `${c.status.padEnd(7)} ${c.id}${c.durationMs !== null ? ` — ${c.durationMs} ms` : ''}${c.log ? ` — log: ${c.log}` : ''}`)].join('\n') + '\n';
@@ -132,7 +132,7 @@ const summary = [
   '# BiForge — Diagnostic Report', '',
   `- **Workflow status:** ${workflowStatus}${rawWorkflowStatus !== workflowStatus.toLowerCase() ? ` (${rawWorkflowStatus})` : ''}`, 
   `- **Workflow:** ${process.env.GITHUB_WORKFLOW || 'local'}`,
-  `- **Patch / version:** ${pkg.patch} / ${pkg.version}`,
+  `- **Version:** ${pkg.version}`,
   `- **Commit:** ${process.env.GITHUB_SHA || 'unknown'}`,
   `- **Run:** ${runUrl || process.env.GITHUB_RUN_ID || 'local'}`,
   `- **Log files inspected:** ${checks.length}`,

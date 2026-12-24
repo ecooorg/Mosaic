@@ -424,7 +424,7 @@ async function main() {
     configs,
     notRun,
   });
-  report.patch = process.env.npm_package_patch || '127.3';
+  report.patch = process.env.npm_package_version || 'unknown';
 
   const records = [];
   let cookie = null;

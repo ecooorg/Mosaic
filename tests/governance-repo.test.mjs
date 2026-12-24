@@ -12,11 +12,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => readFileSync(path.join(root, rel), 'utf8');
 const pkg = JSON.parse(read('package.json'));
 
-test('package patch metadata is internally consistent', () => {
-  assert.match(String(pkg.version), /^\d+$/);
-  assert.match(String(pkg.patch), /^\d+(?:\.\d+)*[a-z]?$/);
-  assert.equal(String(pkg.version), String(pkg.patch).replace(/[a-z]$/, '').split('.')[0]);
-  assert.ok(String(pkg.patch).startsWith(`${pkg.version}.`) || String(pkg.patch) === String(pkg.version));
+test('VERSION is the single version source and package.json mirrors it', () => {
+  const version = read('VERSION').trim();
+  assert.match(version, /^\d+\.\d+\.\d+$/);
+  assert.equal(pkg.version, version);
+  assert.equal(pkg.patch, undefined, 'package.json carries no separate patch number');
 });
 
 test('test layout: only approved category files under tests/ (no per-patch pNNN files)', () => {
@@ -108,7 +108,7 @@ test('AGENTS.md binds documentation layout rule', () => {
   assert.match(agents, /open only on explicit Owner request|VIX-CONCEPT/);
   assert.match(agents, /Fast-track — small, obvious, low-risk tasks/);
   assert.match(agents, /ZIP archives are prohibited unless the Owner explicitly requests one because GitHub API access is unavailable/);
-  assert.match(agents, /If `npm` is unavailable but GitHub file access works/);
+  assert.match(agents, /Without `npm`, set the same value by hand/);
   assert.match(agents, /The Owner may work in \*\*Navigator mode\*\*/);
 });
 
@@ -175,7 +175,7 @@ test('direct-to-main product patch policy is binding', () => {
  const moduleAgents = read('docs/AGENTS_IMMOGR.md');
  assert.match(agents, /Develop directly on GitHub `main`/);
  assert.match(agents, /do not create branches, forks, pull requests or draft PRs/i);
- assert.match(agents, /exactly one 0\.1 step/);
+ assert.match(agents, /Every product-code delivery raises `MINOR` by one/);
  assert.match(agents, /CHANGELOG entry is mandatory/);
  assert.match(moduleAgents, /Commit ImmoGR product changes directly to GitHub `main`/);
 });

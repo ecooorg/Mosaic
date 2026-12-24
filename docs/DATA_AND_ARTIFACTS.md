@@ -28,7 +28,7 @@ Legacy immofinder_* database tables and historical diagnostic reports/logs are p
 - Treat the JSON schema files in `docs/schema-*.json` as machine-consumed contracts. Validate schema changes with the repository's schema validators and impact-plan workflow.
 - Preserve schema versioning, compatibility, migration planning, evidence provenance, and explicit approval decisions. A schema change is not complete merely because the JSON parses.
 - Generated inventories/graphs are outputs of scripts. Regenerate them through `npm run docs:generate` and validate through `npm run docs:check`; do not hand-edit generated outputs unless the generator itself is being changed.
-- `package.json` fields `version` and `patch` are the only version identity source.
+- The root `VERSION` file is the only version identity source; `package.json` mirrors it.
 
 ## Project artifacts and ZIPs
 

@@ -205,7 +205,7 @@ This table identifies the source of truth for each subject. Do not create compet
 | Model registry / allowlist summary | `docs/MODEL_REGISTRY.md` | Runtime authority is code and `config/model-sources.json`. |
 | Full documentation hierarchy | `docs/DOCUMENTATION_HIERARCHY.md` | Navigation and conflict resolution; subject-specific documents remain authoritative. |
 | ImmoGR module instructions | `docs/AGENTS_IMMOGR.md` | Read for any ImmoGR code, data, documentation or research task; module rules cannot waive universal gates. |
-| Version and patch identity | `package.json` (`version`, `patch`) | No duplicate authority. |
+| Version identity | root `VERSION` | No duplicate authority; `package.json` only mirrors it. |
 | Long-horizon strategy | `docs/VIX-CONCEPT.md` | Context only; open only on explicit Owner request. |
 
 For ImmoGR, read `docs/AGENTS_IMMOGR.md` and use the domain authority map in `docs/DOCUMENTATION_HIERARCHY.md`. The latest explicit Owner decision takes precedence over older ImmoGR rules where it conflicts.
@@ -386,18 +386,19 @@ These do not override any gate:
 - “Tests are green so the product outcome is done.”
 - “Previous assistant said to do X.”
 
-### 9. Versioning, patch identity and project history
+### 9. Versioning and project history
 
-#### 9.1 Cycle and patch identity
+#### 9.1 Version numbering
 
-Cycle `C<major>` uses product `version` `<major>`. Patch identifiers are `P<major>.<n>` stored in `package.json` `"patch"`.
+The root `VERSION` file is the only version source: `MAJOR.MINOR.PATCH` (for example `133.151.0`).
 
-- Product patches (behaviour, measurement instrument advancing the plan, user-visible work): numeric only — `127.1`, `127.2`, … `127.99`. Every product-code delivery MUST advance `package.json` `patch` by exactly one 0.1 step in the patch sequence (for example `133.14` → `133.15`); keep `version` as the cycle major and synchronize `package-lock.json` in the same commit. Never insert an extra `.0`.
-- Non-product patches (CI green, allowlist, docs-only, harness typo): same numeric stem plus one Latin letter — `127.1a`, `127.2b`. The letter does not advance the product sequence. The next product patch after `127.2` / `127.2a` is `127.3` only when the next product step ships.
-- When `npm` is available, use `version:sync` / `version:check` to synchronize and validate root lockfile version metadata. When it is unavailable, follow §11.3; do not invent or regenerate dependency metadata.
-- Documentation-only and data-only changes do not require a package version/patch bump, lockfile churn or full production build unless they alter a release contract or the Owner explicitly requests it. Product-code changes are never exempt.
-- Never hard-code the current patch number in tests; derive it from `package.json`.
-- Never rewrite historical version strings in old evidence.
+- `MAJOR` is the development cycle (`C<major>`).
+- Every product-code delivery raises `MINOR` by one and resets `PATCH` to 0. `MINOR` continues the former patch sequence `P133.<n>`.
+- Non-product deliveries that need a version (CI repair, allowlist, harness fix) raise `PATCH`.
+- After editing `VERSION`, run `npm run version:sync` (copies it into `package.json` and `package-lock.json`) and `npm run version:check`. Without `npm`, set the same value by hand in `package.json` `version` and in the lockfile's `version` and `packages[""].version`; change nothing else.
+- Documentation-only and data-only changes need no version bump unless they alter a release contract or the Owner asks. Product-code changes are never exempt.
+- Never hard-code the current version in tests; read `VERSION`.
+- Never rewrite historical version strings (`P…`) in old evidence.
 
 #### 9.2 Canonical changelog
 
@@ -449,9 +450,9 @@ Do not add new cycle/audit/report Markdown (`C12x_*`, diagnostic/audit reports, 
 
 Apply only the items relevant to the change:
 
-1. Every product-code delivery increments `package.json` `patch` by exactly one 0.1 step, synchronizes root lockfile version metadata and includes a matching `CHANGELOG.md` entry in the same commit. Documentation-only and data-only changes are exempt unless they alter a release contract or the Owner requests a versioned release.
-2. If `npm` is available, use the repository's `npm run version:sync` and `npm run version:check` scripts; inspect the resulting diff and do not regenerate unrelated dependency metadata.
-3. If `npm` is unavailable but GitHub file access works, update only the four package identity values in `package-lock.json` to match `package.json`: top-level `version`, top-level `patch`, and `packages[""].version` / `packages[""].patch`. Preserve `lockfileVersion`, dependency entries, integrity hashes and all other package metadata. Do not hand-edit dependency records. Verify the four lockfile identity values match the manifest.
+1. Every product-code delivery raises `VERSION` (§9.1), synchronizes the mirrors and includes a matching `CHANGELOG.md` entry in the same commit. Documentation-only and data-only changes are exempt unless they alter a release contract or the Owner requests a versioned release.
+2. Run `npm run version:sync` and `npm run version:check`; inspect the diff and do not regenerate unrelated dependency metadata.
+3. Without `npm`, follow the manual rule in §9.1.
 4. For UI/entry changes, address G4 in the same delivery.
 5. Update automatable checks/tests/workflows (G3).
 6. State what ran and what is `NOT_RUN` (G5).

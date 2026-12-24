@@ -1,3 +1,11 @@
+## 2026-12-24 — 133.151.0 — One VERSION file
+
+### Change record
+- The version is now one number in the root `VERSION` file (`MAJOR.MINOR.PATCH`) instead of the `version` and `patch` pair.
+
+### Technical record
+- `package.json` and the lockfile mirror `VERSION` (`npm run version:sync`); diagnostics, build stamp, checks and patch tools read `VERSION`. Approved by the Owner on 2026-12-24.
+
 ## 2026-12-24 — P133.150b — Workflow run logs are kept in Mosaic-data
 
 ### Change record

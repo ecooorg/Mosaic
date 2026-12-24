@@ -41,14 +41,12 @@ test('P127.7 exposes project-scoped artifact inventory, immutable versions and i
   assert.match(ui, /inspectProjectArtifact/);
 });
 
-test('P127.11 package metadata advances product patch without changing major version', () => {
-  const pkg = JSON.parse(read('package.json'));
-  assert.match(pkg.version, /^\d+$/);
-  assert.match(pkg.patch, new RegExp(`^${pkg.version}\\.\\d+[a-z]?$`));
+test('P127.11 npm metadata mirrors the VERSION file', () => {
+  const version = read('VERSION').trim();
   const lock = JSON.parse(read('package-lock.json'));
-  assert.equal(lock.version, pkg.version);
-  assert.equal(lock.patch, pkg.patch);
-  assert.equal(lock.packages[''].patch, pkg.patch);
+  assert.equal(JSON.parse(read('package.json')).version, version);
+  assert.equal(lock.version, version);
+  assert.equal(lock.packages[''].version, version);
 });
 
 test('P127.12 ProjectMode wires continue and source ZIP upload', () => {

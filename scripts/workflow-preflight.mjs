@@ -41,13 +41,8 @@ for (const name of workflows) {
   note(`${name}: ${refs.size} path/script reference(s)`);
 }
 
-const patchNumeric = String(pkg.patch || '').replace(/[a-z]$/i, '');
-const patchOk = /^\d+(\.\d+)+$/.test(patchNumeric) && patchNumeric.split('.')[0] === String(pkg.version);
-if (!patchOk) fail(`package.json patch ${pkg.patch} does not belong to version ${pkg.version}`);
-const lock = exists('package-lock.json') ? JSON.parse(read('package-lock.json')) : null;
-if (lock && lock.version !== undefined && String(lock.version) !== String(pkg.version) && String(lock.version) !== String(pkg.patch)) {
-  note(`lockfile root version ${lock.version} (package ${pkg.version}/${pkg.patch}); version-consistency check decides`);
-}
+const version = exists('VERSION') ? read('VERSION').trim() : '';
+const major = version.split('.')[0];
 const nvm = exists('.nvmrc') ? read('.nvmrc').trim().replace(/^v/, '') : '';
 if (nvm && nvm.split('.')[0] !== process.versions.node.split('.')[0]) fail(`node ${process.version} differs from .nvmrc ${nvm}`);
 
@@ -60,7 +55,7 @@ for (const [file, names] of Object.entries(exportsExpected)) {
 
 const scriptText = Object.values(pkg.scripts || {}).join('\n');
 const manifest = exists('docs/verification-manifest.json') ? read('docs/verification-manifest.json') : '';
-const cycle = `p${pkg.version}-`;
+const cycle = `p${major}-`;
 const orphans = fs.readdirSync(path.join(root, 'tests')).filter((n) => n.startsWith(cycle) && n.endsWith('.test.mjs'))
   .filter((n) => !scriptText.includes(n) && !manifest.includes(n));
 for (const o of orphans) fail(`tests/${o} is not run by any npm script or verification check`);
@@ -68,7 +63,7 @@ for (const o of orphans) fail(`tests/${o} is not run by any npm script or verifi
 const v = spawnSync(process.execPath, ['scripts/check-version.mjs'], { cwd: root, encoding: 'utf8' });
 if (v.status !== 0) fail(`version check failed: ${(v.stdout + v.stderr).trim().slice(0, 300)}`);
 
-lines.unshift(`${problems.length ? 'FAIL' : 'PASS'} workflow preflight — patch ${pkg.patch}, version ${pkg.version}, node ${process.version}, ${workflows.length} workflow(s)`);
+lines.unshift(`${problems.length ? 'FAIL' : 'PASS'} workflow preflight — version ${version}, node ${process.version}, ${workflows.length} workflow(s)`);
 fs.writeFileSync(path.join(logDir, '00-preflight.log'), lines.join('\n') + '\n');
 console.log(lines.join('\n'));
 process.exit(problems.length ? 1 : 0);

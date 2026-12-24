@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-/** Synchronize only npm root version metadata; never rewrite historical records. */
+/** Copy the root VERSION into package.json and package-lock.json (mirrors for npm). VERSION is the only source. */
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve, join } from 'node:path';
+import { versionErrors } from './check-version.mjs';
 
 const args = process.argv.slice(2);
 const write = args.includes('--write');
@@ -12,15 +13,15 @@ if (args.some((arg, i) => !['--write', '--root'].includes(arg) && i !== rootFlag
   process.exit(2);
 }
 const root = resolve(rootFlag >= 0 ? args[rootFlag + 1] : '.');
-const pkg = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'));
-const lockPath = join(root, 'package-lock.json');
-const lock = JSON.parse(readFileSync(lockPath, 'utf8'));
-const version = String(pkg.version ?? '');
-const patch = String(pkg.patch ?? '');
-if (!/^\d+$/.test(version) || !/^\d+(?:\.\d+)*[a-z]?$/.test(patch) || patch.replace(/[a-z]$/,'').split('.')[0] !== version) {
-  console.error(`version: FAIL: invalid version/patch pair (${version}, ${patch})`);
+const version = readFileSync(join(root, 'VERSION'), 'utf8').trim();
+if (versionErrors(version).length) {
+  console.error(`version: FAIL: ${versionErrors(version)[0]}`);
   process.exit(1);
 }
+const pkgPath = join(root, 'package.json');
+const lockPath = join(root, 'package-lock.json');
+const pkg = JSON.parse(readFileSync(pkgPath, 'utf8'));
+const lock = JSON.parse(readFileSync(lockPath, 'utf8'));
 if (!lock.packages?.['']) {
   console.error('version: FAIL: package-lock.json has no root package metadata');
   process.exit(1);
@@ -29,20 +30,15 @@ if (pkg.name !== lock.name || pkg.name !== lock.packages[''].name) {
   console.error('version: FAIL: package names disagree; refusing automatic repair');
   process.exit(1);
 }
-const lockPatch = String(lock.patch ?? lock.packages[''].patch ?? '');
-const mismatch =
-  lock.version !== version ||
-  lock.packages[''].version !== version ||
-  lockPatch !== patch;
-if (mismatch && write) {
-  lock.version = version;
-  lock.patch = patch;
-  lock.packages[''].version = version;
-  lock.packages[''].patch = patch;
-  writeFileSync(lockPath, JSON.stringify(lock, null, 2) + '\n');
-}
+const targets = [pkg, lock, lock.packages['']];
+const mismatch = targets.some((target) => target.version !== version);
 if (mismatch && !write) {
-  console.error(`version: FAIL: package-lock root version/patch must equal package.json (${version} / ${patch}); run npm run version:sync`);
+  console.error(`version: FAIL: package.json and package-lock.json must carry VERSION ${version}; run npm run version:sync`);
   process.exit(1);
 }
-console.log(`version: PASS (${version}; patch ${patch}${mismatch ? '; lock metadata synchronized' : ''})`);
+if (mismatch) {
+  for (const target of targets) target.version = version;
+  writeFileSync(pkgPath, JSON.stringify(pkg, null, 2) + '\n');
+  writeFileSync(lockPath, JSON.stringify(lock, null, 2) + '\n');
+}
+console.log(`version: PASS (${version}${mismatch ? '; mirrors synchronized' : ''})`);

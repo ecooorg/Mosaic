@@ -104,26 +104,19 @@ export function preflight({ files, deleted = [], allowlist = [], validateLanguag
 }
 
 /**
- * Version rules of a patch (AGENTS.md, "Version and patch numbering"). package.json is in EVERY patch and carries
- * "patch" (this patch) and "version" (= first number of "patch"). The patch number never goes down relative to the base.
- * patchId is the --patch argument (e.g. "P118.3.2" or "118.3.2"); it is compared only when it looks like a patch number.
+ * Version rules of a patch (AGENTS.md, "Version numbering"). The root VERSION file is in EVERY patch and never goes
+ * down relative to the base. patchId is the --patch argument (e.g. "P118.3"); it is compared only when it looks like a number.
  */
 export function versionPreflight({ files, base, patchId }) {
-  const v = [];
-  const raw = files.get('package.json');
-  if (!raw) return ['package.json: must be included in every patch (it carries "patch" and "version")'];
-  let next; try { next = JSON.parse(raw.toString('utf8')); } catch { return ['package.json: not valid JSON']; }
-  for (const e of versionErrors(next)) v.push(e);
-  const nextPatch = parsePatch(next.patch);
+  const raw = files.get('VERSION');
+  if (!raw) return ['VERSION: must be included in every patch'];
+  const text = raw.toString('utf8').trim();
+  const v = versionErrors(text);
+  const next = parsePatch(text);
   const wanted = parsePatch(String(patchId ?? '').replace(/^[Pp]/, ''));
-  if (nextPatch && wanted && comparePatch(nextPatch, wanted) !== 0) v.push(`package.json: patch ${next.patch} does not match the delivered patch ${patchId}`);
-  const baseRaw = base?.get('package.json');
-  if (baseRaw && nextPatch) {
-    let prev; try { prev = JSON.parse(baseRaw.toString('utf8')); } catch { prev = null; }
-    const prevPatch = parsePatch(prev?.patch);
-    if (prevPatch && comparePatch(nextPatch, prevPatch) <= 0) v.push(`package.json: patch ${next.patch} must be higher than the base patch ${prev.patch}`);
-    if (!prevPatch && /^\d+$/.test(String(prev?.version ?? '')) && Number(nextPatch.major) < Number(prev.version)) v.push(`package.json: patch ${next.patch} is lower than the base program version ${prev.version}`);
-  }
+  if (next && wanted && comparePatch(next, wanted) !== 0) v.push(`VERSION ${text} does not match the delivered patch ${patchId}`);
+  const prev = parsePatch(base?.get('VERSION')?.toString('utf8').trim());
+  if (prev && next && comparePatch(next, prev) <= 0) v.push(`VERSION ${text} must be higher than the base version ${prev.text}`);
   return v;
 }
 

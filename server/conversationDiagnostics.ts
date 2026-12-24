@@ -23,15 +23,15 @@ export async function conversationSessionLog(): Promise<string> {
   const problems = rows.filter((r) => (r.component === 'conversation' || r.event === 'number_validator_error') && (r.level === 'warn' || r.level === 'error')).slice(-40);
   const http = rows.filter((r) => r.component === 'http' && /\/api\/(agent\/conversational|conversation|agent\/expert)/.test(String(r.details?.path || ''))).slice(-40);
   const line = (r: any) => `${r.timestamp} ${String(r.level).toUpperCase()} ${r.event} request=${r.requestId ?? '-'} message=${String(r.message ?? '').slice(0, 300)} details=${j(r.details)}`;
-  // P125.4 item 8: header states whether running release equals repository package.json patch.
-  const pkgPatch = releaseLabel();
-  const stampPatch = stamp.stampPatch ?? null;
-  const releaseMatchesRepo = Boolean(pkgPatch && stampPatch && String(pkgPatch) === String(stampPatch));
+  // P125.4 item 8: header states whether running release equals the repository VERSION.
+  const repoVersion = releaseLabel();
+  const stampVersion = stamp.stampVersion ?? null;
+  const releaseMatchesRepo = Boolean(repoVersion && stampVersion && String(repoVersion) === String(stampVersion));
   const lines = [
     'BIFORGE CONVERSATION DIAGNOSTIC LOG (Simple and Expert)',
     `exportedAt=${new Date().toISOString()}`,
-    `appVersion=${runtime.appVersion} patch=${pkgPatch ?? 'unknown'} runtimeCommit=${commit}`,
-    `buildStamp=${stamp.status} stampCommit=${stamp.stampCommit ?? '-'} builtAt=${stamp.builtAt ?? '-'} stampPatch=${stampPatch ?? '-'}`,
+    `appVersion=${runtime.appVersion} version=${repoVersion ?? 'unknown'} runtimeCommit=${commit}`,
+    `buildStamp=${stamp.status} stampCommit=${stamp.stampCommit ?? '-'} builtAt=${stamp.builtAt ?? '-'} stampVersion=${stampVersion ?? '-'}`,
     `releaseMatchesRepoPackagePatch=${releaseMatchesRepo ? 'yes' : 'no'}`,
     `applicationLogSource=${logs.source} databaseLogWriteFailures=${logs.dbWriteFailures}`,
     'PROCESS:',

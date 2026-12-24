@@ -61,13 +61,13 @@ export function loadSourceText(cwd = process.cwd()): { text: string; files: numb
   return sourceCache;
 }
 
-export type BuildStamp = { status: 'MATCH' | 'MISMATCH' | 'UNKNOWN' | 'NO_STAMP'; stampCommit?: string; runtimeCommit: string; builtAt?: string; stampPatch?: string };
+export type BuildStamp = { status: 'MATCH' | 'MISMATCH' | 'UNKNOWN' | 'NO_STAMP'; stampCommit?: string; runtimeCommit: string; builtAt?: string; stampVersion?: string };
 export function buildStampStatus(runtimeCommit: string, cwd = process.cwd()): BuildStamp {
   try {
     const s = JSON.parse(fs.readFileSync(path.join(cwd, 'build-stamp.json'), 'utf8'));
     const stampCommit = String(s.commit || 'unknown').slice(0, 7);
     const known = stampCommit !== 'unknown' && runtimeCommit !== 'unknown';
-    return { status: !known ? 'UNKNOWN' : stampCommit === runtimeCommit ? 'MATCH' : 'MISMATCH', stampCommit, runtimeCommit, builtAt: s.builtAt, stampPatch: s.patch };
+    return { status: !known ? 'UNKNOWN' : stampCommit === runtimeCommit ? 'MATCH' : 'MISMATCH', stampCommit, runtimeCommit, builtAt: s.builtAt, stampVersion: s.version };
   } catch { return { status: 'NO_STAMP', runtimeCommit }; }
 }
 

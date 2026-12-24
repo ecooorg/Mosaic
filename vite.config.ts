@@ -9,7 +9,7 @@ import { defineConfig } from 'vite';
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
 const rootPackageJson = path.join(rootDir, 'package.json');
 
-/** The browser bundle gets only package.json version/patch, never scripts or other fields. */
+/** The browser bundle gets only package.json version, never scripts or other fields. */
 const VIRTUAL_PACKAGE = '\0version-only-package-json';
 const versionOnlyPackageJson = () => ({
   name: 'version-only-package-json',
@@ -21,8 +21,8 @@ const versionOnlyPackageJson = () => ({
   },
   load(id: string) {
     if (id !== VIRTUAL_PACKAGE) return null;
-    const { version, patch } = JSON.parse(fs.readFileSync(rootPackageJson, 'utf8'));
-    return `export default ${JSON.stringify({ version, patch })};`;
+    const { version } = JSON.parse(fs.readFileSync(rootPackageJson, 'utf8'));
+    return `export default ${JSON.stringify({ version })};`;
   },
 });
 

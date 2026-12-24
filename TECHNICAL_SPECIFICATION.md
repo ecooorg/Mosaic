@@ -256,7 +256,8 @@ Legacy four-mode UI (Simple / Expert / Project / Project-Advanced) is transition
 .
 ├── AGENTS.md                          # Governance, obligation map, session-start protocol
 ├── CHANGELOG.md                       # Patch history (newest first)
-├── package.json                       # Single version source (version + patch)
+├── VERSION                            # Single version source (MAJOR.MINOR.PATCH)
+├── package.json                       # npm manifest; mirrors VERSION
 ├── server.ts                          # Express entry + route mounting
 ├── appBuilder/                        # Pure App Builder core
 │   ├── core-engine.ts
@@ -769,11 +770,9 @@ Each REQ above carries its acceptance. Global product acceptance (current normat
 
 ## 11. Versioning and Patch Discipline
 
-- `package.json` is the sole version source.
-- `"version"` = major programme number (118).
-- `"patch"` = full applied patch (118.3.3).
-- Every patch includes `package.json`; version never decreases.
-- `src/config.ts` derives APP_VERSION / APP_PATCH via Vite plugin.
+- The root `VERSION` file is the sole version source: `MAJOR.MINOR.PATCH` (AGENTS.md §9.1).
+- `package.json` and `package-lock.json` mirror it (`npm run version:sync`).
+- `src/config.ts` derives APP_VERSION from the mirror via the Vite plugin.
 - `scripts/check-version.mjs` enforces consistency.
 
 **REQ-VER-001**  

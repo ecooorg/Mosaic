@@ -141,7 +141,7 @@ jobs:
             exit 0
           fi
           node --import tsx scripts/carousel-live-smoke.mjs 2>&1 | tee "$CI_LOGS_DIR/02-live-smoke.log"
-          echo "Production multi-turn remains NOT_RUN here; Navigator observes it after deploy (patch must match package.json)." | tee -a "$CI_LOGS_DIR/02-live-smoke.log"
+          echo "Production multi-turn remains NOT_RUN here; Navigator observes it after deploy (release must match VERSION)." | tee -a "$CI_LOGS_DIR/02-live-smoke.log"
       - name: Assistant diagnostic report
         if: always()
         shell: bash

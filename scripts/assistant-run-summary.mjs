@@ -91,7 +91,6 @@ const meta = {
   sha: (process.env.GITHUB_SHA || '').slice(0, 12) || null,
   ref: process.env.GITHUB_REF || null,
   event: process.env.GITHUB_EVENT_NAME || null,
-  patch: pkg.patch || null,
   version: pkg.version || null,
   generatedAt: new Date().toISOString(),
   jobStatus: status,
@@ -132,7 +131,7 @@ const summary = {
 const lines = [];
 lines.push('# ASSISTANT_PASTE — BiForge workflow summary');
 lines.push(`STATUS=${meta.jobStatus}`);
-lines.push(`PATCH=${meta.patch || '?'} VERSION=${meta.version || '?'}`);
+lines.push(`VERSION=${meta.version || '?'}`);
 lines.push(`WORKFLOW=${meta.workflow || '?'}`);
 lines.push(`SHA=${meta.sha || '?'}`);
 lines.push(`RUN=${meta.runUrl || meta.runId || '?'}`);

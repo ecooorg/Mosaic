@@ -93,9 +93,9 @@ export function installLogCapture(): void {
 }
 export const capturedConsole = () => consoleLines.slice();
 /** Commit of the running build. Render sets RENDER_GIT_COMMIT; 'unknown' if none is provided. */
-/** Last applied patch = package.json "patch" (the only version source); null if package.json is unreadable or has no patch. */
-export function releaseLabel(file = path.resolve(process.cwd(), 'package.json')): string | null {
-  try { const p = JSON.parse(fs.readFileSync(file, 'utf8')).patch; return typeof p === 'string' && p ? p : null; } catch { return null; }
+/** Release identity = the root VERSION file (the only version source); null if it is unreadable or empty. */
+export function releaseLabel(file = path.resolve(process.cwd(), 'VERSION')): string | null {
+  try { return fs.readFileSync(file, 'utf8').trim() || null; } catch { return null; }
 }
 export function resolvedBuildCommit(env: NodeJS.ProcessEnv = process.env): string {
   const fromEnv = (env.RENDER_GIT_COMMIT || env.GIT_COMMIT || env.GITHUB_SHA || '').trim();
