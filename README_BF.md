@@ -22,7 +22,7 @@ Historical crawler reports, old prompts, benchmark files, portal registries, and
 
 ## Project history
 
-`CHANGELOG.md` is the single canonical history for product changes, technical implementation details, and verification evidence. The former `TECHNICAL_REPORT.md` has been retired; its historical records are consolidated into `CHANGELOG.md`.
+Git commits, tags and CI runs are the project history. Earlier records are archived in the private `ecooorg/Mosaic-data` (`archive/CHANGELOG.md`).
 
 
 ## Repository conventions

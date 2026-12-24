@@ -23,7 +23,7 @@ This decision supersedes older statements that Mosaic is merely transitional, th
 3. Architecture: `docs/ARCHITECTURE.md` and `docs/CLOUDFLARE_GITHUB_ARCHITECTURE.md`.
 4. API, security, testing, operations, data and decisions: their specialist documents below.
 5. Implementation and evidence: source, configuration, tests, CI, workflow runs and observed deployment.
-6. History: changelog, archived plans, old specifications and audit reports; historical material is not current instruction when superseded.
+6. History: git history, archived changelog, archived plans, old specifications and audit reports; historical material is not current instruction when superseded.
 
 The latest explicit Owner decision for a task supersedes older repository text within its scope. Mark conflicting old instructions historical; do not leave them presented as active.
 
@@ -39,7 +39,7 @@ Resolve conflicts in this order: (1) safety, security, privacy and authorization
 | ImmoGR module instructions | `docs/AGENTS_IMMOGR.md` |
 | Product requirements | `TECHNICAL_SPECIFICATION.md` |
 | Programme/migration status | `docs/MIGRATION_PLAN.md` |
-| Repository history | `CHANGELOG.md` |
+| Repository history | git commits, tags, CI (earlier: `Mosaic-data` `archive/CHANGELOG.md`) |
 | Current implementation/evidence | `docs/CURRENT_STATE.md` |
 | Architecture | `docs/ARCHITECTURE.md`, `docs/CLOUDFLARE_GITHUB_ARCHITECTURE.md` |
 | API | `docs/API_CONTRACTS.md` |

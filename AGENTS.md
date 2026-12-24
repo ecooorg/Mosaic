@@ -9,7 +9,7 @@ description or checkpoint. 4) If unsure, make a reasonable reversible choice, st
 your report and continue.
 
 
-<!-- BEGIN SHARED CORE v5 -->
+<!-- BEGIN SHARED CORE v6 -->
 ## Shared Core v5
 
 **C1. Precedence.** Order: the Owner's direct instruction in the current session → this Core →
@@ -110,10 +110,10 @@ Report failures and anything you did not do plainly.
 
 **C7. Delivery and definition of done.** One coherent commit to `main` per logical change, made
 only after all repository checks pass. Project rules may not ask for a series of small or atomic
-commits. Every product change raises the version and adds a
-CHANGELOG entry (format in Project rules). Done means code, tests, documentation and data backup
+commits. Every product change raises the version. History is kept
+in git commits, tags and CI; no CHANGELOG file is maintained. Done means code, tests, documentation and data backup
 are updated, CI is green and the report is written.
-<!-- END SHARED CORE v5 -->
+<!-- END SHARED CORE v6 -->
 
 ## Project rules — Mosaic
 
@@ -192,7 +192,7 @@ This table identifies the source of truth for each subject. Do not create compet
 | Assistant rules, hard gates, session protocol, obligation map | `AGENTS.md` | Does not replace product requirements or prove implementation. |
 | Normative product outcomes, agent behaviour, requirements and acceptance | `TECHNICAL_SPECIFICATION.md` | Changes to mandatory user outcomes require explicit Owner approval. |
 | Ordered programme plan and phases | `ROADMAP.md` | Preserve history; re-evaluate priorities each session. |
-| Project history, implementation facts and verification evidence | `CHANGELOG.md` | Single canonical history; add concise records at the top. |
+| Project history, implementation facts and verification evidence | git commits, tags, CI runs | No CHANGELOG file (Core C7). Earlier history: `ecooorg/Mosaic-data` `archive/CHANGELOG.md`. |
 | Architecture | `docs/ARCHITECTURE.md` | Must agree with the specification and source. |
 | API behaviour | `docs/API_CONTRACTS.md` | Verify against routes and tests. |
 | Test strategy and acceptance | `docs/TESTING_AND_ACCEPTANCE.md` | Tests are evidence, not the product outcome. |
@@ -210,7 +210,7 @@ This table identifies the source of truth for each subject. Do not create compet
 
 For ImmoGR, read `docs/AGENTS_IMMOGR.md` and use the domain authority map in `docs/DOCUMENTATION_HIERARCHY.md`. The latest explicit Owner decision takes precedence over older ImmoGR rules where it conflicts.
 
-Historical roadmap, changelog, reports, benchmark manifests, archived prompts and old source lists are not current instructions when superseded.
+Historical roadmap, archived changelog, reports, benchmark manifests, archived prompts and old source lists are not current instructions when superseded.
 
 ### 3. Non-negotiable safety, security and authorization
 
@@ -293,7 +293,7 @@ Use this path for typos, formatting, isolated wording/documentation corrections,
 
 1. Read this file, the applicable module instruction file (for ImmoGR: `docs/AGENTS_IMMOGR.md`), and only the target file or directly relevant section.
 2. Confirm the requested outcome and inspect the smallest relevant context. No formal obligation-ID matrix, written risk register or multi-phase report is required.
-3. Make the minimal coherent change. Preserve applicable safety, privacy, authorization, direct-to-main, versioning and changelog rules.
+3. Make the minimal coherent change. Preserve applicable safety, privacy, authorization, direct-to-main, versioning rules.
 4. Run the narrowest meaningful check available; for a typo or prose-only change, a focused diff/reference check is sufficient. Do not run a full production build for a docs-only edit unless its contract requires it.
 5. Commit directly to `main`, verify the commit, and report the result and any check not run.
 
@@ -306,7 +306,7 @@ If the task reveals broader ambiguity, data-integrity risk, security impact, irr
 1. Read this file and the applicable module instruction file.
 2. Read only the canonical subject documents directly relevant to the task; use `docs/DOCUMENTATION_HIERARCHY.md` to identify them.
 3. Inspect relevant code, tests and workflows. Read only relevant sections of larger specifications.
-4. Read roadmap/changelog/user-value history only when scope, status, historical context, release or acceptance depends on it.
+4. Read roadmap/git/user-value history only when scope, status, historical context, release or acceptance depends on it.
 5. Record actual access limits (repository/CI/Cloudflare unavailable, missing credentials, etc.).
 
 ##### Phase B — Requirements and evidence
@@ -340,7 +340,7 @@ Do not choose P4–P6 polish while actionable P0–P2 work remains unblocked. Be
 14. Prefer deterministic retrieval, parsing and validation. Use an LLM only where deterministic code cannot reliably interpret an ambiguous field.
 15. Add focused regression tests and update workflows where checks can run in CI. Run relevant checks after the integrated change; fix failures within the same delivery where possible.
 16. Evaluate the user-visible result. Mark live checks `NOT_RUN` when unavailable. Do not ask the Owner to perform intermediate technical test cycles as a substitute for automated regression checks.
-17. Update `ROADMAP.md` and the top of `CHANGELOG.md` additively where the work warrants a delivery record. Change normative product specifications only with required approval.
+17. Update `ROADMAP.md` additively where the work changes status; the commit message is the delivery record. Change normative product specifications only with required approval.
 18. Do not write a prescribed task for the next session into repository documents; leave factual status and remaining gaps there. The report to the Owner still ends with very short next steps (Core C6).
 19. For substantial tasks, continue through all unblocked implementation and regression work without asking the Owner to repeat the request. Develop directly on GitHub `main`; do not create feature branches, forks, pull requests or draft PRs. The Owner has explicitly accepted the ordinary deployment effect of product-code commits to `main` (Pages and Cloudflare workflows). If an external blocker prevents part of the work, complete all unblocked items and state the exact blocker and omitted scope.
 
@@ -400,18 +400,12 @@ The root `VERSION` file is the only version source: `MAJOR.MINOR.PATCH` (for exa
 - Never hard-code the current version in tests; read `VERSION`.
 - Never rewrite historical version strings (`P…`) in old evidence.
 
-#### 9.2 Canonical changelog
+#### 9.2 Project history
 
-`CHANGELOG.md` is the only current project-history file. It contains product/change records and technical implementation/verification evidence. Use one patch heading with clearly labelled `Change record` and `Technical record` subsections where both exist. Do not create, restore or reference a separate `TECHNICAL_REPORT.md`.
+Git commits, tags and CI runs are the history. Do not create or restore `CHANGELOG.md` or `TECHNICAL_REPORT.md`.
 
-- Preserve existing historical records during ordinary patch updates. The Owner may explicitly authorize full-history consolidation/correction.
-- Add new records at the top; keep them concise, factual and evidence-bounded.
-- Change record: 1–5 concise sentences covering problem, user/product change and patch scope.
-- Technical record: 1–5 concise sentences covering implementation, affected components, verification and known limits. Prefer OBSERVED / CHANGE / NOT_RUN / KNOWN labels where useful.
-- A CHANGELOG entry is mandatory for every delivered product-code patch; add a concise, evidence-bounded top entry for CI/governance repairs when the work warrants a delivery record.
-- Do not omit a required top entry for a delivered patch.
-- Do not rewrite older entries to compensate for a weak new entry.
-- Bulk compression of past history requires explicit Owner approval in that session; it is not a standing task.
+- A commit message states the problem and the change in its subject; add a short body with verification and known limits (`NOT_RUN`) when they matter.
+- History up to 133.151.0 is archived unchanged in `ecooorg/Mosaic-data` `archive/CHANGELOG.md`.
 
 ### 10. Repository minimalism and maintained-file layout
 
@@ -437,7 +431,7 @@ Canonical prose under `docs/` is limited to:
 - Owner-supplied inputs and BiForge docs: `DOCUMENTATION_HIERARCHY.md`, `audit.md`, `audit301126.md`, `ARCHITECTURE.md`, `API_CONTRACTS.md`, `TESTING_AND_ACCEPTANCE.md`, `USER_VALUE_EVALUATION.md`, `OPERATIONS_AND_RELEASES.md`, `DATA_AND_ARTIFACTS.md`, `DECISIONS.md`, `TEST_MAP.md`, `MODEL_REGISTRY.md`, `INFRASTRUCTURE_SETUP.md`, `VIX-CONCEPT.md` (open VIX only on explicit Owner request).
 - Machine artifacts: `generated-*.json`, `schema-*.json`, `architecture-*.json`, `verification-manifest.json`, `p120-acceptance-record.json` and future generated inventories.
 
-Do not add new cycle/audit/report Markdown (`C12x_*`, diagnostic/audit reports, one-off remediation analyses) under `docs/`. Owner-supplied `docs/audit.md` and `docs/audit301126.md` are permitted inputs, not generated reports. Put new facts in canonical files, `CHANGELOG.md` or `docs/DECISIONS.md`. Do not create nested folders under `docs/`. `scripts/docs-integrity.mjs` enforces required markers and retired-document constraints.
+Do not add new cycle/audit/report Markdown (`C12x_*`, diagnostic/audit reports, one-off remediation analyses) under `docs/`. Owner-supplied `docs/audit.md` and `docs/audit301126.md` are permitted inputs, not generated reports. Put new facts in canonical files or `docs/DECISIONS.md`. Do not create nested folders under `docs/`. `scripts/docs-integrity.mjs` enforces required markers and retired-document constraints.
 
 #### 10.3 Scripts layout
 
@@ -450,13 +444,13 @@ Do not add new cycle/audit/report Markdown (`C12x_*`, diagnostic/audit reports, 
 
 Apply only the items relevant to the change:
 
-1. Every product-code delivery raises `VERSION` (§9.1), synchronizes the mirrors and includes a matching `CHANGELOG.md` entry in the same commit. Documentation-only and data-only changes are exempt unless they alter a release contract or the Owner requests a versioned release.
+1. Every product-code delivery raises `VERSION` (§9.1), and synchronizes the mirrors in the same commit. Documentation-only and data-only changes are exempt unless they alter a release contract or the Owner requests a versioned release.
 2. Run `npm run version:sync` and `npm run version:check`; inspect the diff and do not regenerate unrelated dependency metadata.
 3. Without `npm`, follow the manual rule in §9.1.
 4. For UI/entry changes, address G4 in the same delivery.
 5. Update automatable checks/tests/workflows (G3).
 6. State what ran and what is `NOT_RUN` (G5).
-7. Group related code, tests, configuration, version metadata and changelog changes into the same direct-to-main product commit. Documentation-only changes may be committed without a changelog entry unless the work warrants a history record.
+7. Group related code, tests, configuration, and version metadata into the same direct-to-main product commit.
 
 ### 12. Cross-cutting obligation map
 
@@ -471,7 +465,7 @@ Detailed `REQ-*` criteria live in `TECHNICAL_SPECIFICATION.md`. Do not silently 
 | `BIO-005` | Architect: useful validated downloadable artifact on success; honest SUCCESS/PARTIAL/FAILED otherwise. | Spec §§7.1, 10.2; `REQ-GEN-*`; `REQ-UI-001` | Real artifact, validators, download policy and recovery. |
 | `BIO-006` | User outcomes primary; tests/CI/deploy reported separately. | `REQ-TEST-001`; testing docs | Evidence labelled by type and commit. |
 | `BIO-007` | Requirements stay traceable; none silently dropped. | Spec + `ROADMAP.md` | No orphan requirements/stages. |
-| `BIO-008` | Preserve completed stages and historical evidence; add status, do not rewrite the past. Changelog entries remain concise. | Roadmap, changelog, user-value docs | Additive + dense history. |
+| `BIO-008` | Preserve completed stages and historical evidence; add status, do not rewrite the past. Commit messages remain concise. | Roadmap, git history, user-value docs | Additive + dense history. |
 | `BIO-009` | Each session reconstructs state and chooses its own task only when no explicit task is assigned. | This file + roadmap | Task derived from current gaps. |
 
 New obligations need Owner approval before becoming normative.

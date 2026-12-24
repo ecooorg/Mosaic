@@ -13,7 +13,6 @@ const required = [
   ['docs/DOCUMENTATION_HIERARCHY.md', ['Canonical subject map', 'Conflict resolution', 'External audit adoption']],
   ['TECHNICAL_SPECIFICATION.md', ['CURRENT NORMATIVE CONTRACT', 'Product success is user value, not test completion', 'Architect has one mode and one completion contract']],
   ['ROADMAP.md', ['CURRENT ROADMAP CONTROL', 'There is no persistent `NEXT_PATCH.md`', 'Current known high-priority product gap (revalidate every session)', 'Roadmap and history rules']],
-  ['CHANGELOG.md', ['CURRENT EVIDENCE NOTE', 'Evidence boundary', 'single canonical project history', 'Session governance and documentation consolidation']],
   ['README.md', ['AGENTS.md', 'direct-to-owner rental prospecting research system', 'docs/IMMOGR_MISSION_AND_METHOD.md']],
   ['docs/ARCHITECTURE.md', ['Architect user-flow invariant', 'Information quality workflow']],
   ['docs/API_CONTRACTS.md', ['Architect endpoints must implement one flow']],
@@ -52,7 +51,9 @@ const agents = readFileSync(join(root, 'AGENTS.md'), 'utf8');
 const moduleAgents = readFileSync(join(root, 'docs/AGENTS_IMMOGR.md'), 'utf8');
 if (!agents.includes('ImmoGR is a product module')) fail('AGENTS.md must define ImmoGR as a module, not a fourth agent');
 if (!moduleAgents.includes('Distinct `propertyId` values are distinct cards')) fail('docs/AGENTS_IMMOGR.md must bind non-destructive propertyId preservation');
-if (existsSync(join(root, 'TECHNICAL_REPORT.md'))) fail('root TECHNICAL_REPORT.md is retired; all records belong in CHANGELOG.md');
+for (const retired of ['TECHNICAL_REPORT.md', 'CHANGELOG.md']) {
+  if (existsSync(join(root, retired))) fail(`root ${retired} is retired; history is kept in git (AGENTS.md, "Project history")`);
+}
 if (existsSync(join(root, 'NEXT_PATCH.md'))) fail('root NEXT_PATCH.md is retired and must be deleted');
 else ok('No persistent NEXT_PATCH.md assignment file');
 const retiredDocs = [

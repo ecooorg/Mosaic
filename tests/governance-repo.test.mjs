@@ -176,7 +176,7 @@ test('direct-to-main product patch policy is binding', () => {
  assert.match(agents, /Develop directly on GitHub `main`/);
  assert.match(agents, /do not create branches, forks, pull requests or draft PRs/i);
  assert.match(agents, /Every product-code delivery raises `MINOR` by one/);
- assert.match(agents, /CHANGELOG entry is mandatory/);
+ assert.match(agents, /no CHANGELOG file is maintained/);
  assert.match(moduleAgents, /Commit ImmoGR product changes directly to GitHub `main`/);
 });
 

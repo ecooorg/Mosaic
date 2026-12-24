@@ -255,7 +255,6 @@ Legacy four-mode UI (Simple / Expert / Project / Project-Advanced) is transition
 ```
 .
 ├── AGENTS.md                          # Governance, obligation map, session-start protocol
-├── CHANGELOG.md                       # Patch history (newest first)
 ├── VERSION                            # Single version source (MAJOR.MINOR.PATCH)
 ├── package.json                       # npm manifest; mirrors VERSION
 ├── server.ts                          # Express entry + route mounting

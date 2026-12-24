@@ -139,7 +139,7 @@ export function evaluateGate(gate, evidence = {}) {
 // ---------- card ----------
 const ACCEPT_TEXT = {
   'ADR-10': {
-    POSITIVE: 'record ADR-10 as ACCEPTED with the E-01 table in CHANGELOG.md; mark RM-B6 done; prepare the P19x SPEC (stage C)',
+    POSITIVE: 'record ADR-10 as ACCEPTED with the E-01 table in docs/DECISIONS.md; mark RM-B6 done; prepare the P19x SPEC (stage C)',
     NEGATIVE: 'write ADR-10 ACCEPTED with the negative outcome; CODE_EXECUTOR stays manual; skip stage C; go to stage D',
     BOTH_FAILED: 'write ADR-10 ACCEPTED with the outcome "both failed"; narrow S3 to specification and package preparation; owner reviews G3',
   },
@@ -176,7 +176,7 @@ export function buildCard(card, evidence = {}) {
   const [rec, why] = recommendation(card, ev.result, ev);
   return { ...base, evidence: ev.verdicts.map((v) => `${v.id} | ${v.status} | ${v.record || v.why || '-'}`),
     result: ev.result, recommendation: rec, why, deviations: ev.deviations,
-    ifAccepted: `record "${card} accepted" with the date in CHANGELOG.md; mark the decision step done`,
+    ifAccepted: `record "${card} accepted" with the date in docs/DECISIONS.md; mark the decision step done`,
     ifRejected: 'the gate stays open; the missing or failed steps are listed above' };
 }
 

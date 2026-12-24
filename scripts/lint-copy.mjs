@@ -24,7 +24,6 @@ const LANGUAGE_ALLOWLIST = new Set([
   'server/simpleDirectConversation.ts',
   'scripts/evidence-collect.mjs',
   'docs/USER_VALUE_EVALUATION.md', 'docs/BiForge-AUDIT-REPORT-P124-9.md',
-  'CHANGELOG.md',
   'scripts/golden-tasks.json',
   // P127: eval instrument — multilingual dev questions + abstention fixtures (RU/DE/FR)
   'config/eval-questions.json',

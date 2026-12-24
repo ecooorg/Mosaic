@@ -1,5 +1,7 @@
 > **Document control (2026-12-05):** This file is the BiForge cross-product programme/history archive. Its extensive ImmoFinder and pre-current property-search entries are historical only and must not be executed or treated as current requirements. The sole active ImmoGR plan is `docs/IMMOGR_ROADMAP.md`; the sole ImmoGR mission/method is `docs/IMMOGR_MISSION_AND_METHOD.md`. Current cross-product priorities must be distinguished from archived cycle notes. See `docs/DOCUMENTATION_HIERARCHY.md`.
 
+> `CHANGELOG.md` references below point to the archived history in `ecooorg/Mosaic-data` `archive/CHANGELOG.md` (moved 2026-12-24).
+
 # Historical property-search roadmap archive
 
 ImmoFinder was permanently retired on 2026-11-27. All entries below this notice are historical records only: they must not be executed, used as requirements, or treated as current status. The sole active property-search roadmap is [`docs/IMMOGR_ROADMAP.md`](docs/IMMOGR_ROADMAP.md). ImmoGR's current mission and method are defined in `docs/IMMOGR_MISSION_AND_METHOD.md`; the current product roadmap is `docs/IMMOGR_ROADMAP.md`. All older ImmoGR portal/agency/benchmark search plans below this notice are historical only and must not be executed or used as current requirements.

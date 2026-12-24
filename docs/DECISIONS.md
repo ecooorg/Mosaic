@@ -14,9 +14,13 @@
 
 This was the temporary default adopted during the documentation audit. It is superseded by D-2026-12-05-02 below. Retained as historical decision context only.
 
+## D-2026-12-24-01 — One VERSION file, no CHANGELOG, archived run logs
+
+**Owner (2026-12-24).** The version lives only in the root `VERSION` file; CHANGELOG.md is no longer maintained and is archived in `ecooorg/Mosaic-data` `archive/`; workflow run logs are kept in `Mosaic-data/logs/`. Supersedes the version and CHANGELOG parts of D-2026-12-05-02.
+
 ## D-2026-12-05-02 — Direct-to-main development and mandatory product patch record
 
-**Latest explicit Owner instruction (2026-12-05).** Develop directly on GitHub `main`; do not create branches, forks, pull requests or draft PRs. Ordinary Render Auto-Deploy resulting from product-code commits to `main` is accepted under this standing instruction. For every product-code change, increment `package.json` `patch` by exactly one 0.1 step in the repository's patch sequence, keep the cycle-major `version`, synchronize root `package-lock.json` version/patch metadata, and add a matching `CHANGELOG.md` entry in the same commit. Documentation-only/data-only changes do not require a version bump unless the Owner explicitly requests one or the release contract changes. Destructive data operations, security/access-control changes, billing and production-infrastructure changes remain separate high-impact actions requiring explicit authorization.
+**Latest explicit Owner instruction (2026-12-05).** Develop directly on GitHub `main`; do not create branches, forks, pull requests or draft PRs. Ordinary Render Auto-Deploy resulting from product-code commits to `main` is accepted under this standing instruction. For every product-code change, increment `package.json` `patch` by exactly one 0.1 step in the repository's patch sequence, keep the cycle-major `version`, synchronize root `package-lock.json` version/patch metadata, and add a matching CHANGELOG.md entry in the same commit. Documentation-only/data-only changes do not require a version bump unless the Owner explicitly requests one or the release contract changes. Destructive data operations, security/access-control changes, billing and production-infrastructure changes remain separate high-impact actions requiring explicit authorization.
 
 ## D-2026-11-27-01 — ImmoFinder retirement and ImmoGR replacement
 
@@ -226,12 +230,12 @@ This was the temporary default adopted during the documentation audit. It is sup
 ## D-2026-10-30-01 — Canonical documentation topology and session governance
 
 **Decision (owner-directed):**
-1. Normative authority is consolidated into `AGENTS.md`, `TECHNICAL_SPECIFICATION.md`, `ROADMAP.md`, and `CHANGELOG.md`, with specialist documents under `docs/`. `docs/VIX-CONCEPT.md` is strategy-only context.
+1. Normative authority is consolidated into `AGENTS.md`, `TECHNICAL_SPECIFICATION.md`, `ROADMAP.md`, and CHANGELOG.md, with specialist documents under `docs/`. `docs/VIX-CONCEPT.md` is strategy-only context.
 2. There is no persistent NEXT_PATCH (retired) or other next-patch assignment file. CI evidence may suggest a fix but never assigns the next session's task.
-3. Superseded prose documents are deleted once their current rules are consolidated. History in `CHANGELOG.md` is preserved, not rewritten.
+3. Superseded prose documents are deleted once their current rules are consolidated. History in CHANGELOG.md is preserved, not rewritten.
 4. `scripts/docs-integrity.mjs` enforces this topology and the markers above.
 
-**Provenance note:** The original texts of D-2026-10-30-01 through -03 were dropped from this file during the C122 rewrite (P122.x), which broke `docs:integrity`. They were restored in P122.4 from the content recorded in `AGENTS.md`, `CHANGELOG.md`, and `scripts/docs-integrity.mjs`. If the original wording is needed verbatim, take it from the repository history of this file.
+**Provenance note:** The original texts of D-2026-10-30-01 through -03 were dropped from this file during the C122 rewrite (P122.x), which broke `docs:integrity`. They were restored in P122.4 from the content recorded in `AGENTS.md`, CHANGELOG.md, and `scripts/docs-integrity.mjs`. If the original wording is needed verbatim, take it from the repository history of this file.
 
 
 ## ADR-C123-001 — Model carousel and organisational key pool (2026-11-01)
