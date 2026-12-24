@@ -60,6 +60,8 @@ Known limitations and owner decisions:
 | Release and rollback procedure | SOURCE | Document current deployed commit, rollback and smoke checks |
 | Legacy data/history exposure | NOT_VERIFIED | Review repository history and private-data boundaries separately |
 
+Also open (from the retired migration plan): verify queue consumer, retries and DLQ with a real task in the deployed environment; verify the GitHub Actions release and deployed-commit reporting; read-only review of security boundaries, secrets and private ImmoGR data exposure. Independence from `ecooorg/bf` and the paused Render service means the Mosaic runtime can operate, deploy, recover and serve all four workspaces; it does not mean every acceptance check has passed. Not planned: a second or permanent staging environment, new Cloudflare resources or data migration for naming reasons, frontend hosting or API-origin changes, automatic deletion of the legacy Worker.
+
 ## 6. Authority
 
 Repository conduct: `AGENTS.md`. Product requirements: `TECHNICAL_SPECIFICATION.md`. Architecture: this file plus `CLOUDFLARE_GITHUB_ARCHITECTURE.md`. Releases and operations: `OPERATIONS_AND_RELEASES.md`. Documentation precedence: `DOCUMENTATION_HIERARCHY.md`.

@@ -2,7 +2,7 @@
 /**
  * P127.1 baseline-eval harness (EXPERIMENT). Pure functions exported for tests.
  * Modes: --dry-run | --smoke | full | --score <labels.json>
- * Configs A/B/C/D/N per docs/BIFORGE Perestroika.md §7.1.
+ * Configs A/B/C/D/N per the archived C127 plan (Mosaic-data archive/BIFORGE Perestroika.md §7.1).
  * Live product calls and live Gemini are NOT_RUN in this delivery.
  */
 import fs from 'node:fs';

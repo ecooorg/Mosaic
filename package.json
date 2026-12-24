@@ -2,7 +2,7 @@
   "name": "mosaic",
   "description": "Mosaic",
   "private": true,
-  "version": "133.151.2",
+  "version": "133.151.3",
   "type": "module",
   "scripts": {
     "dev": "tsx server.ts",

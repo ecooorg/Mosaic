@@ -158,3 +158,7 @@ For Owner-authorized searches for missing phone/email on existing canonical card
 - Preserve source values verbatim. Property names, addresses, people and organisation names, descriptions, notes, quotations, contact values, evidence excerpts, source titles and other card text may remain in their original language. Do not translate, transliterate or rewrite these values as part of UI localization.
 - Files under `data/` remain exempt from the repository's English-source convention and may contain any language. Localization must not modify canonical records, IDs, provenance, archive content or source documents.
 - Add regression assertions for English interface labels in both the application renderer and compact HTML. Do not assert that the complete rendered card contains no non-English text, because original-language card values are intentionally preserved.
+
+## Local page snapshots
+
+A local page snapshot keeps its original public source URL, capture date, exact page or section and owner-reviewed provenance. A page fetcher is only a retrieval utility: it does not set source priorities, property admission, owner attribution or research completeness, and does not replace independent source discovery or full catalogue enumeration.

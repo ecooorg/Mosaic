@@ -1,4 +1,4 @@
-> **Architecture status (2026-12-16):** GitHub Pages remains the static frontend host. The GitHub Actions task adapter described below is transitional and is not the target interactive backend. New API/auth/task execution will be provided by Cloudflare Workers + Queues, with D1 and R2. See [Cloudflare + GitHub architecture](CLOUDFLARE_GITHUB_ARCHITECTURE.md) and [migration plan](MIGRATION_PLAN.md). Keep the existing Pages deployment during preparation; do not change DNS or production routing until the Cloudflare runtime passes all acceptance gates.
+> **Architecture status (2026-12-16):** GitHub Pages remains the static frontend host. The GitHub Actions task adapter described below is transitional and is not the target interactive backend. New API/auth/task execution will be provided by Cloudflare Workers + Queues, with D1 and R2. See [Cloudflare + GitHub architecture](CLOUDFLARE_GITHUB_ARCHITECTURE.md). Keep the existing Pages deployment during preparation; do not change DNS or production routing until the Cloudflare runtime passes all acceptance gates.
 
 # GitHub Pages and GitHub-only runtime preview
 

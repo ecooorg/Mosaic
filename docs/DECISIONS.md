@@ -14,6 +14,10 @@
 
 This was the temporary default adopted during the documentation audit. It is superseded by D-2026-12-05-02 below. Retained as historical decision context only.
 
+## D-2026-12-24-02 — Shorter AGENTS.md and retired documents
+
+**Owner (2026-12-24).** AGENTS.md is shortened without dropping requirements and is generated from `config/agents/`. Outdated documents (two audits, the C127 plan, the migration plan, the autonomy policy, two retired ImmoGR notes, README_BF) are moved unchanged to `ecooorg/Mosaic-data` `archive/`.
+
 ## D-2026-12-24-01 — One VERSION file, no CHANGELOG, archived run logs
 
 **Owner (2026-12-24).** The version lives only in the root `VERSION` file; CHANGELOG.md is no longer maintained and is archived in `ecooorg/Mosaic-data` `archive/`; workflow run logs are kept in `Mosaic-data/logs/`. Supersedes the version and CHANGELOG parts of D-2026-12-05-02.

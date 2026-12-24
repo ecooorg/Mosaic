@@ -38,7 +38,7 @@ Resolve conflicts in this order: (1) safety, security, privacy and authorization
 | Contributor instructions and release conduct | `AGENTS.md` |
 | ImmoGR module instructions | `docs/AGENTS_IMMOGR.md` |
 | Product requirements | `TECHNICAL_SPECIFICATION.md` |
-| Programme/migration status | `docs/MIGRATION_PLAN.md` |
+| Programme status and open verification | `docs/CURRENT_STATE.md`, `ROADMAP.md` |
 | Repository history | git commits, tags, CI (earlier: `Mosaic-data` `archive/CHANGELOG.md`) |
 | Current implementation/evidence | `docs/CURRENT_STATE.md` |
 | Architecture | `docs/ARCHITECTURE.md`, `docs/CLOUDFLARE_GITHUB_ARCHITECTURE.md` |
