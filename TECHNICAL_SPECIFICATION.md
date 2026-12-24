@@ -352,7 +352,7 @@ Required for full Project Mode / Architect:
 
 - Client: `vite build` → `dist/`.
 - Server: `tsc -p tsconfig.server.json` → `dist-server/`.
-- Render deployment; build and runtime settings are managed in the Render service configuration.
+- Deployment: the client is published to GitHub Pages and the API runs as a Cloudflare Worker (see `docs/OPERATIONS_AND_RELEASES.md`). Render is not a deployment target.
 - Health endpoint `/health` returns version, commit, patch (via diagnostics), database connectivity.
 
 ---

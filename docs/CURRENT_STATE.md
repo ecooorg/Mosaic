@@ -1,6 +1,6 @@
 # Mosaic — current operating state
 
-**Snapshot:** 2026-12-18  
+**Snapshot:** 2026-12-18; backup/restore rows updated 2026-12-24  
 **Operating decision:** existing Mosaic infrastructure is the single primary operating environment. Historical `staging` resource names are retained; no duplicate production stack or infrastructure migration is planned.
 
 Evidence labels: **OBSERVED** (live account, database, log or CI evidence), **SOURCE** (repository/configuration inspection), **OWNER-REPORTED** (explicitly reported by the Owner), **NOT_VERIFIED**.
@@ -36,7 +36,7 @@ Known limitations and owner decisions:
 - GitHub sign-in uses the current broker/session implementation; a custom common domain and HttpOnly-cookie migration are not part of this minimal-change plan.
 - Google Drive integration remains deferred by Owner decision.
 - ImmoGR canonical registry access and guest Candidates access have separate access rules. The guest Candidates route was fixed and verified in the current release; do not expose the contact-bearing canonical registry to guests.
-- No blanket claim of live restore readiness should be made until both D1 and R2 recovery are rehearsed.
+- D1 and R2 restore from the GitHub backup was rehearsed on 2026-12-24 (OBSERVED: 25 tables and 1021 objects matched the manifest, temporary resources deleted). The `sessions` table is not backed up, so users sign in again after a restore.
 
 ## 4. Operating model
 
@@ -54,7 +54,7 @@ Known limitations and owner decisions:
 | Item | Status | Minimal next action |
 |---|---|---|
 | Full signed-in browser walkthrough | NOT_VERIFIED | Exercise Simple, Expert, Architect and ImmoGR |
-| D1 + R2 backup/restore | PARTIAL / NOT_VERIFIED | Record backup policy and rehearse restore away from live data |
+| D1 + R2 backup/restore | OBSERVED 2026-12-24 | Repeat `rehearse_restore` after schema or backup changes |
 | Cloudflare legacy `biforge` | DONE (schedule removed) | Delete the Worker only after the Owner confirms it is not needed |
 | Worker environment label | SOURCE | Document current `ENVIRONMENT=staging` behavior; do not change solely for naming |
 | Release and rollback procedure | SOURCE | Document current deployed commit, rollback and smoke checks |

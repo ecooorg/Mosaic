@@ -38,7 +38,7 @@ Prefer a reversible code rollback to a known-good commit and redeploy through th
 
 The nightly GitHub backup (`.github/workflows/data-backup.yml`, rule in `DATA_AND_ARTIFACTS.md`) copies all D1 rows and R2 objects into the private `Mosaic-data` repository; `rehearse_restore` proves the restore on temporary resources.
 
-Known evidence: a D1 Time Travel restore was rehearsed on a temporary database (see `CURRENT_STATE.md`). This alone does not establish R2 backup/restore readiness.
+Known evidence: the D1 and R2 restore from the GitHub backup was rehearsed on temporary resources (see `CURRENT_STATE.md`).
 
 ### Workflow run logs
 
