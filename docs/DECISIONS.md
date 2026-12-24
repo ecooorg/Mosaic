@@ -120,7 +120,7 @@ This was the temporary default adopted during the documentation audit. It is sup
 
 **Fact and rule (owner, 2026-11-03).** The ten `GEMINI_API_KEY` keys belong to ten different Google projects owned by ten different scientists of one organization. The same holds for any key carousel built later for another provider: each key there is a separate project of a different scientist, not several keys of one project.
 
-**Effect:** supersedes the K-1 inference of one shared quota; key-pool code makes no shared-quota assumption; usage and privacy consequences are in `docs/SECURITY_AND_PRIVACY.md`.
+**Effect:** supersedes the K-1 inference of one shared quota; key-pool code makes no shared-quota assumption; the former security and privacy document was removed by the Owner on 2026-12-22.
 
 ---
 

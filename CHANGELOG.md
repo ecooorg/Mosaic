@@ -1,3 +1,11 @@
+## 2026-12-24 — P133.150a — CI green again and safer private-data writes
+
+### Change record
+- Core CI had failed since 2026-12-22: the documentation gates still required the security document the Owner removed and two README lines. The requirement for the removed document is dropped with the Owner's approval, and one README line about ImmoGR is restored.
+
+### Technical record
+- `/data/` is ignored so private data copied for local tests cannot be committed here. `immogr-archive-processing.yml` rebases and retries a rejected push before recomputing (one run on 2026-12-24 lost all four attempts to concurrent writers).
+
 ## 2026-12-20 — P133.150 — Chat probe: an answer that admits an undated source is not a failure
 
 ### Change record

@@ -5,7 +5,6 @@ import path from 'node:path';
 
 const files = [
   'docs/API_CONTRACTS.md',
-  'docs/SECURITY_AND_PRIVACY.md',
   'docs/USER_VALUE_EVALUATION.md',
   'docs/ARCHITECTURE.md',
   'docs/OPERATIONS_AND_RELEASES.md',

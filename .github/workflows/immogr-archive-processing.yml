@@ -111,6 +111,12 @@ jobs:
               echo "Private canonical registry and enrichment committed."
               exit 0
             fi
+            # Another writer pushed during the long enrichment step: replay this commit on top of it.
+            if git -C private-data pull --rebase origin main && git -C private-data push origin HEAD:main; then
+              echo "Private canonical registry and enrichment committed after rebase."
+              exit 0
+            fi
+            git -C private-data rebase --abort 2>/dev/null || true
             git -C private-data fetch origin main
             git -C private-data reset --hard origin/main
           done

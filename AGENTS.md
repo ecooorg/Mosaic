@@ -197,7 +197,7 @@ This table identifies the source of truth for each subject. Do not create compet
 | API behaviour | `docs/API_CONTRACTS.md` | Verify against routes and tests. |
 | Test strategy and acceptance | `docs/TESTING_AND_ACCEPTANCE.md` | Tests are evidence, not the product outcome. |
 | User-value evidence | `docs/USER_VALUE_EVALUATION.md` | Label OBSERVED / INFERRED / NOT_RUN. |
-| Security and privacy | `docs/SECURITY_AND_PRIVACY.md` | Binding, subject to §1.1. |
+| Security and privacy | `AGENTS.md` §1.1 and §3 | Binding. |
 | Operations and releases | `docs/OPERATIONS_AND_RELEASES.md` | Production/destructive actions require authorization. |
 | Data, schemas and artifacts | `docs/DATA_AND_ARTIFACTS.md` | Respect schemas and delivery contract. |
 | Active cross-cutting decisions | `docs/DECISIONS.md` | Supersede explicitly; preserve decision history. |
@@ -433,7 +433,7 @@ Cycle `C<major>` uses product `version` `<major>`. Patch identifiers are `P<majo
 
 Canonical prose under `docs/` is limited to:
 - Module instructions: `AGENTS_IMMOGR.md` (ImmoGR-specific contributor rules; see `docs/DOCUMENTATION_HIERARCHY.md`).
-- Owner-supplied inputs and BiForge docs: `DOCUMENTATION_HIERARCHY.md`, `audit.md`, `audit301126.md`, `ARCHITECTURE.md`, `API_CONTRACTS.md`, `TESTING_AND_ACCEPTANCE.md`, `USER_VALUE_EVALUATION.md`, `SECURITY_AND_PRIVACY.md`, `OPERATIONS_AND_RELEASES.md`, `DATA_AND_ARTIFACTS.md`, `DECISIONS.md`, `TEST_MAP.md`, `MODEL_REGISTRY.md`, `INFRASTRUCTURE_SETUP.md`, `VIX-CONCEPT.md` (open VIX only on explicit Owner request).
+- Owner-supplied inputs and BiForge docs: `DOCUMENTATION_HIERARCHY.md`, `audit.md`, `audit301126.md`, `ARCHITECTURE.md`, `API_CONTRACTS.md`, `TESTING_AND_ACCEPTANCE.md`, `USER_VALUE_EVALUATION.md`, `OPERATIONS_AND_RELEASES.md`, `DATA_AND_ARTIFACTS.md`, `DECISIONS.md`, `TEST_MAP.md`, `MODEL_REGISTRY.md`, `INFRASTRUCTURE_SETUP.md`, `VIX-CONCEPT.md` (open VIX only on explicit Owner request).
 - Machine artifacts: `generated-*.json`, `schema-*.json`, `architecture-*.json`, `verification-manifest.json`, `p120-acceptance-record.json` and future generated inventories.
 
 Do not add new cycle/audit/report Markdown (`C12x_*`, diagnostic/audit reports, one-off remediation analyses) under `docs/`. Owner-supplied `docs/audit.md` and `docs/audit301126.md` are permitted inputs, not generated reports. Put new facts in canonical files, `CHANGELOG.md` or `docs/DECISIONS.md`. Do not create nested folders under `docs/`. `scripts/docs-integrity.mjs` enforces required markers and retired-document constraints.

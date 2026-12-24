@@ -1,4 +1,7 @@
 node_modules
+
+# Private data checked out from Mosaic-data for local runs; never committed to this public repository
+/data/
 dist
 tests/ui/_local*
 ui-welcome-*.png

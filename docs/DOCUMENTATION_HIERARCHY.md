@@ -45,7 +45,7 @@ Resolve conflicts in this order: (1) safety, security, privacy and authorization
 | API | `docs/API_CONTRACTS.md` |
 | Test strategy and acceptance | `docs/TESTING_AND_ACCEPTANCE.md` |
 | Test file placement | `docs/TEST_MAP.md` |
-| Security/privacy | `docs/SECURITY_AND_PRIVACY.md` |
+| Security/privacy | `AGENTS.md` §1.1 and §3 |
 | Operations/releases/backup/recovery | `docs/OPERATIONS_AND_RELEASES.md` |
 | External infrastructure bootstrap | `docs/INFRASTRUCTURE_SETUP.md` |
 | Data/artifacts | `docs/DATA_AND_ARTIFACTS.md` |

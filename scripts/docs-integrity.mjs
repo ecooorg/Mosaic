@@ -19,7 +19,6 @@ const required = [
   ['docs/API_CONTRACTS.md', ['Architect endpoints must implement one flow']],
   ['docs/TESTING_AND_ACCEPTANCE.md', ['Acceptance hierarchy', 'Architect acceptance scenario']],
   ['docs/USER_VALUE_EVALUATION.md', ['Current-documentation clarification', 'OBSERVED, INFERRED, and NOT_RUN']],
-  ['docs/SECURITY_AND_PRIVACY.md', ['Authorization boundaries']],
   ['docs/OPERATIONS_AND_RELEASES.md', ['Artifact delivery policy', 'Render environment contract']],
   ['docs/DATA_AND_ARTIFACTS.md', ['Delivery states']],
   ['docs/DECISIONS.md', ['D-2026-10-30-01', 'D-2026-10-30-02', 'D-2026-10-30-03']],
@@ -82,7 +81,7 @@ const docsDir = join(root, 'docs');
 if (existsSync(docsDir)) {
   const allowProse = new Set([
     'ARCHITECTURE.md', 'API_CONTRACTS.md', 'TESTING_AND_ACCEPTANCE.md',
-    'USER_VALUE_EVALUATION.md', 'SECURITY_AND_PRIVACY.md', 'OPERATIONS_AND_RELEASES.md',
+    'USER_VALUE_EVALUATION.md', 'OPERATIONS_AND_RELEASES.md',
     'DATA_AND_ARTIFACTS.md', 'DECISIONS.md', 'TEST_MAP.md', 'MODEL_REGISTRY.md', 'DOCUMENTATION_HIERARCHY.md', 'VIX-CONCEPT.md', 'EXPERIMENTS.md', 'BIFORGE Perestroika.md', 'MIGRATION_PLAN.md', 'CLOUDFLARE_GITHUB_ARCHITECTURE.md', 'CURRENT_STATE.md', 'GITHUB_AUTH_BROKER.md', 'GITHUB_PAGES.md', 'INFRASTRUCTURE_SETUP.md', 'IMMOGR_MISSION_AND_METHOD.md', 'IMMOGR_PRODUCT_SPECIFICATION.md', 'IMMOGR_ARCHITECTURE.md', 'IMMOGR_SOURCE_REGISTRY.md', 'IMMOGR_DATA_MODEL.md', 'IMMOGR_QUALITY_STANDARD.md', 'IMMOGR_ACCEPTANCE_CRITERIA.md', 'IMMOGR_DECISIONS.md', 'IMMOGR_KNOWLEDGE_EXTRACTION.md', 'IMMOGR_ROADMAP.md', 'IMMOGR_LOCAL_PAGE_FETCHER.md', 'IMMOGR_PRINT_SOURCE_INTELLIGENCE.md', 'IMMOGR_PROBE_READINESS.md', 'IMMOGR_PROPERTY_LEVEL_ENRICHMENT.md', 'IMMOGR_CONTACT_DISCOVERY.md', 'AI_ASSISTANT_AUTONOMY.md', 'AGENTS_IMMOGR.md', 'audit.md', 'audit301126.md'
   ]);
   const allowJsonPrefixes = ['generated-', 'schema-', 'architecture-', 'verification-manifest', 'p120-acceptance-record'];
