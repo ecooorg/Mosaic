@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../cloudflare/worker/worker.js';
-import { readFileSync } from 'node:fs';
+import { readFileSync, readdirSync } from 'node:fs';
 import JSZip from 'jszip';
 
 const digest = async value => {
@@ -665,4 +665,12 @@ test('Candidate export keeps rental listings only and escapes text', async () =>
   assert.equal((html.match(/<article class="card"/g) || []).length, 1);
   for (const label of ['Address:', 'Type and characteristics:', 'Property page:', 'Number of rooms:', 'Price:', 'Google Maps:', 'Contact information:', 'Description:']) assert.ok(html.includes('<strong>' + label + '</strong>'), label);
   assert.ok(!html.includes('<b>'));
+});
+
+test('Every shared folder the Worker imports starts its deployment', () => {
+  const paths = readFileSync(new URL('../.github/workflows/deploy-worker-staging.yml', import.meta.url), 'utf8');
+  const files = readdirSync(new URL('../cloudflare/worker/', import.meta.url)).filter((name) => name.endsWith('.js'));
+  const folders = new Set(files.flatMap((name) => [...readFileSync(new URL('../cloudflare/worker/' + name, import.meta.url), 'utf8').matchAll(/from "\.\.\/\.\.\/([^/"]+)\//g)].map((match) => match[1])));
+  assert.ok(folders.has('appBuilder') && folders.has('server'));
+  for (const folder of folders) assert.ok(paths.includes(`'${folder}/**'`), folder);
 });
