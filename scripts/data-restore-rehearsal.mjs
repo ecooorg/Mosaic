@@ -2,7 +2,7 @@
 // Proves the GitHub backup can rebuild the system: restores it into a temporary D1 database and R2 bucket, verifies, then deletes both.
 // Usage: node scripts/data-restore-rehearsal.mjs <backup-dir>
 import { spawnSync } from 'node:child_process';
-import { cloudflareClient } from './data-backup-lib.mjs';
+import { cloudflareClient, fetchWithRetry } from './data-backup-lib.mjs';
 
 const [dir] = process.argv.slice(2);
 if (!dir) { console.error('Usage: data-restore-rehearsal.mjs <backup-dir>'); process.exit(1); }
@@ -17,8 +17,8 @@ try {
   const run = spawnSync('node', ['scripts/data-restore.mjs', dir, databaseId, bucket], { stdio: 'inherit', env: process.env });
   status = run.status ?? 1;
 } finally {
-  try { if (bucketCreated) { for (const o of await client.listObjects(bucket)) await client.deleteObject(bucket, o.key); await client.json('/r2/buckets/' + bucket, { method: 'DELETE' }); } } catch (e) { console.error('Cleanup of bucket failed: ' + e.message); status = status || 3; }
-  try { if (databaseId) await client.json('/d1/database/' + databaseId, { method: 'DELETE' }); } catch (e) { console.error('Cleanup of database failed: ' + e.message); status = status || 3; }
+  try { if (bucketCreated) { for (const o of await client.listObjects(bucket)) await client.deleteObject(bucket, o.key); await client.json('/r2/buckets/' + bucket, { method: 'DELETE' }, fetchWithRetry); } } catch (e) { console.error('Cleanup of bucket failed: ' + e.message); status = status || 3; }
+  try { if (databaseId) await client.json('/d1/database/' + databaseId, { method: 'DELETE' }, fetchWithRetry); } catch (e) { console.error('Cleanup of database failed: ' + e.message); status = status || 3; }
 }
 console.log(status === 0 ? 'Rehearsal passed; temporary resources were deleted.' : 'Rehearsal FAILED with status ' + status);
 process.exit(status);
