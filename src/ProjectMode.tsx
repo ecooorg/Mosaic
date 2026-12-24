@@ -335,7 +335,7 @@ export default function ProjectMode() {
     });
   };
   const submitBudgetApproval = () => act(async () => {
-    if (!budgetModal || !selected) return;
+    if (!budgetModal || !selected) return '';
     const amount = Number(budgetInput);
     if (!Number.isSafeInteger(amount) || amount < 0) throw new Error('Budget limit must be a non-negative whole number.');
     const approval = budgetModal.approval;

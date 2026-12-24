@@ -554,7 +554,7 @@ export async function runBuild(input: BuildInput, ports: Ports, options: EngineO
     !options.signal?.aborted &&
     validators.some((v) => v.name === 'js-syntax' && !v.ok)
   ) {
-    const brokenJs = [...new Set(jsSyntaxIssues().map((i) => i.path).filter((p): p is string => Boolean(p) && /\.js$/i.test(p)))].slice(0, 2);
+    const brokenJs = [...new Set(jsSyntaxIssues().map((i) => i.path).filter((p): p is string => !!p && /\.js$/i.test(p)))].slice(0, 2);
     for (const scriptPath of brokenJs) {
       if (cancelled || options.signal?.aborted) break;
       const entry = files.get(scriptPath);
@@ -655,7 +655,7 @@ export async function runBuild(input: BuildInput, ports: Ports, options: EngineO
       for (const m of f.content.matchAll(/\bid\s*=\s*["']([^"']+)["']/gi)) htmlIds.push(m[1]);
     }
     const uniqueIds = [...new Set(htmlIds)];
-    const brokenScripts = [...new Set(domIssues().map((i) => i.path).filter((p): p is string => Boolean(p) && /\.js$/i.test(p)))].slice(0, 2);
+    const brokenScripts = [...new Set(domIssues().map((i) => i.path).filter((p): p is string => !!p && /\.js$/i.test(p)))].slice(0, 2);
     for (const scriptPath of brokenScripts) {
       if (state.callsUsed >= budget || cancelled || options.signal?.aborted) break;
       const entry = files.get(scriptPath);
@@ -726,7 +726,7 @@ export async function runBuild(input: BuildInput, ports: Ports, options: EngineO
     validators.some((v) => v.name === 'member-contracts' && !v.ok) &&
     state.callsUsed < budget
   ) {
-    const brokenScripts = [...new Set(memberIssues().map((i) => i.path).filter((p): p is string => Boolean(p) && /\.(?:m?js|cjs)$/i.test(p)))].slice(0, 2);
+    const brokenScripts = [...new Set(memberIssues().map((i) => i.path).filter((p): p is string => !!p && /\.(?:m?js|cjs)$/i.test(p)))].slice(0, 2);
     for (const scriptPath of brokenScripts) {
       if (state.callsUsed >= budget || cancelled || options.signal?.aborted) break;
       const entry = files.get(scriptPath);

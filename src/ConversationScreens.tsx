@@ -106,7 +106,7 @@ export function BriefScreen({
       interactionState: 'UNDERSTANDING',
     });
     runApi(chatRoute(expert), fitRequest({ brief: { ...b, decision: text }, history: historyForRequest([userMessage]), attachments: collectDecisionAttachments(d, [userMessage]), intent, ...expertConversationFields(d, expert) }), (data, meta) => {
-      ackClientRender(meta, expert);
+      ackClientRender(meta, Boolean(expert));
       const assistant: any = { role: 'assistant', content: data.reply, at: Date.now(), ...(data.document ? { document: data.document } : {}) };
       if (typeof data.reply === 'string' && parseChangeSetFromText(data.reply)) onProposedChangeSet?.(data.reply);
       setFiles([]);

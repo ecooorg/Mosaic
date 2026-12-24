@@ -433,7 +433,7 @@ export function validateCompleteness(files: FileMap): ReportValidator {
 /** List orphaned paths from a reachability validator result (for BuildReport). */
 export function orphanedPathsFromReachability(v: ReportValidator | undefined): string[] {
   if (!v || v.name !== 'reachability') return [];
-  return v.issues.map((i) => i.path).filter((p): p is string => Boolean(p) && !p.includes(' '));
+  return v.issues.map((i) => i.path).filter((p): p is string => !!p && !p.includes(' '));
 }
 
 type ClassSurface = { methods: Set<string>; props: Set<string>; ctorCalls?: Set<string> };

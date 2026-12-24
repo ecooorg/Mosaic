@@ -10,7 +10,7 @@ async function readLimitedBytes(request, maxBytes) {
   const declared = request.headers.get('Content-Length');
   if (declared && /^\d+$/.test(declared) && Number(declared) > maxBytes) return null;
   const reader = request.body?.getReader();
-  const chunks = [];
+  const chunks: Uint8Array[] = [];
   let total = 0;
   if (reader) {
     while (true) {

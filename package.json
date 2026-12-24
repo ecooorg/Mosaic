@@ -2,7 +2,7 @@
   "name": "mosaic",
   "description": "Mosaic",
   "private": true,
-  "version": "133.154.0",
+  "version": "133.155.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
