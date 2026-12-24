@@ -119,3 +119,4 @@ export {
   ensureMultiFileStaticPlan,
   defaultSharedForCompact,
 } from './stack-static-site.ts';
+export { buildStandaloneIndex, type StandaloneResult } from './standalone.ts';

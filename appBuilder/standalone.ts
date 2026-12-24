@@ -10,7 +10,7 @@
  * Pure and deterministic: no model calls, no network, no filesystem.
  */
 import ts from 'typescript';
-import vm from 'node:vm';
+import { parse as parseJavaScript } from 'acorn';
 
 export type StandaloneMode = 'unchanged' | 'classic' | 'module';
 export interface StandaloneResult {
@@ -197,7 +197,7 @@ export function buildStandaloneIndex(files: Files): StandaloneResult | null {
       externals = ext;
       modules = defs.size;
       const { body, header } = registrySource(defs, moduleEntries, ext);
-      try { new vm.Script(body); } catch (e) { throw new Error(`generated bundle does not parse: ${(e as Error).message}`); }
+      try { parseJavaScript(body, { ecmaVersion: 'latest', sourceType: 'script' }); } catch (e) { throw new Error(`generated bundle does not parse: ${(e as Error).message}`); }
       const useModule = ext.length > 0;
       mode = useModule ? 'module' : 'classic';
       const script = `<script${useModule ? ' type="module"' : ''} data-bundle="${moduleEntries.join(',')}">\n${escScript(useModule ? `${header}\n${body}` : body)}\n</script>`;

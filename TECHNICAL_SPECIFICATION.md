@@ -214,10 +214,10 @@ Legacy four-mode UI (Simple / Expert / Project / Project-Advanced) is transition
 | Layer | Implementation |
 |---|---|
 | Client | React + Vite static application on GitHub Pages (`src/`); never calls model providers |
-| API | Cloudflare Worker `cloudflare/worker/worker.js` with `delivery.js`, `expert-files.js`, `diagnostics-api.js`, `immogr-leads.js`, `maintenance.js`; sign-in through the separate GitHub authorization broker |
+| API | Cloudflare Worker `cloudflare/worker/worker.js` with `architect-build.js`, `delivery.js`, `expert-files.js`, `diagnostics-api.js`, `immogr-leads.js`, `maintenance.js`; sign-in through the separate GitHub authorization broker |
 | Shared server modules | `server/`: Expert stages, documents, files, prompt blocks, gates, repair rules, GitHub integration (imported by the Worker) and the ImmoGR archive modules `server/immogr/` (run by GitHub Actions jobs) |
 | Persistence | D1 (records), R2 (files), Queues with a dead-letter queue (async work), private `ecooorg/Mosaic-data` (ImmoGR data, backups, logs) |
-| App Builder core | `appBuilder/`: a tested pure library with ports; **not connected to the Worker**. The Worker builds programs with its own queued pipeline |
+| App Builder core | `appBuilder/`: a tested pure library with ports. `cloudflare/worker/architect-build.js` runs it in the queue consumer for new browser programs; the single-pass build in `worker.js` serves continuations, other stacks and goals the staged build cannot finish |
 
 The former Express server and its PostgreSQL schema were removed on 2026-12-24 (`docs/DECISIONS.md` D-2026-12-24-03). Sections below that name PostgreSQL tables or Express modules keep only the behaviour they require.
 
@@ -355,7 +355,15 @@ Transitions validated; terminal states cannot silently become success.
 
 ### 5.2 App Builder (Architect) Pipeline
 
-> The stages below describe the core in `appBuilder/`. The deployed Worker runs its own shorter queued build; `appBuilder/` is not connected to it.
+> The stages below describe the core in `appBuilder/`, which the Worker runs for new browser programs (D-2026-12-24-07).
+
+In the Worker:
+
+- Progress (stage, model calls, state of every file) is readable while the build runs; a finished file can be downloaded before the build ends.
+- After about 5 minutes of writing files the build saves its state and returns to the queue (at most 6 times); one run never exceeds 12 minutes.
+- If no model answers, the build is retried up to three times and keeps its finished files. If the staged build cannot finish for another reason, the single-pass build runs and the report names the reason in `stagedBuilder`.
+- The archive holds a self-contained `index.html` (also as `standalone.html`), the editable files under `source/`, `manifest.json` and `build-report.json`.
+- No browser runs in the Worker, so the outcome is at most `PARTIAL`.
 
 Stages observed in P118:
 

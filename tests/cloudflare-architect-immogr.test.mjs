@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../cloudflare/worker/worker.js';
 import { readFileSync } from 'node:fs';
+import JSZip from 'jszip';
 
 const digest = async value => {
   const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value));
@@ -31,6 +32,7 @@ class ProjectDB {
         if(sql.includes('FROM projects WHERE id=? AND owner_id=?')){
           const p=this.projects.get(v[0]);return p?.owner_id===v[1]?{...p}:null;
         }
+        if(sql.includes('FROM project_build_jobs WHERE artifact_id=?')){const j=[...this.buildJobs.values()].find(item=>item.artifact_id===v[0]&&item.project_id===v[1]&&item.owner_id===v[2]&&item.status==='done');return j?{id:j.id}:null;}
         if(sql.includes('FROM project_build_jobs WHERE id=?')){const j=this.buildJobs.get(v[0]);return j?.project_id===v[1]&&j.owner_id===v[2]?{...j}:null;}
         if(sql.includes('FROM project_approvals WHERE id=?')){
           const a=this.approvals.get(v[0]);return a?.project_id===v[1]&&a.owner_id===v[2]?{...a}:null;
@@ -61,6 +63,8 @@ class ProjectDB {
         else if(sql.includes("UPDATE project_build_jobs SET status='running'")){const [attempt,updated_at,id,owner]=v;const j=this.buildJobs.get(id);if(j?.owner_id===owner&&j.status!=='cancelled')Object.assign(j,{status:'running',attempt,updated_at});}
         else if(sql.includes("UPDATE project_build_jobs SET status='done'")){const [stack,files_json,artifact_id,report_json,result_json,note,updated_at,completed_at,id,owner]=v;const j=this.buildJobs.get(id);if(j?.owner_id===owner&&j.status!=='cancelled')Object.assign(j,{status:'done',outcome:'PARTIAL',goal_implemented:0,stack,files_json,artifact_id,report_json,result_json,note,updated_at,completed_at});}
         else if(sql.includes("UPDATE project_build_jobs SET status='cancelled'")){const [updated_at,completed_at,id,project_id,owner]=v;const j=this.buildJobs.get(id);if(j?.owner_id===owner&&['queued','running'].includes(j.status)){Object.assign(j,{status:'cancelled',updated_at,completed_at});return{meta:{changes:1}};}return{meta:{changes:0}};}
+        else if(sql.includes("UPDATE project_build_jobs SET status='queued',attempt=?")){const [attempt,updated_at,id,owner]=v;const j=this.buildJobs.get(id);if(j?.owner_id===owner&&j.status!=='cancelled')Object.assign(j,{status:'queued',attempt,updated_at});}
+        else if(sql.includes('UPDATE project_build_jobs SET files_json=?')){const [files_json,report_json,note,updated_at,id,owner]=v;const j=this.buildJobs.get(id);if(j?.owner_id===owner&&j.status==='running')Object.assign(j,{files_json,report_json,note,updated_at});}
         else if(sql.includes("UPDATE project_build_jobs SET status='queued'")){const [error_code,note,updated_at,id,owner]=v;const j=this.buildJobs.get(id);if(j?.owner_id===owner&&j.status!=='cancelled')Object.assign(j,{status:'queued',error_code,note,updated_at});}
         else if(sql.includes("UPDATE project_build_jobs SET status='failed'")){const [error_code,note,updated_at,completed_at,id,owner]=v;const j=this.buildJobs.get(id);if(j?.owner_id===owner&&j.status!=='cancelled')Object.assign(j,{status:'failed',error_code,note,updated_at,completed_at});}
         else if(sql.includes('INSERT INTO project_artifacts')){const [id,project_id,owner_id,artifact_id,filename,mime,size,sha256,object_key,created_at]=v;this.artifacts.set(artifact_id,{id,project_id,owner_id,artifact_id,version:1,filename,mime,size,sha256,object_key,created_at});}
@@ -188,7 +192,7 @@ test('Architect build repairs a syntax error once and reports it honestly when i
     const RESULTS={put:async(key,body)=>objects.set(key,new Uint8Array(body))};
     let calls=0;
     globalThis.fetch=async(url,init)=>{const text=String(init?.body||'');if(text.includes('Expand the short project request'))return geminiReply('{}');return geminiReply(JSON.stringify(++calls===1?broken:second));};
-    const env={DB,RESULTS,GEMINI_API_KEY:'test-key',TASKS:{send:async message=>sent.push(message)}};
+    const env={DB,RESULTS,ARCHITECT_STAGED_BUILDER:'off',GEMINI_API_KEY:'test-key',TASKS:{send:async message=>sent.push(message)}};
     const project=(await (await worker.fetch(request('/api/projects','POST',{name:'App',goal:'Build an app'},token),env)).json()).data;
     const job=(await (await worker.fetch(request('/api/projects/'+project.id+'/code/build','POST',{goal:'Build an app'},token),env)).json()).data;
     await worker.queue({queue:'mosaic-tasks-staging',messages:[{id:'m',body:sent[0],ack(){},retry(){}}]},env);
@@ -197,6 +201,133 @@ test('Architect build repairs a syntax error once and reports it honestly when i
     assert.equal(report.failureReason,expected);
     assert.equal(report.syntaxErrors.length,expected==='syntax_errors'?1:0);
   }
+});
+
+// A model that answers every step of the staged builder for a small three-module counter.
+const stagedFiles={
+  'store.js':"export const state = { total: 0 };\nexport function add(amount) {\n  state.total += amount;\n  localStorage.setItem('total', String(state.total));\n  return state.total;\n}\n",
+  'style.css':'body { font: 16px system-ui; }\n.total { font-weight: 700; }\n',
+  'index.html':'<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Counter</title><link rel="stylesheet" href="style.css"></head><body><main><h1>Counter</h1><p id="total" class="total">0</p><button id="add">Add one</button></main><script type="module" src="app.js"></script></body></html>\n',
+  'app.js':"import { add, state } from './store.js';\nconst total = document.getElementById('total');\nconst render = () => { total.textContent = String(state.total); };\ndocument.getElementById('add').addEventListener('click', () => { add(1); render(); });\nfunction restore() {\n  const saved = Number(localStorage.getItem('total') || 0);\n  if (Number.isFinite(saved) && saved > 0) add(saved);\n  render();\n}\nfunction onKey(event) {\n  if (event.key === '+') { add(1); render(); }\n  if (event.key === '-') { add(-1); render(); }\n}\ndocument.addEventListener('keydown', onKey);\nrestore();\n"
+};
+function stagedModel({onCoder}={}){
+  const seen={coder:[],prompts:[]};
+  globalThis.fetch=async(url,init)=>{
+    if(!String(url).includes(':generateContent'))throw new Error('Unexpected fetch '+url);
+    const text=JSON.parse(init.body).contents.at(-1).parts[0].text;seen.prompts.push(text);
+    if(text.includes('Create a focused but complete project specification'))return geminiReply(JSON.stringify({schemaVersion:1,title:'Counter',goal:'Count things',language:'en',stack:'static_site',features:['add one','keep the total'],nonGoals:[],acceptance:['has_file:index.html']}));
+    if(text.includes('Create a Plan JSON'))return geminiReply(JSON.stringify({schemaVersion:1,specHash:'x',order:['store','style','index','app'],units:[['store','store.js',[]],['style','style.css',[]],['index','index.html',['style']],['app','app.js',['store','index']]].map(([id,path,dependsOn])=>({id,kind:'file',path,purpose:id,dependsOn,exports:[],contract:id,maxOutputTokens:4000,status:'pending',attempts:0}))}));
+    const unit=/Output exactly one marker block for path ([\w./-]+?)\.(?:\s|$|\n|[A-Z])/.exec(text)?.[1]||/COMPLETE corrected file for path (\S+)/.exec(text)?.[1];
+    if(unit&&stagedFiles[unit]){seen.coder.push(unit);const special=await onCoder?.(unit,seen);if(special)return special;return geminiReply('<<<FILE '+unit+'>>>\n'+stagedFiles[unit]+'<<<END>>>');}
+    return geminiReply('{}');
+  };
+  return seen;
+}
+async function stagedSetup(goal='Count things and keep the total'){
+  const DB=new ProjectDB(),token=await auth(DB),sent=[],objects=new Map();
+  const RESULTS={put:async(key,body)=>objects.set(key,typeof body==='string'?new TextEncoder().encode(body):new Uint8Array(body)),delete:async key=>objects.delete(key),
+    get:async key=>objects.has(key)?{text:async()=>new TextDecoder().decode(objects.get(key)),body:new Blob([objects.get(key)]).stream()}:null};
+  const env={DB,RESULTS,GEMINI_API_KEY:'test-key',AI_RETRY_DELAY_MS:0,TASKS:{send:async message=>sent.push(message)}};
+  const project=(await (await worker.fetch(request('/api/projects','POST',{name:'Counter',goal},token),env)).json()).data;
+  const job=(await (await worker.fetch(request('/api/projects/'+project.id+'/code/build','POST',{goal},token),env)).json()).data;
+  const run=async()=>{const seen={ack:0,retry:0};await worker.queue({queue:'mosaic-tasks-staging',messages:[{id:'m',body:sent.at(-1),ack(){seen.ack++;},retry(){seen.retry++;}}]},env);return seen;};
+  const status=async()=>(await (await worker.fetch(request('/api/projects/'+project.id+'/code/build/'+job.jobId,'GET',undefined,token),env)).json()).data;
+  const archive=async()=>(await JSZip.loadAsync(objects.get(DB.artifacts.get(DB.buildJobs.get(job.jobId).artifact_id).object_key)));
+  return {DB,env,token,project,job,sent,objects,run,status,archive};
+}
+
+test('Architect builds a new browser program file by file and shows the progress',async()=>{
+  const t=await stagedSetup();let during;
+  const model=stagedModel({onCoder:async unit=>{if(unit==='app.js')during=await t.status();}});
+  assert.equal((await t.run()).ack,1);
+  assert.equal(during.status,'running');assert.equal(during.stage,'code');assert.equal(during.report,null);
+  assert.ok(during.callsUsed>=3);
+  assert.deepEqual(during.files.filter(file=>file.state==='working').map(file=>file.path),['app.js']);
+  assert.equal(during.files.filter(file=>file.downloadUrl).length,2);
+  assert.equal(during.files.find(file=>file.path==='app.js').downloadUrl,undefined);
+  const done=await t.status();
+  assert.equal(done.status,'done');assert.equal(done.outcome,'PARTIAL');assert.equal(done.goalImplemented,false);
+  assert.equal(done.report.engine,'staged');assert.equal(done.report.runtimeVerified,false);
+  assert.ok(done.report.checksRun.includes('module-contracts'));
+  assert.equal(done.report.failureReason,'runtime_validation_not_performed');assert.match(done.note,/static checks passed/);
+  assert.deepEqual(done.files.map(file=>file.path).sort(),Object.keys(stagedFiles).sort());
+  assert.ok(done.files.every(file=>file.downloadUrl&&!file.objectKey));
+  assert.equal(new Set(model.coder).size,4);
+  const zip=await t.archive(),page=await zip.file('index.html').async('string');
+  assert.match(page,/localStorage\.setItem/);assert.doesNotMatch(page,/src="app\.js"/);
+  assert.equal(await zip.file('standalone.html').async('string'),page);
+  assert.equal((await zip.file('source/app.js').async('string')).trim(),stagedFiles['app.js'].trim());
+  assert.equal(JSON.parse(await zip.file('build-report.json').async('string')).outcome,'PARTIAL');
+  assert.ok(![...t.objects.keys()].some(key=>key.endsWith('engine-state.json')));
+});
+
+test('A long Architect build gives the queue back and continues without writing a file twice',async()=>{
+  const t=await stagedSetup(),realNow=Date.now;let shift=0;
+  const model=stagedModel({onCoder:()=>{shift+=6*60*1000;}});
+  Date.now=()=>realNow()+shift;
+  try{
+    let runs=0;
+    while(DB_status()!=='done'&&runs<8){runs++;const before=t.sent.length;assert.equal((await t.run()).ack,1);if(DB_status()!=='done'){assert.equal(t.sent.length,before+1);assert.equal(t.sent.at(-1).slice,runs);assert.equal(t.DB.buildJobs.get(t.job.jobId).attempt,0);}}
+    assert.ok(runs>=3);
+  }finally{Date.now=realNow;}
+  function DB_status(){return t.DB.buildJobs.get(t.job.jobId).status;}
+  assert.equal((await t.status()).report.engine,'staged');
+  assert.deepEqual([...model.coder].sort(),Object.keys(stagedFiles).sort());
+});
+
+test('A model outage in the middle of an Architect build is retried and keeps the finished files',async()=>{
+  const t=await stagedSetup();let down=true;
+  const model=stagedModel({onCoder:unit=>unit==='app.js'&&down?new Response('{}',{status:400}):undefined});
+  assert.equal((await t.run()).retry,1);
+  assert.equal(t.DB.buildJobs.get(t.job.jobId).status,'queued');
+  assert.equal(t.DB.buildJobs.get(t.job.jobId).error_code,'AI_ALL_MODELS_FAILED');
+  down=false;
+  assert.equal((await t.run()).ack,1);
+  assert.equal((await t.status()).report.engine,'staged');
+  assert.equal(model.coder.filter(item=>item==='store.js').length,1);
+});
+
+test('Cancelling a staged build between two parts removes its working state',async()=>{
+  const t=await stagedSetup(),realNow=Date.now;let shift=0;
+  stagedModel({onCoder:()=>{shift+=6*60*1000;}});Date.now=()=>realNow()+shift;
+  try{await t.run();}finally{Date.now=realNow;}
+  const state=()=>[...t.objects.keys()].filter(key=>key.endsWith('engine-state.json')).length;
+  assert.equal(state(),1);
+  await worker.fetch(request('/api/projects/'+t.project.id+'/code/build/'+t.job.jobId+'/cancel','POST',{},t.token),t.env);
+  assert.equal(state(),0);
+  await t.run();
+  assert.equal(t.DB.buildJobs.get(t.job.jobId).status,'cancelled');
+});
+
+test('An interrupted staged build, another stack and the off switch use the single-pass build',async()=>{
+  const {needsOtherStack}=await import('../cloudflare/worker/architect-build.js');
+  for(const goal of ['A Python script that renames files','REST API with Express','Телеграм-бот для заметок'])assert.equal(needsOtherStack(goal),true,goal);
+  for(const goal of ['tetris in JavaScript','Personal budget tracker','Notes app without a backend, no Python','Игра змейка','A page about rust-coloured birds'.replace('rust','red')])assert.equal(needsOtherStack(goal),false,goal);
+  const single=JSON.stringify({name:'app',stack:'static',files:[{path:'index.html',content:'<h1>App</h1>'}]});
+  const t=await stagedSetup();
+  t.objects.set('project-builds/'+t.DB.buildJobs.get(t.job.jobId).owner_id+'/'+t.project.id+'/'+t.job.jobId+'/engine-state.json',new TextEncoder().encode('{"active":true}'));
+  stubModel(single);await t.run();
+  assert.equal((await t.status()).report.engine,'single_pass');
+  assert.equal((await t.status()).report.stagedBuilder,'previous_run_interrupted');
+  const off=await stagedSetup();off.env.ARCHITECT_STAGED_BUILDER='off';
+  stubModel(single);await off.run();
+  assert.equal((await off.status()).report.stagedBuilder,'disabled');
+});
+
+test('Continuing a staged program keeps its modules and still ships a page that opens by itself',async()=>{
+  const t=await stagedSetup();stagedModel();await t.run();
+  const first=await t.status(),artifactId=t.DB.buildJobs.get(t.job.jobId).artifact_id;
+  assert.equal(first.status,'done');
+  const next=(await (await worker.fetch(request('/api/projects/'+t.project.id+'/code/continue','POST',{goal:'Make the button say Plus',artifact_id:artifactId},t.token),t.env)).json()).data;
+  stubModel(JSON.stringify({files:[{path:'index.html',content:stagedFiles['index.html'].replace('Add one','Plus')}]}));
+  await t.run();
+  const job=t.DB.buildJobs.get(next.jobId);
+  assert.equal(job.status,'done');
+  assert.equal(JSON.parse(job.report_json).stagedBuilder,'continuation');
+  const zip=await JSZip.loadAsync(t.objects.get(t.DB.artifacts.get(job.artifact_id).object_key));
+  assert.equal((await zip.file('store.js').async('string')).trim(),stagedFiles['store.js'].trim());
+  const page=await zip.file('standalone.html').async('string');
+  assert.match(page,/Plus/);assert.match(page,/localStorage\.setItem/);assert.doesNotMatch(page,/^import /m);
 });
 
 test('ImmoGR scheduled discovery rotates localities, stores deduplicated leads and reports unverified provenance',async()=>{

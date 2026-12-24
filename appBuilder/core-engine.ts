@@ -6,7 +6,7 @@ import { promptFor, interfaceBlock, domBlock, htmlPlanBlock } from './core-promp
 import { parseFileMarkers } from './core-markers.ts';
 import { validatePlan, repairPackagePath, repairPlanReferences, type PlanValidationResult } from './core-plan.ts';
 import { conservativeProfile } from './profile-default.ts';
-import { packZip } from './pack-zip.ts';
+import { packZip, type PackFile } from './pack-zip.ts';
 import { buildStandaloneIndex, STANDALONE_SOURCE_DIR } from './standalone.ts';
 import { templatePlan, ensureMultiFileStaticPlan, expandedPlanFromBrief, domFirstPlan, normalizeThreeSetup } from './stack-static-site.ts';
 import {
@@ -26,8 +26,21 @@ import {
   dropUnreachableOrphansIfSelfContained,
 } from './validator-static-site.ts';
 
-export interface BuildResult { state: JobState; report: BuildReport; archive: Uint8Array | null }
-export interface EngineOptions { profileId?: string; modelId?: string; maxCallsPerJob?: number; maxAttemptsPerUnit?: number; promptVersion?: string; resumeFrom?: JobState | null; signal?: AbortSignal; isCancelled?: () => boolean | Promise<boolean> }
+export interface BuildResult {
+  state: JobState;
+  report: BuildReport;
+  archive: Uint8Array | null;
+  /** The editable project files, under their project paths. */
+  sources: PackFile[];
+  /** What the archive holds besides build-report.json: the self-contained index.html, the sources and the manifest. */
+  packFiles: PackFile[];
+}
+export interface EngineOptions { profileId?: string; modelId?: string; maxCallsPerJob?: number; maxAttemptsPerUnit?: number; promptVersion?: string; resumeFrom?: JobState | null; signal?: AbortSignal; isCancelled?: () => boolean | Promise<boolean>;
+  /** Output ceiling of one model call when the host's models allow more than the conservative profile. */
+  maxOutputTokens?: number;
+  /** The host requires a browser run for SUCCESS: without one the best outcome is PARTIAL, however clean the static checks are. */
+  requireRuntimeCheck?: boolean;
+}
 
 /** Strip common model wrappers (markdown fences, leading prose) then JSON.parse. */
 export function parseJsonLenient(text: string): { ok: true; value: unknown; cleaned: string } | { ok: false; error: string; cleaned: string } {
@@ -176,7 +189,7 @@ export async function runBuild(input: BuildInput, ports: Ports, options: EngineO
         ? `${p.prompt}\n\nRECOVERY: the previous provider attempt did not complete. Return the same requested deliverable in the required format. Preserve the full task, context, interfaces, and every requested feature. Reduce explanation outside the deliverable if needed; do not drop functionality or truncate supplied source/context.`
         : p.prompt;
       state.callsUsed++;
-      const result = await ports.model.complete({ role, system: p.system, prompt, maxOutputTokens: profile.maxOutputTokens, signal: options.signal });
+      const result = await ports.model.complete({ role, system: p.system, prompt, maxOutputTokens: options.maxOutputTokens ?? profile.maxOutputTokens, signal: options.signal });
       if (!isModelError(result)) return { ...result, promptVersion: version ?? p.version };
 
       const retryable = result.code === 'rate_limited' || result.code === 'timeout' || result.code === 'unavailable' || result.code === 'truncated';
@@ -881,7 +894,9 @@ export async function runBuild(input: BuildInput, ports: Ports, options: EngineO
   } else if (adequacy.adequate) {
     event(ports, input.jobId, 'goal_adequacy_passed', { jsBytes: adequacy.jsBytes, moduleCount: adequacy.moduleCount, complexity: intentBrief.complexity });
   }
-  const goalImplemented = validatorsOk && adequacy.adequate;
+  const runtimeMissing = Boolean(options.requireRuntimeCheck) && !runtimeRan;
+  if (runtimeMissing && validatorsOk && adequacy.adequate && !failureReason) failureReason = 'runtime_validation_not_performed';
+  const goalImplemented = validatorsOk && adequacy.adequate && !runtimeMissing;
   const status = cancelled ? 'partial' : goalImplemented ? 'complete' : files.size ? 'partial' : 'failed';
   const outcome = status === 'complete' ? 'SUCCESS' as const : status === 'partial' ? 'PARTIAL' as const : 'FAILED' as const;
   const failedStage = status === 'complete' ? undefined : (state.stage === 'done' ? (files.size ? 'check' : 'code') : state.stage);
@@ -978,5 +993,5 @@ export async function runBuild(input: BuildInput, ports: Ports, options: EngineO
     state.report = report;
     await save();
   }
-  return { state, report, archive };
+  return { state, report, archive, sources: [...files].map(([path, f]) => ({ path, content: f.content })), packFiles };
 }

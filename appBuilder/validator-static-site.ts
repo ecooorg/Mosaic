@@ -686,6 +686,40 @@ export function dropUnreachableOrphansIfSelfContained(files: FileMap): string[] 
   return dropped;
 }
 
+const AMBIENT_LIB_PATH = '/__ambient.d.ts';
+/**
+ * Just enough of the platform for the checker to follow values between project files. Members that are not listed are
+ * `any`, so a platform call can never be reported as a defect.
+ */
+const AMBIENT_LIB = `
+interface Object { constructor: any; toString(): string; toLocaleString(): string; valueOf(): any; hasOwnProperty(k: any): boolean; isPrototypeOf(v: any): boolean; propertyIsEnumerable(k: any): boolean }
+interface Function { apply(t: any, a?: any): any; call(t: any, ...a: any[]): any; bind(t: any, ...a: any[]): any; prototype: any; name: string; length: number }
+interface CallableFunction extends Function {}
+interface NewableFunction extends Function {}
+interface IArguments { [k: number]: any; length: number }
+interface String { [k: string]: any; length: number }
+interface Number { [k: string]: any }
+interface Boolean { [k: string]: any }
+interface RegExp { [k: string]: any }
+interface Symbol { [k: string]: any }
+interface TemplateStringsArray { [k: number]: string }
+interface Array<T> { [n: number]: T; [k: string]: any; length: number; push(...v: T[]): number; pop(): T; shift(): T; at(i: number): T; find(f: (v: T, i: number) => any): T; filter(f: (v: T, i: number) => any): T[]; map<U>(f: (v: T, i: number) => U): U[]; forEach(f: (v: T, i: number) => any): void; slice(a?: number, b?: number): T[] }
+interface ReadonlyArray<T> { [n: number]: T; [k: string]: any }
+interface PromiseLike<T> { then(f?: (v: T) => any, e?: (e: any) => any): PromiseLike<any> }
+interface Promise<T> { then(f?: (v: T) => any, e?: (e: any) => any): Promise<any>; catch(e?: (e: any) => any): Promise<any>; finally(f?: () => any): Promise<T> }
+interface PromiseConstructor { new <T>(f: (resolve: (v?: T) => void, reject: (e?: any) => void) => void): Promise<T>; [k: string]: any }
+declare var Promise: PromiseConstructor;
+`;
+/** Base classes the project does not define (HTMLElement, EventTarget, Error...) become open classes; otherwise their inherited members would look missing. */
+function ambientLibFor(files: Map<string, string>): string {
+  const bases = new Set<string>();
+  const source = [...files.values()].join('\n');
+  for (const m of source.matchAll(/\bextends\s+([A-Za-z_$][\w$]*)/g)) bases.add(m[1]);
+  for (const m of source.matchAll(/\bclass\s+([A-Za-z_$][\w$]*)/g)) bases.delete(m[1]);
+  for (const name of ['Promise', 'Object', 'Function', 'String', 'Number', 'Boolean', 'RegExp', 'Symbol', 'Array']) bases.delete(name);
+  return AMBIENT_LIB + [...bases].map((name) => `declare class ${name} { constructor(...a: any[]); [k: string]: any; static [k: string]: any }`).join('\n');
+}
+
 /**
  * P127.23: cross-file type diagnostics for plain JS (checkJs). Reports only mismatches whose declaration lives in
  * another generated project file: missing named exports, unknown members of project classes/objects, wrong call arity.
@@ -700,17 +734,25 @@ export function validateTypeContracts(files: FileMap): ReportValidator {
     const options: ts.CompilerOptions = {
       allowJs: true, checkJs: true, noEmit: true, skipLibCheck: true, strict: false, noImplicitAny: false,
       target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ESNext, moduleResolution: ts.ModuleResolutionKind.Node10,
-      lib: ['lib.es2020.d.ts', 'lib.dom.d.ts'], types: [],
+      noLib: true, types: [],
     };
-    const host = ts.createCompilerHost(options, true);
-    const baseGet = host.getSourceFile.bind(host);
-    const baseExists = host.fileExists.bind(host);
-    const baseRead = host.readFile.bind(host);
-    host.getSourceFile = (name, lang, onErr, shouldCreate) =>
-      virtual.has(name) ? ts.createSourceFile(name, virtual.get(name)!, lang, true, ts.ScriptKind.JS) : baseGet(name, lang, onErr, shouldCreate);
-    host.fileExists = (name) => virtual.has(name) || baseExists(name);
-    host.readFile = (name) => virtual.get(name) ?? baseRead(name);
-    const program = ts.createProgram([...virtual.keys()], options, host);
+    // No file system: the same check has to run in a Cloudflare Worker, so the platform types come from AMBIENT_LIB.
+    const ambient = ambientLibFor(virtual);
+    const sources = new Map<string, string>([...virtual, [AMBIENT_LIB_PATH, ambient]]);
+    const host: ts.CompilerHost = {
+      getSourceFile: (name, lang) => (sources.has(name) ? ts.createSourceFile(name, sources.get(name)!, lang, true, name === AMBIENT_LIB_PATH ? ts.ScriptKind.TS : ts.ScriptKind.JS) : undefined),
+      fileExists: (name) => sources.has(name),
+      readFile: (name) => sources.get(name),
+      directoryExists: () => true,
+      getDirectories: () => [],
+      getDefaultLibFileName: () => AMBIENT_LIB_PATH,
+      getCurrentDirectory: () => '/',
+      getCanonicalFileName: (name) => name,
+      useCaseSensitiveFileNames: () => true,
+      getNewLine: () => '\n',
+      writeFile: () => undefined,
+    };
+    const program = ts.createProgram([...sources.keys()], options, host);
     const checker = program.getTypeChecker();
     const inProject = (sf: ts.SourceFile | undefined) => Boolean(sf && virtual.has(sf.fileName));
     const declaredInProject = (sym: ts.Symbol | undefined): boolean => {

@@ -20,7 +20,7 @@ Staged App Builder, live runs of 2026-11 (five prompts per run, single run each,
 | EXP-PROJECT-2 | Later files receive the real exports of earlier scripts | Module-contract failures 0 of 5 (target at most 2: met); complete builds 3 of 5 (was 0 of 5); accepted products 1 of 5 (target 2: not met) |
 | EXP-PROJECT-3 | HTML is generated before CSS and scripts | Accepted products 0 of 5 (target 3: not met) |
 
-EXP-PROJECT-4 to EXP-PROJECT-9 (cross-file repair, standalone `index.html`, plan repair, runtime browser check, shared names, compact plan) passed unit tests; their live effect is `NOT_RUN`. This evidence matters only if the core in `appBuilder/` is connected to the Worker.
+EXP-PROJECT-4 to EXP-PROJECT-9 (cross-file repair, standalone `index.html`, plan repair, runtime browser check, shared names, compact plan) passed unit tests; their live effect is `NOT_RUN`. The core runs in the Worker since 1.5.0 (without the runtime browser check); a comparison of accepted products against the single-pass build is still `NOT_RUN`.
 
 Experiment 0 and the grounding gates P127.3 and P127.4 measured the retired Express answer path. They have no live result and do not carry over to the Worker.
 

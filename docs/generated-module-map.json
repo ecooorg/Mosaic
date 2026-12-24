@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-24T22:29:45.167Z",
+  "generatedAt": "2026-12-24T22:37:35.639Z",
   "generator": "scripts/architectureGenerateModuleMap.mjs",
   "root": "mosaic",
   "summary": {
     "moduleCount": 141,
-    "edgeCount": 303,
+    "edgeCount": 304,
     "cycleCount": 0,
-    "totalLines": 30279
+    "totalLines": 30337
   },
   "cycles": [],
   "layers": {
@@ -34,7 +34,7 @@
     {
       "path": "appBuilder/core-engine.ts",
       "layer": "appBuilder",
-      "lines": 983,
+      "lines": 998,
       "imports": [
         "appBuilder/core-cache.ts",
         "appBuilder/core-markers.ts",
@@ -98,7 +98,7 @@
     {
       "path": "appBuilder/index.ts",
       "layer": "appBuilder",
-      "lines": 122,
+      "lines": 123,
       "imports": [
         "appBuilder/architectOutcome.ts",
         "appBuilder/core-cache.ts",
@@ -112,6 +112,7 @@
         "appBuilder/pack-zip.ts",
         "appBuilder/profile-default.ts",
         "appBuilder/stack-static-site.ts",
+        "appBuilder/standalone.ts",
         "appBuilder/validator-static-site.ts"
       ],
       "fanIn": 0
@@ -161,12 +162,12 @@
       "layer": "appBuilder",
       "lines": 230,
       "imports": [],
-      "fanIn": 1
+      "fanIn": 2
     },
     {
       "path": "appBuilder/validator-static-site.ts",
       "layer": "appBuilder",
-      "lines": 846,
+      "lines": 888,
       "imports": [
         "appBuilder/core-plan.ts",
         "appBuilder/core-types.ts",
@@ -1501,19 +1502,19 @@
     },
     {
       "path": "appBuilder/core-engine.ts",
-      "lines": 983
+      "lines": 998
     },
     {
       "path": "server/immogr/canonical-registry.ts",
       "lines": 934
     },
     {
-      "path": "src/ProjectMode.tsx",
-      "lines": 885
+      "path": "appBuilder/validator-static-site.ts",
+      "lines": 888
     },
     {
-      "path": "appBuilder/validator-static-site.ts",
-      "lines": 846
+      "path": "src/ProjectMode.tsx",
+      "lines": 885
     },
     {
       "path": "src/App.tsx",

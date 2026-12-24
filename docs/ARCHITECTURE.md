@@ -12,7 +12,7 @@
 
 - Three user-facing agents only: Conversational (Simple), Expert, Architect — one Architect flow, no mode switch.
 - Client never calls model providers; server owns auth, budgets, search, and generation.
-- App Builder core (`appBuilder/`) is ports-only and currently not connected to the Worker.
+- App Builder core (`appBuilder/`) is ports-only; the Worker runs it through `cloudflare/worker/architect-build.js` for new browser programs.
 - Search continuity and evidence grounding rules live under Information quality workflow below; model ids under `docs/MODEL_REGISTRY.md`.
 - Generated inventories under `docs/generated-*.json` are authoritative maps; do not hand-maintain duplicates.
 

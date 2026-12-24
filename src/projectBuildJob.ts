@@ -53,7 +53,7 @@ export async function waitForProjectBuild(
   onProgress?.(initial);
   const statusUrl = `/api/projects/${encodeURIComponent(projectId)}/code/build/${encodeURIComponent(initial.jobId)}`;
   let consecutiveErrors = 0;
-  for (let i = 0; i < 240; i++) {
+  for (let i = 0; i < 500; i++) {
     try {
       const job = await getData<BuildJobResult>(statusUrl);
       consecutiveErrors = 0;

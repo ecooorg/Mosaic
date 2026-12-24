@@ -5,7 +5,10 @@
   "compatibility_date": "2026-12-16",
   "compatibility_flags": ["nodejs_compat"],
   // pdfkit builds a URL from import.meta.url when it loads; workerd does not provide one.
-  "define": { "import.meta.url": "\"file:///worker/bundle.js\"" },
+  // The TypeScript compiler (staged builder) asks for __filename when it loads.
+  "define": { "import.meta.url": "\"file:///worker/bundle.js\"", "__filename": "\"/worker/bundle.js\"", "__dirname": "\"/worker\"" },
+  // The staged builder brings the TypeScript compiler; minified, the whole bundle stays under the 3 MiB gzip limit of the free plan.
+  "minify": true,
   "workers_dev": true,
   "preview_urls": false,
   "keep_vars": true,

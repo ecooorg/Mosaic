@@ -14,6 +14,15 @@
 
 This was the temporary default adopted during the documentation audit. It is superseded by D-2026-12-05-02 below. Retained as historical decision context only.
 
+## D-2026-12-24-07 — Staged builder connected to the Worker
+
+**Owner (2026-12-24).** `appBuilder/` is connected, not removed. How it runs:
+
+1. New browser programs go through the staged builder: request, specification, file plan, files one by one, static checks, bounded repairs. Continuations, goals that need a server or another language, and goals the builder cannot finish use the earlier single-pass build. `ARCHITECT_STAGED_BUILDER=off` turns the staged path off without a code change.
+2. The queue runs one message at a time, so a build hands the queue back after about five minutes of writing files and continues later. Finished files are kept in R2 and are not generated again.
+3. The best outcome stays `PARTIAL`: the Worker has no browser, so nothing proves that the program runs. The report lists the checks that ran.
+4. A run that the platform killed is not repeated; the build falls back to the single pass.
+
 ## D-2026-12-24-06 — Task worker in Mosaic-data retired
 
 **Owner (2026-12-24).** The GitHub Actions task worker (pinned to an old Mosaic commit, last task 2026-12-16), its recovery schedule and its tests are removed from `ecooorg/Mosaic-data`. The parts that only served it go with it: the `/runtime` preview page, its client modules and the task-upload route of the authorization broker. User task records in `users/` are kept.
@@ -37,7 +46,7 @@ This was the temporary default adopted during the documentation audit. It is sup
 5. The full history of `ROADMAP.md`, `EXPERIMENTS.md` and `USER_VALUE_EVALUATION.md` moves to `ecooorg/Mosaic-data` `archive/`; the repository keeps short current versions.
 6. No retention limit for logs and backups yet. Revisit when `Mosaic-data` reaches about 500 MB.
 
-**Not decided:** the staged builder core `appBuilder/` does not depend on Express and was never connected to the Worker. It stays with its tests until the Owner chooses to connect or remove it.
+The staged builder core `appBuilder/` was left undecided here; see D-2026-12-24-07.
 
 ## D-2026-12-24-02 — Shorter AGENTS.md and retired documents
 

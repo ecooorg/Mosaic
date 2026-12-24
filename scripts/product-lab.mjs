@@ -251,7 +251,8 @@ async function runArchitect() {
     if (!build.ok) throw new Error(`architect_build_http_${build.status}`);
     const jobId = payloadOf(build.json)?.jobId;
     if (!jobId) throw new Error('architect_build_missing_job_id');
-    const deadline = Date.now() + TIMEOUT;
+    // The staged builder writes the program file by file and may hand the queue back in between.
+    const deadline = Date.now() + Math.max(TIMEOUT, 12 * 60 * 1000);
     let job = null;
     while (Date.now() < deadline) {
       await sleep(4000);

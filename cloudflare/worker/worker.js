@@ -23,8 +23,11 @@ function geminiKeys(env) {
   const names = ["GEMINI_API_KEY", ...Array.from({ length: 10 }, (_, i) => "GEMINI_API_KEY_" + (i + 1))];
   return [...new Set(names.map(name => String(env[name] || "").trim()).filter(Boolean))];
 }
-async function callGemini(model, key, { messages, maxTokens, temperature, json: jsonOutput }) {
+async function callGemini(model, key, { messages, maxTokens, temperature, json: jsonOutput, signal }) {
   const controller = new AbortController();
+  if (signal?.aborted) throw new Error("AI_ABORTED");
+  const onAbort = () => controller.abort("caller stopped");
+  signal?.addEventListener("abort", onAbort, { once: true });
   const timer = setTimeout(() => controller.abort("model timeout"), 90000);
   try {
     const system = messages.filter(m => m.role === "system").map(m => m.content).join("\n\n");
@@ -42,8 +45,8 @@ async function callGemini(model, key, { messages, maxTokens, temperature, json: 
     const data = await response.json();
     const reply = (data?.candidates?.[0]?.content?.parts || []).filter(part => !part.thought).map(part => part.text || "").join("").trim();
     if (!reply) throw new Error("AI_EMPTY_RESPONSE");
-    return reply;
-  } finally { clearTimeout(timer); }
+    return { reply, finishReason: String(data?.candidates?.[0]?.finishReason || "") };
+  } finally { clearTimeout(timer); signal?.removeEventListener("abort", onAbort); }
 }
 // A (model, key slot) pair that answered 429 (or 401/403) is tried last for a while in this isolate. Before this,
 // every request started with slot 0, so a slot whose daily quota was spent cost one 429 per request (608 of
@@ -72,10 +75,11 @@ async function runCascade(env, kind, input, logContext = {}) {
       const model = models[index];
       for (const slot of slotOrder(env, model, keys.length)) {
         try {
-          const reply = await callGemini(model, keys[slot], input);
+          const { reply, finishReason } = await callGemini(model, keys[slot], input);
           KEY_COOLDOWN.delete(model + "|" + slot);
-          return { reply, model, fallbackUsed: index > 0 };
+          return { reply, finishReason, model, fallbackUsed: index > 0 };
         } catch (error) {
+          if (input.signal?.aborted) throw new Error("AI_ABORTED");
           const status = Number(error?.status || 0);
           if ([401, 403, 429].includes(status)) coolKey(env, model, slot, status);
           if ([429, 500, 503].includes(status)) transient = true;
@@ -782,6 +786,38 @@ function standalonePage(files){
   out=out.replace(/<script\b[^>]*\bsrc=["']([^"']+)["'][^>]*>\s*<\/script>/gi,(tag,src)=>{const js=files[src.replace(/^\.\//,"")];if(typeof js!=="string")return tag;changed=true;return "<script>\n"+js.replace(/<\/script/gi,"<\\/script")+"\n</script>";});
   return changed?out:"";
 }
+// Working state of a staged build that has not finished; removed when the build ends in any way.
+const buildStateKey=(ownerId,projectId,jobId)=>"project-builds/"+ownerId+"/"+projectId+"/"+jobId+"/engine-state.json";
+// Stores the files, the archive and the result of one build.
+async function deliverArchitectBuild(env,payload,{job,project,sources,archive,report,note,stack}) {
+  const secretPattern=/\b(?:sk-[A-Za-z0-9]{24,}|ghp_[A-Za-z0-9]{24,}|AKIA[0-9A-Z]{16})\b/;
+  for(const [path,content] of Object.entries(sources))if(secretPattern.test(content))throw new Error("GENERATED_SECRET_PATTERN_REJECTED:"+path);
+  const stamp=now(),artifactId=crypto.randomUUID(),filename=(String(project.name||"mosaic-project").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,50)||"mosaic-project")+"-source.zip";
+  const fileEntries=[];
+  for(const [path,content] of Object.entries(sources)){
+    const safePath=safeGeneratedPath(path);if(!safePath)continue;
+    const bytes=new TextEncoder().encode(content),sha=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");
+    const objectKey="project-builds/"+payload.ownerId+"/"+payload.projectId+"/"+job.id+"/files/"+safePath;
+    await env.RESULTS.put(objectKey,bytes,{httpMetadata:{contentType:"text/plain; charset=utf-8"},customMetadata:{jobId:job.id,path:safePath,sha256:sha}});
+    fileEntries.push({path:safePath,objectKey,size:bytes.byteLength,sha256:sha,state:"ready"});
+  }
+  report.fileCount=fileEntries.length;
+  const zip=buildStoredZip({...archive,"build-report.json":JSON.stringify(report,null,2)+"\n"});
+  if(zip.byteLength>5*1024*1024)throw new Error("BUILD_ARCHIVE_TOO_LARGE");
+  const artifactKey="project-artifacts/"+payload.ownerId+"/"+payload.projectId+"/"+artifactId+"/v1";
+  const zipHash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",zip)),b=>b.toString(16).padStart(2,"0")).join("");
+  await env.RESULTS.put(artifactKey,zip,{httpMetadata:{contentType:"application/zip"},customMetadata:{projectId:payload.projectId,ownerId:payload.ownerId,artifactId,version:"1",sha256:zipHash}});
+  await env.DB.prepare("INSERT INTO project_artifacts(id,project_id,owner_id,artifact_id,version,filename,mime,size,sha256,object_key,created_at) VALUES(?,?,?,?,1,?,?,?,?,?,?)")
+    .bind(crypto.randomUUID(),payload.projectId,payload.ownerId,artifactId,filename,"application/zip",zip.byteLength,zipHash,artifactKey,stamp).run();
+  const result={artifactId,filename,version:1,hash:zipHash,size:zip.byteLength,stack};
+  const before=await env.DB.prepare("SELECT files_json FROM project_build_jobs WHERE id=? AND project_id=? AND owner_id=?").bind(job.id,payload.projectId,payload.ownerId).first();
+  await env.DB.prepare("UPDATE project_build_jobs SET status='done',outcome='PARTIAL',goal_implemented=0,stack=?,files_json=?,artifact_id=?,report_json=?,result_json=?,note=?,updated_at=?,completed_at=?,error_code=NULL WHERE id=? AND owner_id=? AND status!='cancelled'")
+    .bind(result.stack,JSON.stringify(fileEntries),artifactId,JSON.stringify(report),JSON.stringify(result),note,stamp,stamp,job.id,payload.ownerId).run();
+  // Files of an earlier attempt that the delivered version does not contain.
+  const kept=new Set(fileEntries.map(file=>file.objectKey));
+  if(typeof env.RESULTS.delete==="function")for(const file of parseJson(before?.files_json,[]))if(file.objectKey&&!kept.has(file.objectKey))await env.RESULTS.delete(file.objectKey).catch(()=>{});
+  await projectEvent(env,payload.ownerId,payload.projectId,"code_build.completed",{jobId:job.id,artifactId,filename,size:zip.byteLength,outcome:"PARTIAL",fileCount:fileEntries.length});
+}
 async function processArchitectCodeBuild(env,payload) {
   const job=await env.DB.prepare("SELECT * FROM project_build_jobs WHERE id=? AND project_id=? AND owner_id=?").bind(payload.jobId,payload.projectId,payload.ownerId).first();
   if(!job||job.status==="cancelled")return;
@@ -792,13 +828,43 @@ async function processArchitectCodeBuild(env,payload) {
     const base=await env.DB.prepare("SELECT files_json FROM project_build_jobs WHERE id=? AND project_id=? AND owner_id=? AND status='done'").bind(job.base_job_id,payload.projectId,payload.ownerId).first();
     if(base){
       const entries=parseJson(base.files_json,[]);
-      for(const entry of entries.slice(0,12)){
-        const object=await env.RESULTS.get(entry.objectKey);
-        if(object){const text=await object.text();if(text.length<=40000)baseFiles[entry.path]=text;}
+      for(const entry of entries.slice(0,60)){
+        const object=entry.objectKey&&await env.RESULTS.get(entry.objectKey);
+        if(object)baseFiles[entry.path]=await object.text();
       }
     }
   }
+  // New browser programs go through the staged builder; continuations, other stacks and goals it could not finish use one model answer.
+  let builder;
+  try{builder=await import("./architect-build.js");}catch(error){logEvent("architect_builder_unavailable",{jobId:job.id,code:String(error?.message||"IMPORT_FAILED").slice(0,160)});}
+  let stagedReason=job.base_job_id?"continuation":env.ARCHITECT_STAGED_BUILDER==="off"?"disabled":!builder?"builder_unavailable":builder.needsOtherStack([job.goal,job.approved_brief,job.user_notes].join(" "))?"other_stack":"";
+  if(!stagedReason){
+    const clearState=async()=>{if(typeof env.RESULTS?.delete==="function")await env.RESULTS.delete(buildStateKey(payload.ownerId,payload.projectId,job.id)).catch(()=>{});};
+    const staged=await builder.runStagedBuild(env,payload,{job,project,runCascade,logEvent,safePath:safeGeneratedPath,now,stateKey:buildStateKey(payload.ownerId,payload.projectId,job.id)});
+    logEvent("architect_staged_build",{jobId:job.id,slice:Number(payload.slice||0),kind:staged.kind,reason:staged.reason});
+    if(staged.kind==="cancelled"){await clearState();return;}
+    if(staged.kind==="continue")return "continue";
+    if(staged.kind==="delivered"){
+      const failed=staged.report.validators.filter(item=>!item.ok).map(item=>item.name),sources=staged.sources,archive={...staged.packFiles};
+      const readme="# "+project.name+"\n\n## Goal\n"+job.goal+"\n\n## Run\nOpen index.html: it holds the whole program in one file. The editable files are under source/ when the program has more than one file.\n";
+      if(!archive["README.md"]&&!archive["source/README.md"])archive["README.md"]=readme;
+      if(archive["index.html"])archive["standalone.html"]=archive["index.html"];
+      archive["BIFORGE-README.txt"]="Generated source archive for Mosaic Architect. No generated code was executed on the server. standalone.html is a copy of index.html. Validate locally before deployment.\n";
+      const report={...staged.report,engine:"staged",model:staged.model,provider:"google-gemini",generatedAt:now()};
+      const note=failed.length||staged.report.failureReason!=="runtime_validation_not_performed"
+        ?"PARTIAL: all "+Object.keys(sources).length+" planned files were written, but some checks did not pass"+(failed.length?" ("+failed.join(", ")+")":": "+String(staged.report.failureReason||"").slice(0,200))+". Test the program and describe what is wrong in a follow-up request."
+        :"PARTIAL: all "+Object.keys(sources).length+" planned files were written and the static checks passed. Runtime and browser validation were not run; review and test the project locally.";
+      await deliverArchitectBuild(env,payload,{job,project,sources,archive,report,note,stack:"static_site"});
+      await clearState();
+      return;
+    }
+    stagedReason=staged.reason;
+    await clearState();
+  }
   const spec=job.base_job_id?null:await expandBuildSpec(env,job,project);
+  const promptFiles={},unsentFiles=[];
+  let promptChars=0;
+  for(const [path,text] of Object.entries(baseFiles)){if(text.length<=40000&&promptChars+text.length<=150000){promptFiles[path]=text;promptChars+=text.length;}else unsentFiles.push(path);}
   const prompt=[
     "Build a small, coherent, runnable software project from the goal below. Return ONLY one JSON object with keys name, stack, files. files must be an array of {path,content}. No Markdown fences, no commentary.",
     "Prefer a simple static HTML/CSS/JavaScript project unless the goal clearly requires a server. Include index.html, styles.css, app.js and README.md for a static site. If a server is needed include package.json, server source, .env.example and README.md.",
@@ -811,7 +877,8 @@ async function processArchitectCodeBuild(env,payload) {
     "Constraints: "+job.constraints_text,
     "User-approved brief: "+job.approved_brief,
     "User notes: "+job.user_notes,
-    Object.keys(baseFiles).length?"Existing project source files (edit these; preserve unrelated files): "+JSON.stringify(baseFiles):"This is a new project."
+    unsentFiles.length?"Existing files that are too long to show; they stay as they are, do not return them: "+unsentFiles.join(", "):"",
+    Object.keys(baseFiles).length?"Existing project source files (edit these; preserve unrelated files; keep the import and export names other files rely on): "+JSON.stringify(promptFiles):"This is a new project."
   ].filter(Boolean).join("\n\n");
   const generated=await generate(env,{workspace:"architect",prompt,requestId:"build-"+job.id,search:false,json:true,maxTokens:32768,maxPromptChars:200000});
   const normalized=normalizeBuildFiles(generated.reply);
@@ -847,41 +914,20 @@ async function processArchitectCodeBuild(env,payload) {
     }catch{}
     completeness=completenessGaps(files,spec?.keywords);
   }
-  const secretPattern=/\b(?:sk-[A-Za-z0-9]{24,}|ghp_[A-Za-z0-9]{24,}|AKIA[0-9A-Z]{16})\b/;
-  for(const [path,content] of Object.entries(files))if(secretPattern.test(content))throw new Error("GENERATED_SECRET_PATTERN_REJECTED:"+path);
-  const stamp=now(),artifactId=crypto.randomUUID(),filename=(String(project.name||"mosaic-project").toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,50)||"mosaic-project")+"-source.zip";
-  const fileEntries=[];
-  for(const [path,content] of Object.entries(files)){
-    const safePath=safeGeneratedPath(path);if(!safePath)continue;
-    const bytes=new TextEncoder().encode(content),sha=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",bytes)),b=>b.toString(16).padStart(2,"0")).join("");
-    const objectKey="project-builds/"+payload.ownerId+"/"+payload.projectId+"/"+job.id+"/files/"+safePath;
-    await env.RESULTS.put(objectKey,bytes,{httpMetadata:{contentType:"text/plain; charset=utf-8"},customMetadata:{jobId:job.id,path:safePath,sha256:sha}});
-    fileEntries.push({path:safePath,objectKey,size:bytes.byteLength,sha256:sha,state:"ready"});
-  }
   const checks=["safe_file_paths","source_file_present","readme_present","secret_scan","syntax_parse","completeness_heuristic"];
-  const report={status:"PARTIAL",outcome:"PARTIAL",goalImplemented:false,checksDeclared:checks,checksRun:checks,checksNotRun:["runtime_execution","browser_smoke","dependency_install"],failureReason:!structured?"model_file_manifest_unavailable_fallback_scaffold":syntaxErrors.length?"syntax_errors":completeness.thin?"looks_incomplete":"runtime_validation_not_performed",syntaxErrors,syntaxRepaired,completeness:{specExpanded:Boolean(spec),codeBytes:completeness.codeBytes,expectedIdentifiers:completeness.wanted,missingIdentifiers:completeness.missing,placeholderMarkers:completeness.stubMarkers,looksIncomplete:completeness.thin,retried:completenessRetried},humanBrief:"A source archive was produced. Static path and secret checks ran; generated code was not executed or browser-tested. Review and run it locally before deployment.",fileCount:fileEntries.length,model:generated.model,provider:generated.provider};
-  files["build-report.json"]=JSON.stringify(report,null,2)+"\n";
-  files["BIFORGE-README.txt"]="Generated source archive for Mosaic Architect. No generated code was executed on the server. Review README.md and validate locally before deployment.\n";
-  const standalone=standalonePage(files);
-  if(standalone){files["standalone.html"]=standalone;files["BIFORGE-README.txt"]+="Open standalone.html directly on a phone or from a file manager: it holds the page, styles and script in one file. Other files need the whole folder unzipped.\n";}
-  const zip=buildStoredZip(files);
-  if(zip.byteLength>5*1024*1024)throw new Error("BUILD_ARCHIVE_TOO_LARGE");
-  const artifactKey="project-artifacts/"+payload.ownerId+"/"+payload.projectId+"/"+artifactId+"/v1";
-  const zipHash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",zip)),b=>b.toString(16).padStart(2,"0")).join("");
-  await env.RESULTS.put(artifactKey,zip,{httpMetadata:{contentType:"application/zip"},customMetadata:{projectId:payload.projectId,ownerId:payload.ownerId,artifactId,version:"1",sha256:zipHash}});
-  await env.DB.prepare("INSERT INTO project_artifacts(id,project_id,owner_id,artifact_id,version,filename,mime,size,sha256,object_key,created_at) VALUES(?,?,?,?,1,?,?,?,?,?,?)")
-    .bind(crypto.randomUUID(),payload.projectId,payload.ownerId,artifactId,filename,"application/zip",zip.byteLength,zipHash,artifactKey,stamp).run();
-  const reportJson=JSON.stringify(report),filesJson=JSON.stringify(fileEntries),note=syntaxErrors.length
+  const report={status:"PARTIAL",outcome:"PARTIAL",goalImplemented:false,checksDeclared:checks,checksRun:checks,checksNotRun:["runtime_execution","browser_smoke","dependency_install"],failureReason:!structured?"model_file_manifest_unavailable_fallback_scaffold":syntaxErrors.length?"syntax_errors":completeness.thin?"looks_incomplete":"runtime_validation_not_performed",syntaxErrors,syntaxRepaired,completeness:{specExpanded:Boolean(spec),codeBytes:completeness.codeBytes,expectedIdentifiers:completeness.wanted,missingIdentifiers:completeness.missing,placeholderMarkers:completeness.stubMarkers,looksIncomplete:completeness.thin,retried:completenessRetried},humanBrief:"A source archive was produced. Static path and secret checks ran; generated code was not executed or browser-tested. Review and run it locally before deployment.",engine:"single_pass",stagedBuilder:stagedReason||null,model:generated.model,provider:generated.provider};
+  const archive={...files,"BIFORGE-README.txt":"Generated source archive for Mosaic Architect. No generated code was executed on the server. Review README.md and validate locally before deployment.\n"};
+  // Scripts that import each other cannot be inlined by simple replacement; the builder core bundles them.
+  const standalone=(builder&&/<script\b[^>]*type=["']module["']/i.test(String(files["index.html"]||""))?builder.selfContainedPage(files):null)||standalonePage(files);
+  if(standalone){archive["standalone.html"]=standalone;archive["BIFORGE-README.txt"]+="Open standalone.html directly on a phone or from a file manager: it holds the page, styles and script in one file. Other files need the whole folder unzipped.\n";}
+  const note=syntaxErrors.length
     ?"PARTIAL: the generated source has syntax errors and will not run as is: "+syntaxErrors.join("; ").slice(0,300)
     :structured&&completeness.thin
     ?"PARTIAL: the source looks incomplete and is likely only a partial implementation of the goal"+(completeness.missing.length?" (missing: "+completeness.missing.slice(0,6).join(", ")+")":"")+". Describe the missing features in a new build request."
     :structured
     ?"PARTIAL: source ZIP generated and static checks passed. Runtime and browser validation were not run; review and test the project locally."
     :"PARTIAL: a fallback starter ZIP was produced because the model did not return a valid file manifest. The requested goal is not yet implemented.";
-  const result={artifactId,filename,version:1,hash:zipHash,size:zip.byteLength,stack:normalized.stack||"static_site"};
-  await env.DB.prepare("UPDATE project_build_jobs SET status='done',outcome='PARTIAL',goal_implemented=0,stack=?,files_json=?,artifact_id=?,report_json=?,result_json=?,note=?,updated_at=?,completed_at=?,error_code=NULL WHERE id=? AND owner_id=? AND status!='cancelled'")
-    .bind(result.stack,filesJson,artifactId,reportJson,JSON.stringify(result),note,stamp,stamp,job.id,payload.ownerId).run();
-  await projectEvent(env,payload.ownerId,payload.projectId,"code_build.completed",{jobId:job.id,artifactId,filename,size:zip.byteLength,outcome:"PARTIAL",fileCount:fileEntries.length});
+  await deliverArchitectBuild(env,payload,{job,project,sources:files,archive,report,note,stack:normalized.stack||"static_site"});
 }
 async function handleProject(request, env, user, url, requestId = "") {
   const parts=url.pathname.replace(/^\/api\/projects\/?/,"").split("/").filter(Boolean).map(decodeURIComponent);
@@ -915,10 +961,13 @@ async function handleProject(request, env, user, url, requestId = "") {
   if(parts.length===1&&method==="GET")return json(apiOk({id:row.id,name:row.name,status:"active",state:parseJson(row.project_json,{}),state_version:Number(row.version),updated_at:row.updated_at}));
   if(parts.length===1&&method==="DELETE"){
     const objects=await env.DB.prepare("SELECT object_key FROM project_artifacts WHERE project_id=? AND owner_id=?").bind(id,user.id).all();
-    const builds=await env.DB.prepare("SELECT files_json FROM project_build_jobs WHERE project_id=? AND owner_id=?").bind(id,user.id).all();
+    const builds=await env.DB.prepare("SELECT id,status,files_json FROM project_build_jobs WHERE project_id=? AND owner_id=?").bind(id,user.id).all();
     const objectKeys=new Set();
     for(const item of objects.results||[])if(item.object_key)objectKeys.add(String(item.object_key));
-    for(const build of builds.results||[])for(const file of parseJson(build.files_json,[]))if(file.objectKey)objectKeys.add(String(file.objectKey));
+    for(const build of builds.results||[]){
+      for(const file of parseJson(build.files_json,[]))if(file.objectKey)objectKeys.add(String(file.objectKey));
+      if(["queued","running"].includes(build.status))objectKeys.add(buildStateKey(user.id,id,build.id));
+    }
     if(objectKeys.size&&typeof env.RESULTS?.delete!=="function")return json({success:false,error:"Project artifacts could not be deleted because object storage is unavailable.",code:"PROJECT_ARTIFACT_DELETE_FAILED"},503);
     if(objectKeys.size){
       const outcomes=await Promise.allSettled([...objectKeys].map(key=>env.RESULTS.delete(key)));
@@ -1159,9 +1208,10 @@ async function handleProject(request, env, user, url, requestId = "") {
   if(parts[1]==="code"&&parts[2]==="build"&&parts.length===4&&method==="GET"){
     const job=await env.DB.prepare("SELECT * FROM project_build_jobs WHERE id=? AND project_id=? AND owner_id=?").bind(parts[3],id,user.id).first();
     if(!job)return json({success:false,error:"Build job not found.",code:"NOT_FOUND"},404);
-    const files=parseJson(job.files_json,[]).map(file=>({...file,downloadUrl:"/api/projects/"+encodeURIComponent(id)+"/code/build/"+encodeURIComponent(job.id)+"/file?path="+encodeURIComponent(file.path)}));
+    const files=parseJson(job.files_json,[]).map(({objectKey,...file})=>objectKey?{...file,downloadUrl:"/api/projects/"+encodeURIComponent(id)+"/code/build/"+encodeURIComponent(job.id)+"/file?path="+encodeURIComponent(file.path)}:file);
+    const stored=parseJson(job.report_json,null),building=stored?.progress||null;
     const artifactUrl=job.artifact_id?"/api/projects/"+encodeURIComponent(id)+"/artifacts/"+encodeURIComponent(job.artifact_id)+"/download":undefined;
-    return json(apiOk({jobId:job.id,status:job.status,stage:job.status,engine:"staged",outcome:job.outcome||null,goalImplemented:Boolean(job.goal_implemented),downloadUrl:artifactUrl,files,stack:job.stack||undefined,report:parseJson(job.report_json,null),note:job.note||"",error:job.status==="failed"?{code:job.error_code||"BUILD_FAILED",message:job.note}:null,taskId:job.id,codeTask:{status:job.status,statusReason:job.error_code||null},createdAt:job.created_at,updatedAt:job.updated_at}));
+    return json(apiOk({jobId:job.id,status:job.status,stage:building&&job.status==="running"?building.stage:job.status,callsUsed:building?.callsUsed??stored?.callsUsed,callsBudget:building?.callsBudget,engine:stored?.engine||"staged",outcome:job.outcome||null,goalImplemented:Boolean(job.goal_implemented),downloadUrl:artifactUrl,files,stack:job.stack||undefined,report:building?null:stored,note:job.note||"",error:job.status==="failed"?{code:job.error_code||"BUILD_FAILED",message:job.note}:null,taskId:job.id,codeTask:{status:job.status,statusReason:job.error_code||null},createdAt:job.created_at,updatedAt:job.updated_at}));
   }
   if(parts[1]==="code"&&parts[2]==="build"&&parts.length===5&&parts[4]==="file"&&method==="GET"){
     const job=await env.DB.prepare("SELECT files_json FROM project_build_jobs WHERE id=? AND project_id=? AND owner_id=?").bind(parts[3],id,user.id).first();
@@ -1169,6 +1219,7 @@ async function handleProject(request, env, user, url, requestId = "") {
     const filePath=safeGeneratedPath(url.searchParams.get("path")||"");
     const file=parseJson(job.files_json,[]).find(item=>item.path===filePath);
     if(!file)return json({success:false,error:"Build file not found.",code:"NOT_FOUND"},404);
+    if(!file.objectKey)return json({success:false,error:"This file is not finished yet.",code:"BUILD_FILE_NOT_READY"},409);
     const object=await env.RESULTS.get(file.objectKey);
     if(!object)return json({success:false,error:"Build file object is missing.",code:"BUILD_FILE_MISSING"},404);
     return new Response(object.body,{headers:{"content-type":"text/plain; charset=utf-8","content-disposition":'attachment; filename="'+filePath.split("/").pop().replace(/["\\\\]/g,"_")+'"',"cache-control":"no-store"}});
@@ -1176,6 +1227,7 @@ async function handleProject(request, env, user, url, requestId = "") {
   if(parts[1]==="code"&&parts[2]==="build"&&parts.length===5&&parts[4]==="cancel"&&method==="POST"){
     const result=await env.DB.prepare("UPDATE project_build_jobs SET status='cancelled',updated_at=?,completed_at=?,note='Cancelled by project owner' WHERE id=? AND project_id=? AND owner_id=? AND status IN ('queued','running')")
       .bind(now(),now(),parts[3],id,user.id).run();
+    if(result.meta?.changes&&typeof env.RESULTS?.delete==="function")await env.RESULTS.delete(buildStateKey(user.id,id,parts[3])).catch(()=>{});
     return json(apiOk({jobId:parts[3],cancelled:Boolean(result.meta?.changes),status:result.meta?.changes?"cancelled":"unchanged"}));
   }
   if(parts[1]==="code"&&parts.length===2&&method==="GET"){
@@ -2115,7 +2167,13 @@ export default {
         await env.DB.prepare("UPDATE project_build_jobs SET status='running',attempt=?,updated_at=? WHERE id=? AND owner_id=? AND status!='cancelled'")
           .bind(attempt,now(),job.id,payload.ownerId).run();
         try{
-          await processArchitectCodeBuild(env,payload);
+          const next=await processArchitectCodeBuild(env,payload);
+          if(next==="continue"){
+            // Not a failed attempt: the attempt counter goes back and other queued work gets its turn.
+            await env.DB.prepare("UPDATE project_build_jobs SET status='queued',attempt=?,updated_at=? WHERE id=? AND owner_id=? AND status!='cancelled'")
+              .bind(attempt-1,now(),job.id,payload.ownerId).run();
+            await env.TASKS.send({...payload,slice:Number(payload.slice||0)+1});
+          }
           message.ack();
         }catch(error){
           const code=String(error?.message||"ARCHITECT_BUILD_FAILED").slice(0,120);
@@ -2127,6 +2185,7 @@ export default {
           }else{
             await env.DB.prepare("UPDATE project_build_jobs SET status='failed',error_code=?,note=?,updated_at=?,completed_at=? WHERE id=? AND owner_id=? AND status!='cancelled'")
               .bind(code,"Build failed after three attempts: "+code,now(),now(),job.id,payload.ownerId).run();
+            if(typeof env.RESULTS?.delete==="function")await env.RESULTS.delete(buildStateKey(payload.ownerId,payload.projectId,job.id)).catch(()=>{});
             await projectEvent(env,payload.ownerId,payload.projectId,"code_build.failed",{jobId:job.id,code,attempt});
             if(env.TASKS_DLQ?.send)await env.TASKS_DLQ.send({type:"architect_code_build_failed",jobId:job.id,projectId:payload.projectId,ownerId:payload.ownerId,errorCode:code,attempt,failedAt:now()}).catch(()=>{});
             logEvent("architect_code_build_failed",{jobId:job.id,attempt,code});
