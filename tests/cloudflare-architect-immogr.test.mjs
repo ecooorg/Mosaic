@@ -253,6 +253,10 @@ test('Architect builds a new browser program file by file and shows the progress
   assert.deepEqual(done.files.map(file=>file.path).sort(),Object.keys(stagedFiles).sort());
   assert.ok(done.files.every(file=>file.downloadUrl&&!file.objectKey));
   assert.equal(new Set(model.coder).size,4);
+  // Exact names and formats live only in the request: the plan and every file must receive it verbatim, not a summary.
+  const writing=model.prompts.filter(text=>text.includes('Create a Plan JSON')||text.includes('Output exactly one marker block'));
+  assert.equal(writing.length,5);
+  for(const text of writing)assert.match(text,/ORIGINAL USER REQUEST[^]*Count things and keep the total/);
   const zip=await t.archive(),page=await zip.file('index.html').async('string');
   assert.match(page,/localStorage\.setItem/);assert.doesNotMatch(page,/src="app\.js"/);
   assert.equal(await zip.file('standalone.html').async('string'),page);

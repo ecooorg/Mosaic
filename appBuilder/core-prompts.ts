@@ -4,7 +4,7 @@ import type { ModelRole } from './core-types.ts';
 import { PROMPT_VERSION } from './core-cache.ts';
 
 export { PROMPT_VERSION };
-export const PROMPT_VERSIONS = { spec: 'app_builder.spec.v3', plan: 'app_builder.plan.v6', code: PROMPT_VERSION, review: 'app_builder.review.v3' } as const;
+export const PROMPT_VERSIONS = { spec: 'app_builder.spec.v3', plan: 'app_builder.plan.v7', code: PROMPT_VERSION, review: 'app_builder.review.v3' } as const;
 
 export function promptFor(role: ModelRole, context: string, expectedPath?: string): { system: string; prompt: string; version: string } {
   const system = 'Follow the user goal, supplied specification, validated plan, and output contract. Do not claim that code was executed or tested unless execution evidence is supplied.';

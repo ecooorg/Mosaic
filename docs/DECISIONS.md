@@ -22,6 +22,7 @@ This was the temporary default adopted during the documentation audit. It is sup
 2. The queue runs one message at a time, so a build hands the queue back after about five minutes of writing files and continues later. Finished files are kept in R2 and are not generated again.
 3. The best outcome stays `PARTIAL`: the Worker has no browser, so nothing proves that the program runs. The report lists the checks that ran.
 4. A run that the platform killed is not repeated; the build falls back to the single pass.
+5. The plan and every file are written from the specification and the verbatim request; the request wins where they differ (1.5.1, see `docs/EXPERIMENTS.md`).
 
 ## D-2026-12-24-06 — Task worker in Mosaic-data retired
 

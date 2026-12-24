@@ -24,6 +24,16 @@ EXP-PROJECT-4 to EXP-PROJECT-9 (cross-file repair, standalone `index.html`, plan
 
 Experiment 0 and the grounding gates P127.3 and P127.4 measured the retired Express answer path. They have no live result and do not carry over to the Worker.
 
+## Staged builder against the single-pass build
+
+Five programs (expense tracker, unit converter, quiz, notes, calculator), one build per program and way, the same request both ways, each program checked in a network-denied browser (`config/builder-comparison.json`). Model: `gemini-3.5-flash-lite`. The checks use the element ids, labels and messages that the request states, so a program that works under other names fails.
+
+| Run (2026-12-24 UTC) | Code | Staged | Single pass |
+|---|---|---|---|
+| 1 | `19b2ddb` (1.5.0) | 10 of 32 checks; 0 of 5 programs fully passed | 32 of 32 checks; 5 of 5 |
+
+Cause read from the staged sources: the plan and the file writers received only a model's summary of the request, so stated names and formats were lost ("Add Expense" for "Add", "×" for "*", "2 notes" for "2", missing messages). Corrected in 1.5.1: both receive the request verbatim.
+
 ## Template
 
 | Field | Value |

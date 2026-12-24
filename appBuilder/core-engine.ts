@@ -174,6 +174,8 @@ export async function runBuild(input: BuildInput, ports: Ports, options: EngineO
   let templateUsed: string | undefined;
   let intentBrief: IntentBrief | undefined;
   let planFallbackUsed = false;
+  // The specification is a model's summary and drops exact names, labels and formats, so the request travels with it.
+  const requestBlock = `\nORIGINAL USER REQUEST (verbatim; every element id, label, value, message and format it states is mandatory and overrides the specification where they differ):\n"""\n${(input.taskText || '').slice(0, 6000)}\n"""\n`;
   const call = async (role: 'planner' | 'coder', context: string, version?: string, expectedPath?: string) => {
     const p = promptFor(role, context, expectedPath);
     const maxAttempts = 2; // bounded: one original call plus at most one recovery call
@@ -391,7 +393,7 @@ export async function runBuild(input: BuildInput, ports: Ports, options: EngineO
     if (!state.plan?.units.length) {
 
     state.stage = 'plan'; state.error = null; await save(); event(ports, input.jobId, 'stage_changed', { stage: 'plan' });
-    const planResult = await call('planner', `Create a Plan JSON with schemaVersion=1, specHash="${sha256(JSON.stringify(spec))}", units[], order[]. Each unit requires id, kind="file", path, purpose, dependsOn[], exports[], contract, maxOutputTokens, status="pending", attempts=0. Task spec: ${JSON.stringify(spec)}`);
+    const planResult = await call('planner', `Create a Plan JSON with schemaVersion=1, specHash="${sha256(JSON.stringify(spec))}", units[], order[]. Each unit requires id, kind="file", path, purpose, dependsOn[], exports[], contract, maxOutputTokens, status="pending", attempts=0. Task spec: ${JSON.stringify(spec)}${requestBlock}`);
     const planParsed = planResult?.text ? parseJsonLenient(planResult.text) : { ok: false as const, error: 'empty_model_text', cleaned: '' };
     event(ports, input.jobId, 'plan_attempt', {
       textChars: planResult?.text?.length ?? 0,
@@ -443,7 +445,7 @@ export async function runBuild(input: BuildInput, ports: Ports, options: EngineO
       const unit = byId.get(id)!; unit.status = 'running'; unit.attempts++;
       await save(); // P127.25: persist 'running' so the UI can show the file in progress
       event(ports, input.jobId, 'unit_started', { unitId: id, path: unit.path });
-      const key = makeCacheKey({ unitInput: { spec, unit: { ...unit, status: undefined, attempts: undefined, cacheKey: undefined, resultRef: undefined } }, promptVersion: options.promptVersion, modelId: options.modelId ?? profile.id });
+      const key = makeCacheKey({ unitInput: { spec, requestBlock, unit: { ...unit, status: undefined, attempts: undefined, cacheKey: undefined, resultRef: undefined } }, promptVersion: options.promptVersion, modelId: options.modelId ?? profile.id });
       const cached = await ports.store.getUnitResult(key);
       let content = cached?.content;
       let modelId: string | undefined = undefined;
@@ -452,7 +454,7 @@ export async function runBuild(input: BuildInput, ports: Ports, options: EngineO
           state.plan?.shared && (state.plan.shared.types || state.plan.shared.wiring)
             ? `\nSHARED CONTRACTS (mandatory — use these shapes and ownership rules in this unit):\n${JSON.stringify(state.plan.shared)}\n`
             : '';
-        const unitContext = `Implement unit ${JSON.stringify(unit)} for spec ${JSON.stringify(spec)}.${sharedBlock}Dependencies contracts only: ${JSON.stringify(unit.dependsOn.map((dep) => byId.get(dep)).map((u) => ({ id: u?.id, contract: u?.contract })))}. Output exactly one marker block for path ${unit.path}.${interfaceBlock(files)}${/\.html?$/i.test(unit.path || '') ? htmlPlanBlock(state.plan.units, unit.id) : domBlock(files)}`;
+        const unitContext = `Implement unit ${JSON.stringify(unit)} for spec ${JSON.stringify(spec)}.${requestBlock}${sharedBlock}Dependencies contracts only: ${JSON.stringify(unit.dependsOn.map((dep) => byId.get(dep)).map((u) => ({ id: u?.id, contract: u?.contract })))}. Output exactly one marker block for path ${unit.path}.${interfaceBlock(files)}${/\.html?$/i.test(unit.path || '') ? htmlPlanBlock(state.plan.units, unit.id) : domBlock(files)}`;
         const output = await call('coder', unitContext, undefined, unit.path);
         if (!output) {
           if (cancelled || options.signal?.aborted) { cancelled = true; failureReason = 'cancelled'; unit.status = 'pending'; await save(); break; }
