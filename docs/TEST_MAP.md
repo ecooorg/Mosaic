@@ -8,19 +8,18 @@
 
 | Category file | Product zone | When to edit |
 |---------------|--------------|--------------|
+| `cloudflare-api.test.mjs`, `cloudflare-ai-fallback.test.mjs`, `cloudflare-web-search.test.mjs`, `conversation-sync.test.mjs` | Worker API, model fallback, search, conversation synchronisation | Chat, sign-in, provider or search behaviour |
 | `cloudflare-scaffold.test.mjs` | Cloudflare Worker staging scaffold and D1 schema contracts | Worker/API scaffold or initial D1 migration changes |
 | `agents-contract.test.mjs` | ModeMenu, App/Project chrome, routes, labels, All Logs menu wiring | UI agent switch, More menu, rename modes; general BiForge contracts |
-| `conversation-simple-direct.test.mjs` | Simple Direct prompt/handler | Simple conversation path |
-| `search-retrieval.test.mjs` + `search-decoupling.test.mjs` | Search, planner, Simple vs search | Retrieval / follow-up |
-| `providers-models.test.mjs` | Model router, cascades, budgets | Provider/router behaviour |
-| `providers-router-policy.test.mjs` | Call-limit / policy stop | Router policy edge cases |
-| `providers-fallback.test.mjs` | Gemini → Groq/Cloudflare fallback | Provider outage path |
-| `project-mode-contract.test.mjs` + `project-builder-recovery.test.mjs` | Project Mode / appBuilder | Project workspace & recovery |
+| `providers-models.test.mjs` | Model registry, connection monitor, patch tools, owner-fixed cascades | Registry or monitor behaviour |
+| `providers-fallback.test.mjs` | Client retry after a failed request | Client outage path |
+| `project-mode-contract.test.mjs`, `project-builder-recovery.test.mjs`, `project-standalone.test.mjs` | Project workspace UI and the `appBuilder/` core | Project workspace, builder core |
 | `diagnostics-ops.test.mjs` | All Logs, health commit, diagnostics API | Logging / ops handoff |
-| `security-redact.test.mjs` / `security-headers.test.mjs` | Secrets & headers | Security |
-| `immogr-foundation.test.mjs`, `immogr-acquisition-contract.test.mjs`, `immogr-probe-policy.test.mjs`, `immogr-local-page-inspector.test.mjs`, `immogr-local-page-fetch.test.mjs`, `immogr-archive-collector.test.mjs` | ImmoGR data boundary, acquisition/probe gates, archive queue filtering, collector and manual-PDF property extraction | ImmoGR contracts, archive relevance/junk filtering, queue gating and owner-upload processing |
+| `security-redact.test.mjs` | Secret redaction | Security |
 | `immogr-drive-export.test.mjs` | Registry export to the owner's Google Sheet and Doc | Existing files only, no formula execution, clear setup errors |
 | `immogr-canonical-registry.test.mjs`, `cloudflare-architect-immogr.test.mjs` | Canonical property identity, recovery, contact attribution, Cloudflare ImmoGR discovery, and local/external route separation | Registry aggregation/deduplication, card field budgets, provider fallback and explicit search-mode boundaries |
+| `immogr-archive-collector.test.mjs`, `immogr-source-first.test.mjs`, `immogr-page-fetcher.test.mjs`, `immogr-local-page-fetch.test.mjs`, `immogr-probe-batch.test.mjs`, `immogr-probe-validation.test.mjs` | ImmoGR collection, archive queue, page fetching, manual probes and PDFs | Collector, archive relevance, fetch or probe rules |
+| `workflow-alerts.test.mjs`, `data-backup-retry.test.mjs` | Failure issues, backup and restore retries | Operations scripts |
 | `governance-repo.test.mjs` | Version, TEST_MAP, AGENTS, script layout | Repo process |
 | `governance-workflow-pins.test.mjs` | GitHub Actions SHA pins | Workflow pin changes |
 | `eval-harness.test.mjs` | Baseline evaluation and Mosaic Product Lab scenario contracts | Evaluation schemas, workspace coverage, mutation gates and scoring harness |
@@ -43,10 +42,7 @@ Browser and live-model suites belong in dedicated workflows, not as per-patch un
 
 | File | Role |
 |------|------|
-| `_sources.mjs` | Aggregated server/app source text for static contracts |
-| `_prompts.mjs` | Agent prompt builders for tests |
 | `_gemini.mjs` | Gemini HTTP stub for Cloudflare Worker suites |
-| `app-builder-golden.json` | Golden fixture for model/task scoring in providers-models |
 
 These are imported by category suites; they are not run directly.
 
@@ -56,7 +52,7 @@ These are imported by category suites; they are not run directly.
 - New or modified source code, tests, scripts, configuration, and maintained technical documentation outside top-level `data/` must use English. This repository-artifact check must never be applied to runtime values, uploaded/imported data, external API responses, database contents, or user input.
 - Runtime text is multilingual Unicode. Preserve diacritics and punctuation; test NFC normalization, case-insensitive and optional accent-insensitive search keys, and strict UTF-8 round trips. Search keys must not replace source/display values.
 - Nested directories are permitted at any depth beneath approved top-level project directories; patch preflight still rejects unsafe paths and unapproved top-level directories.
-- Regression coverage lives in `tests/providers-models.test.mjs`. It verifies repository path/language enforcement, Swiss geographic names, multilingual runtime text, Unicode normalization/search, UTF-8 round-tripping, arbitrary allowed nesting, and unsafe-path rejection. Runtime helpers are in `server/unicodeText.ts.
+- Regression coverage lives in `tests/providers-models.test.mjs`. It verifies path and language enforcement, allowed nesting and unsafe-path rejection.
 
 
 ## Product Lab — autonomous user-outcome evaluation (2026-12-17)

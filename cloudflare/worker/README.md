@@ -25,7 +25,7 @@ Staging API for the Mosaic Pages application. This Worker is isolated from BiFor
 - Automatic broad web-search planning, query rewriting, multi-query retrieval, source trust scoring and full BiForge search-provider parity (the Worker currently supports one bounded Tavily lookup).
 - A verified signed-in browser walkthrough. GitHub App sign-in works; the Product Lab does not exercise a user session, and the Pages build checks every screen with a simulated backend only.
 
-ImmoGR remains its own property-research product workflow, not a fourth conversational agent. Architect project, plan, approval, task, artifact and queued source-build workflows are available on staging; the full multi-stage IR/AppBuilder pipeline remains in the main Node backend.
+ImmoGR remains its own property-research product workflow, not a fourth conversational agent. Architect project, plan, approval, task, artifact and queued source-build workflows are available on staging; the staged core in `appBuilder/` is not connected to the Worker.
 
 ## Staging database and schedules
 

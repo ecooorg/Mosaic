@@ -27,10 +27,9 @@ test('test layout: only approved category files under tests/ (no per-patch pNNN 
     'agents-contract.test.mjs',
     'governance-repo.test.mjs',
     'providers-models.test.mjs',
-    'conversation-simple-direct.test.mjs',
+    'cloudflare-api.test.mjs',
     'diagnostics-ops.test.mjs',
     'security-redact.test.mjs',
-    'security-headers.test.mjs',
   ];
   for (const f of required) {
     assert.ok(files.includes(f), `missing category suite ${f}`);
@@ -194,13 +193,6 @@ test('The published page restricts scripts and connections and can receive the D
   assert.doesNotMatch(config, /'unsafe-eval'|script-src[^\n]*'unsafe-inline'/);
   const pages = readFileSync(new URL('../.github/workflows/pages.yml', import.meta.url), 'utf8');
   assert.match(pages, /VITE_GOOGLE_CLIENT_ID: \$\{\{ vars\.GOOGLE_CLIENT_ID \}\}/);
-});
-
-
-test('carousel test command runs the intended tests without a masking fallback', () => {
-  const command = String(pkg.scripts['test:carousel'] || '');
-  assert.ok(command.includes("--test-name-pattern='carousel|Carousel|allowlist'"));
-  assert.ok(!command.includes('||'), 'carousel test failures must not be masked by a fallback');
 });
 
 

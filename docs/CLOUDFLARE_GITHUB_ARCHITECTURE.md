@@ -46,7 +46,7 @@ Do not add a separate staging stack as part of this operating model. For risky c
 
 ## 5. Legacy BiForge
 
-`ecooorg/bf` is archived. The Render service `forge` is paused by the Owner. The Cloudflare Worker `biforge` still exists, its cron schedule was removed on 2026-12-18; it is legacy, not part of Mosaic. Do not change or delete it until its bindings, triggers and dependencies are inspected and the Owner authorizes suspension/removal.
+`ecooorg/bf` is archived. The Render service `forge` is paused by the Owner. The legacy Cloudflare Worker `biforge` was deleted on 2026-12-24. Do not change or delete it until its bindings, triggers and dependencies are inspected and the Owner authorizes suspension/removal.
 
 ## 6. Historical target design
 

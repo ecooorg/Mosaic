@@ -21,15 +21,17 @@
     },
     {
       "id": "build",
-      "command": "node scripts/write-build-stamp.mjs && vite build && npm run build:server",
+      "command": "node scripts/write-build-stamp.mjs && vite build && node scripts/check-bundle-budget.mjs",
       "needs": [],
       "profiles": [
         "ci"
       ],
       "files": [
+        "scripts/check-bundle-budget.mjs",
         "scripts/write-build-stamp.mjs"
       ],
       "modules": [
+        "scripts/check-bundle-budget.mjs",
         "scripts/write-build-stamp.mjs"
       ]
     },
@@ -50,125 +52,28 @@
         "appBuilder/index.ts",
         "appBuilder/intent-brief.ts",
         "appBuilder/stack-static-site.ts",
-        "appBuilder/validator-static-site.ts",
-        "server/appBuilderAdapter.ts",
-        "server/appBuilderRuntimeCheck.ts",
-        "server/projectContinuation.ts"
+        "appBuilder/validator-static-site.ts"
       ]
     },
     {
-      "id": "critical-gemini-timeout",
-      "command": "node --import tsx --test --test-timeout=15000 --test-name-pattern conformance gemini: timeout tests/providers-models.test.mjs",
+      "id": "critical-worker-api",
+      "command": "node --import tsx --test --test-timeout=30000 tests/cloudflare-api.test.mjs",
       "needs": [],
       "profiles": [
         "check",
         "ci"
       ],
       "files": [
-        "tests/providers-models.test.mjs"
+        "tests/cloudflare-api.test.mjs"
       ],
       "modules": [
-        "scripts/ci-summary.mjs",
-        "scripts/golden-eval.mjs",
-        "scripts/monitor-connections.mjs",
-        "scripts/patch-pack.mjs",
-        "scripts/patch-tools.mjs",
-        "server/adapter.ts",
-        "server/analysisService.ts",
-        "server/appBuilderAdapter.ts",
-        "server/artifactFormat.ts",
-        "server/artifactRepository.ts",
-        "server/budget.ts",
-        "server/fakeProvider.ts",
-        "server/files.ts",
-        "server/geminiAdapter.ts",
-        "server/goldenEval.ts",
-        "server/modelHealth.ts",
-        "server/modelRegistry.ts",
-        "server/openaiCompatAdapter.ts",
-        "server/planMachine.ts",
-        "server/planService.ts",
-        "server/providerMonitor.ts",
-        "server/queueMachine.ts",
-        "server/router.ts",
-        "server/taskMachine.ts",
-        "server/worker.ts",
-        "tests/_sources.mjs"
-      ]
-    },
-    {
-      "id": "critical-router-policy-call-limit",
-      "command": "node --import tsx --test --test-timeout=15000 tests/providers-router-policy.test.mjs",
-      "needs": [],
-      "profiles": [
-        "check",
-        "ci"
-      ],
-      "files": [
-        "tests/providers-router-policy.test.mjs"
-      ],
-      "modules": [
-        "server/fakeProvider.ts",
-        "server/router.ts"
-      ]
-    },
-    {
-      "id": "critical-router-selection",
-      "command": "node --import tsx --test --test-timeout=15000 --test-name-pattern router: deterministic selection with recorded rejections tests/providers-models.test.mjs",
-      "needs": [],
-      "profiles": [
-        "check",
-        "ci"
-      ],
-      "files": [
-        "tests/providers-models.test.mjs"
-      ],
-      "modules": [
-        "scripts/ci-summary.mjs",
-        "scripts/golden-eval.mjs",
-        "scripts/monitor-connections.mjs",
-        "scripts/patch-pack.mjs",
-        "scripts/patch-tools.mjs",
-        "server/adapter.ts",
-        "server/analysisService.ts",
-        "server/appBuilderAdapter.ts",
-        "server/artifactFormat.ts",
-        "server/artifactRepository.ts",
-        "server/budget.ts",
-        "server/fakeProvider.ts",
-        "server/files.ts",
-        "server/geminiAdapter.ts",
-        "server/goldenEval.ts",
-        "server/modelHealth.ts",
-        "server/modelRegistry.ts",
-        "server/openaiCompatAdapter.ts",
-        "server/planMachine.ts",
-        "server/planService.ts",
-        "server/providerMonitor.ts",
-        "server/queueMachine.ts",
-        "server/router.ts",
-        "server/taskMachine.ts",
-        "server/worker.ts",
-        "tests/_sources.mjs"
-      ]
-    },
-    {
-      "id": "db-migrate",
-      "command": "node scripts/migrate.mjs",
-      "needs": [],
-      "profiles": [
-        "ci"
-      ],
-      "files": [
-        "scripts/migrate.mjs"
-      ],
-      "modules": [
-        "scripts/migrate.mjs"
+        "src/platform/cloudflareApiAdapter.ts",
+        "tests/_gemini.mjs"
       ]
     },
     {
       "id": "docs-integrity",
-      "command": "node scripts/docs-integrity.mjs && node scripts/docs-reference-integrity.mjs && node scripts/docs-env-example-check.mjs && node scripts/scripts-integrity.mjs",
+      "command": "node scripts/docs-integrity.mjs && node scripts/docs-reference-integrity.mjs && node scripts/docs-env-example-check.mjs && node scripts/scripts-integrity.mjs && node scripts/docsCheckInventories.mjs",
       "needs": [],
       "profiles": [
         "check",
@@ -178,12 +83,14 @@
         "scripts/docs-env-example-check.mjs",
         "scripts/docs-integrity.mjs",
         "scripts/docs-reference-integrity.mjs",
+        "scripts/docsCheckInventories.mjs",
         "scripts/scripts-integrity.mjs"
       ],
       "modules": [
         "scripts/docs-env-example-check.mjs",
         "scripts/docs-integrity.mjs",
         "scripts/docs-reference-integrity.mjs",
+        "scripts/docsCheckInventories.mjs",
         "scripts/scripts-integrity.mjs"
       ]
     },
@@ -200,22 +107,20 @@
       ],
       "modules": [
         "scripts/baseline-eval.mjs",
+        "scripts/chat-regression.mjs",
         "scripts/evidence-collect.mjs",
         "scripts/lint-copy.mjs",
-        "server/appBuilderIr.ts",
+        "scripts/product-lab-features.mjs",
         "server/codeExecutor.ts",
         "server/conversationMode.ts",
-        "server/documents.ts",
-        "server/epistemicVerifier.ts",
-        "server/intentFlags.ts",
-        "server/keepAlive.ts",
-        "server/queryFidelity.ts",
-        "server/reasoningState.ts",
-        "server/simpleDirectConversation.ts",
+        "server/documentSpec.ts",
+        "server/expertStages.ts",
+        "server/immogr/canonical-registry.ts",
+        "server/immogr/locality-archive.ts",
         "server/turnFocus.ts",
-        "server/webSearch.ts",
+        "src/immogr/english-notes.ts",
+        "src/immogr/property-display-model.ts",
         "src/libraryExport.ts",
-        "src/numberValidator.ts",
         "src/projectAppBuilder.ts",
         "src/support.ts",
         "src/ui.ts"
@@ -223,11 +128,9 @@
     },
     {
       "id": "test:app-builder",
-      "command": "MODEL_MIN_INTERVAL_MS=0 node --import tsx --test --test-timeout=60000 tests/project-builder-recovery.test.mjs tests/project-user-value-live.test.mjs",
+      "command": "MODEL_MIN_INTERVAL_MS=0 node --import tsx --test --test-timeout=60000 tests/project-builder-recovery.test.mjs tests/project-standalone.test.mjs",
       "needs": [
-        "critical-router-selection",
-        "critical-router-policy-call-limit",
-        "critical-gemini-timeout",
+        "critical-worker-api",
         "critical-app-builder-recovery"
       ],
       "profiles": [
@@ -236,7 +139,7 @@
       ],
       "files": [
         "tests/project-builder-recovery.test.mjs",
-        "tests/project-user-value-live.test.mjs"
+        "tests/project-standalone.test.mjs"
       ],
       "modules": [
         "appBuilder/core-plan.ts",
@@ -244,20 +147,117 @@
         "appBuilder/index.ts",
         "appBuilder/intent-brief.ts",
         "appBuilder/stack-static-site.ts",
+        "appBuilder/standalone.ts",
+        "appBuilder/validator-static-site.ts"
+      ]
+    },
+    {
+      "id": "test:core",
+      "command": "npm run typecheck:cloudflare && MODEL_MIN_INTERVAL_MS=0 node --import tsx --test --test-timeout=60000 tests/cloudflare-scaffold.test.mjs tests/cloudflare-api.test.mjs tests/cloudflare-ai-fallback.test.mjs tests/cloudflare-web-search.test.mjs tests/cloudflare-private-immogr-source.test.mjs tests/cloudflare-runtime-diagnostics.test.mjs tests/cloudflare-architect-immogr.test.mjs tests/immogr-filters.test.mjs tests/immogr-drive-export.test.mjs tests/immogr-page-fetcher.test.mjs tests/immogr-source-first.test.mjs tests/immogr-source-first-isolation.test.mjs tests/immogr-archive-budget.test.mjs tests/immogr-archive-collector.test.mjs tests/immogr-source-intelligence.test.mjs tests/governance-repo.test.mjs tests/agents-contract.test.mjs tests/diagnostics-ops.test.mjs tests/workspace-ingest.test.mjs tests/project-mode-contract.test.mjs tests/security-redact.test.mjs tests/governance-workflow-pins.test.mjs tests/workflow-alerts.test.mjs tests/data-backup-retry.test.mjs tests/conversation-sync.test.mjs tests/eval-harness.test.mjs tests/immogr-local-page-fetch.test.mjs tests/immogr-probe-batch.test.mjs tests/immogr-probe-validation.test.mjs tests/project-user-value-eval.test.mjs tests/providers-fallback.test.mjs && MODEL_MIN_INTERVAL_MS=0 node --import tsx --test --test-timeout=60000 tests/project-builder-recovery.test.mjs && MODEL_MIN_INTERVAL_MS=0 node --import tsx --test --test-timeout=60000 tests/project-user-value-live.test.mjs && MODEL_MIN_INTERVAL_MS=0 node --import tsx --test --test-timeout=60000 tests/project-standalone.test.mjs && npm run test:models && npm run test:github-data && npm run test:github-app-auth && npm run test:github-actions-client && npm run test:github-auth-broker && npm run test:github-task-submission && npm run test:github-task-runtime && npm run test:github-pat-auth && npm run test:github-dataset-client && node --test --test-timeout=60000 tests/openai-live-smoke.test.mjs",
+      "needs": [
+        "critical-worker-api"
+      ],
+      "profiles": [
+        "check",
+        "ci"
+      ],
+      "files": [
+        "tests/agents-contract.test.mjs",
+        "tests/cloudflare-ai-fallback.test.mjs",
+        "tests/cloudflare-api.test.mjs",
+        "tests/cloudflare-architect-immogr.test.mjs",
+        "tests/cloudflare-private-immogr-source.test.mjs",
+        "tests/cloudflare-runtime-diagnostics.test.mjs",
+        "tests/cloudflare-scaffold.test.mjs",
+        "tests/cloudflare-web-search.test.mjs",
+        "tests/conversation-sync.test.mjs",
+        "tests/data-backup-retry.test.mjs",
+        "tests/diagnostics-ops.test.mjs",
+        "tests/eval-harness.test.mjs",
+        "tests/governance-repo.test.mjs",
+        "tests/governance-workflow-pins.test.mjs",
+        "tests/immogr-archive-budget.test.mjs",
+        "tests/immogr-archive-collector.test.mjs",
+        "tests/immogr-drive-export.test.mjs",
+        "tests/immogr-filters.test.mjs",
+        "tests/immogr-local-page-fetch.test.mjs",
+        "tests/immogr-page-fetcher.test.mjs",
+        "tests/immogr-probe-batch.test.mjs",
+        "tests/immogr-probe-validation.test.mjs",
+        "tests/immogr-source-first-isolation.test.mjs",
+        "tests/immogr-source-first.test.mjs",
+        "tests/immogr-source-intelligence.test.mjs",
+        "tests/openai-live-smoke.test.mjs",
+        "tests/project-builder-recovery.test.mjs",
+        "tests/project-mode-contract.test.mjs",
+        "tests/project-standalone.test.mjs",
+        "tests/project-user-value-eval.test.mjs",
+        "tests/project-user-value-live.test.mjs",
+        "tests/providers-fallback.test.mjs",
+        "tests/security-redact.test.mjs",
+        "tests/workflow-alerts.test.mjs",
+        "tests/workspace-ingest.test.mjs"
+      ],
+      "modules": [
+        "appBuilder/core-engine.ts",
+        "appBuilder/core-plan.ts",
+        "appBuilder/core-prompts.ts",
+        "appBuilder/index.ts",
+        "appBuilder/intent-brief.ts",
+        "appBuilder/stack-static-site.ts",
+        "appBuilder/standalone.ts",
         "appBuilder/validator-static-site.ts",
+        "scripts/agents-publish.mjs",
+        "scripts/baseline-eval.mjs",
+        "scripts/check-bundle-budget.mjs",
+        "scripts/data-backup-lib.mjs",
+        "scripts/immogr-archive-budget.mjs",
+        "scripts/immogr-archive-collect.mjs",
+        "scripts/immogr-archive-process.mjs",
+        "scripts/immogr-candidates-export.mjs",
+        "scripts/immogr-contact-audit.mjs",
+        "scripts/immogr-drive-export.mjs",
+        "scripts/immogr-local-page-fetch.mjs",
+        "scripts/immogr-local-probe-batch.mjs",
+        "scripts/immogr-property-card-export.mjs",
+        "scripts/lint-copy.mjs",
+        "scripts/openai-live-smoke.mjs",
+        "scripts/pages-browser-smoke.mjs",
+        "scripts/project-user-value-eval.mjs",
         "scripts/project-user-value-live.mjs",
-        "server/appBuilderAdapter.ts",
-        "server/appBuilderRuntimeCheck.ts",
-        "server/projectContinuation.ts"
+        "scripts/workflow-alerts.mjs",
+        "scripts/workflow-preflight.mjs",
+        "scripts/write-build-stamp.mjs",
+        "server/immogr/archive-collector.ts",
+        "server/immogr/archive-locality-config.ts",
+        "server/immogr/benchmark-compare.ts",
+        "server/immogr/canonical-registry.ts",
+        "server/immogr/localities.ts",
+        "server/immogr/locality-archive.ts",
+        "server/immogr/manual-upload-index.ts",
+        "server/immogr/page-fetcher.ts",
+        "server/immogr/probe-validation.ts",
+        "server/immogr/source-first.ts",
+        "server/immogr/source-intelligence.ts",
+        "server/redact.ts",
+        "src/allLogs.ts",
+        "src/builtProgramCheck.ts",
+        "src/conversationSync.ts",
+        "src/decision.ts",
+        "src/immogr/localities.ts",
+        "src/immogr/property-display-model.ts",
+        "src/platform/cloudflareApiAdapter.ts",
+        "src/platform/githubAuthBrokerWorker.ts",
+        "src/projectAppBuilder.ts",
+        "src/workspace/ingest.ts",
+        "tests/_gemini.mjs"
       ]
     },
     {
       "id": "test:models",
       "command": "MODEL_MIN_INTERVAL_MS=0 node --import tsx --test --test-timeout=60000 tests/providers-models.test.mjs",
       "needs": [
-        "critical-router-selection",
-        "critical-router-policy-call-limit",
-        "critical-gemini-timeout"
+        "critical-worker-api"
       ],
       "profiles": [
         "check",
@@ -268,40 +268,19 @@
       ],
       "modules": [
         "scripts/ci-summary.mjs",
-        "scripts/golden-eval.mjs",
         "scripts/monitor-connections.mjs",
         "scripts/patch-pack.mjs",
         "scripts/patch-tools.mjs",
-        "server/adapter.ts",
-        "server/analysisService.ts",
-        "server/appBuilderAdapter.ts",
-        "server/artifactFormat.ts",
-        "server/artifactRepository.ts",
-        "server/budget.ts",
-        "server/fakeProvider.ts",
         "server/files.ts",
-        "server/geminiAdapter.ts",
-        "server/goldenEval.ts",
-        "server/modelHealth.ts",
         "server/modelRegistry.ts",
-        "server/openaiCompatAdapter.ts",
-        "server/planMachine.ts",
-        "server/planService.ts",
-        "server/providerMonitor.ts",
-        "server/queueMachine.ts",
-        "server/router.ts",
-        "server/taskMachine.ts",
-        "server/worker.ts",
-        "tests/_sources.mjs"
+        "server/providerMonitor.ts"
       ]
     },
     {
       "id": "test:project",
-      "command": "MODEL_MIN_INTERVAL_MS=0 node --import tsx --test --test-timeout=60000 tests/project-mode-contract.test.mjs tests/project-resume-lease.test.mjs tests/project-builder-recovery.test.mjs tests/project-user-value-live.test.mjs tests/project-standalone.test.mjs",
+      "command": "MODEL_MIN_INTERVAL_MS=0 node --import tsx --test --test-timeout=60000 tests/project-mode-contract.test.mjs tests/project-builder-recovery.test.mjs tests/project-user-value-live.test.mjs tests/project-standalone.test.mjs",
       "needs": [
-        "critical-router-selection",
-        "critical-router-policy-call-limit",
-        "critical-gemini-timeout"
+        "critical-worker-api"
       ],
       "profiles": [
         "check",
@@ -310,7 +289,6 @@
       "files": [
         "tests/project-builder-recovery.test.mjs",
         "tests/project-mode-contract.test.mjs",
-        "tests/project-resume-lease.test.mjs",
         "tests/project-standalone.test.mjs",
         "tests/project-user-value-live.test.mjs"
       ],
@@ -324,38 +302,54 @@
         "appBuilder/standalone.ts",
         "appBuilder/validator-static-site.ts",
         "scripts/project-user-value-live.mjs",
-        "server/appBuilderAdapter.ts",
-        "server/appBuilderRuntimeCheck.ts",
-        "server/artifactRepository.ts",
-        "server/projectContinuation.ts",
-        "server/projectRoutes.ts",
+        "src/builtProgramCheck.ts",
+        "src/decision.ts",
         "src/projectAppBuilder.ts"
       ]
     },
     {
-      "id": "test:security",
-      "command": "node --import tsx --test tests/security-redact.test.mjs tests/security-headers.test.mjs",
+      "id": "test:project-diagnostics",
+      "command": "node --import tsx --test tests/diagnostics-ops.test.mjs",
       "needs": [],
       "profiles": [
         "check",
         "ci"
       ],
       "files": [
-        "tests/security-headers.test.mjs",
+        "tests/diagnostics-ops.test.mjs"
+      ],
+      "modules": [
+        "scripts/check-bundle-budget.mjs",
+        "scripts/immogr-archive-process.mjs",
+        "scripts/pages-browser-smoke.mjs",
+        "scripts/write-build-stamp.mjs",
+        "server/immogr/localities.ts",
+        "server/redact.ts",
+        "src/allLogs.ts",
+        "src/immogr/localities.ts",
+        "src/platform/githubAuthBrokerWorker.ts"
+      ]
+    },
+    {
+      "id": "test:security",
+      "command": "node --import tsx --test --test-timeout=60000 tests/security-redact.test.mjs",
+      "needs": [],
+      "profiles": [
+        "check",
+        "ci"
+      ],
+      "files": [
         "tests/security-redact.test.mjs"
       ],
       "modules": [
-        "server/redact.ts",
-        "server/securityHeaders.ts"
+        "server/redact.ts"
       ]
     },
     {
       "id": "typecheck",
       "command": "node --stack-size=4000 node_modules/typescript/bin/tsc --noEmit",
       "needs": [
-        "critical-router-selection",
-        "critical-router-policy-call-limit",
-        "critical-gemini-timeout"
+        "critical-worker-api"
       ],
       "profiles": [
         "check",
@@ -376,8 +370,7 @@
         "scripts/check-version.mjs"
       ],
       "modules": [
-        "scripts/check-version.mjs",
-        "src/config.ts"
+        "scripts/check-version.mjs"
       ]
     },
     {
@@ -430,6 +423,8 @@
       "test:project"
     ],
     "appBuilder/standalone.ts": [
+      "test:app-builder",
+      "test:core",
       "test:project"
     ],
     "appBuilder/validator-static-site.ts": [
@@ -437,6 +432,9 @@
       "test:app-builder",
       "test:core",
       "test:project"
+    ],
+    "scripts/agents-publish.mjs": [
+      "test:core"
     ],
     "scripts/architectureCheckBoundaries.mjs": [
       "architecture:check"
@@ -448,17 +446,22 @@
       "lint:copy",
       "test:core"
     ],
+    "scripts/chat-regression.mjs": [
+      "lint:copy"
+    ],
+    "scripts/check-bundle-budget.mjs": [
+      "build",
+      "test:core",
+      "test:project-diagnostics"
+    ],
     "scripts/check-version.mjs": [
       "version-consistency"
     ],
     "scripts/ci-summary.mjs": [
-      "critical-gemini-timeout",
-      "critical-router-selection",
       "test:models"
     ],
-    "scripts/collect-platform-logs.mjs": [
-      "test:core",
-      "test:project-diagnostics"
+    "scripts/data-backup-lib.mjs": [
+      "test:core"
     ],
     "scripts/docs-env-example-check.mjs": [
       "docs-integrity"
@@ -469,98 +472,83 @@
     "scripts/docs-reference-integrity.mjs": [
       "docs-integrity"
     ],
+    "scripts/docsCheckInventories.mjs": [
+      "docs-integrity"
+    ],
     "scripts/evidence-collect.mjs": [
       "lint:copy"
     ],
-    "scripts/golden-eval.mjs": [
-      "critical-gemini-timeout",
-      "critical-router-selection",
-      "test:models"
+    "scripts/immogr-archive-budget.mjs": [
+      "test:core"
+    ],
+    "scripts/immogr-archive-collect.mjs": [
+      "test:core"
+    ],
+    "scripts/immogr-archive-process.mjs": [
+      "test:core",
+      "test:project-diagnostics"
+    ],
+    "scripts/immogr-candidates-export.mjs": [
+      "test:core"
+    ],
+    "scripts/immogr-contact-audit.mjs": [
+      "test:core"
+    ],
+    "scripts/immogr-drive-export.mjs": [
+      "test:core"
+    ],
+    "scripts/immogr-local-page-fetch.mjs": [
+      "test:core"
+    ],
+    "scripts/immogr-local-probe-batch.mjs": [
+      "test:core"
+    ],
+    "scripts/immogr-property-card-export.mjs": [
+      "test:core"
     ],
     "scripts/lint-copy.mjs": [
-      "lint:copy"
-    ],
-    "scripts/migrate.mjs": [
-      "db-migrate",
+      "lint:copy",
       "test:core"
     ],
     "scripts/monitor-connections.mjs": [
-      "critical-gemini-timeout",
-      "critical-router-selection",
       "test:models"
     ],
+    "scripts/openai-live-smoke.mjs": [
+      "test:core"
+    ],
+    "scripts/pages-browser-smoke.mjs": [
+      "test:core",
+      "test:project-diagnostics"
+    ],
     "scripts/patch-pack.mjs": [
-      "critical-gemini-timeout",
-      "critical-router-selection",
       "test:models"
     ],
     "scripts/patch-tools.mjs": [
-      "critical-gemini-timeout",
-      "critical-router-selection",
-      "test:core",
-      "test:models",
-      "test:project-diagnostics"
+      "test:models"
+    ],
+    "scripts/product-lab-features.mjs": [
+      "lint:copy"
+    ],
+    "scripts/project-user-value-eval.mjs": [
+      "test:core"
     ],
     "scripts/project-user-value-live.mjs": [
-      "test:app-builder",
+      "test:core",
       "test:project"
     ],
     "scripts/scripts-integrity.mjs": [
-      "docs-integrity",
-      "test:core",
-      "test:project-diagnostics"
+      "docs-integrity"
+    ],
+    "scripts/workflow-alerts.mjs": [
+      "test:core"
+    ],
+    "scripts/workflow-preflight.mjs": [
+      "test:core"
     ],
     "scripts/write-build-stamp.mjs": [
-      "build"
-    ],
-    "server/adapter.ts": [
-      "critical-gemini-timeout",
-      "critical-router-selection",
-      "test:models"
-    ],
-    "server/allLogs.ts": [
+      "build",
       "test:core",
       "test:project-diagnostics"
-    ],
-    "server/analysisService.ts": [
-      "critical-gemini-timeout",
-      "critical-router-selection",
-      "test:models"
-    ],
-    "server/appBuilderAdapter.ts": [
-      "critical-app-builder-recovery",
-      "critical-gemini-timeout",
-      "critical-router-selection",
-      "test:app-builder",
-      "test:core",
-      "test:models",
-      "test:project"
-    ],
-    "server/appBuilderIr.ts": [
-      "lint:copy"
-    ],
-    "server/appBuilderRuntimeCheck.ts": [
-      "critical-app-builder-recovery",
-      "test:app-builder",
-      "test:core",
-      "test:project"
-    ],
-    "server/artifactFormat.ts": [
-      "critical-gemini-timeout",
-      "critical-router-selection",
-      "test:models"
-    ],
-    "server/artifactRepository.ts": [
-      "critical-gemini-timeout",
-      "critical-router-selection",
-      "test:core",
-      "test:models",
-      "test:project"
-    ],
-    "server/budget.ts": [
-      "critical-gemini-timeout",
-      "critical-router-selection",
-      "test:models"
     ],
     "server/codeExecutor.ts": [
       "lint:copy"
@@ -568,152 +556,101 @@
     "server/conversationMode.ts": [
       "lint:copy"
     ],
-    "server/documents.ts": [
+    "server/documentSpec.ts": [
       "lint:copy"
     ],
-    "server/epistemicVerifier.ts": [
+    "server/expertStages.ts": [
       "lint:copy"
-    ],
-    "server/fakeProvider.ts": [
-      "critical-gemini-timeout",
-      "critical-router-policy-call-limit",
-      "critical-router-selection",
-      "test:core",
-      "test:models"
     ],
     "server/files.ts": [
-      "critical-gemini-timeout",
-      "critical-router-selection",
       "test:models"
     ],
-    "server/geminiAdapter.ts": [
-      "critical-gemini-timeout",
-      "critical-router-selection",
-      "test:models"
-    ],
-    "server/geminiKeyPool.ts": [
+    "server/immogr/archive-collector.ts": [
       "test:core"
     ],
-    "server/githubIntegration.ts": [
+    "server/immogr/archive-locality-config.ts": [
       "test:core"
     ],
-    "server/goldenEval.ts": [
-      "critical-gemini-timeout",
-      "critical-router-selection",
-      "test:models"
+    "server/immogr/benchmark-compare.ts": [
+      "test:core"
     ],
-    "server/intentFlags.ts": [
-      "lint:copy"
+    "server/immogr/canonical-registry.ts": [
+      "lint:copy",
+      "test:core"
     ],
-    "server/keepAlive.ts": [
-      "lint:copy"
-    ],
-    "server/modelHealth.ts": [
-      "critical-gemini-timeout",
-      "critical-router-selection",
-      "test:models"
-    ],
-    "server/modelRegistry.ts": [
-      "critical-gemini-timeout",
-      "critical-router-selection",
-      "test:models"
-    ],
-    "server/openaiCompatAdapter.ts": [
-      "critical-gemini-timeout",
-      "critical-router-selection",
-      "test:models"
-    ],
-    "server/planMachine.ts": [
-      "critical-gemini-timeout",
-      "critical-router-selection",
-      "test:models"
-    ],
-    "server/planService.ts": [
-      "critical-gemini-timeout",
-      "critical-router-selection",
-      "test:models"
-    ],
-    "server/projectContinuation.ts": [
-      "critical-app-builder-recovery",
-      "test:app-builder",
-      "test:core",
-      "test:project"
-    ],
-    "server/projectDiagnostics.ts": [
+    "server/immogr/localities.ts": [
       "test:core",
       "test:project-diagnostics"
     ],
-    "server/projectRoutes.ts": [
-      "test:core",
-      "test:project"
+    "server/immogr/locality-archive.ts": [
+      "lint:copy",
+      "test:core"
+    ],
+    "server/immogr/manual-upload-index.ts": [
+      "test:core"
+    ],
+    "server/immogr/page-fetcher.ts": [
+      "test:core"
+    ],
+    "server/immogr/probe-validation.ts": [
+      "test:core"
+    ],
+    "server/immogr/source-first.ts": [
+      "test:core"
+    ],
+    "server/immogr/source-intelligence.ts": [
+      "test:core"
+    ],
+    "server/modelRegistry.ts": [
+      "test:models"
     ],
     "server/providerMonitor.ts": [
-      "critical-gemini-timeout",
-      "critical-router-selection",
       "test:models"
-    ],
-    "server/queryFidelity.ts": [
-      "lint:copy"
-    ],
-    "server/queueMachine.ts": [
-      "critical-gemini-timeout",
-      "critical-router-selection",
-      "test:models"
-    ],
-    "server/reasoningState.ts": [
-      "lint:copy"
     ],
     "server/redact.ts": [
       "test:core",
+      "test:project-diagnostics",
       "test:security"
-    ],
-    "server/router.ts": [
-      "critical-gemini-timeout",
-      "critical-router-policy-call-limit",
-      "critical-router-selection",
-      "test:core",
-      "test:models"
-    ],
-    "server/searchCarousel.ts": [
-      "test:core"
-    ],
-    "server/securityHeaders.ts": [
-      "test:core",
-      "test:security"
-    ],
-    "server/simpleDirectConversation.ts": [
-      "lint:copy",
-      "test:core"
-    ],
-    "server/taskMachine.ts": [
-      "critical-gemini-timeout",
-      "critical-router-selection",
-      "test:models"
     ],
     "server/turnFocus.ts": [
       "lint:copy"
-    ],
-    "server/webSearch.ts": [
-      "lint:copy",
-      "test:core"
-    ],
-    "server/worker.ts": [
-      "critical-gemini-timeout",
-      "critical-router-selection",
-      "test:models"
     ],
     "src/allLogs.ts": [
       "test:core",
       "test:project-diagnostics"
     ],
-    "src/config.ts": [
-      "version-consistency"
+    "src/builtProgramCheck.ts": [
+      "test:core",
+      "test:project"
+    ],
+    "src/conversationSync.ts": [
+      "test:core"
+    ],
+    "src/decision.ts": [
+      "test:core",
+      "test:project"
+    ],
+    "src/immogr/english-notes.ts": [
+      "lint:copy"
+    ],
+    "src/immogr/localities.ts": [
+      "test:core",
+      "test:project-diagnostics"
+    ],
+    "src/immogr/property-display-model.ts": [
+      "lint:copy",
+      "test:core"
     ],
     "src/libraryExport.ts": [
       "lint:copy"
     ],
-    "src/numberValidator.ts": [
-      "lint:copy"
+    "src/platform/cloudflareApiAdapter.ts": [
+      "critical-worker-api",
+      "test:core"
+    ],
+    "src/platform/githubAuthBrokerWorker.ts": [
+      "test:core",
+      "test:project-diagnostics"
     ],
     "src/projectAppBuilder.ts": [
       "lint:copy",
@@ -726,10 +663,12 @@
     "src/ui.ts": [
       "lint:copy"
     ],
-    "tests/_sources.mjs": [
-      "critical-gemini-timeout",
-      "critical-router-selection",
-      "test:models"
+    "src/workspace/ingest.ts": [
+      "test:core"
+    ],
+    "tests/_gemini.mjs": [
+      "critical-worker-api",
+      "test:core"
     ]
   }
 }

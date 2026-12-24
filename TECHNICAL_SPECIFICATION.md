@@ -211,93 +211,19 @@ Legacy four-mode UI (Simple / Expert / Project / Project-Advanced) is transition
 
 ### 1.2 High-Level Architecture
 
-```
-┌─────────────────────────────────────────────────────────────────┐
-│                        Client (React + Vite)                     │
-│  App.tsx · mode panels · ProjectMode · ConversationFiles · UI   │
-└───────────────────────────────┬─────────────────────────────────┘
-                                │ HTTP / SSE / event streams
-┌───────────────────────────────▼─────────────────────────────────┐
-│                     Express Server (server.ts)                   │
-│  auth · health · routes · rate limits · CSRF · session           │
-├─────────────────────────────────────────────────────────────────┤
-│  Agent Orchestration Layer                                       │
-│  conversationMode · expert pipelines · appBuilderPipeline        │
-├─────────────────────────────────────────────────────────────────┤
-│  Core Services                                                   │
-│  modelRegistry · modelHealth · budget · ledger · stateService    │
-│  gateEngine · epistemicVerifier · documents · files · artifacts  │
-├─────────────────────────────────────────────────────────────────┤
-│  App Builder Core (appBuilder/)                                  │
-│  core-engine · core-prompts · core-markers · core-plan           │
-│  validators · pack-zip · profiles (static-site)                  │
-├─────────────────────────────────────────────────────────────────┤
-│  Persistence (PostgreSQL)                                        │
-│  projects · states · events · jobs · budgets · artifacts · logs  │
-└─────────────────────────────────────────────────────────────────┘
-                                │
-┌───────────────────────────────▼─────────────────────────────────┐
-│  Model Providers                                                 │
-│  Gemini (primary) · optional Groq / Cloudflare (opt-in)          │
-│  adapters · rate limiting · health probes · cascade              │
-└─────────────────────────────────────────────────────────────────┘
-```
+| Layer | Implementation |
+|---|---|
+| Client | React + Vite static application on GitHub Pages (`src/`); never calls model providers |
+| API | Cloudflare Worker `cloudflare/worker/worker.js` with `delivery.js`, `expert-files.js`, `diagnostics-api.js`, `immogr-leads.js`, `maintenance.js`; sign-in through the separate GitHub authorization broker |
+| Shared server modules | `server/`: Expert stages, documents, files, prompt blocks, gates, repair rules, GitHub integration (imported by the Worker) and the ImmoGR archive modules `server/immogr/` (run by GitHub Actions jobs) |
+| Persistence | D1 (records), R2 (files), Queues with a dead-letter queue (async work), private `ecooorg/Mosaic-data` (ImmoGR data, backups, logs) |
+| App Builder core | `appBuilder/`: a tested pure library with ports; **not connected to the Worker**. The Worker builds programs with its own queued pipeline |
 
-**Component boundaries (`docs/ARCHITECTURE.md`):**
+The former Express server and its PostgreSQL schema were removed on 2026-12-24 (`docs/DECISIONS.md` D-2026-12-24-03). Sections below that name PostgreSQL tables or Express modules keep only the behaviour they require.
 
-- `appBuilder/` is a pure core: no Express, no React, no direct database. Ports defined in `core-ports.ts`.
-- Server adapters (`appBuilderAdapter.ts`, `appBuilderPipeline.ts`) implement ports and surface events.
-- Client never calls model providers directly.
-- All durable state lives in PostgreSQL when `DATABASE_URL` is set; in-memory fallbacks exist only for non-project modes under explicit flags.
+### 1.3 Repository Structure
 
-### 1.3 Repository Structure (P118)
-
-```
-.
-├── AGENTS.md                          # Governance, obligation map, session-start protocol
-├── VERSION                            # Single version source (MAJOR.MINOR.PATCH)
-├── package.json                       # npm manifest; mirrors VERSION
-├── server.ts                          # Express entry + route mounting
-├── appBuilder/                        # Pure App Builder core
-│   ├── core-engine.ts
-│   ├── core-types.ts
-│   ├── core-ports.ts
-│   ├── core-prompts.ts
-│   ├── core-markers.ts
-│   ├── core-plan.ts
-│   ├── core-cache.ts
-│   ├── pack-zip.ts
-│   ├── architectOutcome.ts
-│   ├── profile-default.ts
-│   ├── stack-static-site.ts
-│   └── validator-static-site.ts
-├── server/                            # Server modules
-│   ├── database.ts
-│   ├── modelRegistry.ts
-│   ├── geminiAdapter.ts
-│   ├── appBuilderAdapter.ts
-│   ├── appBuilderPipeline.ts
-│   ├── conversationMode.ts
-│   ├── budget.ts
-│   ├── ledger.ts
-│   ├── files.ts
-│   ├── documents.ts
-│   ├── security.ts
-│   ├── healthRoutes.ts
-│   ├── authRoutes.ts
-│   └── … (additional services)
-├── src/                               # React client
-│   ├── App.tsx
-│   ├── config.ts
-│   ├── ProjectMode.tsx
-│   ├── ConversationFiles.tsx
-│   └── …
-├── migrations/                        # Ordered SQL migrations
-├── scripts/                           # CI, DAG, evidence, patch tools
-├── tests/                             # node:test suites
-├── docs/                              # AI-facing normative docs + schemas
-└── …
-```
+`src/` client, `cloudflare/worker/` API and D1 migrations, `server/` shared modules, `appBuilder/` pure core, `scripts/` checks and jobs, `config/` checked-in configuration, `tests/` node:test suites, `docs/` maintained documents and generated inventories. The exact module list is `docs/generated-module-map.json`.
 
 **REQ-ARCH-001**  
 **Precondition:** Clean clone.  
@@ -315,108 +241,40 @@ Legacy four-mode UI (Simple / Expert / Project / Project-Advanced) is transition
 - TypeScript (strict client, `strict: false` historically on server for gradual migration).
 - ESM (`"type": "module"`).
 
-### 2.2 Core Dependencies (package.json)
+### 2.2 Core Dependencies
 
-| Package              | Role                          | Version range observed |
-|----------------------|-------------------------------|------------------------|
-| express              | HTTP server                   | ^4.21.2               |
-| react / react-dom    | UI                            | ^19.0.1               |
-| vite                 | Client bundler                | ^8.3.0                |
-| @vitejs/plugin-react | React plugin                  | ^6.1.1                |
-| @google/genai        | Gemini SDK                    | ^2.4.0                |
-| pg                   | PostgreSQL client             | ^8.16.3               |
-| zod                  | Schema validation             | ^3.24.2               |
-| jszip                | ZIP packing                   | ^3.10.2               |
-| docx / pdfkit / unpdf| Document generation           | current               |
-| dotenv               | Environment                   | ^17.2.3               |
-| tsx                  | Dev runner                    | ^4.21.0               |
+`package.json` is the only version source. Runtime roles: `react` (UI), `zod` (validation), `jszip`, `docx`, `pdfkit`, `unpdf` (files and documents), `acorn` (checks of generated JavaScript). Build and test: `vite`, `typescript`, `tsx`, `playwright`.
 
-### 2.3 Environment Variables (from .env.example and OPERATIONS.md)
+### 2.3 Environment
 
-Required for full Project Mode / Architect:
-
-- `DATABASE_URL` — PostgreSQL connection string.
-- `APP_PASSWORD` — application password.
-- `ENABLE_APP_AUTH=true`
-- `SESSION_SECRET`
-- `GEMINI_API_KEY` (or equivalent provider keys).
-- Optional: `ENABLE_EXTERNAL_MODEL_FALLBACK`, `ENABLE_PROJECT_MODE`, rate-limit overrides, Google Drive credentials.
+`.env.example` lists every variable the repository code reads. The deployed API takes its secrets from Cloudflare Worker secrets (`docs/INFRASTRUCTURE_SETUP.md`); secrets never enter the client bundle.
 
 **REQ-ENV-001**  
-**Precondition:** Production start.  
-**Behaviour:** `npm start` validates presence of required variables when Project Mode is enabled and aborts with explicit message if missing.  
-**Error:** Missing variable → process exit non-zero with named variable.  
-**Acceptance:** Unit test of start script logic; live `/health` reports configuration readiness.
+**Precondition:** A Worker binding or secret is missing.  
+**Behaviour:** The affected feature reports that it is not configured; the rest keeps working.  
+**Error:** Never a success-shaped answer.  
+**Acceptance:** Worker tests; `/health` answers on the deployed commit.
 
 ### 2.4 Build and Deployment
 
 - Client: `vite build` → `dist/`.
-- Server: `tsc -p tsconfig.server.json` → `dist-server/`.
+- Local client: `npm run dev` (Vite; talks to the deployed Worker unless `VITE_CLOUDFLARE_API_URL` is set).
 - Deployment: the client is published to GitHub Pages and the API runs as a Cloudflare Worker (see `docs/OPERATIONS_AND_RELEASES.md`). Render is not a deployment target.
-- Health endpoint `/health` returns version, commit, patch (via diagnostics), database connectivity.
+- Health endpoint: `GET /health` on the Worker.
 
 ---
 
 ## 3. Data Model and Persistence
 
-### 3.1 PostgreSQL Schema (migrations 001–019)
+### 3.1 D1 Schema
 
-Core tables (excerpt from 001_project_state.sql and later):
-
-```sql
--- projects
-CREATE TABLE projects (
-  id text PRIMARY KEY,
-  name text NOT NULL CHECK (length(name) BETWEEN 1 AND 200),
-  status text NOT NULL DEFAULT 'draft'
-    CHECK (status IN ('draft','active','paused','completed','archived')),
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now()
-);
-
--- project_states (current)
-CREATE TABLE project_states (
-  project_id text PRIMARY KEY REFERENCES projects(id) ON DELETE CASCADE,
-  state_version integer NOT NULL DEFAULT 1 CHECK (state_version >= 1),
-  state jsonb NOT NULL DEFAULT '{}'::jsonb,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  updated_at timestamptz NOT NULL DEFAULT now()
-);
-
--- project_state_versions (history)
-CREATE TABLE project_state_versions (
-  id text PRIMARY KEY,
-  project_id text NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
-  state_version integer NOT NULL,
-  state jsonb NOT NULL,
-  actor text NOT NULL CHECK (actor IN ('human','agent','tool','system')),
-  source_ref text,
-  created_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE(project_id, state_version)
-);
-
--- project_events, audit_events, rate_limits, …
-```
-
-Additional migrations introduce:
-
-- 002 artefacts ledger
-- 005 tasks / runs
-- 006 jobs
-- 007 budgets, plans, approvals
-- 008 artefact manifests
-- 010–013 code tasks, decisions, repair loop
-- 014 provider snapshots
-- 015–016 project diagnostics
-- 017 app_build_jobs
-- 018 model_request_slots (pacing)
-- 019 application diagnostic logs
+Migrations are `cloudflare/worker/migrations/*.sql`, listed in `docs/generated-migration-inventory.json`. They cover users and sessions, conversations, projects with plans, tasks, approvals, budgets, events, decisions, artifacts, build jobs and code delivery, and ImmoGR discovery and provider health. File bytes live in R2.
 
 **REQ-DB-001**  
-**Precondition:** `DATABASE_URL` set.  
-**Behaviour:** `npm run db:migrate` applies migrations in order; idempotent.  
-**Error:** Migration failure aborts start.  
-**Acceptance:** `tests/database.test.mjs` passes; schema inventory matches `docs/generated-migration-inventory.json`.
+**Precondition:** A migration is added.  
+**Behaviour:** The deploy workflow applies it before the Worker is published; migrations are additive and idempotent.  
+**Error:** A failed migration stops that deployment.  
+**Acceptance:** Worker scaffold tests; the inventory is current.
 
 **REQ-DB-002**  
 **Precondition:** Project state write.  
@@ -424,31 +282,26 @@ Additional migrations introduce:
 **Error:** Version conflict → 409 or explicit conflict response.  
 **Acceptance:** Concurrent write test returns conflict.
 
-Indexes exist on `(project_id, created_at DESC)` for events and versions.
-
-Integrity: foreign keys with ON DELETE CASCADE / SET NULL as appropriate; CHECKs on status and actor enumerations.
-
 ---
 
 ## 4. API Contracts
 
 ### 4.1 Authentication and Session
 
-- Password-based auth (`APP_PASSWORD`).
-- Session cookie with `SESSION_SECRET`.
-- CSRF protection on mutating routes.
-- Authorization tiers: Tier 3 for production deploy, secrets, GitHub write (Navigator only).
+- Sign-in through the GitHub App broker or a fine-grained token that can read private `ecooorg/Mosaic-data`; the Worker stores only a hashed session token.
+- Requests carry the session as a bearer token. Guests may use the rate-limited chat and the public ImmoGR reads.
+- Every project, artifact and conversation query is limited to its owner.
 
 **REQ-API-001**  
 **Precondition:** Unauthenticated request to protected route.  
-**Behaviour:** 401 / redirect to login.  
+**Behaviour:** 401; the client offers sign-in.  
 **Error:** Explicit error body with code.  
 **Acceptance:** Security test suite passes.
 
 ### 4.2 Health and Diagnostics
 
-- `GET /health` — version, commit, database status, model readiness.
-- Diagnostics endpoints for recent operations, log export, Drive sync (P92, frozen for production verification).
+- `GET /health` and `GET /api/health`: liveness of the Worker.
+- `GET /api/diagnostics*`: authenticated runtime diagnostics (`docs/API_CONTRACTS.md`).
 
 ### 4.3 Conversation / Agent Routes
 
@@ -475,13 +328,13 @@ Request/response schemas use Zod where practical. Errors follow consistent envel
 **Precondition:** Valid authenticated request to start Architect job.  
 **Behaviour:** Job queued; status machine advances; events emitted.  
 **Error:** Invalid spec → terminal FAILED with issues list; budget exhausted → BLOCKED.  
-**Acceptance:** `tests/app-builder-*.test.mjs` and live workflow evidence.
+**Acceptance:** `tests/cloudflare-architect-immogr.test.mjs` and live Product Lab evidence.
 
 ### 4.4 Model Interaction Contracts
 
 - Adapters implement a common interface (generate, stream, structured).
 - Cascade: primary Gemini models ordered by quality/cost; probes for optional models; opt-in external providers.
-- Rate limiting via PostgreSQL slots (migration 018) and in-process pacing.
+- Rate limits per guest address and per provider response; provider health is stored in D1.
 - Budget units tracked in ledger; daily/request quotas enforced.
 
 **REQ-MODEL-001**  
@@ -501,6 +354,8 @@ Request/response schemas use Zod where practical. Errors follow consistent envel
 Transitions validated; terminal states cannot silently become success.
 
 ### 5.2 App Builder (Architect) Pipeline
+
+> The stages below describe the core in `appBuilder/`. The deployed Worker runs its own shorter queued build; `appBuilder/` is not connected to it.
 
 Stages observed in P118:
 
@@ -545,7 +400,7 @@ Idempotency: job IDs; cache keys include prompt version (`PROMPT_VERSION`).
 
 ### 5.3 Job and Task Tables
 
-Jobs and code_tasks persist status, attempts, artefacts, decisions. Repair loop (migration 013) supports bounded iterations.
+Build jobs, tasks and code delivery persist status, attempts, artifacts and decisions in D1. Repair is bounded.
 
 ---
 
@@ -597,7 +452,9 @@ Jobs and code_tasks persist status, attempts, artefacts, decisions. Repair loop 
 
 Prompts live in `appBuilder/core-prompts.ts`; markers in `core-markers.ts`; engine in `core-engine.ts`.
 
-### 6.4 Agent boundary map and contracts (P119.0.2, OBSERVED in source; regression-locked)
+### 6.4 Agent boundary map and contracts
+
+> The boundaries and requirements stay in force. Module names of the retired Express server (`server.ts`, `conversationalAgent.ts`, `agentRouting.ts`, `appBuilderPipeline`) and the `p119` test files are historical; the Worker dispatches the agents in `cloudflare/worker/worker.js`, and `tests/agents-contract.test.mjs`, `tests/cloudflare-api.test.mjs` hold the current checks.
 
 Status (updated P119.0.4): the three agents are separate **entry points and UI names**. Conversational and Expert now own their **turn planning and prompt entry** (`server/conversationalAgent.ts`, `server/expertAgent.ts`, selected only by `server/agentRouting.ts`), and each owns its intro prompt text (P119.0.4) and its own named route (`POST /api/agent/conversational`, `POST /api/agent/expert`); they still share **one HTTP handler** (behind three entrances, including the compatibility path `POST /api/conversation`) and the method/boundary/contract text blocks in `promptPacks.ts`; they are **not yet** fully separate pipelines. Architect is a separate route family, client surface and engine. Locked by `tests/p119-agent-boundaries.test.mjs` and `tests/p119-agent-isolation.test.mjs` (in `test:core`).
 
@@ -606,11 +463,11 @@ Status (updated P119.0.4): the three agents are separate **entry points and UI n
 | User-facing name | Conversational | Expert | Architect |
 | Internal key (`AppMode`) | `Simple` | `Expert` | `Project` |
 | Entry | `/` chat shell, start card / agent menu | `/` chat shell, start card / agent menu | `/project` (full navigation; `main.tsx` lazy-loads `ProjectMode`) |
-| Client modules | `ConversationScreens.tsx` | `ExpertStepScreens.tsx`, `ExpertNav.tsx`, `expertContext.ts`, `expertHistory.ts` | `ProjectMode.tsx`, `ProjectDelivery.tsx`, `ProjectNoviceWizard.tsx`, `ProjectPathChooser.tsx`, `projectBuildJob.ts`, `projectAppBuilder.ts` |
+| Client modules | `ConversationScreens.tsx` | `ExpertStepScreens.tsx`, `ExpertNav.tsx`, `expertContext.ts`, `expertHistory.ts` | `ProjectMode.tsx`, `ProjectDelivery.tsx`, `ProjectNoviceWizard.tsx`, `projectBuildJob.ts`, `projectAppBuilder.ts` |
 | Server routes | `POST /api/agent/conversational` (compatibility: `POST /api/conversation`) | `POST /api/agent/expert` (compatibility: `POST /api/conversation` + `productMode: "Expert"`) and step routes `/api/neutralize`, `/radar`, `/understand`, `/knowledge-map`, `/expand`, `/redteam-pair`, `/redteam`, `/premortem`, `/experiment-draft`, `/forecast-wording`, `/synthesis`, `/review`, `/revise-document` | `/api/projects/*` (`server/projectRoutes.ts`), incl. `POST …/code/build`, `GET …/code/build/:jobId`, `GET …/artifacts/:artifactId/download` |
 | Orchestration / prompt | `conversationalAgent.ts` (plan, prompt entry and intro text; shared method/contract blocks from `promptPacks.ts`) | `expertAgent.ts` (information→decision promotion, stage/method-state paragraph, intro text, step prefix; shared method/contract blocks from `promptPacks.ts`); step prompts per route | `appBuilder/` staged engine (Spec → Plan → Units → Validators → Pack) |
-| State | browser-local conversation state | browser-local Expert `Decision` (stage `EXPERT_STAGES`) | server persistence: projects, jobs, artifacts (PostgreSQL) |
-| Availability | always | always | only when `ENABLE_PROJECT_MODE=true` (else 404 `PROJECT_MODE_DISABLED`; menu entry disabled) |
+| State | browser-local conversation state | browser-local Expert `Decision` (stage `EXPERT_STAGES`) | server persistence: projects, jobs, artifacts (D1 and R2) |
+| Availability | always | always | signed-in users |
 | Output contract | streaming/answer text, honest limits | structured stage output + final answer with explicit uncertainty | verified program ZIP or truthful non-success (§7.1) |
 | Pipeline isolation | planning, prompt entry, intro text and named route **isolated**; HTTP handler and method/contract blocks **shared with A2** (debt) | planning, prompt entry, intro text and named route **isolated**; HTTP handler and method/contract blocks **shared with A1** (debt) | **isolated** |
 
@@ -697,7 +554,7 @@ Architect (A3) program delivery uses **exactly one** success path. Normative det
 **REQ-UI-001**  
 **Precondition:** Job in RUNNING.  
 **Behaviour:** UI shows current stage / progress; on SUCCESS offers download; on FAILED shows truthful reason and next action.  
-**Error:** Network loss → OfflineIndicator + recovery.  
+**Error:** Network loss → visible error and automatic retry.  
 **Acceptance:** Playwright / manual QA checklists; copy lint passes.
 
 ---
@@ -706,7 +563,7 @@ Architect (A3) program delivery uses **exactly one** success path. Normative det
 
 ### 9.1 Security
 
-- Password + session + CSRF.
+- GitHub sign-in and hashed bearer sessions.
 - Gitleaks configuration.
 - No secrets in client bundle.
 - Rate limits, budget enforcement.
@@ -714,7 +571,7 @@ Architect (A3) program delivery uses **exactly one** success path. Normative det
 
 ### 9.2 Logging and Diagnostics
 
-- Application diagnostic logs (migration 019).
+- Worker diagnostics in D1 and Cloudflare logs.
 - Event stream with previews (redacted).
 - CI produces two-artefact assistant handoff + five-cycle history.
 - Evidence Records (schema-evidence-record.json) and verification DAG.
@@ -737,8 +594,7 @@ Architect (A3) program delivery uses **exactly one** success path. Normative det
 
 - Bounded repair loops.
 - Job cancellation.
-- Database migrations reversible in principle (manual).
-- Backup/restore scripts.
+- Nightly backup of D1 and R2 with a restore rehearsal (`docs/OPERATIONS_AND_RELEASES.md`).
 
 ---
 
@@ -747,9 +603,8 @@ Architect (A3) program delivery uses **exactly one** success path. Normative det
 ### 10.1 Test Suites
 
 - `test:core`, `test:models`, `test:security`, `test:app-builder`, `test:project`, architecture and schema tests (category layout; see `docs/TEST_MAP.md`).
-- Golden evaluation harness.
-- P119 agent contracts: `tests/p119-agent-ui-contract.test.mjs`, `tests/p119-agent-boundaries.test.mjs`, `tests/p119-agent-isolation.test.mjs` (in `test:core`; also `npm run test:p119-agents`).
-- Live workflows: `p118-architect-live` (and predecessors).
+- Agent contracts: `tests/agents-contract.test.mjs`.
+- Live: Product Lab (`.github/workflows/product-lab-live.yml`).
 
 ### 10.2 Acceptance per Component
 
@@ -810,6 +665,6 @@ Project Mode exposes a project-scoped inventory of every immutable artifact vers
 
 ## P127.8 — Stale build recovery lease
 
-Recovery workers must claim stale `queued`/`running` rows atomically before scheduling execution. The claim uses a PostgreSQL CTE with `FOR UPDATE SKIP LOCKED`, updates `heartbeat_at` and `updated_at`, and returns the claimed job rows. The stale threshold is clamped to at least 5 seconds. This is a cross-process lease; the in-memory `running` set remains only a same-process duplicate guard. Recovery must continue to use the existing job state and unit-result checkpoints, and must not change Simple or Expert behavior.
+Recovery workers must claim stale `queued`/`running` rows atomically before scheduling execution. The claim is a conditional update that sets `heartbeat_at` and `updated_at`, and returns the claimed job rows. The stale threshold is clamped to at least 5 seconds. This is a cross-process lease; the in-memory `running` set remains only a same-process duplicate guard. Recovery must continue to use the existing job state and unit-result checkpoints, and must not change Simple or Expert behavior.
 
 > Superseded ImmoFinder/early property-search requirements and the former C131 search constitution were removed from the current specification. They are not current ImmoGR requirements. The current ImmoGR product contract is exclusively `docs/IMMOGR_MISSION_AND_METHOD.md` and its linked authority documents.

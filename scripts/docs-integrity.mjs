@@ -18,7 +18,7 @@ const required = [
   ['docs/API_CONTRACTS.md', ['Architect endpoints must implement one flow']],
   ['docs/TESTING_AND_ACCEPTANCE.md', ['Acceptance hierarchy', 'Architect acceptance scenario']],
   ['docs/USER_VALUE_EVALUATION.md', ['Current-documentation clarification', 'OBSERVED, INFERRED, and NOT_RUN']],
-  ['docs/OPERATIONS_AND_RELEASES.md', ['Artifact delivery policy', 'Render environment contract']],
+  ['docs/OPERATIONS_AND_RELEASES.md', ['Artifact delivery policy', 'Backup and recovery']],
   ['docs/DATA_AND_ARTIFACTS.md', ['Delivery states']],
   ['docs/DECISIONS.md', ['D-2026-10-30-01', 'D-2026-10-30-02', 'D-2026-10-30-03']],
   ['docs/TEST_MAP.md', ['agents-contract', 'providers-models']],

@@ -1,18 +1,18 @@
 {
-  "generatedAt": "2026-11-21T08:47:37.518Z",
+  "generatedAt": "2026-12-24T21:53:17.516Z",
   "generator": "scripts/architectureGenerateModuleMap.mjs",
-  "root": "bf-main",
+  "root": "mosaic",
   "summary": {
-    "moduleCount": 213,
-    "edgeCount": 521,
+    "moduleCount": 149,
+    "edgeCount": 318,
     "cycleCount": 0,
-    "totalLines": 47613
+    "totalLines": 31657
   },
   "cycles": [],
   "layers": {
-    "server": 109,
-    "src": 88,
-    "other": 16
+    "server": 34,
+    "src": 98,
+    "other": 17
   },
   "modules": [
     {
@@ -22,7 +22,7 @@
       "imports": [
         "appBuilder/core-types.ts"
       ],
-      "fanIn": 2
+      "fanIn": 1
     },
     {
       "path": "appBuilder/core-cache.ts",
@@ -114,7 +114,7 @@
         "appBuilder/stack-static-site.ts",
         "appBuilder/validator-static-site.ts"
       ],
-      "fanIn": 2
+      "fanIn": 0
     },
     {
       "path": "appBuilder/intent-brief.ts",
@@ -161,7 +161,7 @@
       "layer": "appBuilder",
       "lines": 230,
       "imports": [],
-      "fanIn": 2
+      "fanIn": 1
     },
     {
       "path": "appBuilder/validator-static-site.ts",
@@ -175,144 +175,13 @@
       "fanIn": 2
     },
     {
-      "path": "server/adapter.ts",
-      "layer": "server",
-      "lines": 91,
-      "imports": [],
-      "fanIn": 5
-    },
-    {
-      "path": "server/agentRouting.ts",
-      "layer": "server",
-      "lines": 54,
+      "path": "cloudflare/worker/src/index.ts",
+      "layer": "other",
+      "lines": 6,
       "imports": [
-        "server/conversationMode.ts",
-        "server/conversationalAgent.ts",
-        "server/expertAgent.ts"
+        "cloudflare/worker/worker.js"
       ],
-      "fanIn": 1
-    },
-    {
-      "path": "server/analysisService.ts",
-      "layer": "server",
-      "lines": 121,
-      "imports": [
-        "server/adapter.ts",
-        "server/artifactRepository.ts",
-        "server/budget.ts",
-        "server/contextBuilder.ts",
-        "server/database.ts",
-        "server/ledger.ts",
-        "server/modelCarousel.ts",
-        "server/modelHealth.ts",
-        "server/modelRegistry.ts",
-        "server/planService.ts",
-        "server/projectRepository.ts",
-        "server/routeDecisions.ts",
-        "server/router.ts",
-        "server/statePipeline.ts",
-        "server/stateService.ts"
-      ],
-      "fanIn": 2
-    },
-    {
-      "path": "server/appBuilderAdapter.ts",
-      "layer": "server",
-      "lines": 400,
-      "imports": [
-        "appBuilder/index.ts",
-        "server/adapter.ts",
-        "server/appBuilderRuntimeCheck.ts",
-        "server/artifactRepository.ts",
-        "server/database.ts",
-        "server/modelRegistry.ts",
-        "server/projectDiagnostics.ts",
-        "server/router.ts"
-      ],
-      "fanIn": 1
-    },
-    {
-      "path": "server/appBuilderIndex.ts",
-      "layer": "server",
-      "lines": 4,
-      "imports": [
-        "server/appBuilderIr.ts",
-        "server/appBuilderPipeline.ts",
-        "server/appBuilderScaffolds.ts"
-      ],
-      "fanIn": 1
-    },
-    {
-      "path": "server/appBuilderIr.ts",
-      "layer": "server",
-      "lines": 79,
-      "imports": [],
-      "fanIn": 3
-    },
-    {
-      "path": "server/appBuilderPipeline.ts",
-      "layer": "server",
-      "lines": 170,
-      "imports": [
-        "server/appBuilderIr.ts",
-        "server/appBuilderScaffolds.ts",
-        "server/artifactFormat.ts"
-      ],
-      "fanIn": 1
-    },
-    {
-      "path": "server/appBuilderRuntimeCheck.ts",
-      "layer": "server",
-      "lines": 133,
-      "imports": [
-        "appBuilder/index.ts"
-      ],
-      "fanIn": 1
-    },
-    {
-      "path": "server/appBuilderScaffolds.ts",
-      "layer": "server",
-      "lines": 377,
-      "imports": [
-        "server/appBuilderIr.ts"
-      ],
-      "fanIn": 2
-    },
-    {
-      "path": "server/artifactFormat.ts",
-      "layer": "server",
-      "lines": 129,
-      "imports": [],
-      "fanIn": 2
-    },
-    {
-      "path": "server/artifactRepository.ts",
-      "layer": "server",
-      "lines": 211,
-      "imports": [
-        "server/artifactFormat.ts",
-        "server/database.ts"
-      ],
-      "fanIn": 7
-    },
-    {
-      "path": "server/auditCatalog.ts",
-      "layer": "server",
-      "lines": 37,
-      "imports": [],
       "fanIn": 0
-    },
-    {
-      "path": "server/authRoutes.ts",
-      "layer": "server",
-      "lines": 106,
-      "imports": [
-        "server/githubIntegration.ts",
-        "server/projectCapabilities.ts",
-        "server/projectRepository.ts",
-        "server/security.ts"
-      ],
-      "fanIn": 1
     },
     {
       "path": "server/briefWriter.ts",
@@ -321,14 +190,7 @@
       "imports": [
         "server/codeExecutor.ts"
       ],
-      "fanIn": 3
-    },
-    {
-      "path": "server/budget.ts",
-      "layer": "server",
-      "lines": 52,
-      "imports": [],
-      "fanIn": 3
+      "fanIn": 0
     },
     {
       "path": "server/codeExecutor.ts",
@@ -337,61 +199,6 @@
       "imports": [
         "server/gateEngine.ts"
       ],
-      "fanIn": 4
-    },
-    {
-      "path": "server/codeTaskService.ts",
-      "layer": "server",
-      "lines": 951,
-      "imports": [
-        "server/artifactRepository.ts",
-        "server/briefWriter.ts",
-        "server/codeExecutor.ts",
-        "server/contracts.ts",
-        "server/database.ts",
-        "server/gateService.ts",
-        "server/githubIntegration.ts",
-        "server/projectRepository.ts",
-        "server/repairLoop.ts",
-        "server/reviewer.ts",
-        "server/taskService.ts"
-      ],
-      "fanIn": 2
-    },
-    {
-      "path": "server/compatibilityRoutes.ts",
-      "layer": "server",
-      "lines": 29,
-      "imports": [],
-      "fanIn": 1
-    },
-    {
-      "path": "server/contextBuilder.ts",
-      "layer": "server",
-      "lines": 81,
-      "imports": [
-        "server/statePipeline.ts"
-      ],
-      "fanIn": 1
-    },
-    {
-      "path": "server/contracts.ts",
-      "layer": "server",
-      "lines": 155,
-      "imports": [
-        "server/statePipeline.ts"
-      ],
-      "fanIn": 6
-    },
-    {
-      "path": "server/conversationDiagnostics.ts",
-      "layer": "server",
-      "lines": 58,
-      "imports": [
-        "server/diagnosticsConfig.ts",
-        "server/processLifecycle.ts",
-        "server/projectDiagnostics.ts"
-      ],
       "fanIn": 2
     },
     {
@@ -399,67 +206,33 @@
       "layer": "server",
       "lines": 47,
       "imports": [],
-      "fanIn": 6
+      "fanIn": 2
     },
     {
-      "path": "server/conversationPayload.ts",
+      "path": "server/documentDocx.ts",
       "layer": "server",
-      "lines": 49,
-      "imports": [],
+      "lines": 102,
+      "imports": [
+        "server/documentSpec.ts"
+      ],
+      "fanIn": 1
+    },
+    {
+      "path": "server/documentPdf.ts",
+      "layer": "server",
+      "lines": 87,
+      "imports": [
+        "server/documentDocx.ts",
+        "server/documentSpec.ts"
+      ],
       "fanIn": 0
     },
     {
-      "path": "server/conversationalAgent.ts",
+      "path": "server/documentSpec.ts",
       "layer": "server",
-      "lines": 55,
-      "imports": [
-        "server/conversationMode.ts",
-        "server/promptPacks.ts"
-      ],
-      "fanIn": 1
-    },
-    {
-      "path": "server/database.ts",
-      "layer": "server",
-      "lines": 47,
+      "lines": 88,
       "imports": [],
-      "fanIn": 20
-    },
-    {
-      "path": "server/diagnosticsConfig.ts",
-      "layer": "server",
-      "lines": 78,
-      "imports": [
-        "server/redact.ts"
-      ],
-      "fanIn": 1
-    },
-    {
-      "path": "server/documents.ts",
-      "layer": "server",
-      "lines": 293,
-      "imports": [],
-      "fanIn": 1
-    },
-    {
-      "path": "server/domainIds.ts",
-      "layer": "server",
-      "lines": 54,
-      "imports": [
-        "server/contracts.ts"
-      ],
-      "fanIn": 1
-    },
-    {
-      "path": "server/epistemicVerifier.ts",
-      "layer": "server",
-      "lines": 156,
-      "imports": [
-        "server/adapter.ts",
-        "server/conversationMode.ts",
-        "server/intentFlags.ts"
-      ],
-      "fanIn": 1
+      "fanIn": 3
     },
     {
       "path": "server/expertAgent.ts",
@@ -469,20 +242,22 @@
         "server/conversationMode.ts",
         "server/promptPacks.ts"
       ],
-      "fanIn": 2
+      "fanIn": 0
     },
     {
       "path": "server/expertContracts.ts",
       "layer": "server",
       "lines": 321,
       "imports": [],
-      "fanIn": 1
+      "fanIn": 0
     },
     {
-      "path": "server/fakeProvider.ts",
+      "path": "server/expertStages.ts",
       "layer": "server",
-      "lines": 39,
-      "imports": [],
+      "lines": 701,
+      "imports": [
+        "server/documentSpec.ts"
+      ],
       "fanIn": 0
     },
     {
@@ -490,81 +265,114 @@
       "layer": "server",
       "lines": 421,
       "imports": [],
-      "fanIn": 1
+      "fanIn": 0
     },
     {
       "path": "server/gateEngine.ts",
       "layer": "server",
       "lines": 181,
       "imports": [],
-      "fanIn": 6
-    },
-    {
-      "path": "server/gateService.ts",
-      "layer": "server",
-      "lines": 182,
-      "imports": [
-        "server/database.ts",
-        "server/gateEngine.ts",
-        "server/githubIntegration.ts"
-      ],
-      "fanIn": 4
-    },
-    {
-      "path": "server/geminiAdapter.ts",
-      "layer": "server",
-      "lines": 73,
-      "imports": [],
       "fanIn": 2
-    },
-    {
-      "path": "server/geminiKeyPool.ts",
-      "layer": "server",
-      "lines": 166,
-      "imports": [
-        "server/keyPool.ts"
-      ],
-      "fanIn": 1
     },
     {
       "path": "server/githubIntegration.ts",
       "layer": "server",
-      "lines": 371,
+      "lines": 527,
       "imports": [
         "server/codeExecutor.ts"
-      ],
-      "fanIn": 5
-    },
-    {
-      "path": "server/goldenEval.ts",
-      "layer": "server",
-      "lines": 168,
-      "imports": [
-        "server/adapter.ts",
-        "server/budget.ts",
-        "server/modelRegistry.ts",
-        "server/statePipeline.ts"
       ],
       "fanIn": 0
     },
     {
-      "path": "server/healthRoutes.ts",
+      "path": "server/immogr/archive-collector.ts",
       "layer": "server",
-      "lines": 50,
-      "imports": [],
-      "fanIn": 1
+      "lines": 1601,
+      "imports": [
+        "server/immogr/archive-locality-config.ts",
+        "server/immogr/canonical-registry.ts",
+        "server/immogr/localities.ts",
+        "server/immogr/manual-upload-index.ts",
+        "server/immogr/source-intelligence.ts"
+      ],
+      "fanIn": 0
     },
     {
-      "path": "server/intentFlags.ts",
+      "path": "server/immogr/archive-locality-config.ts",
       "layer": "server",
-      "lines": 134,
+      "lines": 83,
       "imports": [],
       "fanIn": 2
     },
     {
-      "path": "server/keepAlive.ts",
+      "path": "server/immogr/benchmark-compare.ts",
       "layer": "server",
-      "lines": 160,
+      "lines": 31,
+      "imports": [],
+      "fanIn": 0
+    },
+    {
+      "path": "server/immogr/canonical-registry.ts",
+      "layer": "server",
+      "lines": 934,
+      "imports": [
+        "server/immogr/localities.ts",
+        "src/immogr/property-display-model.ts"
+      ],
+      "fanIn": 1
+    },
+    {
+      "path": "server/immogr/localities.ts",
+      "layer": "server",
+      "lines": 3,
+      "imports": [],
+      "fanIn": 3
+    },
+    {
+      "path": "server/immogr/locality-archive.ts",
+      "layer": "server",
+      "lines": 281,
+      "imports": [
+        "server/immogr/localities.ts",
+        "server/immogr/manual-upload-index.ts"
+      ],
+      "fanIn": 0
+    },
+    {
+      "path": "server/immogr/manual-upload-index.ts",
+      "layer": "server",
+      "lines": 107,
+      "imports": [
+        "server/immogr/archive-locality-config.ts"
+      ],
+      "fanIn": 2
+    },
+    {
+      "path": "server/immogr/page-fetcher.ts",
+      "layer": "server",
+      "lines": 249,
+      "imports": [],
+      "fanIn": 1
+    },
+    {
+      "path": "server/immogr/probe-validation.ts",
+      "layer": "server",
+      "lines": 25,
+      "imports": [],
+      "fanIn": 0
+    },
+    {
+      "path": "server/immogr/source-first.ts",
+      "layer": "server",
+      "lines": 301,
+      "imports": [
+        "server/immogr/page-fetcher.ts"
+      ],
+      "fanIn": 0
+    },
+    {
+      "path": "server/immogr/source-intelligence.ts",
+      "layer": "server",
+      "lines": 98,
       "imports": [],
       "fanIn": 1
     },
@@ -573,29 +381,6 @@
       "layer": "server",
       "lines": 116,
       "imports": [],
-      "fanIn": 4
-    },
-    {
-      "path": "server/latencyPolicy.ts",
-      "layer": "server",
-      "lines": 93,
-      "imports": [],
-      "fanIn": 1
-    },
-    {
-      "path": "server/ledger.ts",
-      "layer": "server",
-      "lines": 28,
-      "imports": [
-        "server/database.ts"
-      ],
-      "fanIn": 1
-    },
-    {
-      "path": "server/llmLatencyConfig.ts",
-      "layer": "server",
-      "lines": 38,
-      "imports": [],
       "fanIn": 1
     },
     {
@@ -603,184 +388,16 @@
       "layer": "server",
       "lines": 37,
       "imports": [],
-      "fanIn": 2
-    },
-    {
-      "path": "server/modelCarousel.ts",
-      "layer": "server",
-      "lines": 285,
-      "imports": [
-        "server/adapter.ts",
-        "server/keyPool.ts",
-        "server/router.ts",
-        "server/sourceHealth.ts"
-      ],
-      "fanIn": 1
-    },
-    {
-      "path": "server/modelHealth.ts",
-      "layer": "server",
-      "lines": 95,
-      "imports": [
-        "server/budget.ts",
-        "server/database.ts",
-        "server/router.ts"
-      ],
-      "fanIn": 1
-    },
-    {
-      "path": "server/modelRateLimit.ts",
-      "layer": "server",
-      "lines": 111,
-      "imports": [
-        "server/database.ts"
-      ],
       "fanIn": 1
     },
     {
       "path": "server/modelRegistry.ts",
       "layer": "server",
-      "lines": 110,
+      "lines": 120,
       "imports": [
         "server/modelAvailability.ts"
       ],
-      "fanIn": 5
-    },
-    {
-      "path": "server/modelSourcesCatalog.ts",
-      "layer": "server",
-      "lines": 92,
-      "imports": [],
       "fanIn": 0
-    },
-    {
-      "path": "server/nationalAuthorities.ts",
-      "layer": "server",
-      "lines": 65,
-      "imports": [],
-      "fanIn": 1
-    },
-    {
-      "path": "server/openaiCompatAdapter.ts",
-      "layer": "server",
-      "lines": 86,
-      "imports": [],
-      "fanIn": 2
-    },
-    {
-      "path": "server/opsMetrics.ts",
-      "layer": "server",
-      "lines": 190,
-      "imports": [],
-      "fanIn": 2
-    },
-    {
-      "path": "server/opsRoutes.ts",
-      "layer": "server",
-      "lines": 65,
-      "imports": [
-        "server/database.ts",
-        "server/opsMetrics.ts"
-      ],
-      "fanIn": 1
-    },
-    {
-      "path": "server/planMachine.ts",
-      "layer": "server",
-      "lines": 137,
-      "imports": [],
-      "fanIn": 1
-    },
-    {
-      "path": "server/planService.ts",
-      "layer": "server",
-      "lines": 341,
-      "imports": [
-        "server/database.ts",
-        "server/planMachine.ts",
-        "server/taskMachine.ts",
-        "server/taskService.ts"
-      ],
-      "fanIn": 3
-    },
-    {
-      "path": "server/processLifecycle.ts",
-      "layer": "server",
-      "lines": 76,
-      "imports": [],
-      "fanIn": 2
-    },
-    {
-      "path": "server/projectCapabilities.ts",
-      "layer": "server",
-      "lines": 29,
-      "imports": [
-        "server/githubIntegration.ts"
-      ],
-      "fanIn": 3
-    },
-    {
-      "path": "server/projectContinuation.ts",
-      "layer": "server",
-      "lines": 51,
-      "imports": [
-        "appBuilder/standalone.ts",
-        "server/artifactRepository.ts"
-      ],
-      "fanIn": 1
-    },
-    {
-      "path": "server/projectDiagnostics.ts",
-      "layer": "server",
-      "lines": 370,
-      "imports": [
-        "server/artifactRepository.ts",
-        "server/database.ts",
-        "server/redact.ts"
-      ],
-      "fanIn": 6
-    },
-    {
-      "path": "server/projectRepository.ts",
-      "layer": "server",
-      "lines": 169,
-      "imports": [
-        "server/contracts.ts",
-        "server/database.ts"
-      ],
-      "fanIn": 6
-    },
-    {
-      "path": "server/projectRoutes.ts",
-      "layer": "server",
-      "lines": 1068,
-      "imports": [
-        "appBuilder/architectOutcome.ts",
-        "server/analysisService.ts",
-        "server/appBuilderAdapter.ts",
-        "server/appBuilderIndex.ts",
-        "server/artifactRepository.ts",
-        "server/briefWriter.ts",
-        "server/codeExecutor.ts",
-        "server/codeTaskService.ts",
-        "server/contracts.ts",
-        "server/database.ts",
-        "server/domainIds.ts",
-        "server/gateEngine.ts",
-        "server/gateService.ts",
-        "server/geminiAdapter.ts",
-        "server/modelRegistry.ts",
-        "server/openaiCompatAdapter.ts",
-        "server/planService.ts",
-        "server/projectCapabilities.ts",
-        "server/projectContinuation.ts",
-        "server/projectDiagnostics.ts",
-        "server/projectRepository.ts",
-        "server/router.ts",
-        "server/security.ts",
-        "server/taskService.ts"
-      ],
-      "fanIn": 1
     },
     {
       "path": "server/promptCore.ts",
@@ -798,7 +415,7 @@
         "server/promptCore.ts",
         "server/turnFocus.ts"
       ],
-      "fanIn": 2
+      "fanIn": 1
     },
     {
       "path": "server/providerMonitor.ts",
@@ -808,52 +425,20 @@
       "fanIn": 0
     },
     {
-      "path": "server/queryFidelity.ts",
-      "layer": "server",
-      "lines": 189,
-      "imports": [],
-      "fanIn": 1
-    },
-    {
-      "path": "server/queueMachine.ts",
-      "layer": "server",
-      "lines": 39,
-      "imports": [],
-      "fanIn": 3
-    },
-    {
-      "path": "server/queueService.ts",
-      "layer": "server",
-      "lines": 127,
-      "imports": [
-        "server/database.ts",
-        "server/queueMachine.ts",
-        "server/taskService.ts"
-      ],
-      "fanIn": 1
-    },
-    {
-      "path": "server/reasoningState.ts",
-      "layer": "server",
-      "lines": 230,
-      "imports": [],
-      "fanIn": 1
-    },
-    {
       "path": "server/redact.ts",
       "layer": "server",
-      "lines": 120,
+      "lines": 122,
       "imports": [
         "server/keyPool.ts"
       ],
-      "fanIn": 3
+      "fanIn": 0
     },
     {
       "path": "server/repairLoop.ts",
       "layer": "server",
       "lines": 138,
       "imports": [],
-      "fanIn": 1
+      "fanIn": 0
     },
     {
       "path": "server/reviewer.ts",
@@ -862,171 +447,28 @@
       "imports": [
         "server/gateEngine.ts"
       ],
-      "fanIn": 1
-    },
-    {
-      "path": "server/routeDecisions.ts",
-      "layer": "server",
-      "lines": 16,
-      "imports": [
-        "server/database.ts",
-        "server/router.ts"
-      ],
-      "fanIn": 1
-    },
-    {
-      "path": "server/router.ts",
-      "layer": "server",
-      "lines": 155,
-      "imports": [],
-      "fanIn": 7
-    },
-    {
-      "path": "server/searchCarousel.ts",
-      "layer": "server",
-      "lines": 176,
-      "imports": [
-        "server/webSearch.ts"
-      ],
-      "fanIn": 1
-    },
-    {
-      "path": "server/security.ts",
-      "layer": "server",
-      "lines": 91,
-      "imports": [],
-      "fanIn": 4
-    },
-    {
-      "path": "server/securityHeaders.ts",
-      "layer": "server",
-      "lines": 14,
-      "imports": [],
-      "fanIn": 1
-    },
-    {
-      "path": "server/simpleConversationDiagnostics.ts",
-      "layer": "server",
-      "lines": 102,
-      "imports": [],
-      "fanIn": 1
-    },
-    {
-      "path": "server/simpleDirectConversation.ts",
-      "layer": "server",
-      "lines": 104,
-      "imports": [],
-      "fanIn": 1
-    },
-    {
-      "path": "server/sourceHealth.ts",
-      "layer": "server",
-      "lines": 107,
-      "imports": [],
-      "fanIn": 2
+      "fanIn": 0
     },
     {
       "path": "server/sourcePolicy.ts",
       "layer": "server",
-      "lines": 107,
-      "imports": [],
-      "fanIn": 1
-    },
-    {
-      "path": "server/sourceTrust.ts",
-      "layer": "server",
-      "lines": 96,
-      "imports": [],
-      "fanIn": 1
-    },
-    {
-      "path": "server/statePipeline.ts",
-      "layer": "server",
-      "lines": 145,
-      "imports": [],
-      "fanIn": 5
-    },
-    {
-      "path": "server/stateService.ts",
-      "layer": "server",
-      "lines": 35,
+      "lines": 19,
       "imports": [
-        "server/projectRepository.ts",
-        "server/statePipeline.ts"
+        "config/source-policy.json"
       ],
-      "fanIn": 1
-    },
-    {
-      "path": "server/taskMachine.ts",
-      "layer": "server",
-      "lines": 103,
-      "imports": [],
-      "fanIn": 2
-    },
-    {
-      "path": "server/taskService.ts",
-      "layer": "server",
-      "lines": 286,
-      "imports": [
-        "server/contracts.ts",
-        "server/database.ts",
-        "server/gateEngine.ts",
-        "server/gateService.ts",
-        "server/queueMachine.ts",
-        "server/taskMachine.ts"
-      ],
-      "fanIn": 6
+      "fanIn": 0
     },
     {
       "path": "server/turnFocus.ts",
       "layer": "server",
       "lines": 56,
       "imports": [],
-      "fanIn": 2
-    },
-    {
-      "path": "server/untrustedData.ts",
-      "layer": "server",
-      "lines": 39,
-      "imports": [],
-      "fanIn": 1
-    },
-    {
-      "path": "server/weatherConnector.ts",
-      "layer": "server",
-      "lines": 261,
-      "imports": [],
-      "fanIn": 2
-    },
-    {
-      "path": "server/webSearch.ts",
-      "layer": "server",
-      "lines": 2224,
-      "imports": [
-        "server/nationalAuthorities.ts",
-        "server/queryFidelity.ts",
-        "server/sourcePolicy.ts",
-        "server/sourceTrust.ts",
-        "server/untrustedData.ts",
-        "server/weatherConnector.ts"
-      ],
-      "fanIn": 2
-    },
-    {
-      "path": "server/worker.ts",
-      "layer": "server",
-      "lines": 87,
-      "imports": [
-        "server/queueMachine.ts",
-        "server/queueService.ts",
-        "server/taskService.ts"
-      ],
       "fanIn": 1
     },
     {
       "path": "src/App.tsx",
       "layer": "src",
-      "lines": 726,
+      "lines": 787,
       "imports": [
         "src/AppHeader.tsx",
         "src/AutoGrow.tsx",
@@ -1045,6 +487,7 @@
         "src/brier.ts",
         "src/config.ts",
         "src/conversationRoutes.ts",
+        "src/conversationSync.ts",
         "src/decision.ts",
         "src/decisionDocument.ts",
         "src/driveClient.ts",
@@ -1061,6 +504,8 @@
         "src/finalDecisionDocument.ts",
         "src/icsBuilder.ts",
         "src/libraryExport.ts",
+        "src/platform/appPaths.ts",
+        "src/platform/githubAppAuth.ts",
         "src/programFiles.ts",
         "src/sha256Export.ts",
         "src/storage.ts",
@@ -1077,7 +522,7 @@
     {
       "path": "src/AppHeader.tsx",
       "layer": "src",
-      "lines": 215,
+      "lines": 217,
       "imports": [
         "src/CommitBadge.tsx",
         "src/ModeMenu.tsx",
@@ -1152,7 +597,7 @@
     {
       "path": "src/ErrorBoundary.tsx",
       "layer": "src",
-      "lines": 30,
+      "lines": 31,
       "imports": [
         "src/emergencyDiagnostics.ts"
       ],
@@ -1211,14 +656,38 @@
       "fanIn": 1
     },
     {
+      "path": "src/GitHubRuntimePage.tsx",
+      "layer": "src",
+      "lines": 281,
+      "imports": [
+        "src/immogr/localities.ts",
+        "src/platform/appPaths.ts",
+        "src/platform/githubAppAuth.ts",
+        "src/platform/githubDatasetClient.ts",
+        "src/platform/githubTaskRuntime.ts"
+      ],
+      "fanIn": 0
+    },
+    {
       "path": "src/HistoryPanel.tsx",
       "layer": "src",
-      "lines": 57,
+      "lines": 58,
       "imports": [
         "src/decision.ts",
         "src/uiStates.tsx"
       ],
       "fanIn": 2
+    },
+    {
+      "path": "src/ImmoGR.tsx",
+      "layer": "src",
+      "lines": 396,
+      "imports": [
+        "src/TopBar.tsx",
+        "src/immogr/english-notes.ts",
+        "src/immogr/property-display-model.ts"
+      ],
+      "fanIn": 0
     },
     {
       "path": "src/ModeMenu.tsx",
@@ -1228,18 +697,13 @@
       "fanIn": 5
     },
     {
-      "path": "src/OfflineIndicator.tsx",
-      "layer": "src",
-      "lines": 31,
-      "imports": [],
-      "fanIn": 0
-    },
-    {
       "path": "src/ProjectChat.tsx",
       "layer": "src",
-      "lines": 604,
+      "lines": 641,
       "imports": [
         "src/BuildFilesPanel.tsx",
+        "src/builtProgramCheck.ts",
+        "src/conversationSync.ts",
         "src/downloadFile.ts",
         "src/projectAppBuilder.ts",
         "src/projectBuildJob.ts"
@@ -1260,7 +724,7 @@
     {
       "path": "src/ProjectMode.tsx",
       "layer": "src",
-      "lines": 880,
+      "lines": 885,
       "imports": [
         "src/CommitBadge.tsx",
         "src/ModeMenu.tsx",
@@ -1269,10 +733,10 @@
         "src/ProjectNoviceWizard.tsx",
         "src/UserGuide.tsx",
         "src/WorkspacePanel.tsx",
-        "src/allLogs.ts",
         "src/downloadFile.ts",
         "src/driveClient.ts",
         "src/driveMirror.ts",
+        "src/platform/appPaths.ts",
         "src/projectBuildJob.ts",
         "src/projectCapabilities.ts",
         "src/projectLabels.ts",
@@ -1291,20 +755,23 @@
       "fanIn": 1
     },
     {
-      "path": "src/ProjectPathChooser.tsx",
+      "path": "src/TopBar.tsx",
       "layer": "src",
-      "lines": 72,
+      "lines": 67,
       "imports": [
-        "src/projectAppBuilder.ts"
+        "src/CommitBadge.tsx",
+        "src/ModeMenu.tsx",
+        "src/UserGuide.tsx",
+        "src/platform/appPaths.ts"
       ],
-      "fanIn": 0
+      "fanIn": 1
     },
     {
       "path": "src/UserGuide.tsx",
       "layer": "src",
       "lines": 185,
       "imports": [],
-      "fanIn": 3
+      "fanIn": 4
     },
     {
       "path": "src/WorkspaceChangeSetCard.tsx",
@@ -1319,7 +786,7 @@
     {
       "path": "src/WorkspacePanel.tsx",
       "layer": "src",
-      "lines": 564,
+      "lines": 562,
       "imports": [
         "src/WorkspaceChangeSetCard.tsx",
         "src/driveMirror.ts",
@@ -1339,7 +806,7 @@
       "layer": "src",
       "lines": 27,
       "imports": [],
-      "fanIn": 3
+      "fanIn": 1
     },
     {
       "path": "src/analyticalIntegrity.ts",
@@ -1354,7 +821,7 @@
     {
       "path": "src/appApi.ts",
       "layer": "src",
-      "lines": 48,
+      "lines": 42,
       "imports": [
         "src/decision.ts",
         "src/errors.ts",
@@ -1402,13 +869,20 @@
       "fanIn": 2
     },
     {
+      "path": "src/builtProgramCheck.ts",
+      "layer": "src",
+      "lines": 87,
+      "imports": [],
+      "fanIn": 1
+    },
+    {
       "path": "src/config.ts",
       "layer": "src",
-      "lines": 20,
+      "lines": 19,
       "imports": [
         "package.json"
       ],
-      "fanIn": 8
+      "fanIn": 7
     },
     {
       "path": "src/conversationRoutes.ts",
@@ -1418,13 +892,22 @@
       "fanIn": 2
     },
     {
+      "path": "src/conversationSync.ts",
+      "layer": "src",
+      "lines": 51,
+      "imports": [
+        "src/decision.ts"
+      ],
+      "fanIn": 2
+    },
+    {
       "path": "src/decision.ts",
       "layer": "src",
-      "lines": 590,
+      "lines": 600,
       "imports": [
         "src/config.ts"
       ],
-      "fanIn": 17
+      "fanIn": 18
     },
     {
       "path": "src/decisionDocument.ts",
@@ -1594,6 +1077,29 @@
       "fanIn": 2
     },
     {
+      "path": "src/immogr/english-notes.ts",
+      "layer": "src",
+      "lines": 65,
+      "imports": [],
+      "fanIn": 2
+    },
+    {
+      "path": "src/immogr/localities.ts",
+      "layer": "src",
+      "lines": 69,
+      "imports": [],
+      "fanIn": 1
+    },
+    {
+      "path": "src/immogr/property-display-model.ts",
+      "layer": "src",
+      "lines": 659,
+      "imports": [
+        "src/immogr/english-notes.ts"
+      ],
+      "fanIn": 2
+    },
+    {
       "path": "src/libraryExport.ts",
       "layer": "src",
       "lines": 82,
@@ -1609,20 +1115,103 @@
     {
       "path": "src/main.tsx",
       "layer": "src",
-      "lines": 48,
+      "lines": 39,
       "imports": [
         "src/App.tsx",
         "src/ErrorBoundary.tsx",
         "src/emergencyDiagnostics.ts",
-        "src/index.css"
+        "src/index.css",
+        "src/platform/appPaths.ts",
+        "src/platform/cloudflareApiAdapter.ts",
+        "src/platform/githubApiAdapter.ts"
       ],
       "fanIn": 0
     },
     {
-      "path": "src/numberValidator.ts",
+      "path": "src/platform/appPaths.ts",
+      "layer": "src",
+      "lines": 14,
+      "imports": [],
+      "fanIn": 5
+    },
+    {
+      "path": "src/platform/cloudflareApiAdapter.ts",
+      "layer": "src",
+      "lines": 65,
+      "imports": [],
+      "fanIn": 1
+    },
+    {
+      "path": "src/platform/githubActions.ts",
+      "layer": "src",
+      "lines": 116,
+      "imports": [],
+      "fanIn": 2
+    },
+    {
+      "path": "src/platform/githubApiAdapter.ts",
+      "layer": "src",
+      "lines": 226,
+      "imports": [
+        "src/platform/githubPatAuth.ts",
+        "src/platform/githubTaskRuntime.ts"
+      ],
+      "fanIn": 1
+    },
+    {
+      "path": "src/platform/githubAppAuth.ts",
+      "layer": "src",
+      "lines": 197,
+      "imports": [],
+      "fanIn": 2
+    },
+    {
+      "path": "src/platform/githubAuthBrokerWorker.ts",
       "layer": "src",
       "lines": 319,
       "imports": [],
+      "fanIn": 0
+    },
+    {
+      "path": "src/platform/githubData.ts",
+      "layer": "src",
+      "lines": 187,
+      "imports": [],
+      "fanIn": 2
+    },
+    {
+      "path": "src/platform/githubDatasetClient.ts",
+      "layer": "src",
+      "lines": 107,
+      "imports": [],
+      "fanIn": 1
+    },
+    {
+      "path": "src/platform/githubPatAuth.ts",
+      "layer": "src",
+      "lines": 101,
+      "imports": [],
+      "fanIn": 1
+    },
+    {
+      "path": "src/platform/githubTaskRuntime.ts",
+      "layer": "src",
+      "lines": 103,
+      "imports": [
+        "src/platform/githubActions.ts",
+        "src/platform/githubData.ts",
+        "src/platform/githubTaskSubmission.ts"
+      ],
+      "fanIn": 2
+    },
+    {
+      "path": "src/platform/githubTaskSubmission.ts",
+      "layer": "src",
+      "lines": 116,
+      "imports": [
+        "src/platform/githubActions.ts",
+        "src/platform/githubData.ts"
+      ],
       "fanIn": 1
     },
     {
@@ -1638,9 +1227,9 @@
     {
       "path": "src/projectAppBuilder.ts",
       "layer": "src",
-      "lines": 195,
+      "lines": 197,
       "imports": [],
-      "fanIn": 3
+      "fanIn": 2
     },
     {
       "path": "src/projectBuildJob.ts",
@@ -1695,7 +1284,7 @@
       "layer": "src",
       "lines": 64,
       "imports": [],
-      "fanIn": 4
+      "fanIn": 3
     },
     {
       "path": "src/triage.ts",
@@ -1738,13 +1327,6 @@
         "src/driveSync.ts"
       ],
       "fanIn": 2
-    },
-    {
-      "path": "src/usePWAInstall.ts",
-      "layer": "src",
-      "lines": 63,
-      "imports": [],
-      "fanIn": 0
     },
     {
       "path": "src/workspace/changeSetParse.ts",
@@ -1819,7 +1401,7 @@
       "layer": "src",
       "lines": 41,
       "imports": [],
-      "fanIn": 5
+      "fanIn": 4
     },
     {
       "path": "src/workspace/idbStore.ts",
@@ -1832,16 +1414,9 @@
       "fanIn": 1
     },
     {
-      "path": "src/workspace/index.ts",
-      "layer": "src",
-      "lines": 16,
-      "imports": [],
-      "fanIn": 0
-    },
-    {
       "path": "src/workspace/ingest.ts",
       "layer": "src",
-      "lines": 333,
+      "lines": 336,
       "imports": [
         "src/workspace/classify.ts",
         "src/workspace/hash.ts",
@@ -1850,16 +1425,6 @@
         "src/workspace/types.ts"
       ],
       "fanIn": 1
-    },
-    {
-      "path": "src/workspace/memoryStore.ts",
-      "layer": "src",
-      "lines": 138,
-      "imports": [
-        "src/workspace/hash.ts",
-        "src/workspace/types.ts"
-      ],
-      "fanIn": 0
     },
     {
       "path": "src/workspace/paths.ts",
@@ -1889,24 +1454,20 @@
       "layer": "src",
       "lines": 152,
       "imports": [],
-      "fanIn": 11
+      "fanIn": 10
     },
     {
       "path": "vite.config.ts",
       "layer": "other",
-      "lines": 43,
+      "lines": 76,
       "imports": [],
       "fanIn": 0
     }
   ],
   "topFanIn": [
     {
-      "path": "server/database.ts",
-      "count": 20
-    },
-    {
       "path": "src/decision.ts",
-      "count": 17
+      "count": 18
     },
     {
       "path": "appBuilder/core-types.ts",
@@ -1914,14 +1475,10 @@
     },
     {
       "path": "src/workspace/types.ts",
-      "count": 11
+      "count": 10
     },
     {
       "path": "src/attachments.ts",
-      "count": 8
-    },
-    {
-      "path": "src/config.ts",
       "count": 8
     },
     {
@@ -1929,11 +1486,7 @@
       "count": 8
     },
     {
-      "path": "server/artifactRepository.ts",
-      "count": 7
-    },
-    {
-      "path": "server/router.ts",
+      "path": "src/config.ts",
       "count": 7
     },
     {
@@ -1949,82 +1502,90 @@
       "count": 6
     },
     {
-      "path": "server/contracts.ts",
-      "count": 6
-    },
-    {
-      "path": "server/conversationMode.ts",
-      "count": 6
-    },
-    {
-      "path": "server/gateEngine.ts",
-      "count": 6
-    },
-    {
-      "path": "server/projectDiagnostics.ts",
-      "count": 6
-    },
-    {
-      "path": "server/projectRepository.ts",
-      "count": 6
-    },
-    {
-      "path": "server/taskService.ts",
-      "count": 6
-    },
-    {
       "path": "src/errors.ts",
       "count": 6
     },
     {
-      "path": "server/adapter.ts",
-      "count": 5
-    },
-    {
-      "path": "server/githubIntegration.ts",
-      "count": 5
-    },
-    {
-      "path": "server/modelRegistry.ts",
-      "count": 5
-    },
-    {
-      "path": "server/statePipeline.ts",
-      "count": 5
-    },
-    {
       "path": "src/ModeMenu.tsx",
       "count": 5
+    },
+    {
+      "path": "src/platform/appPaths.ts",
+      "count": 5
+    },
+    {
+      "path": "src/ui.ts",
+      "count": 5
+    },
+    {
+      "path": "appBuilder/core-cache.ts",
+      "count": 4
+    },
+    {
+      "path": "src/UserGuide.tsx",
+      "count": 4
+    },
+    {
+      "path": "src/WorkspacePanel.tsx",
+      "count": 4
+    },
+    {
+      "path": "src/decisionDocument.ts",
+      "count": 4
+    },
+    {
+      "path": "src/downloadFile.ts",
+      "count": 4
+    },
+    {
+      "path": "src/driveMerge.ts",
+      "count": 4
+    },
+    {
+      "path": "src/programFiles.ts",
+      "count": 4
+    },
+    {
+      "path": "src/workspace/hash.ts",
+      "count": 4
+    },
+    {
+      "path": "appBuilder/intent-brief.ts",
+      "count": 3
+    },
+    {
+      "path": "appBuilder/stack-static-site.ts",
+      "count": 3
+    },
+    {
+      "path": "server/documentSpec.ts",
+      "count": 3
+    },
+    {
+      "path": "server/immogr/localities.ts",
+      "count": 3
     }
   ],
   "largest": [
-    {
-      "path": "server.ts",
-      "lines": 2839
-    },
-    {
-      "path": "server/webSearch.ts",
-      "lines": 2224
-    },
     {
       "path": "src/ExpertStepScreens.tsx",
       "lines": 1756
     },
     {
-      "path": "server/projectRoutes.ts",
-      "lines": 1068
+      "path": "server/immogr/archive-collector.ts",
+      "lines": 1601
     },
     {
       "path": "appBuilder/core-engine.ts",
       "lines": 983
     },
     {
-      "path": "server/codeTaskService.ts",
-      "lines": 951
+      "path": "server/immogr/canonical-registry.ts",
+      "lines": 934
     },
     {
       "path": "src/ProjectMode.tsx",
-      "lines": 880
+      "lines": 885
     },
     {
       "path": "appBuilder/validator-static-site.ts",
@@ -2032,27 +1593,35 @@
     },
     {
       "path": "src/App.tsx",
-      "lines": 726
+      "lines": 787
+    },
+    {
+      "path": "server/expertStages.ts",
+      "lines": 701
+    },
+    {
+      "path": "src/immogr/property-display-model.ts",
+      "lines": 659
     },
     {
       "path": "src/finalDecisionDocument.ts",
       "lines": 648
     },
     {
+      "path": "src/ProjectChat.tsx",
+      "lines": 641
+    },
+    {
       "path": "src/ConversationFiles.tsx",
       "lines": 618
     },
     {
-      "path": "src/ProjectChat.tsx",
-      "lines": 604
-    },
-    {
       "path": "src/decision.ts",
-      "lines": 590
+      "lines": 600
     },
     {
       "path": "src/WorkspacePanel.tsx",
-      "lines": 564
+      "lines": 562
     },
     {
       "path": "src/workspace/extract.ts",
@@ -2061,6 +1630,10 @@
     {
       "path": "appBuilder/intent-brief.ts",
       "lines": 540
+    },
+    {
+      "path": "server/githubIntegration.ts",
+      "lines": 527
     },
     {
       "path": "src/workspace/changeset.ts",
@@ -2073,6 +1646,26 @@
     {
       "path": "src/ConversationScreens.tsx",
       "lines": 510
+    },
+    {
+      "path": "src/analyticalIntegrity.ts",
+      "lines": 461
+    },
+    {
+      "path": "src/storage.ts",
+      "lines": 425
+    },
+    {
+      "path": "server/files.ts",
+      "lines": 421
+    },
+    {
+      "path": "src/ImmoGR.tsx",
+      "lines": 396
+    },
+    {
+      "path": "src/programFiles.ts",
+      "lines": 356
     }
   ]
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * P15a monitor CLI (Appendix G S1–S2).
- * Usage: npm run monitor:connections [-- --json --dry-run --no-db]
+ * Usage: npm run monitor:connections [-- --json --dry-run]
  * Read-only. Never prints secret values. Missing keys → NOT_RUN, exit 0.
  */
 import fs from 'node:fs';
@@ -30,7 +30,6 @@ const args = process.argv.slice(2);
 const flag = (n) => args.includes(n);
 const asJson = flag('--json');
 const dryRun = flag('--dry-run');
-const noDb = flag('--no-db');
 
 function log(line) {
   if (!asJson) console.log(redactSecrets(line));
@@ -98,7 +97,7 @@ const report = {
     message: a.message,
   })),
   summary,
-  snapshots: dryRun || noDb ? [] : live.map((v) => buildSnapshotRow(v)),
+  snapshots: dryRun ? [] : live.map((v) => buildSnapshotRow(v)),
 };
 
 const text = JSON.stringify(report);
@@ -114,48 +113,6 @@ if (asJson) {
   log(`monitor:connections summary critical=${summary.critical} warn=${summary.warn} info=${summary.info}`);
   for (const a of alerts) log(`  [${a.level}] ${a.alertKey}: ${a.message}`);
   for (const v of live) log(`  provider ${v.providerId}: ${v.status}${v.reason ? ` (${v.reason})` : ''}`);
-}
-
-// Optional DB persistence when DATABASE_URL is set and not dry-run.
-if (!dryRun && !noDb && process.env.DATABASE_URL) {
-  try {
-    const pg = await import('pg');
-    const pool = new pg.default.Pool({
-      connectionString: process.env.DATABASE_URL,
-      max: 1,
-      ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: false },
-    });
-    for (const row of live.map((v) => buildSnapshotRow(v))) {
-      await pool.query(
-        `INSERT INTO provider_snapshots(id, provider_id, status, model_ids, rate_limit_headers, details)
-         VALUES ($1,$2,$3,$4::jsonb,$5::jsonb,$6::jsonb)`,
-        [row.id, row.provider_id, row.status, JSON.stringify(row.model_ids), JSON.stringify(row.rate_limit_headers), JSON.stringify(row.details)],
-      );
-    }
-    for (const a of alerts) {
-      await pool.query(
-        `INSERT INTO monitor_alerts(id, alert_key, level, provider_id, message, details)
-         VALUES ($1,$2,$3,$4,$5,$6::jsonb)
-         ON CONFLICT (alert_key) DO UPDATE SET
-           level = EXCLUDED.level,
-           message = EXCLUDED.message,
-           details = EXCLUDED.details,
-           closed_at = NULL`,
-        [
-          `${Date.now().toString(36)}_${Math.random().toString(16).slice(2, 8)}`,
-          a.alertKey,
-          a.level,
-          a.providerId ?? null,
-          a.message,
-          JSON.stringify(a.details ?? {}),
-        ],
-      );
-    }
-    await pool.end();
-    if (!asJson) log('monitor: snapshots and alerts persisted');
-  } catch (e) {
-    if (!asJson) log(`monitor: DB not written (${e?.message || 'error'})`);
-  }
 }
 
 process.exitCode = 0;

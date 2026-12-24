@@ -12,26 +12,24 @@
 
 - Three user-facing agents only: Conversational (Simple), Expert, Architect — one Architect flow, no mode switch.
 - Client never calls model providers; server owns auth, budgets, search, and generation.
-- App Builder core (`appBuilder/`) is ports-only; Express/DB/React stay in adapters.
+- App Builder core (`appBuilder/`) is ports-only and currently not connected to the Worker.
 - Search continuity and evidence grounding rules live under Information quality workflow below; model ids under `docs/MODEL_REGISTRY.md`.
 - Generated inventories under `docs/generated-*.json` are authoritative maps; do not hand-maintain duplicates.
 
 ## Target shape
 
-- Client: React + Vite; server: Express; model calls remain server-side.
+- Client: React + Vite on GitHub Pages; API: Cloudflare Worker; model calls remain server-side.
 - Agent orchestration: Conversational and Expert currently have known shared paths; Architect/App Builder is a separate route family and engine. Do not claim full isolation unless current source and tests prove it.
-- App Builder core (`appBuilder/`) should remain a pure core with ports; Express/database/client concerns belong in adapters.
-- Durable project state is PostgreSQL-backed when configured; any fallback must be explicit and consistent with the applicable mode and security contract.
+- App Builder core (`appBuilder/`) stays a pure core with ports; platform, database and client concerns belong in adapters.
+- Durable project state is in D1, files are in R2; any fallback must be explicit and consistent with the security contract.
 
 ## Architect user-flow invariant
 
 Architect is one user-facing agent and one state machine. Any beginner-friendly wording or advanced controls are adaptive presentation within that same flow, not a choice between modes. All paths must converge on the same task/specification, plan validation, artifact generation, validation, status, and delivery contract.
 
-## Selected Architect and frozen Architectural Test Lab
+## Selected Architect
 
-`/project` and `/architect` mount the selected legacy `ProjectMode` workflow. New product work and reliability fixes target this one Architect implementation. `/architect-lab` remains available as a frozen diagnostic experiment only; do not develop it in parallel or present it as the primary Architect.
-
-The Lab frontend remains a separate surface but is not an independent generation engine: it reuses authenticated project/build APIs and shared backend orchestration, polling, validators, and artifact storage. Its latest supplied build report was `PARTIAL`, with JavaScript syntax and file-reference failures. The selected legacy artifact reported `SUCCESS` with all declared validators passing, although source inspection found semantic DOM aliasing that the old validator missed. The shared validator now checks this failure class. Browser/mobile user outcome is still NOT_RUN.
+`/project` and `/architect` mount `ProjectMode`, the only Architect implementation. The Architectural Test Lab is retired.
 
 ## Conversational retrieval boundary
 
@@ -68,7 +66,7 @@ Detailed acceptance criteria and human blind-review process remain under `docs/T
 Two complementary client-side mechanisms; both are **in-force product features**:
 
 1. **Workspace (`src/workspace/`, `WorkspacePanel`)** — local browser workspace.
-   - Ingest zip / folder / files; store in IndexedDB; optional memory store for tests.
+   - Ingest zip / folder / files; store in IndexedDB.
    - Privacy-gated text attachments fed into Simple, Expert, and Project agent requests.
    - Parse agent-proposed ChangeSets; validate / apply / rollback; export full, changed, or diff.
    - Mounted from `src/App.tsx` (Simple/Expert) and `src/ProjectMode.tsx`. Not the same as server `codeExecutor` ChangeSet validation for Architect code tasks.
@@ -83,7 +81,7 @@ Do not treat either tree as retired, experimental noise, or a candidate for remo
 
 - Client never calls model providers directly.
 - Server routes validate input and enforce auth, CSRF, rate limits, budgets, and delivery gates as applicable.
-- App Builder core must not import Express, React, or direct database clients.
+- App Builder core must not import platform, React, or database clients.
 - Use generated inventories/architecture checks instead of hand-maintaining duplicated maps.
 - The machine-readable boundary rules and known-violation files are retained under `docs/`; treat generated inventories as outputs of their declared scripts.
 
@@ -96,14 +94,11 @@ See `docs/generated-module-map.json`, `docs/generated-route-inventory.json`, `do
 Older architecture discussions and audit findings were consolidated during documentation inventory work. Their historical claims are not current guarantees unless confirmed by current source, tests, or a new evidence record.
 
 
-## Current implementation delta — 2026-12-17
+## Current implementation — 2026-12-24
 
-The repository now contains two deliberately distinct runtime layers during migration:
-
-- Existing application: React/Vite frontend plus the Node/Express backend and PostgreSQL adapter remain in the repository (server.ts, server/, appBuilder/, pg dependency). Their presence is not evidence that the target migration is complete.
-- Cloudflare staging path: cloudflare/worker/worker.js is the deployable Worker entry point; cloudflare/worker/src/index.ts is a typecheck shim. The Pages build is configured with VITE_GITHUB_ONLY_MODE=true, the staging Worker API URL and the GitHub auth-broker URL. The Worker uses D1, R2, Queues and Workers AI as documented in CLOUDFLARE_GITHUB_ARCHITECTURE.md and cloudflare/worker/README.md.
-- Authentication status: the current staging Worker's /api/login validates a GitHub fine-grained PAT against private ecooorg/Mosaic-data and does not persist the PAT. Do not describe this route as completed GitHub App OAuth sign-in. The separate broker and Pages client integration do not, by themselves, prove real browser sign-in acceptance.
-- Architect: staging plan generation is goal/name-scoped and creates a PENDING_APPROVAL plan; owner approval precedes runnable tasks. Build requires a confirmed project passport and carries its constraints into the queued build. Static ZIP checks do not constitute runtime validation; generated builds remain PARTIAL pending human execution and validation.
-- ImmoGR: canonical property cards are read from data/immogr/registry/properties.jsonl; locality archives are ingestion/provenance material, not a UI fallback. See IMMOGR_ARCHITECTURE.md and CURRENT_STATE.md for the 2026-12-17 snapshot.
-
-The Cloudflare runtime is a staging/migration path. The Node/PostgreSQL backend has not been removed, and no full four-workspace parity or production cutover is established by source presence alone.
+- One runtime: static client on GitHub Pages and the Cloudflare Worker with D1, R2 and Queues. The Node/Express backend, its PostgreSQL schema and unused modules were removed (`DECISIONS.md` D-2026-12-24-03); git history keeps them.
+- `server/` holds only modules that the Worker or the ImmoGR jobs import, plus the connection monitor's model registry. `npm run architecture:check` and `docs/generated-module-map.json` show the current graph.
+- `cloudflare/worker/src/index.ts` is a typecheck shim; `cloudflare/worker/worker.js` is the deployed entry.
+- Architect: plan generation creates a `PENDING_APPROVAL` plan; owner approval precedes runnable tasks. Static ZIP checks are not runtime validation; generated builds remain `PARTIAL` until validated.
+- ImmoGR cards are read from `data/immogr/registry/properties.jsonl` in private `Mosaic-data`; locality archives are provenance material, not a UI fallback.
+- TypeScript runs with `strictNullChecks`; full `strict` is not enabled.

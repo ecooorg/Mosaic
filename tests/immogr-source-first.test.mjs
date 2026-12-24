@@ -3,9 +3,6 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { crawlRegisteredSources, extractPdfAccommodationEntries } from '../server/immogr/source-first.ts';
 import { compareSourceCardsToBenchmark } from '../server/immogr/benchmark-compare.ts';
-import { buildHistoricalSourceDiscoverySeeds, createImmoGRLocalityProfile, historicalDiscoverySourceFamilies } from '../server/immogr/locality-profile.ts';
-import { buildPropertyIdentityCandidates, buildPropertyKey, inferRentalEpisode } from '../server/immogr/property-registry.ts';
-import { extractPublicContactCandidates } from '../server/immogr/owner-contact-intelligence.ts';
 
 test('Tschiertschen manifest defines 28 source targets and only retrieval URLs', async () => {
   const manifest = JSON.parse(await readFile(new URL('../config/immogr/tschiertschen-benchmark-targets.json', import.meta.url), 'utf8'));
@@ -119,12 +116,6 @@ test('same named accommodation from two registered hosts is represented by one c
   assert.equal(report.cards[0].title, 'Ferienhaus Montalin');
 });
 
-test('legacy locality-specific crawler seeds are not used by the archive-only button', async () => {
-  const runtime = await readFile(new URL('../server/immogr/index.ts', import.meta.url), 'utf8');
-  assert.doesNotMatch(runtime, /tschiertschen-source-seeds\.json|createImmoGRLocalityProfile|crawlRegisteredSources/);
-  assert.match(runtime, /searchLocalityArchive/);
-  assert.match(runtime, /github_locality_archive/);
-});
 test('utility pages such as booking and pricing are not turned into cards', async () => {
   const pages = ['https://owner.example/pricing.html','https://owner.example/booking.html','https://owner.example/contact.html'];
   const report = await crawlRegisteredSources([{benchmarkId:'test',benchmarkTitle:'unused',sourceUrls:pages.map((url,i)=>({label:'page',url,sourceId:'owner',format:'html'}))}],{
@@ -194,12 +185,6 @@ Praden Lagerhaus
   assert.equal(entries.some(entry => entry.title === 'Chur'), false);
 });
 
-test('archive-only button has no active discovery-seed or crawler path', async () => {
-  const runtime = await readFile(new URL('../server/immogr/index.ts', import.meta.url), 'utf8');
-  assert.doesNotMatch(runtime, /readFileSync\(seedPath|seedRegistry\.seeds|createImmoGRLocalityProfile|crawlRegisteredSources/);
-  assert.match(runtime, /searchLocalityArchive/);
-  assert.match(runtime, /externalSearchProvidersInvoked: false/);
-});
 
 const SHOP_PAGE = (url, html) => ({ ok: true, page: { requestedUrl: url, finalUrl: url, statusCode: 200, contentType: 'text/html', fetchedAt: '2026-12-01T00:00:00.000Z', html, bytes: html.length, contentFingerprint: 'test', redirectCount: 0, retrievalMethod: 'direct_http' } });
 
@@ -282,98 +267,6 @@ test('catalogue fan-out keeps target-local direct property pages and drops forei
   assert.ok(!seen.includes('https://owner.example/ferienwohnung-malix'));
   assert.ok(!seen.some(url => url.includes('booking.com')));
   assert.equal(report.cards.length, 1);
-});
-
-test('PATCH 2 locality profile creates historical-first independent discovery seeds without portal-first searches', () => {
-  const locality = { id: 'tschiertschen', name: 'Tschiertschen', canton: 'GR', group: 1 };
-  const profile = createImmoGRLocalityProfile(locality, {
-    aliases: ['Tschiertschen-Praden'],
-    excludedLocalities: ['Praden', 'Chur'],
-    researchStartYear: 2006,
-    researchEndYear: 2026,
-  });
-  assert.equal(profile.canonicalName, 'Tschiertschen');
-  assert.deepEqual(profile.aliases, ['Tschiertschen-Praden']);
-  assert.deepEqual(profile.excludedLocalities, ['Praden', 'Chur']);
-  assert.equal(profile.researchStartYear, 2006);
-  assert.equal(profile.researchEndYear, 2026);
-  assert.equal(profile.boundaryPolicy, 'canonical_locality_only');
-  assert.equal(profile.sourcePriority[0], 'historical_accommodation_directory');
-  const seeds = buildHistoricalSourceDiscoverySeeds(profile);
-  assert.equal(seeds.length, historicalDiscoverySourceFamilies.reduce((n, family) => n + family.queryTerms.length, 0) * 2);
-  assert.ok(seeds.some(seed => seed.sourceId === 'historical_brochure' && /Unterkunftsbroschüre/.test(seed.label)));
-  assert.ok(seeds.some(seed => seed.sourceId === 'public_historical_pdf' && /PDF/.test(seed.label)));
-  assert.ok(seeds.some(seed => seed.sourceId === 'web_archive'));
-  assert.ok(seeds.some(seed => seed.sourceId === 'owner_website_history'));
-  assert.ok(seeds.every(seed => seed.format === 'html' && seed.url.startsWith('https://html.duckduckgo.com/html/?q=')));
-  assert.ok(seeds.every(seed => !/(?:airbnb|booking|vrbo|holidu|tripadvisor|fewo-direkt|expedia)/i.test(seed.url)));
-  assert.ok(seeds.every(seed => decodeURIComponent(new URL(seed.url).searchParams.get('q')).includes('2006-2026')));
-});
-
-test('PATCH 2 discovery profiles preserve canonical locality while aliases are optional and de-duplicated', () => {
-  const profile = createImmoGRLocalityProfile({ id: 'malix', name: 'Malix', canton: 'GR', group: 1 }, {
-    aliases: ['Malix', 'Malix', 'MALIX'],
-    researchStartYear: 2020,
-    researchEndYear: 2026,
-  });
-  assert.deepEqual(profile.aliases, []);
-  assert.deepEqual(profile.excludedLocalities, []);
-  const seeds = buildHistoricalSourceDiscoverySeeds(profile);
-  assert.equal(seeds.length, historicalDiscoverySourceFamilies.reduce((n, family) => n + family.queryTerms.length, 0));
-  assert.ok(seeds.every(seed => decodeURIComponent(new URL(seed.url).searchParams.get('q')).includes('"Malix"')));
-});
-
-
-test('PATCH 4: stable property key uses normalized name and exact locality, not source URL', () => {
-  assert.equal(buildPropertyKey('Ferienwohnung Montalin', 'Tschiertschen'), buildPropertyKey('Montalin Apartment', 'Tschiertschen'));
-  assert.notEqual(buildPropertyKey('Montalin', 'Tschiertschen'), buildPropertyKey('Montalin', 'Praden'));
-});
-
-test('PATCH 4: separate rental episodes are attached to one property and evidence stays source-specific', () => {
-  const cards = [
-    { id:'a', title:'Ferienwohnung Montalin', url:'https://tourism.example/a', host:'tourism.example', locality:'Tschiertschen', priceText:'CHF 150/night', priceAmount:150, currency:'CHF', pricePeriod:'night', rooms:3.5, excerpt:'Ferienwohnung Montalin in Tschiertschen, winter season 2022/23, CHF 150 per Nacht', sourceId:'tourism', httpStatus:200, fetchedAt:'2026-11-30T00:00:00Z', sourceUrls:['https://tourism.example/a'] },
-    { id:'b', title:'Montalin Apartment', url:'https://owner.example/montalin', host:'owner.example', locality:'Tschiertschen', priceText:'CHF 1200/month', priceAmount:1200, currency:'CHF', pricePeriod:'month', rooms:3.5, excerpt:'Apartment Montalin available for long term rental from 2024, CHF 1200 per month', sourceId:'owner', httpStatus:200, fetchedAt:'2026-12-01T00:00:00Z', sourceUrls:['https://owner.example/montalin'] },
-  ];
-  const candidates=buildPropertyIdentityCandidates(cards);
-  assert.equal(candidates.length,1);
-  assert.equal(candidates[0].sourceUrls.length,2);
-  assert.equal(candidates[0].rentalEpisodes.length,2);
-  assert.equal(candidates[0].rentalEpisodes[0].rentalFormat,'tourist');
-  assert.equal(candidates[0].rentalEpisodes[0].periodLabel,'2022/23');
-  assert.equal(candidates[0].rentalEpisodes[1].rentalFormat,'long_term');
-  assert.equal(candidates[0].rentalEpisodes[1].pricePeriod,'month');
-});
-
-test('PATCH 4: single-source evidence is retained without inferring an exact rental period', () => {
-  const episode=inferRentalEpisode({sourceId:'archive',sourceUrl:'https://archive.example/file.pdf',observedAt:'2026-12-01T00:00:00Z',priceAmount:null,currency:null,pricePeriod:null,excerpt:'Historic accommodation directory entry for a chalet in Tschiertschen'});
-  assert.equal(episode.rentalFormat,'unknown');
-  assert.equal(episode.periodLabel,null);
-  assert.equal(episode.evidenceQuote.includes('Historic accommodation directory'),true);
-});
-
-
-test('PATCH 5: public contact extraction classifies explicit owner vs intermediary evidence', () => {
-  const property={propertyKey:'chalet|tschiertschen',displayName:'Chalet',locality:'Tschiertschen',identityConfidence:'title_locality_match',sourceUrls:['https://owner.example/chalet'],rentalEpisodes:[]};
-  const observations=[
-    {requestedUrl:'https://owner.example/chalet',finalUrl:'https://owner.example/chalet',sourceId:'owner-site',label:'owner page',status:'retrieved',httpStatus:200,observedAt:'2026-11-30T00:00:00Z',pageText:'Private Vermieterin und Eigentümerin. Kontakt: owner@example.ch, +41 79 123 45 67.'},
-    {requestedUrl:'https://tourism.example/catalog',finalUrl:'https://tourism.example/catalog',sourceId:'tourism',label:'catalog',status:'retrieved',httpStatus:200,observedAt:'2026-11-30T00:00:00Z',pageText:'Tourismusbüro: info@example.ch'}
-  ];
-  const contacts=extractPublicContactCandidates([property],observations);
-  assert.equal(contacts.length,2);
-  assert.ok(contacts.every(item=>item.role==='owner_landlord' && item.directness==='direct_owner_contact'));
-  assert.ok(contacts.every(item=>item.sourceUrl==='https://owner.example/chalet'));
-  assert.ok(contacts.some(item=>item.contactType==='email' && item.contactValue==='owner@example.ch'));
-  assert.ok(contacts.some(item=>item.contactType==='phone' && item.contactValue==='+41791234567'));
-});
-
-test('PATCH 5: catalogue contact is only linked when the property source URL matches; no owner inference', () => {
-  const property={propertyKey:'apartment|tschiertschen',displayName:'Apartment',locality:'Tschiertschen',identityConfidence:'title_locality_match',sourceUrls:['https://archive.example/catalog.pdf'],rentalEpisodes:[]};
-  const observations=[{requestedUrl:'https://archive.example/catalog.pdf',finalUrl:'https://archive.example/catalog.pdf',sourceId:'archive',label:'brochure',status:'retrieved',httpStatus:200,observedAt:'2026-11-30T00:00:00Z',pageText:'Tourismusbüro archive publisher: info@example.ch'}];
-  const contacts=extractPublicContactCandidates([property],observations);
-  assert.equal(contacts.length,1);
-  assert.equal(contacts[0].role,'tourism_office');
-  assert.equal(contacts[0].directness,'intermediary_contact');
-  assert.equal(contacts[0].roleConfidence,'explicit_text');
 });
 
 

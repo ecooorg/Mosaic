@@ -61,7 +61,7 @@ These definitions are the product-facing meaning. A test/workflow may have its o
 Checked-in, non-secret configuration under `config/`:
 
 - `model-sources.json` — model catalog (sole format; no parallel yaml).
-- `source-policy.json` / `national-authorities.json` — search/source policy data.
+- `source-policy.json` — domains excluded from search evidence (D-2026-11-04-02); used by the Worker.
 - `config/connectors.yaml` — inventory of external connections for `verify:connections` (JSON body with `#` line comments; **no secrets**).
 
 Do not put API keys or tokens in these files.

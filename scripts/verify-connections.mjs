@@ -1,4 +1,4 @@
-// npm run verify:connections [-- --only gemini,postgres --json --dry-run]  (TZ E.6). No LLM; never prints secret values.
+// npm run verify:connections [-- --only gemini,groq --json --dry-run]  (TZ E.6). No LLM; never prints secret values.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -45,18 +45,6 @@ async function httpCheck(id, c, url, body) {
   return { status: 'OK', http: res.status, latency_ms, json };
 }
 
-async function sqlCheck(c) {
-  const t0 = Date.now();
-  let pool;
-  try {
-    const pg = (await import('pg')).default;
-    pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1, connectionTimeoutMillis: TIMEOUT_MS, ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: false } });
-    const r = await pool.query(c.query);
-    return r.rowCount === c.expect.rows ? { status: 'OK', latency_ms: Date.now() - t0 } : { status: 'FAIL', reason: 'unexpected_rows', latency_ms: Date.now() - t0 };
-  } catch { return { status: 'FAIL', reason: 'db_unreachable', latency_ms: Date.now() - t0 }; }
-  finally { await pool?.end().catch(() => undefined); }
-}
-
 for (const [id, conn] of Object.entries(manifest.connectors)) {
   if (only && !only.includes(id)) continue;
   const required = id === 'github' && process.env.CODE_EXECUTOR === 'model_patch'
@@ -83,8 +71,7 @@ for (const [id, conn] of Object.entries(manifest.connectors)) {
       add(id, c.id, result.status, result.status === 'OK' ? { repository: result.repository } : { reason: result.reason });
       continue;
     }
-    if (c.kind === 'sql') r = await sqlCheck(c);
-    else if (c.id === 'tiny_json_call') {
+    if (c.id === 'tiny_json_call') {
       if (!listed) { add(id, c.id, 'NOT_RUN', { reason: 'depends_on:list_models' }); continue; }
       const names = new Set((listed.data || []).map((m) => String(m.id || '')));
       const model = REGISTRY_ALL.find((e) => e.providerId === id && names.has(e.modelId));
@@ -113,13 +100,4 @@ for (const n of Object.keys(process.env)) {   // defence in depth: a secret valu
 if (flag('--json')) console.log(out);
 else for (const r of results) console.log(`${r.connector}/${r.check}: ${r.status}${r.reason ? ` (${r.reason})` : ''}${r.http ? ` http=${r.http}` : ''}`);
 
-if (!dryRun && process.env.DATABASE_URL && results.length) {   // record the run; a failure here never changes the verdict
-  try {
-    const pg = (await import('pg')).default;
-    const pool = new pg.Pool({ connectionString: process.env.DATABASE_URL, max: 1, connectionTimeoutMillis: TIMEOUT_MS, ssl: process.env.PGSSLMODE === 'disable' ? false : { rejectUnauthorized: false } });
-    for (const r of results) await pool.query('INSERT INTO connection_checks(id,connector,check_id,status,reason,http_status,latency_ms) VALUES($1,$2,$3,$4,$5,$6,$7)',
-      [`${Date.now().toString(36)}_${Math.random().toString(16).slice(2, 10)}`, r.connector, r.check, r.status, r.reason ?? null, r.http ?? null, r.latency_ms ?? null]);
-    await pool.end();
-  } catch { if (!flag('--json')) console.log('connection_checks: not recorded (table or database unavailable)'); }
-}
 process.exitCode = summary.FAIL || summary.DRIFT ? 2 : summary.BLOCKED ? 3 : 0;

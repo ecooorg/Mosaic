@@ -197,19 +197,6 @@ test('P127.5 module contracts: unresolved extensionless import remains a failure
   assert.ok(result.issues.some((i) => i.message.includes('unresolved local module import')));
 });
 
-import { buildContinuationTask } from '../server/projectContinuation.ts';
-
-test('P127.6 continuation prompt carries existing files and requires incremental changes', () => {
-  const task = buildContinuationTask('Add a pause button', {
-    artifactId: 'app_zip_existing', version: 3, filename: 'game.zip',
-    files: [{ path: 'index.html', content: '<main>Game</main>' }, { path: 'src/game.js', content: 'export const start = () => {};' }],
-  });
-  assert.match(task, /CONTINUATION MODE/);
-  assert.match(task, /Base artifact: app_zip_existing version 3/);
-  assert.match(task, /Add a pause button/);
-  assert.match(task, /--- FILE: src\/game.js ---/);
-  assert.match(task, /smallest coherent changes/);
-});
 
 test('P127.9/P127.11 required validators include reachability, completeness, and member-contracts', () => {
   for (const name of ['reachability', 'completeness', 'member-contracts']) {
@@ -462,28 +449,6 @@ test('P127.25: running unit is persisted so the UI can show it in progress', asy
   assert.ok(seen.length >= 1, 'a running unit was visible in a saved state');
 });
 
-test('P127.25: publicBuildFiles maps unit status to ready/working/pending/failed; only ready has a download url', async () => {
-  const { publicBuildFiles } = await import('../server/appBuilderAdapter.ts');
-  const mk = (status, unitStatus) => ({ id: 'j'.repeat(8), projectId: 'p1', status, plan: { units: [
-    { id: 'a', path: 'a.js', status: 'done' }, { id: 'b', path: 'b.js', status: unitStatus }, { id: 'c', path: 'c.js', status: 'pending' }, { id: 'n', status: 'done' },
-  ] } });
-  const live = publicBuildFiles(mk('running', 'running'));
-  assert.deepEqual(live.map((f) => f.state), ['ready', 'working', 'pending']);
-  assert.match(live[0].downloadUrl, /code\/build\/.+\/file\?path=a\.js$/);
-  assert.equal(live[1].downloadUrl, undefined);
-  assert.equal(publicBuildFiles(mk('failed', 'failed'))[1].state, 'failed');
-  assert.equal(publicBuildFiles(mk('failed', 'running'))[1].state, 'pending', 'a stale running unit of a finished job is not shown as in progress');
-});
-
-test('P127.25: readBuildFile serves only finished unit paths, preferring the stored ZIP', async () => {
-  const { readBuildFile } = await import('../server/appBuilderAdapter.ts');
-  const { default: JSZip } = await import('jszip');
-  const zip = new JSZip(); zip.file('a.js', 'repaired'); const bytes = await zip.generateAsync({ type: 'uint8array' });
-  const job = { id: 'j', projectId: 'p', status: 'done', artifactId: 'z', plan: { units: [{ id: 'a', path: 'a.js', status: 'done' }, { id: 'b', path: 'b.js', status: 'running' }] } };
-  assert.equal(await readBuildFile(job, 'a.js', {}, async () => bytes), 'repaired');
-  assert.equal(await readBuildFile(job, 'b.js', {}, async () => bytes), null, 'unfinished file is not served');
-  assert.equal(await readBuildFile(job, '../../etc/passwd', {}, async () => bytes), null, 'paths outside the plan are not served');
-});
 
 // P127.25b: entry HTML first; scripts and styles are written against its real ids.
 test('P127.25b: domFirstPlan puts the HTML first and makes every script and style depend on it', async () => {
@@ -697,23 +662,6 @@ const fakeRuntime = (isBroken) => { const seen = []; return { seen, async check(
   return isBroken(files) ? { ran: true, issues: [{ path: 'app.js', message: 'runtime: boom (at app.js:1)' }] } : { ran: true, issues: [] };
 } }; };
 
-test('P127.32 installs Chromium only when runtime checking is enabled and shares a concurrent first install', async () => {
-  const { ensureChromiumInstalled, runtimePortFromEnv } = await import('../server/appBuilderRuntimeCheck.ts');
-  assert.equal(runtimePortFromEnv({ PROJECT_RUNTIME_CHECK: 'false' }), undefined);
-  assert.ok(runtimePortFromEnv({ PROJECT_RUNTIME_CHECK: 'true' }));
-  const dir = await mkdtemp(join(tmpdir(), 'bf-chromium-lazy-'));
-  const executable = join(dir, 'chrome'); let installs = 0;
-  const install = async () => { installs++; await new Promise((resolve) => setTimeout(resolve, 15)); await writeFile(executable, 'browser'); };
-  try {
-    const results = await Promise.all([ensureChromiumInstalled(executable, install, true), ensureChromiumInstalled(executable, install, true), ensureChromiumInstalled(executable, install, true)]);
-    assert.equal(installs, 1, 'parallel jobs share one browser download');
-    assert.ok(results.every(Boolean), 'all concurrent checks observed the missing browser and awaited the shared installation');
-    assert.equal(await ensureChromiumInstalled(executable, install, true), false, 'later checks reuse the installed browser');
-    await rm(executable);
-    await assert.rejects(() => ensureChromiumInstalled(executable, install, false), /chromium_not_installed/);
-    assert.equal(installs, 1, 'disabled installation never downloads a browser');
-  } finally { await rm(dir, { recursive: true, force: true }); }
-});
 
 test('P127.32 a thrown runtime error is repaired once and only then runtimeVerified is true', async () => {
   const w = world();
@@ -749,46 +697,6 @@ test('P127.32 a port that did not run (no browser, disabled) changes nothing', a
   assert.equal(c.report.outcome, a.report.outcome, 'a crashing port is "not run", not a page defect');
 });
 
-test('P127.32 runner request policy: project files from memory, two script CDNs, nothing else', async () => {
-  const { requestPolicy, runtimeIssuesFromErrors, RUNTIME_ORIGIN } = await import('../server/appBuilderRuntimeCheck.ts');
-  const files = new Map([['index.html', '<p>x</p>'], ['app.js', 'let a=1;']]);
-  assert.equal(requestPolicy(`${RUNTIME_ORIGIN}/index.html`, files).action, 'serve');
-  assert.equal(requestPolicy(`${RUNTIME_ORIGIN}/`, files).action, 'serve');
-  assert.equal(requestPolicy(`${RUNTIME_ORIGIN}/missing.js`, files).action, 'block');
-  assert.equal(requestPolicy('https://cdn.jsdelivr.net/npm/x@1.0.0/x.js', files).action, 'allow');
-  assert.equal(requestPolicy('https://cdnjs.cloudflare.com/ajax/libs/x/1/x.js', files).action, 'allow');
-  for (const u of ['http://cdn.jsdelivr.net/x.js', 'https://evil.example/x.js', 'https://cdn.jsdelivr.net.evil.example/x.js', 'file:///etc/passwd', 'http://169.254.169.254/latest/meta-data', 'ws://localhost:1/', 'not a url']) {
-    assert.equal(requestPolicy(u, files).action, 'block', u);
-  }
-  // error text -> issues on the project files named in the stack; browser noise is ignored
-  const names = new Set(['a.js', 'b.js']);
-  const stack = `TypeError: x.add is not a function\n    at f (${RUNTIME_ORIGIN}/a.js:4:9)\n    at g (${RUNTIME_ORIGIN}/b.js:10:2)\n    at h (${RUNTIME_ORIGIN}/other.js:1:1)`;
-  const issues = runtimeIssuesFromErrors([stack, 'Failed to load resource: net::ERR_BLOCKED_BY_CLIENT', 'Error creating WebGL context'], names);
-  assert.deepEqual(issues.map((i) => i.path).sort(), ['a.js', 'b.js']);
-  assert.ok(issues.every((i) => i.message.startsWith('runtime: TypeError: x.add is not a function (at a.js:4 <- b.js:10)')));
-  assert.deepEqual(runtimeIssuesFromErrors(['Failed to load resource: 404'], names), []);
-  assert.deepEqual(runtimeIssuesFromErrors(['Uncaught Error: boom'], names), [{ message: 'runtime: Uncaught Error: boom' }], 'no project frame: issue without a path');
-});
-
-test('P127.32 runner opens a real page in a browser and reports what throws (explicit skip if no browser)', async (t) => {
-  const { createRuntimePort } = await import('../server/appBuilderRuntimeCheck.ts');
-  const port = createRuntimePort();
-  const ok = await port.check(new Map([['index.html', '<!doctype html><body><p id="a">hi</p><script src="app.js"></script></body>'], ['app.js', 'document.getElementById("a").textContent="ok";']]));
-  if (!ok.ran) { t.skip(`NOT_RUN: ${ok.reason}`); return; }
-  assert.deepEqual(ok.issues, []);
-  const bad = await port.check(new Map([['index.html', '<!doctype html><body><script type="module" src="main.js"></script></body>'], ['main.js', 'import { make } from "./lib.js";\nconst s = make();\ns.add(1);'], ['lib.js', 'export function make() { return { scene: {} }; }']]));
-  assert.equal(bad.ran, true);
-  assert.ok(bad.issues.some((i) => i.path === 'main.js' && /s\.add is not a function/.test(i.message)), JSON.stringify(bad.issues));
-  // a page that tries to reach a server of its own must not get through: a TCP listener counts connection attempts
-  const net = await import('node:net'); let hits = 0;
-  const srv = net.createServer((sock) => { hits++; sock.destroy(); });
-  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
-  const url = `https://127.0.0.1:${srv.address().port}/steal`;
-  const probe = await port.check(new Map([['index.html', `<!doctype html><body><script>fetch(${JSON.stringify(url)}).catch(()=>{});new Image().src=${JSON.stringify(url)};</script></body>`]]));
-  await new Promise((r) => srv.close(r));
-  assert.equal(probe.ran, true);
-  assert.equal(hits, 0, 'no connection from the generated page reached a host outside the policy');
-});
 
 // P127.33 — names two files must agree on: a CSS class that nothing sets, a local media file that does not exist.
 test('P127.33 name-contracts: a CSS rule that needs a class nothing sets is flagged on the script that builds the element', async () => {

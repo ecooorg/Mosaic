@@ -14,9 +14,7 @@ async function readJsonl(url) {
 
 test('ImmoGR button searches only the canonical residential registry', async () => {
   const ui = await readFile(new URL('../src/ImmoGR.tsx', import.meta.url), 'utf8');
-  const routes = await readFile(new URL('../server/immogr/index.ts', import.meta.url), 'utf8');
   const archive = await readFile(new URL('../server/immogr/locality-archive.ts', import.meta.url), 'utf8');
-  const server = await readFile(new URL('../server.ts', import.meta.url), 'utf8');
   const index = JSON.parse(await readFile(new URL('../data/immogr/archive/locality-index.json', import.meta.url), 'utf8'));
   const activeTargets = index.targets.filter(target => target.archiveState === 'collecting');
   assert.ok(activeTargets.length >= 4);
@@ -47,23 +45,15 @@ test('ImmoGR button searches only the canonical residential registry', async () 
   assert.ok(!ui.includes('immogr-archive-status') && !ui.includes('immogr-archive-coverage') && !ui.includes('immogr-archive-documents'));
   assert.ok(!ui.includes('source-first-benchmark') && !ui.includes('source-first-diagnostics'));
   assert.ok(ui.includes('immogr-saved-cards-loading'), 'the locality archive loading state remains visible');
-  assert.ok(routes.includes('searchLocalityArchive(localityId, query)'));
-  assert.ok(routes.includes('externalSearchProvidersInvoked: false'));
-  assert.ok(routes.includes('RETIRED_EXTERNAL_DISCOVERY'));
-  assert.ok(!routes.includes('buildProviderDiscoveryQueries') && !routes.includes('collectProviderDiscoverySources') && !routes.includes('dependencies.search') && !routes.includes('crawlRegisteredSources'));
   assert.ok(archive.includes('data/immogr/registry/properties.jsonl'));
   assert.ok(archive.includes('data/immogr/registry/properties.jsonl'));
   assert.ok(archive.includes('CANONICAL_REGISTRY_MISSING'));
   assert.ok(!archive.includes('stagedText'));
   assert.ok(!archive.includes('legacyCardsToResidentialProperties'));
-  assert.ok(!routes.includes('mergeSavedImmoGRCardsIntoArchiveResults'));
-  assert.ok(!routes.includes('readSavedImmoGRCardsFromGitHub'));
   assert.ok(archive.includes('properties.jsonl'));
   assert.ok(archive.includes('sourceFamiliesUnresolved'));
   assert.ok(archive.includes('documentMatches'));
   assert.ok(archive.includes('documentText(localityId, document)'));
-  assert.ok(server.includes('registerImmoGRRoutes(app, { appAuthEnabled: APP_AUTH_ENABLED, authenticated })'));
-  assert.ok(!server.includes('runImmoGRProviderSearch'));
 
   assert.ok(archives.every(({ target, manifest, properties, documents }) =>
     manifest.localityId === target.id &&

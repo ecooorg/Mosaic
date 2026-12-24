@@ -77,8 +77,6 @@ test('ImmoGR foreground button is bound only to the checked-in locality archive'
   const app = read('src/App.tsx');
   const main = read('src/main.tsx');
   const page = read('src/ImmoGR.tsx');
-  const server = read('server.ts');
-  const engine = read('server/immogr/index.ts');
   assert.match(app, /data-testid="start-immogr"/);
   assert.match(main, /path === '\/immogr'/);
   assert.match(page, /data-testid="immogr-source-first-search"/);
@@ -87,20 +85,11 @@ test('ImmoGR foreground button is bound only to the checked-in locality archive'
   assert.match(page, /\/api\/immogr\/external-search/);
   assert.match(page, /fetch\('\/api\/immogr\/search-all\?offset='/);
   assert.match(page, /immogr-candidate-cards/);
-  assert.match(server, /registerImmoGRRoutes\(app,/);
-  assert.doesNotMatch(server, /runImmoGRProviderSearch/);
-  assert.match(engine, /searchLocalityArchive\(localityId, query\)/);
-  assert.match(engine, /externalSearchProvidersInvoked: false/);
-  assert.match(engine, /RETIRED_EXTERNAL_DISCOVERY/);
-  assert.doesNotMatch(engine, /buildProviderDiscoveryQueries|collectProviderDiscoverySources|dependencies\.search|crawlRegisteredSources/);
   assert.doesNotMatch(main, /import\('\.\/ImmoFinder\.tsx'\)/);
-  assert.doesNotMatch(server, /registerImmoFinderRoutes|callImmoLlm|stopImmoFinderWorker/);
 });
 
 test('ImmoFinder executable runtime and restore workflows are physically absent', () => {
-  const server = read('server.ts');
   const main = read('src/main.tsx');
-  assert.doesNotMatch(server, /IMMOFINDER|immofinder/i);
   assert.doesNotMatch(main, /IMMOFINDER|immofinder/i);
   for (const legacyPath of ['server/immofinderRoutes.ts', 'server/immofinder', 'src/ImmoFinder.tsx', 'src/ImmoFinderSettings.tsx', 'config/immofinder.json']) {
     assert.equal(existsSync(path.join(root, legacyPath)), false, legacyPath + ' must be absent');
@@ -111,22 +100,13 @@ test('ImmoFinder executable runtime and restore workflows are physically absent'
 });
 
 test('ImmoGR namespace is independent of legacy ImmoFinder modules and storage', () => {
-  const engine = read('server/immogr/index.ts');
-  const types = read('src/immogr/types.ts');
   const config = JSON.parse(read('config/immogr/sources.json'));
-  assert.doesNotMatch(engine, /fetchPageText|fetchSerperDigest\(|immofinder/i);
-  assert.doesNotMatch(types, /immofinder/i);
   assert.ok(config.sources.length >= 5);
   assert.ok(config.sources.every((source) => source.status !== 'active'));
 });
 
 test('ImmoGR runtime has no retired ImmoFinder migration files or executable modules', () => {
-  const migrationRunner = read('scripts/migrate.mjs');
-  assert.match(migrationRunner, /const files = allFiles;/);
-  assert.doesNotMatch(migrationRunner, /isRetiredImmoFinderMigration|immofinder/i);
-  const migrations = readdirSync(path.join(root, 'migrations'));
-  assert.equal(migrations.some((name) => /^0(2[0-9]|30)_immofinder/i.test(name)), false);
-  assert.equal(migrations.some((name) => /immofinder/i.test(name)), false);
+  assert.equal(readdirSync(path.join(root, 'cloudflare/worker/migrations')).some((name) => /immofinder/i.test(name)), false);
   for (const legacyPath of ['server/immofinder', 'server/immofinderRoutes.ts', 'src/immoCard.ts']) {
     assert.equal(existsSync(path.join(root, legacyPath)), false, legacyPath + ' must be absent');
   }

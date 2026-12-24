@@ -1,4 +1,4 @@
-name: Core CI — Product Lab and PGlite compatibility
+name: Core CI — Product Lab
 on:
   push:
     branches: [main]
@@ -59,8 +59,6 @@ jobs:
           node --check scripts/product-lab-finalize.mjs
           MODEL_MIN_INTERVAL_MS=0 node --import tsx --test --test-timeout=60000 tests/product-lab.test.mjs
           npm run product-lab
-      - name: PGlite migration and pool-adapter compatibility
-        run: npm install --no-save --package-lock=false @electric-sql/pglite@0.6.3 && node --import tsx tests/pglite-migration-compatibility.run.mjs && node --import tsx --test tests/pglite-pool-adapter.test.mjs
       - name: Registered source-first public-page smoke (no legacy engine or provider calls)
         run: npm run smoke:immogr:source-first
         continue-on-error: true

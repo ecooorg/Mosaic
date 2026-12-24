@@ -11,25 +11,6 @@ import { spawnSync } from 'node:child_process';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => readFileSync(path.join(root, rel), 'utf8');
 
-test('All Logs server builder and authenticated download route exist', () => {
-  assert.ok(existsSync(path.join(root, 'server/allLogs.ts')));
-  const allLogs = read('server/allLogs.ts');
-  assert.match(allLogs, /buildAllLogsZip/);
-  assert.match(allLogs, /REQUEST_INDEX/);
-  assert.match(allLogs, /exchanges\.jsonl/);
-  assert.match(allLogs, /conversations-full/);
-  assert.ok(allLogs.includes('architect: logs.filter'));
-  assert.ok(allLogs.includes('immogr: logs.filter'));
-  assert.ok(allLogs.includes('diagnostic.log'));
-  assert.ok(allLogs.includes('result.json'));
-  assert.match(allLogs, /assistant\//);
-  assert.match(allLogs, /MANIFEST\.sha256|manifest/);
-  const server = read('server.ts');
-  assert.ok(server.includes('/api/diagnostics/recent'));
-  assert.ok(server.includes('recentApplicationLogs(500)'));
-  assert.ok(server.includes('/api/diagnostics/all-logs'));
-  assert.match(server, /buildAllLogsZip/);
-});
 
 test('client All Logs helper downloads a file and does not render log body', () => {
   const client = read('src/allLogs.ts');
@@ -38,12 +19,6 @@ test('client All Logs helper downloads a file and does not render log body', () 
   assert.doesNotMatch(client, /createPortal|innerHTML.*log/i);
 });
 
-test('buildCommit resolves platform env or build-stamp', () => {
-  const src = read('server/projectDiagnostics.ts');
-  assert.match(src, /resolvedBuildCommit|buildCommit/);
-  assert.match(src, /build-stamp\.json|RENDER_GIT_COMMIT/);
-  assert.doesNotMatch(src, /RAILWAY_GIT_COMMIT/);
-});
 
 test('Pages browser smoke verifies a real guest chat round-trip through the staging Worker', () => {
   const smoke = read('scripts/pages-browser-smoke.mjs');
@@ -63,30 +38,15 @@ test('ImmoGR locality catalogue is client-safe and server compatibility path onl
   assert.ok(rules.allowedExceptions.some((entry) => entry.from === 'server/immogr/localities.ts' && entry.to === 'src/immogr/localities.ts'));
 });
 
-test('P126.19 client-render route and simple_direct_exchange instrumentation exist', () => {
-  const server = read('server.ts');
-  assert.match(server, /\/api\/diagnostics\/client-render/);
-  assert.match(server, /simple_direct_exchange/);
-  assert.match(server, /userPreview/);
-  const allLogs = read('server/allLogs.ts');
-  assert.match(allLogs, /REQUEST_INDEX/);
-  assert.match(allLogs, /simple_direct_exchange/);
+test('P126.19 the client reports rendered answers', () => {
   const screens = read('src/ConversationScreens.tsx');
   assert.match(screens, /ackClientRender/);
   assert.match(screens, /client-render/);
 });
 
-test('P126.19 safeDetails does not turn undefined into the string undefined', () => {
-  const src = read('server/projectDiagnostics.ts');
-  assert.match(src, /if \(value === undefined\) return undefined/);
-  assert.match(src, /if \(item === undefined\) continue/);
-});
-
 
 test('ImmoFinder runtime, restore artifacts and diagnostic snapshots are absent', () => {
-  const server = read('server.ts');
   const main = read('src/main.tsx');
-  assert.doesNotMatch(server, /IMMOFINDER|immofinder/i);
   assert.doesNotMatch(main, /IMMOFINDER|immofinder/i);
   for (const legacyPath of ['server/immofinderRoutes.ts', 'server/immofinder', 'src/ImmoFinder.tsx', 'src/ImmoFinderSettings.tsx', 'config/immofinder.json']) {
     assert.equal(existsSync(path.join(root, legacyPath)), false, legacyPath + ' must be absent');
@@ -94,53 +54,32 @@ test('ImmoFinder runtime, restore artifacts and diagnostic snapshots are absent'
   for (const workflow of ['immofinder-cron.yml', 'immofinder-diagnostics-poll.yml', 'immofinder-health.yml', 'restore-immofinder-routes.yml', 'ci-data-minimal.yml']) {
     assert.equal(existsSync(path.join(root, '.github/workflows', workflow)), false, workflow + ' must remain absent');
   }
-  assert.doesNotMatch(read('server/allLogs.ts'), /exportRepairSnapshot|immofinder\/listings/);
 });
 
 
 test('ImmoGR diagnostics stay in machine-readable run data, not the user interface', () => {
   const page = read('src/ImmoGR.tsx');
-  const engine = read('server/immogr/index.ts');
-  const diagnostics = read('server/immogr/run-diagnostics.ts');
   assert.doesNotMatch(page, /Экспортировать отчёт JSON/);
   assert.doesNotMatch(page, /Отчёт о поиске по источникам/);
   assert.doesNotMatch(page, /report\.observations/);
-  assert.match(engine, /externalSearchProvidersInvoked: false/);
-  assert.match(engine, /LOCALITY_HISTORICAL_ARCHIVE/);
-  assert.match(engine, /RETIRED_EXTERNAL_DISCOVERY/);
-  assert.match(diagnostics, /diagnostic\.log/);
-  assert.match(diagnostics, /result\.json/);
 });
 
 test('Google service-account JSON is classified as secret in diagnostics', () => {
-  const config = read('server/diagnosticsConfig.ts');
   const redaction = read('server/redact.ts');
-  assert.match(config, /SERVICE_ACCOUNT/);
   assert.match(redaction, /GOOGLE_SERVICE_ACCOUNT_JSON/);
   assert.match(redaction, /CREDENTIALS_JSON/);
-});
-
-test('migration health check and runner use the same complete active migration inventory', () => {
-  const diagnostics = read('server/projectDiagnostics.ts');
-  const runner = read('scripts/migrate.mjs');
-  assert.match(diagnostics, /const activeOnDisk = onDisk;/);
-  assert.match(diagnostics, /const pending = activeOnDisk\.filter/);
-  assert.match(runner, /const files = allFiles;/);
-  assert.doesNotMatch(diagnostics + runner, /isRetiredImmoFinderMigration|archived ImmoFinder excluded/i);
-  const migrations = readdirSync(path.join(root, 'migrations'));
-  assert.equal(migrations.some((name) => /immofinder/i.test(name)), false);
 });
 
 
 test('Railway deployment configuration and runtime hooks stay retired', () => {
   assert.equal(existsSync(path.join(root, 'railway.toml')), false);
   assert.equal(existsSync(path.join(root, 'nixpacks.toml')), false);
-  for (const file of ['server.ts', 'server/projectDiagnostics.ts', 'server/healthRoutes.ts', 'scripts/write-build-stamp.mjs', '.env.example']) {
+  for (const file of ['cloudflare/worker/worker.js', 'scripts/write-build-stamp.mjs', '.env.example']) {
     assert.doesNotMatch(read(file), /RAILWAY_|Railway|railway\\.app/i, file);
   }
 });
 
-test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only Render KeepAlive are configured', () => {
+test('Provider-free CI and independently scheduled ImmoGR writers are configured', () => {
   const workflowDir = path.join(root, '.github/workflows');
   const workflowFiles = readdirSync(workflowDir).filter((name) => name.endsWith('.yml') || name.endsWith('.yaml'));
   assert.ok(workflowFiles.includes('core-ci.yml'), 'minimal Core CI must exist');
@@ -160,7 +99,6 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
       assert.deepEqual(events, ['push', 'workflow_dispatch', 'workflow_run']);
       assert.ok(source.includes('branches: [main]'));
       assert.match(source, /npm run product-lab/);
-      assert.match(source, /PGlite migration and pool-adapter compatibility/);
       assert.match(source, /smoke:immogr:source-first/);
       assert.doesNotMatch(source, /npm run test:core|npm run typecheck|npm run build/, 'full verification DAG owns shared tests, typecheck and build');
       assert.ok(!source.includes('SERPER_API_KEY') && !source.includes('GEMINI_API_KEY') && !source.includes('/api/immogr/search'));
@@ -175,7 +113,7 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
       assert.ok(source.includes("'server/immogr/**'"));
       assert.ok(source.includes("'tests/immogr-archive-collector.test.mjs'"));
     } else if (name === 'immogr-archive-collector.yml') {
-      // GitHub Actions owns source collection; Render KeepAlive only pings /health.
+      // GitHub Actions owns source collection.
       assert.deepEqual(events, ['push', 'workflow_dispatch', 'schedule']);
       assert.ok(source.includes("'.github/workflows/immogr-archive-collector.yml'"));
       assert.match(source, /cron: '1,6,11,16,21,26,31,36,41,46,51,56 \* \* \* \*'/);
@@ -184,14 +122,6 @@ test('Provider-free CI, independently scheduled ImmoGR writers and liveness-only
       assert.match(source, /secrets\.ECOOORG_DATA_TOKEN/);
       assert.match(source, /IMMOGR_GITHUB_REPOSITORY: ecooorg\/Mosaic-data/);
       assert.doesNotMatch(source, /npm run immogr:export-cards|data\/immogr-properties-compact\.html|git push origin HEAD:main/);
-      const collectorRoutes = readFileSync(path.join(root, 'server/immogr/index.ts'), 'utf8');
-      assert.doesNotMatch(collectorRoutes, /dispatchArchiveScheduledWorkflow/);
-      const server = readFileSync(path.join(root, 'server.ts'), 'utf8');
-      assert.match(server, /startKeepAlive\(\)/);
-      assert.doesNotMatch(server, /onScheduledVisit/);
-      const keepAlive = readFileSync(path.join(root, 'server/keepAlive.ts'), 'utf8');
-      assert.match(keepAlive, /MAX_GAP_MS = 12 \* 60_000/);
-      assert.match(keepAlive, /liveness only/);
     } else if (name === 'immogr-archive-processing.yml') {
       // Property extraction has its own ten-minute schedule and retains manual reprocessing.
       assert.deepEqual(events, ['push', 'workflow_dispatch', 'schedule']);

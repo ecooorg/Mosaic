@@ -1,6 +1,8 @@
 import { z } from 'zod';
-import { capabilitySchema, type Capability } from './adapter.js';
 import { eligibleGeminiCandidates } from './modelAvailability.ts';
+
+const capabilitySchema = z.enum(['json_output', 'long_context', 'vision', 'tool_use', 'code_patch', 'cached_tokens']);
+export type Capability = z.infer<typeof capabilitySchema>;
 
 /** Model Registry record (TZ 7.1). Holds env variable NAMES only, never secrets. */
 export const registryEntrySchema = z.object({

@@ -46,7 +46,7 @@ const major = version.split('.')[0];
 const nvm = exists('.nvmrc') ? read('.nvmrc').trim().replace(/^v/, '') : '';
 if (nvm && nvm.split('.')[0] !== process.versions.node.split('.')[0]) fail(`node ${process.version} differs from .nvmrc ${nvm}`);
 
-const exportsExpected = { 'server/nationalAuthorities.ts': ['loadNationalAuthorities'], 'server/keyPool.ts': ['resolveGeminiKeySlots', 'KeyPoolState'] };
+const exportsExpected = { 'server/keyPool.ts': ['resolveGeminiKeySlots', 'KeyPoolState'] };
 for (const [file, names] of Object.entries(exportsExpected)) {
   if (!exists(file)) { fail(`missing ${file}`); continue; }
   const src = read(file);

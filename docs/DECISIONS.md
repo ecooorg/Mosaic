@@ -14,6 +14,23 @@
 
 This was the temporary default adopted during the documentation audit. It is superseded by D-2026-12-05-02 below. Retained as historical decision context only.
 
+## D-2026-12-24-04 — Source policy restored in the Worker
+
+**Observed (2026-12-24).** Decision D-2026-11-04-02 was enforced only by the retired Express server; the deployed Worker did not apply it. **Fix:** the Worker filters every web-search result through `server/sourcePolicy.ts` and `config/source-policy.json` before evidence is built; a test covers zones, listed hosts and look-alike names. The decision itself is unchanged.
+
+## D-2026-12-24-03 — Retired runtime, workflows and legacy resources
+
+**Owner (2026-12-24).**
+
+1. The Express server, its PostgreSQL schema and migrations, unused modules and the tests and scripts that covered only them are removed. `npm run dev` starts the Vite client.
+2. Six workflows that never ran are removed. The manual ZIP import workflow stays.
+3. The legacy Cloudflare Worker `biforge` and the leftover restore-rehearsal bucket are deleted.
+4. `strictNullChecks` is enabled. Dependencies are updated within their current major versions; a new major version is a separate delivery.
+5. The full history of `ROADMAP.md`, `EXPERIMENTS.md` and `USER_VALUE_EVALUATION.md` moves to `ecooorg/Mosaic-data` `archive/`; the repository keeps short current versions.
+6. No retention limit for logs and backups yet. Revisit when `Mosaic-data` reaches about 500 MB.
+
+**Not decided:** the staged builder core `appBuilder/` does not depend on Express and was never connected to the Worker. It stays with its tests until the Owner chooses to connect or remove it.
+
 ## D-2026-12-24-02 — Shorter AGENTS.md and retired documents
 
 **Owner (2026-12-24).** AGENTS.md is shortened without dropping requirements and is generated from `config/agents/`. Outdated documents (two audits, the C127 plan, the migration plan, the autonomy policy, two retired ImmoGR notes, README_BF) are moved unchanged to `ecooorg/Mosaic-data` `archive/`.
@@ -81,7 +98,7 @@ This was the temporary default adopted during the documentation audit. It is sup
 
 **Effect:** planned for C125; nothing in this decision is implemented yet. The trusted-source list of P124.39 is unchanged.
 
-**Status (P125.1):** implemented for groups A and C (`config/source-policy.json`, `server/sourcePolicy.ts`); group B stays disabled until verified; open question O1 unchanged (default: no bypass).
+**Status (P125.1):** implemented for groups A and C (`config/source-policy.json`, server/sourcePolicy.ts); group B stays disabled until verified; open question O1 unchanged (default: no bypass).
 
 **Status (P125.2):** owner decision 2026-11-04: group B is applied by default as well, as data in `config/source-policy.json` (zones `rus`, `moscow`, `tatar` and the Punycode forms of the Cyrillic zones for "Russia" (rus), "Moscow" and "children"), even though the list is not reconciled with the IANA root zone database or EUR-Lex (`NOT_VERIFIED`). The reconciliation stays open and only adds or removes data entries. The P125.1 status above is history.
 
@@ -260,7 +277,7 @@ This was the temporary default adopted during the documentation audit. It is sup
 
 ## D-2026-11-06-01 — C127 freeze, holdout rule, duty to object
 
-**Owner-approved plan (Perestroika).** Cycle C127 freezes the fact path (`server/webSearch.ts` and related, conversation wiring, prompts, model cascade) until Experiment 0 decides. Answer-path patches require a pre-written `docs/EXPERIMENTS.md` entry with hypothesis and metric. Holdout questions are authored and labelled outside the coding session. The Navigator Directive is amended with a duty to object in writing (≤5 lines) before executing a conflicting task; if the Navigator repeats the instruction, it stands. Supersedes any cancelled P126.32 proposal that would have changed answer behaviour without measurement.
+**Owner-approved plan (Perestroika).** Cycle C127 freezes the fact path (server/webSearch.ts (retired) and related, conversation wiring, prompts, model cascade) until Experiment 0 decides. Answer-path patches require a pre-written `docs/EXPERIMENTS.md` entry with hypothesis and metric. Holdout questions are authored and labelled outside the coding session. The Navigator Directive is amended with a duty to object in writing (≤5 lines) before executing a conflicting task; if the Navigator repeats the instruction, it stands. Supersedes any cancelled P126.32 proposal that would have changed answer behaviour without measurement.
 
 **Status (P127.1):** instrument only (eval questions, harness, tests, workflow, EXPERIMENTS ledger). Product behaviour unchanged. User value: NOT_RUN.
 

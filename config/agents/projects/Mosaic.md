@@ -62,7 +62,7 @@ One source of truth per subject. Documentation never proves implementation statu
 |---|---|---|
 | Assistant rules, gates, obligation map | `AGENTS.md` | Does not replace product requirements. |
 | Product outcomes, agent behaviour, requirements, acceptance | `TECHNICAL_SPECIFICATION.md` | Mandatory user outcomes change only with Owner approval. |
-| Programme plan and phases | `ROADMAP.md` | Preserve history. |
+| Programme plan and open work | `ROADMAP.md` | Current items only; history is in `Mosaic-data` `archive/`. |
 | Project history and verification evidence | git commits, tags, CI runs | Earlier history: `Mosaic-data` `archive/`. |
 | Architecture | `docs/ARCHITECTURE.md` | Agrees with specification and source. |
 | API | `docs/API_CONTRACTS.md` | Verify against routes and tests. |
@@ -165,7 +165,7 @@ For typos, wording, documentation corrections and tight local fixes with a clear
 | **P6** | Documentation and debt |
 
 4. **Implement and verify.** Deliver the complete coherent fix set (code, configuration, tests, documents). Prefer deterministic retrieval, parsing and validation; use an LLM only where code cannot interpret an ambiguous field. Add regression tests that run in CI, fix failures, evaluate the user-visible result. Do not ask the Owner to do technical test cycles.
-5. **Leave clean.** Update `ROADMAP.md` additively when status changes; change normative specifications only with approval. Do not write next-session assignments into repository documents. Complete all unblocked work; state the exact blocker and omitted scope.
+5. **Leave clean.** Update `ROADMAP.md` when status changes; change normative specifications only with approval. Do not write next-session assignments into repository documents. Complete all unblocked work; state the exact blocker and omitted scope.
 
 ### 8. Repository workflow and delivery hard gates
 

@@ -1,4 +1,5 @@
 import { parse as parseJavaScript } from "acorn";
+import { isExcludedSource } from "../../server/sourcePolicy.ts";
 import { handleDelivery, repositoryCapabilities } from "./delivery.js";
 import { queueHealth, replayFailed, runMaintenance } from "./maintenance.js";
 import { nonRentalReason, leadRowToCard } from "./immogr-leads.js";
@@ -464,7 +465,9 @@ async function webSearchEvidence(env, prompt, requestId = "", options = {}) {
     if (!bodyText.trim()) throw new Error("SEARCH_EMPTY_BODY");
     let data; try { data = JSON.parse(bodyText); } catch { throw new Error("SEARCH_BAD_JSON"); }
     const rows = selected === "youcom" ? (data.results?.web || []) : selected === "firecrawl" ? (Array.isArray(data.data) ? data.data : (data.data?.web || [])) : selected === "brightdata" ? (data.organic || []) : selected === "langsearch" ? (data.data?.webPages?.value || data.webPages?.value || []) : (data.results || data.data?.results || []);
-    const results = rows.slice(0, options.maxResults || 5).map(item => {
+    const allowedRows = rows.filter(item => !isExcludedSource(String(item?.url || item?.link || "")));
+    if (allowedRows.length < rows.length) logEvent("web_search_sources_excluded", { requestId, provider: selected, excluded: rows.length - allowedRows.length });
+    const results = allowedRows.slice(0, options.maxResults || 5).map(item => {
       let url = "";
       try { const parsed = new URL(String(item.url || item.link || "")); if (parsed.protocol === "https:") url = parsed.href; } catch {}
       const parsedUrl = (() => { try { return new URL(url); } catch { return null; } })();

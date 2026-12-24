@@ -195,3 +195,21 @@ test('search answer retries once with the strong cascade when citations are miss
     assert.equal(body.data.reply.includes('https://example.org/article'), true);
   } finally { globalThis.fetch = originalFetch; }
 });
+
+test('search evidence never uses domains excluded by the owner source policy', async () => {
+  const e = env({ TAVILY_API_KEY: 'test-key' });
+  let system = '';
+  e.model.run = async (_model, input) => { system = input.messages[0].content; return { response: 'Here is the latest update with sources.' }; };
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = modelFetch((...a) => e.model.run(...a), async () => new Response(JSON.stringify({ results: [
+    { title: 'Zone A', url: 'https://news.example.ru/story', content: 'Excluded zone.' },
+    { title: 'Listed host', url: 'https://www.rt.com/news/story', content: 'Excluded host.' },
+    { title: 'Look-alike name', url: 'https://support.com/story', content: 'Allowed look-alike.' },
+    { title: 'Independent source', url: 'https://example.org/story', content: 'Allowed source.' }
+  ] }), { status: 200, headers: { 'content-type': 'application/json' } }));
+  try {
+    const body = await (await worker.fetch(guestRequest('Search the web for the latest release notes'), e)).json();
+    assert.deepEqual(body.meta.searchSources.map((source) => source.url), ['https://support.com/story', 'https://example.org/story']);
+    assert.doesNotMatch(system, /Excluded zone|Excluded host/);
+  } finally { globalThis.fetch = originalFetch; }
+});

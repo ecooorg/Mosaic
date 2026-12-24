@@ -79,7 +79,7 @@ jobs:
         run: npm run typecheck
       - name: Remove private test data before production build
         run: rm -rf data private-data
-      - name: Build production application and server
+      - name: Build production application
         run: npm run build
       - name: Publish self-test summary
         if: always()
@@ -87,6 +87,6 @@ jobs:
           {
             echo '## ImmoGR archive self-test'
             echo '- Archive parser and processing regression suite: executed.'
-            echo '- Production client/server build: executed.'
+            echo '- Production build: executed.'
             echo '- No production archive writes or external search calls are performed by this workflow.'
           } >> "$GITHUB_STEP_SUMMARY"

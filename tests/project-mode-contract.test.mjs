@@ -17,29 +17,11 @@ test('ProjectMode module is the sole Project workspace UI', () => {
   assert.doesNotMatch(main, /ArchitectLab/);
 });
 
-test('project routes stay registered on the server', () => {
-  const server = read('server.ts');
-  assert.match(server, /registerProjectRoutes/);
-});
 
 test('builder recovery suite remains available for Project appBuilder path', () => {
   assert.ok(existsSync(path.join(root, 'tests/project-builder-recovery.test.mjs')));
 });
 
-
-test('P127.7 exposes project-scoped artifact inventory, immutable versions and inspection', () => {
-  const routes = read('server/projectRoutes.ts');
-  const repo = read('server/artifactRepository.ts');
-  const ui = read('src/ProjectMode.tsx');
-  assert.match(routes, /api\/projects\/:projectId\/artifact-versions/);
-  assert.match(routes, /api\/projects\/:projectId\/artifacts\/:artifactId\/inspect/);
-  assert.match(routes, /readArtifactBytes\(req\.params\.artifactId, requestedVersion\)/);
-  assert.match(repo, /export async function listProjectArtifactVersions/);
-  assert.match(repo, /m\.project_id, a\.filename/);
-  assert.match(routes, /meta\.project_id !== project\.id/);
-  assert.match(ui, /All immutable versions/);
-  assert.match(ui, /inspectProjectArtifact/);
-});
 
 test('P127.11 npm metadata mirrors the VERSION file', () => {
   const version = read('VERSION').trim();
@@ -51,10 +33,6 @@ test('P127.11 npm metadata mirrors the VERSION file', () => {
 
 test('P127.12 ProjectMode wires continue and source ZIP upload', () => {
   const ui = read('src/ProjectMode.tsx');
-  const routes = read('server/projectRoutes.ts');
-  assert.match(routes, /\/api\/projects\/:projectId\/code\/continue/);
-  assert.match(routes, /\/api\/projects\/:projectId\/artifacts\/upload/);
-  assert.match(routes, /createdBy: 'user_upload'/);
   assert.match(ui, /code\/continue/);
   assert.match(ui, /artifacts\/upload/);
   assert.match(ui, /data-testid="project-continue-panel"/);
@@ -85,8 +63,6 @@ test('P127.14 workspace copy stays short and avoids raw JSON label', () => {
   assert.match(ui, /Local analysis files on this device only/);
   assert.doesNotMatch(ui, /Raw JSON/);
   assert.match(ui, /Project data/);
-  const routes = read('server/projectRoutes.ts');
-  assert.match(routes, /Uint8Array\.from\(bytes\)/);
 });
 
 test('P127.15 Project Mode defaults to chat surface', () => {
@@ -150,18 +126,6 @@ test('P127.27 build replies show no partial-validation banner and no deploy inst
     assert.doesNotMatch(src, /validation was only partial/, rel);
     assert.doesNotMatch(src, /manualDeployInstructions/, rel);
   }
-});
-
-
-test('startup loads dotenv before validating and applying database migrations', () => {
-  const pkg = JSON.parse(read('package.json'));
-  const start = read('scripts/start.mjs');
-  assert.equal(pkg.scripts.start, 'node scripts/start.mjs');
-  assert.ok(pkg.scripts['db:migrate'].includes('--import dotenv/config'));
-  assert.ok(start.startsWith("import 'dotenv/config';"));
-  assert.ok(start.indexOf("await import('./migrate.mjs')") < start.indexOf("await import('../dist-server/server.js')"));
-  assert.ok(start.includes('process.env.DATABASE_URL'));
-  assert.ok(start.includes('process.env.ENABLE_PROJECT_MODE'));
 });
 
 

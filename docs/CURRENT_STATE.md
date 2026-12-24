@@ -1,6 +1,6 @@
 # Mosaic — current operating state
 
-**Snapshot:** 2026-12-18; backup/restore rows updated 2026-12-24  
+**Snapshot:** 2026-12-18; repository, backup and legacy rows updated 2026-12-24  
 **Operating decision:** existing Mosaic infrastructure is the single primary operating environment. Historical `staging` resource names are retained; no duplicate production stack or infrastructure migration is planned.
 
 Evidence labels: **OBSERVED** (live account, database, log or CI evidence), **SOURCE** (repository/configuration inspection), **OWNER-REPORTED** (explicitly reported by the Owner), **NOT_VERIFIED**.
@@ -17,7 +17,8 @@ Evidence labels: **OBSERVED** (live account, database, log or CI evidence), **SO
 | Async work | Existing Mosaic task queue and DLQ | OBSERVED in Worker architecture |
 | Private data | `ecooorg/Mosaic-data` | SOURCE / configured ImmoGR data boundary |
 | Legacy Render service `forge` | Paused by Owner | OWNER-REPORTED |
-| Legacy Cloudflare Worker `biforge` | Exists, cron schedule removed 2026-12-18 by Owner decision; code and one variable remain | OBSERVED; its only binding pinged the paused Render service. Re-enable by adding the cron `*/12 * * * *` |
+| Legacy Cloudflare Worker `biforge` | Deleted 2026-12-24 by Owner decision | OBSERVED; it only pinged the stopped Render service |
+| Legacy Express server and PostgreSQL schema | Removed from the repository 2026-12-24 | SOURCE; `DECISIONS.md` D-2026-12-24-03 |
 | Legacy repository `ecooorg/bf` | Archived | OWNER-REPORTED |
 
 The `staging` suffixes are retained identifiers. By Owner decision, these existing resources are the one primary Mosaic operating environment. Do not rename or recreate them solely to change terminology.
@@ -46,7 +47,6 @@ Known limitations and owner decisions:
 - GitHub Pages serves the frontend; Cloudflare serves the API and data plane.
 - Existing Cloudflare resources remain the primary operating resources despite historical suffixes.
 - Render `forge` is paused and is not part of Mosaic operations.
-- Cloudflare `biforge` is legacy: its cron schedule is removed, the Worker itself is kept (no deletion planned).
 - `ecooorg/bf` is archived; no active Mosaic dependency should point to it.
 
 ## 5. Outstanding checks (not reasons to duplicate infrastructure)
@@ -55,7 +55,6 @@ Known limitations and owner decisions:
 |---|---|---|
 | Full signed-in browser walkthrough | NOT_VERIFIED | Exercise Simple, Expert, Architect and ImmoGR |
 | D1 + R2 backup/restore | OBSERVED 2026-12-24 | Repeat `rehearse_restore` after schema or backup changes |
-| Cloudflare legacy `biforge` | DONE (schedule removed) | Delete the Worker only after the Owner confirms it is not needed |
 | Worker environment label | SOURCE | Document current `ENVIRONMENT=staging` behavior; do not change solely for naming |
 | Release and rollback procedure | SOURCE | Document current deployed commit, rollback and smoke checks |
 | Legacy data/history exposure | NOT_VERIFIED | Review repository history and private-data boundaries separately |

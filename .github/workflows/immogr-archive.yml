@@ -49,7 +49,8 @@ jobs:
             exit 1
           fi
           echo "Private ImmoGR archive regression passed; record-level test output was withheld."
-      - name: Remove private data before production server build
+      - name: Type-check
+        run: npm run typecheck
+      - name: Remove private data
+        if: always()
         run: rm -rf data private-data
-      - name: Type-check production server
-        run: npm run build:server

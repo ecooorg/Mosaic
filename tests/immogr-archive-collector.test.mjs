@@ -113,7 +113,6 @@ test('self-test parses the committed Tschiertschen historical directory into ind
 test('ImmoGR loads cards exclusively from the canonical registry before manual search',async()=>{
  const {readFile}=await import('node:fs/promises');
  const ui=await readFile(new URL('../src/ImmoGR.tsx',import.meta.url),'utf8');
- const routes=await readFile(new URL('../server/immogr/index.ts',import.meta.url),'utf8');
  assert.match(ui,/useEffect\(\(\)=>/);
  assert.match(ui,/REGISTRY_SNAPSHOT_KEY/);
  assert.match(ui,/sessionStorage\.getItem/);
@@ -129,9 +128,6 @@ test('ImmoGR loads cards exclusively from the canonical registry before manual s
  assert.doesNotMatch(ui,/selectorOpen|setSelectorOpen/);
  assert.match(ui,/Local search/);
  assert.match(ui,/External search/);
- assert.match(routes,/canonical_residential_property_registry/);
- assert.doesNotMatch(routes,/readSavedImmoGRCardsFromGitHub\(\{ localityId \}\)/);
- assert.doesNotMatch(routes,/mergeSavedImmoGRCardsIntoArchiveResults/);
 });
 
 
@@ -242,15 +238,12 @@ test('archive source IDs are stable and content extraction removes active markup
  assert.equal(parsed.links[0].label,'Chronik');
 });
 
-test('GitHub Actions independently schedules five-minute collection and ten-minute extraction; Render KeepAlive is liveness-only',async()=>{
+test('GitHub Actions independently schedules five-minute collection and ten-minute extraction',async()=>{
  const {readFile}=await import('node:fs/promises');
  const collector=await readFile(new URL('../server/immogr/archive-collector.ts',import.meta.url),'utf8');
  const script=await readFile(new URL('../scripts/immogr-archive-collect.mjs',import.meta.url),'utf8');
  const workflow=await readFile(new URL('../.github/workflows/immogr-archive-collector.yml',import.meta.url),'utf8');
  const processor=await readFile(new URL('../.github/workflows/immogr-archive-processing.yml',import.meta.url),'utf8');
- const server=await readFile(new URL('../server.ts',import.meta.url),'utf8');
- const routes=await readFile(new URL('../server/immogr/index.ts',import.meta.url),'utf8');
- const keepAlive=await readFile(new URL('../server/keepAlive.ts',import.meta.url),'utf8');
  assert.match(collector,/const ARCHIVE_BATCH_SIZE = 5/);
  assert.match(collector,/selectDiscoveryLocalityBatch\(targets,cursor,ARCHIVE_BATCH_SIZE\)/);
  assert.match(collector,/const \[wayback,ePeriodica,swissCollections,internetArchive,swissNewspapers,commonCrawl,swissArchiveCatalogue\]=await Promise\.all/);
@@ -263,12 +256,6 @@ test('GitHub Actions independently schedules five-minute collection and ten-minu
  assert.match(processor,/workflow_dispatch/);
  assert.match(processor,/cron: '4,14,24,34,44,54 \* \* \* \*'/);
  assert.match(processor,/queue: max/);
- assert.match(server,/startKeepAlive\(\)/);
- assert.doesNotMatch(server,/onScheduledVisit/);
- assert.doesNotMatch(routes,/dispatchArchiveScheduledWorkflow/);
- assert.match(keepAlive,/MIN_GAP_MS = 12 \* 60_000/);
- assert.match(keepAlive,/MAX_GAP_MS = 12 \* 60_000/);
- assert.doesNotMatch(keepAlive,/onScheduledVisit/);
 });
 
 test('ImmoGR screen loads one all-localities registry snapshot per app mount and filters locally',async()=>{

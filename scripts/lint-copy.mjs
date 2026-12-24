@@ -15,16 +15,16 @@ const ROOT = path.resolve(process.env.LINT_COPY_ROOT || 'src');
 const PRINT_DEBT = process.argv.includes('--print-debt');
 
 const LANGUAGE_ALLOWLIST = new Set([
-  'server/intentFlags.ts', 'server/webSearch.ts', 'server/queryFidelity.ts', 'src/support.ts', 'src/libraryExport.ts',
-  'src/numberValidator.ts', 'server/conversationMode.ts', 'server/turnFocus.ts',
-  'server/documents.ts', 'src/ui.ts', 'server.ts', 'server/documentSpec.ts', 'server/expertStages.ts', 'server/codeExecutor.ts',
-  'server/reasoningState.ts', 'server/appBuilderIr.ts', 'server/epistemicVerifier.ts',
-  'server/keepAlive.ts', 'src/projectAppBuilder.ts', 'src/ExpertStepScreens.tsx',
+  'src/support.ts', 'src/libraryExport.ts',
+  'server/conversationMode.ts', 'server/turnFocus.ts',
+  'src/ui.ts', 'server/documentSpec.ts', 'server/expertStages.ts', 'server/codeExecutor.ts',
+  
+  'src/projectAppBuilder.ts', 'src/ExpertStepScreens.tsx',
   // P126: Russian explicit-search trigger patterns (user-language detection, same class as intentFlags/webSearch).
-  'server/simpleDirectConversation.ts',
+  
   'scripts/evidence-collect.mjs',
-  'docs/USER_VALUE_EVALUATION.md', 'docs/BiForge-AUDIT-REPORT-P124-9.md',
-  'scripts/golden-tasks.json',
+  'docs/USER_VALUE_EVALUATION.md', 
+  
   // P127: eval instrument — multilingual dev questions + abstention fixtures (RU/DE/FR)
   'config/eval-questions.json',
   'config/product-lab-scenarios.json',
@@ -34,7 +34,7 @@ const LANGUAGE_ALLOWLIST = new Set([
   'scripts/baseline-eval.mjs',
   'docs/EXPERIMENTS.md',
   // ImmoGR Russian-language API messages, locality label and user-facing review labels.
-  'server/immogr/index.ts', 'server/immogr/locality-archive.ts', 'server/immogr/canonical-registry.ts',
+  'server/immogr/locality-archive.ts', 'server/immogr/canonical-registry.ts',
   'src/ImmoGR.tsx', 'src/immogr/property-display-model.ts',
   // Historical benchmark labels intentionally preserve source-language names and descriptions.
   'config/immogr/tschiertschen-benchmark-targets.json',

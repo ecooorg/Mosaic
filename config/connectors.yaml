@@ -28,14 +28,6 @@
       "max_permissions": { "metadata": "read", "contents": "read", "checks": "read", "pull_requests": "read" },
       "max_permissions_model_patch": { "contents": "write", "pull_requests": "write" },
       "checks": [ { "id": "installation_token_and_repo", "kind": "github_app_flow", "expect": { "status": "2xx", "permissions_within_max": true } } ]
-    },
-    "postgres": {
-      "required_from": "BX-04",
-      "service": "PostgreSQL (deployment database)",
-      "env": { "required": ["DATABASE_URL"] },
-      "checks": [
-        { "id": "select_1", "kind": "sql", "query": "SELECT 1", "expect": { "rows": 1 } }
-      ]
     }
   }
 }

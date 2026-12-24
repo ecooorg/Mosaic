@@ -58,26 +58,9 @@ The browser flow uses PKCE, restricts the resulting user token to the immutable 
 
 **Important implementation boundary:** the OAuth broker and auth/data adapters are implemented and tested, but the main Mosaic UI and its existing API/storage paths have not yet been switched to this GitHub-backed session. Successful deployment of the Worker alone does not mean browser sign-in or data persistence is live.
 
-## 3. Read-only source PostgreSQL snapshot
+The former source PostgreSQL database is preserved in `ecooorg/Mosaic-data` under `migration/`; no live PostgreSQL database is used.
 
-A guarded workflow now exists in the private `ecooorg/Mosaic-data` repository:
-
-- `.github/workflows/source-postgres-snapshot.yml`
-- It uses `pg_dump` custom format, verifies the archive, attempts a restore into an isolated PostgreSQL 16 service, and uploads the dump plus a non-sensitive schema manifest as a private Actions artifact.
-- Artifact retention is one day. The dump is not committed to Git, and the workflow never prints the connection string or row contents.
-- If PostgreSQL 16 restore verification fails (for example, because a source extension is unavailable in the verification image), the artifact is still uploaded for diagnosis, but the workflow fails closed.
-
-To enable it:
-
-1. In Render, open the source PostgreSQL database and copy its **External Database URL**. If the source is Neon, use a direct/non-pooled connection URL suitable for `pg_dump`.
-2. In **ecooorg/Mosaic-data → Settings → Secrets and variables → Actions**, create secret `SOURCE_DATABASE_URL`. Do not put it in Mosaic's public repository, a workflow input, or chat.
-3. Open **Actions → Export source PostgreSQL snapshot (manual) → Run workflow**.
-4. Set `confirm_source_export` to `true` and run it.
-5. Download the artifact from that run before its one-day retention expires. Keep it local and private.
-
-This workflow is read-only against the source database. It does not import, overwrite, or delete any Render/Neon data. The next migration step is a separate schema/data mapping and target-import validation; do not use the snapshot to populate Git-tracked JSON until the retention and deletion policy is accepted.
-
-## 4. Provider credentials for the future private worker
+## 3. Provider credentials for the future private worker
 
 The public Mosaic repository must not contain provider keys. Add provider credentials as **Actions secrets in private `ecooorg/Mosaic-data`**. The guarded workflow `.github/workflows/provider-live-acceptance.yml` checks secret presence without printing values, then can run explicit billable Gemini/Groq and Serper/Gemini/Jina smoke calls:
 
@@ -95,7 +78,7 @@ The current BiForge runtime has Gemini, Groq (via an OpenAI-compatible adapter),
 
 After adding the desired secrets, open **Actions → Live provider acceptance (manual, billable)** in Mosaic-data, set `run_live_provider_calls` to `true`, and run it. The workflow requires an immutable 40-character `mosaic_commit` input; its default is the latest source commit that passed Core CI when this workflow was added. To test a newer build, use its full commit SHA after Core CI succeeds. The workflow is deliberately manual because provider calls can consume quota or incur charges. It stores only sanitized diagnostic output as a short-lived Actions artifact.
 
-## 5. What cannot be completed by repository automation alone
+## 4. What cannot be completed by repository automation alone
 
 - Cloudflare account creation, API-token issuance, `workers.dev` activation, and billing/plan choices.
 - GitHub App registration, client-secret generation, and installation approval.

@@ -52,21 +52,6 @@
   ],
   "allowedExceptions": [
     {
-      "from": "server.ts",
-      "to": "src/config.ts",
-      "reason": "Shared APP_VERSION and product constants; listed in tsconfig.server.json include"
-    },
-    {
-      "from": "server.ts",
-      "to": "src/numberValidator.ts",
-      "reason": "Shared numeric validation used by server routes; listed in tsconfig.server.json include"
-    },
-    {
-      "from": "server.ts",
-      "to": "src/support.ts",
-      "reason": "Support contacts / distress markers; listed in tsconfig.server.json include"
-    },
-    {
       "from": "src/config.ts",
       "to": "package.json",
       "reason": "Single source of truth for APP_VERSION and APP_PATCH per AGENTS.md; Vite plugin injects only these fields into the client bundle"
@@ -80,12 +65,17 @@
       "from": "server/immogr/localities.ts",
       "to": "src/immogr/localities.ts",
       "reason": "Pure ImmoGR locality constants and selectors are shared by the client runtime UI and server acquisition/search logic; keep the client-safe source in src and preserve the legacy server import path as a re-export."
+    },
+    {
+      "from": "server/sourcePolicy.ts",
+      "to": "config/source-policy.json",
+      "reason": "The excluded-domain lists are versioned data (D-2026-11-04-02); the Worker bundle has no file system, so the module imports them."
     }
   ],
   "notes": [
     "src must not import server (client bundle isolation).",
     "server may only reach src via the exceptions above until a dedicated shared/ package exists.",
-    "appBuilder must not import server or src; adapters live in server/ and inject ports.",
+    "appBuilder must not import server or src; adapters inject ports.",
     "New cross-layer edges require an allowedExceptions entry or a rule change approved by the Navigator."
   ]
 }

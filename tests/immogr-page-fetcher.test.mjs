@@ -1,7 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { fetchImmoGRPage } from '../server/immogr/page-fetcher.ts';
-import { parseImmoGRHtml } from '../server/immogr/page-parser.ts';
 
 const publicLookup = async () => [{ address: '93.184.216.34', family: 4 }];
 test('page fetcher retrieves bounded HTML and fingerprints it', async () => {
@@ -62,28 +61,7 @@ test('page fetcher rejects oversized HTML and returns bounded PDF bytes for extr
   assert.equal(pdf.ok, true);
   if (pdf.ok) { assert.equal(pdf.page.contentType, 'application/pdf'); assert.deepEqual(Array.from(pdf.page.rawBytes || []), [37,80,68,70,45,49,46,52]); }
 });
-test('HTML parser extracts text, canonical URL, links, description and JSON-LD', () => {
-  const html = `<html><head><title>Chalet &amp; Apartment</title><meta name="description" content="Nice home"><link rel="canonical" href="/detail"></head><body><h1>Wohnung CHF 1'800 pro Monat</h1><a href="/detail">View listing</a><script type="application/ld+json">{"@type":"Offer","price":1800}</script><script>ignoreMe()</script></body></html>`;
-  const parsed = parseImmoGRHtml(html, 'https://example.com/search');
-  assert.equal(parsed.title, 'Chalet & Apartment');
-  assert.equal(parsed.description, 'Nice home');
-  assert.equal(parsed.canonicalUrl, 'https://example.com/detail');
-  assert.match(parsed.text, /CHF 1'800/);
-  assert.equal(parsed.links[0].url, 'https://example.com/detail');
-  assert.equal(parsed.jsonLd.length, 1);
-});
 
-test('HTML parser extracts Open Graph metadata and microdata evidence quotes',()=>{
- const html='<html><head><meta property="og:title" content="Appartement à Chur"><meta property="og:description" content="Private rental"><meta property="product:price:amount" content="1850"><meta property="product:price:currency" content="CHF"></head><body><div itemscope itemtype="https://schema.org/Apartment"><span itemprop="name">2.5 Zimmer Wohnung in Chur</span><span itemprop="addressLocality">Chur</span><meta itemprop="price" content="1850"><meta itemprop="priceCurrency" content="CHF"><meta itemprop="unitText" content="month"><time itemprop="availabilityStarts" datetime="2026-12-01"></time><span itemprop="numberOfRooms">2.5</span><span itemprop="floorSize">64 m²</span><p>von privat. Kontaktformular.</p></div></body></html>';
- const parsed=parseImmoGRHtml(html,'https://flatfox.ch/listing/123');
- assert.equal(parsed.title,'Appartement à Chur'); assert.equal(parsed.description,'Private rental');
- assert.ok(parsed.metadata.some((item)=>item.property==='product:price:amount'));
- assert.ok(parsed.microdata.some((item)=>item.property==='@type'&&item.value.includes('Apartment')));
- assert.ok(parsed.microdata.some((item)=>item.property==='addressLocality'&&item.value==='Chur'));
- assert.ok(parsed.microdata.some((item)=>item.property==='priceCurrency'&&item.value==='CHF'));
- const appState=parseImmoGRHtml('<html><head><script id="__NEXT_DATA__" type="application/json">{"props":{"pageProps":{"listing":{"@type":"Apartment","name":"Wohnung in Chur"}}}}</script></head><body>Listing</body></html>','https://flatfox.ch/');
- assert.ok(appState.jsonLd.some((item)=>item.props));
-});
 test('page fetcher blocks non-global IPv6 destinations and permits global unicast',async()=>{
  const fetchImpl=async()=>{throw new Error('must not fetch reserved IPv6');};
  for(const address of ['2001:db8::1','ff02::1','2002:c000:0201::1','fd00::1']){

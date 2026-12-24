@@ -1,143 +1,13 @@
 {
-  "generatedAt": "2026-12-15T10:05:22Z",
+  "generatedAt": "2026-12-24T21:53:17Z",
   "generator": "scripts/docsGenerateInventories.mjs",
   "note": "Names discovered via static scan of process.env in application sources (excludes tests/ and scripts/). Not a claim that every name is required at runtime.",
-  "count": 87,
+  "count": 15,
   "variables": [
-    {
-      "name": "APP_BUILDER_ENGINE",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
     {
       "name": "APP_BUILDER_MAX_RATE_WAIT_MS",
       "files": [
         "appBuilder/core-engine.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "APP_BUILDER_MODEL_ID",
-      "files": [
-        "server/appBuilderAdapter.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "APP_BUILDER_MODEL_SLICE",
-      "files": [
-        "server.ts",
-        "server/projectRoutes.ts"
-      ],
-      "fileCount": 2
-    },
-    {
-      "name": "APP_PASSWORD",
-      "files": [
-        "server.ts",
-        "server/projectDiagnostics.ts"
-      ],
-      "fileCount": 2
-    },
-    {
-      "name": "APP_VERSION",
-      "files": [
-        "server/projectDiagnostics.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "BIFORGE_GEMINI_DIRECT_MODE",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "CLOUDFLARE_ACCOUNT_ID",
-      "files": [
-        "server.ts",
-        "server/projectRoutes.ts"
-      ],
-      "fileCount": 2
-    },
-    {
-      "name": "CLOUDFLARE_API_TOKEN",
-      "files": [
-        "server.ts",
-        "server/projectRoutes.ts"
-      ],
-      "fileCount": 2
-    },
-    {
-      "name": "CLOUDFLARE_WORKERS_AI_MODEL",
-      "files": [
-        "server.ts",
-        "server/projectRoutes.ts"
-      ],
-      "fileCount": 2
-    },
-    {
-      "name": "CODE_APP_BUILDER_MAX_FILES",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "CODE_APP_BUILDER_MAX_LINES",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "CODE_EXECUTOR",
-      "files": [
-        "server.ts",
-        "server/codeTaskService.ts",
-        "server/projectRoutes.ts"
-      ],
-      "fileCount": 3
-    },
-    {
-      "name": "CONVERSATION_RECOVERY_MS",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "DAILY_CALL_CAP",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "DATABASE_URL",
-      "files": [
-        "server.ts",
-        "server/database.ts",
-        "server/opsRoutes.ts",
-        "server/projectDiagnostics.ts",
-        "server/projectRoutes.ts"
-      ],
-      "fileCount": 5
-    },
-    {
-      "name": "DIAGNOSTIC_APPLICATION_LINES",
-      "files": [
-        "server/projectDiagnostics.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "DIAGNOSTIC_CONSOLE_LINES",
-      "files": [
-        "server/projectDiagnostics.ts"
       ],
       "fileCount": 1
     },
@@ -149,52 +19,6 @@
       "fileCount": 1
     },
     {
-      "name": "ENABLE_APP_AUTH",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "ENABLE_EXTERNAL_MODEL_FALLBACK",
-      "files": [
-        "server.ts",
-        "server/analysisService.ts",
-        "server/appBuilderAdapter.ts",
-        "server/projectRoutes.ts"
-      ],
-      "fileCount": 4
-    },
-    {
-      "name": "ENABLE_GEMINI_CANDIDATE_PROBES",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "ENABLE_PROJECT_MODE",
-      "files": [
-        "server.ts",
-        "server/projectDiagnostics.ts"
-      ],
-      "fileCount": 2
-    },
-    {
-      "name": "ENABLE_WEB_SEARCH",
-      "files": [
-        "server/projectDiagnostics.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "EPISTEMIC_VERIFIER_MODEL",
-      "files": [
-        "server/epistemicVerifier.ts"
-      ],
-      "fileCount": 1
-    },
-    {
       "name": "EXPERT_ATTACH_TOTAL_CHARS",
       "files": [
         "server/files.ts"
@@ -202,113 +26,16 @@
       "fileCount": 1
     },
     {
-      "name": "GEMINI_API_KEY",
+      "name": "GITHUB_ACTIONS",
       "files": [
-        "server.ts",
-        "server/projectDiagnostics.ts"
-      ],
-      "fileCount": 2
-    },
-    {
-      "name": "GEMINI_BASE_URL",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "GEMINI_HTTP_RETRY_ATTEMPTS",
-      "files": [
-        "server.ts"
+        "server/immogr/archive-collector.ts"
       ],
       "fileCount": 1
     },
     {
       "name": "GITHUB_DIFF_UPLOAD",
       "files": [
-        "server.ts",
         "server/githubIntegration.ts"
-      ],
-      "fileCount": 2
-    },
-    {
-      "name": "GITHUB_REPOSITORY_NAME",
-      "files": [
-        "server/gateService.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "GITHUB_REPOSITORY_OWNER",
-      "files": [
-        "server/gateService.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "GITHUB_WEBHOOK_SECRET",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "GROQ_API_KEY",
-      "files": [
-        "server.ts",
-        "server/epistemicVerifier.ts",
-        "server/projectRoutes.ts"
-      ],
-      "fileCount": 3
-    },
-    {
-      "name": "GROQ_BASE_URL",
-      "files": [
-        "server.ts",
-        "server/epistemicVerifier.ts",
-        "server/projectRoutes.ts"
-      ],
-      "fileCount": 3
-    },
-    {
-      "name": "GROQ_FALLBACK_MODEL",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "GROQ_PLAN",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "GROUNDED_NUMBER_CHECK",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "IMMOGR_BATCH_AUTOSTART",
-      "files": [
-        "server/immogr/index.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "IMMOGR_BATCH_RUN_TOKEN",
-      "files": [
-        "server/immogr/index.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "IMMOGR_DATA_DIR",
-      "files": [
-        "server/immogr/run-diagnostics.ts"
       ],
       "fileCount": 1
     },
@@ -323,69 +50,22 @@
       "name": "IMMOGR_GITHUB_REPOSITORY",
       "files": [
         "server/immogr/archive-collector.ts",
-        "server/immogr/batch-processing.ts",
-        "server/immogr/locality-archive.ts",
-        "server/immogr/run-diagnostics.ts"
+        "server/immogr/locality-archive.ts"
       ],
-      "fileCount": 4
+      "fileCount": 2
     },
     {
       "name": "IMMOGR_GITHUB_TOKEN",
       "files": [
         "server/immogr/archive-collector.ts",
-        "server/immogr/batch-processing.ts",
-        "server/immogr/locality-archive.ts",
-        "server/immogr/run-diagnostics.ts"
-      ],
-      "fileCount": 4
-    },
-    {
-      "name": "IMMOGR_PILOT_TOKEN",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "JINA_API_KEY",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "JINA_READER_BASE_URL",
-      "files": [
-        "server.ts",
-        "server/immogr/page-fetcher.ts"
+        "server/immogr/locality-archive.ts"
       ],
       "fileCount": 2
     },
     {
-      "name": "KEEP_ALIVE",
+      "name": "JINA_READER_BASE_URL",
       "files": [
-        "server/keepAlive.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "KEEP_ALIVE_URL",
-      "files": [
-        "server/keepAlive.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "LOGIN_MAX_FAILS",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "LOGIN_WINDOW_MIN",
-      "files": [
-        "server.ts"
+        "server/immogr/page-fetcher.ts"
       ],
       "fileCount": 1
     },
@@ -397,13 +77,6 @@
       "fileCount": 1
     },
     {
-      "name": "MAX_BODY_BYTES",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
       "name": "MAX_UPLOAD_BYTES",
       "files": [
         "server/files.ts"
@@ -411,245 +84,30 @@
       "fileCount": 1
     },
     {
-      "name": "MODEL_CASCADE_LIGHT",
+      "name": "MOSAIC_DATA_GITHUB_TOKEN",
       "files": [
-        "server.ts"
+        "server/immogr/locality-archive.ts"
       ],
       "fileCount": 1
     },
     {
-      "name": "MODEL_CASCADE_STRONG",
+      "name": "VITE_BASE_PATH",
       "files": [
-        "server.ts"
+        "vite.config.ts"
       ],
       "fileCount": 1
     },
     {
-      "name": "MODEL_MIN_INTERVAL_MS",
+      "name": "VITE_CLOUDFLARE_API_URL",
       "files": [
-        "server/modelRateLimit.ts"
+        "vite.config.ts"
       ],
       "fileCount": 1
     },
     {
-      "name": "NODE_ENV",
+      "name": "VITE_GITHUB_AUTH_BROKER_URL",
       "files": [
-        "server.ts",
-        "server/immogr/index.ts",
-        "server/projectDiagnostics.ts",
-        "server/securityHeaders.ts"
-      ],
-      "fileCount": 4
-    },
-    {
-      "name": "OPS_RSS_LIMIT_MB",
-      "files": [
-        "server/opsMetrics.ts",
-        "server/opsRoutes.ts"
-      ],
-      "fileCount": 2
-    },
-    {
-      "name": "PG_POOL_MAX",
-      "files": [
-        "server/database.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "PGSSLMODE",
-      "files": [
-        "server.ts",
-        "server/database.ts"
-      ],
-      "fileCount": 2
-    },
-    {
-      "name": "PORT",
-      "files": [
-        "server.ts",
-        "server/appBuilderScaffolds.ts"
-      ],
-      "fileCount": 2
-    },
-    {
-      "name": "PROJECT_RATE_LIMIT_PER_MINUTE",
-      "files": [
-        "server.ts",
-        "server/projectRoutes.ts"
-      ],
-      "fileCount": 2
-    },
-    {
-      "name": "RATE_LIMIT_PER_HOUR",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "RENDER_EXTERNAL_URL",
-      "files": [
-        "server.ts",
-        "server/keepAlive.ts"
-      ],
-      "fileCount": 2
-    },
-    {
-      "name": "RENDER_SERVICE_NAME",
-      "files": [
-        "server/keepAlive.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "SERP2_API_KEY",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "SERPER_API_KEY",
-      "files": [
-        "server.ts",
-        "server/projectDiagnostics.ts"
-      ],
-      "fileCount": 2
-    },
-    {
-      "name": "SERVICE_URL",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "SESSION_SECRET",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "SKIP_DIST_HEALTHCHECK",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "TRUST_PROXY_HOPS",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "UNGROUNDED_FACT_GATE",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "WEATHER_CONNECTOR_CONTACT",
-      "files": [
-        "server/weatherConnector.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "WEB_SEARCH_DEFAULT_COUNTRY",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "WEB_SEARCH_FETCH_PAGES",
-      "files": [
-        "server.ts",
-        "server/webSearch.ts"
-      ],
-      "fileCount": 2
-    },
-    {
-      "name": "WEB_SEARCH_MAX_PAGES",
-      "files": [
-        "server.ts",
-        "server/webSearch.ts"
-      ],
-      "fileCount": 2
-    },
-    {
-      "name": "WEB_SEARCH_MAX_QUERIES",
-      "files": [
-        "server.ts",
-        "server/webSearch.ts"
-      ],
-      "fileCount": 2
-    },
-    {
-      "name": "WEB_SEARCH_MODE",
-      "files": [
-        "server/projectDiagnostics.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "WEB_SEARCH_MODEL",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "WEB_SEARCH_PROVIDER",
-      "files": [
-        "server/projectDiagnostics.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "WEB_SEARCH_SEED_PAGES",
-      "files": [
-        "server/webSearch.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "WEB_SEARCH_TIMEOUT_MS",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "WEB_SEARCH_TRANSLATE_MODEL",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "WORKER_HEARTBEAT_MS",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "WORKER_LEASE_MS",
-      "files": [
-        "server.ts"
-      ],
-      "fileCount": 1
-    },
-    {
-      "name": "WORKER_POLL_MS",
-      "files": [
-        "server.ts"
+        "vite.config.ts"
       ],
       "fileCount": 1
     }

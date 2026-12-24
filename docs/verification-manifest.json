@@ -2,8 +2,8 @@
   "schemaVersion": 1,
   "kind": "verification-manifest",
   "profiles": {
-    "check": "Local and CI check chain without database migrate or production build",
-    "ci": "Hosted CI: check chain plus db-migrate (when DAG_TEST_DATABASE_URL is set) and production build"
+    "check": "Local and CI check chain without the production build",
+    "ci": "Hosted CI: check chain plus the production build"
   },
   "defaults": {
     "timeoutMs": 600000,
@@ -70,81 +70,24 @@
       "parallelGroup": "static"
     },
     {
-      "id": "critical-router-selection",
+      "id": "critical-worker-api",
       "argv": [
         "node",
         "--import",
         "tsx",
         "--test",
-        "--test-timeout=15000",
-        "--test-name-pattern",
-        "router: deterministic selection with recorded rejections",
-        "tests/providers-models.test.mjs"
+        "--test-timeout=30000",
+        "tests/cloudflare-api.test.mjs"
       ],
       "profiles": [
         "check",
         "ci"
       ],
-      "timeoutMs": 20000,
+      "timeoutMs": 60000,
       "critical": true,
       "phase": "critical",
-      "sourceFile": "tests/providers-models.test.mjs",
-      "targetPattern": "router: deterministic selection with recorded rejections",
-      "expectOutput": [
-        "router: deterministic selection with recorded rejections"
-      ],
-      "nodeTestTimeoutMs": 15000
-    },
-    {
-      "id": "critical-router-policy-call-limit",
-      "argv": [
-        "node",
-        "--import",
-        "tsx",
-        "--test",
-        "--test-timeout=15000",
-        "tests/providers-router-policy.test.mjs"
-      ],
-      "profiles": [
-        "check",
-        "ci"
-      ],
-      "timeoutMs": 20000,
-      "critical": true,
-      "phase": "critical",
-      "sourceFile": "tests/providers-router-policy.test.mjs",
-      "expectOutput": [
-        "router: invalid request stops before fallback",
-        "router: policy rejection stops before fallback",
-        "router: call limit stops after maxCalls"
-      ],
-      "nodeTestTimeoutMs": 15000
-    },
-    {
-      "id": "critical-gemini-timeout",
-      "argv": [
-        "node",
-        "--import",
-        "tsx",
-        "--test",
-        "--test-timeout=15000",
-        "--test-name-pattern",
-        "conformance gemini: timeout",
-        "tests/providers-models.test.mjs"
-      ],
-      "profiles": [
-        "check",
-        "ci"
-      ],
-      "timeoutMs": 20000,
-      "critical": true,
-      "phase": "critical",
-      "sourceFile": "tests/providers-models.test.mjs",
-      "targetPattern": "conformance gemini: timeout",
-      "expectOutput": [
-        "conformance gemini: timeout"
-      ],
-      "nodeTestTimeoutMs": 15000
+      "sourceFile": "tests/cloudflare-api.test.mjs",
+      "nodeTestTimeoutMs": 30000
     },
     {
       "id": "critical-app-builder-recovery",
@@ -185,9 +128,7 @@
         "ci"
       ],
       "needs": [
-        "critical-router-selection",
-        "critical-router-policy-call-limit",
-        "critical-gemini-timeout"
+        "critical-worker-api"
       ],
       "timeoutMs": 120000,
       "critical": true,
@@ -220,9 +161,7 @@
         "ci"
       ],
       "needs": [
-        "critical-router-selection",
-        "critical-router-policy-call-limit",
-        "critical-gemini-timeout"
+        "critical-worker-api"
       ],
       "timeoutMs": 75000,
       "critical": true,
@@ -240,9 +179,7 @@
         "ci"
       ],
       "needs": [
-        "critical-router-selection",
-        "critical-router-policy-call-limit",
-        "critical-gemini-timeout"
+        "critical-worker-api"
       ],
       "timeoutMs": 75000,
       "critical": true,
@@ -260,9 +197,7 @@
         "ci"
       ],
       "needs": [
-        "critical-router-selection",
-        "critical-router-policy-call-limit",
-        "critical-gemini-timeout",
+        "critical-worker-api",
         "critical-app-builder-recovery"
       ],
       "timeoutMs": 150000,
@@ -281,9 +216,7 @@
         "ci"
       ],
       "needs": [
-        "critical-router-selection",
-        "critical-router-policy-call-limit",
-        "critical-gemini-timeout"
+        "critical-worker-api"
       ],
       "timeoutMs": 120000,
       "critical": true,
@@ -314,26 +247,6 @@
         "ci"
       ],
       "timeoutMs": 600000
-    },
-    {
-      "id": "db-migrate",
-      "argv": [
-        "npm",
-        "run",
-        "db:migrate"
-      ],
-      "profiles": [
-        "ci"
-      ],
-      "timeoutMs": 300000,
-      "requiresEnv": [
-        "DAG_TEST_DATABASE_URL"
-      ],
-      "env": {
-        "DATABASE_URL": "$DAG_TEST_DATABASE_URL",
-        "PGSSLMODE": "disable"
-      },
-      "safeToRun": false
     },
     {
       "id": "build",
