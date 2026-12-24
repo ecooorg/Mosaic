@@ -25,7 +25,7 @@ const ALLOW = new Set([
   'lint-copy.mjs', 'monitor-connections.mjs', 'pack-simple.mjs', 'pages-browser-smoke.mjs', 'pages-screens-check.mjs', 'patch-pack.mjs',
   'patch-quality-report.mjs', 'patch-tools.mjs', 'project-user-value-eval.mjs', 'project-user-value-live.mjs', 'product-lab.mjs', 'product-lab-reference.mjs', 'immogr-candidates-export.mjs', 'data-backup.mjs', 'data-backup-lib.mjs', 'data-restore.mjs', 'data-restore-rehearsal.mjs', 'product-lab-auth.mjs', 'product-lab-score.mjs', 'product-lab-architect-browser.mjs', 'product-lab-finalize.mjs', 'product-lab-user-browser.mjs', 'product-lab-features.mjs', 'chat-regression.mjs',
   'run-dag.mjs', 'schemaValidate.mjs', 'scripts-integrity.mjs', 'statusGraph.mjs', 'verify-connections.mjs',
-  'version-metadata.mjs', 'workflow-preflight.mjs', 'write-build-stamp.mjs',
+  'workflow-preflight.mjs', 'write-build-stamp.mjs',
 ]);
 
 const names = readdirSync(scriptsDir).filter((n) => {

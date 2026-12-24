@@ -91,7 +91,7 @@ const meta = {
   sha: (process.env.GITHUB_SHA || '').slice(0, 12) || null,
   ref: process.env.GITHUB_REF || null,
   event: process.env.GITHUB_EVENT_NAME || null,
-  version: pkg.version || null,
+  version: (() => { try { return fs.readFileSync(path.join(root, 'VERSION'), 'utf8').trim(); } catch { return null; } })(),
   generatedAt: new Date().toISOString(),
   jobStatus: status,
 };

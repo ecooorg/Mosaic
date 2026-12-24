@@ -12,11 +12,13 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (rel) => readFileSync(path.join(root, rel), 'utf8');
 const pkg = JSON.parse(read('package.json'));
 
-test('VERSION is the single version source and package.json mirrors it', () => {
-  const version = read('VERSION').trim();
-  assert.match(version, /^\d+\.\d+\.\d+$/);
-  assert.equal(pkg.version, version);
-  assert.equal(pkg.patch, undefined, 'package.json carries no separate patch number');
+test('VERSION is the single version source in SemVer form and no manifest repeats it', async () => {
+  const { versionErrors, duplicateVersions } = await import('../scripts/check-version.mjs');
+  assert.deepEqual(versionErrors(read('VERSION').trim()), []);
+  assert.deepEqual(duplicateVersions({ pkg, lock: JSON.parse(read('package-lock.json')) }), []);
+  for (const bad of ['133.155', '01.2.3', '1.2.3-rc.1', 'v1.2.3']) assert.equal(versionErrors(bad).length, 1, bad);
+  assert.deepEqual(duplicateVersions({ pkg: { version: '1.0.0' }, lock: { packages: { '': { version: '1.0.0' } } } }), ['package.json', 'package-lock.json']);
+  assert.match(read('vite.config.ts'), /__APP_VERSION__: JSON\.stringify\(appVersion\)/);
 });
 
 test('test layout: only approved category files under tests/ (no per-patch pNNN files)', () => {
@@ -113,7 +115,6 @@ test('AGENTS.md binds documentation layout rule', () => {
   assert.match(agents, /open only on explicit Owner request|VIX-CONCEPT/);
   assert.match(agents, /Fast-track — small, obvious, low-risk tasks/);
   assert.match(agents, /ZIP archives are prohibited unless the Owner explicitly requests one because GitHub API access is unavailable/);
-  assert.match(agents, /Without `npm`, set the same value by hand/);
   assert.match(agents, /The Owner may work in \*\*Navigator mode\*\*/);
 });
 
@@ -180,7 +181,8 @@ test('direct-to-main product patch policy is binding', () => {
  const moduleAgents = read('docs/AGENTS_IMMOGR.md');
  assert.match(agents, /Develop directly on GitHub `main`/);
  assert.match(agents, /do not create branches, forks, pull requests or draft PRs/i);
- assert.match(agents, /Every product-code delivery raises `MINOR` by one/);
+ assert.match(agents, /SemVer 2\.0\.0/);
+ assert.match(agents, /Every product change raises the version/);
  assert.match(agents, /no CHANGELOG file is maintained/);
  assert.match(moduleAgents, /Commit ImmoGR product changes directly to GitHub `main`/);
 });

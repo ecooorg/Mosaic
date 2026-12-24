@@ -23,14 +23,6 @@ test('builder recovery suite remains available for Project appBuilder path', () 
 });
 
 
-test('P127.11 npm metadata mirrors the VERSION file', () => {
-  const version = read('VERSION').trim();
-  const lock = JSON.parse(read('package-lock.json'));
-  assert.equal(JSON.parse(read('package.json')).version, version);
-  assert.equal(lock.version, version);
-  assert.equal(lock.packages[''].version, version);
-});
-
 test('P127.12 ProjectMode wires continue and source ZIP upload', () => {
   const ui = read('src/ProjectMode.tsx');
   assert.match(ui, /code\/continue/);

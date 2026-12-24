@@ -125,8 +125,7 @@ for (const stage of failedRows) {
   errorSections.push(...(evidence.length ? evidence : ['LOG_EVIDENCE=empty or unavailable']));
   errorSections.push(...sourceContext(stage, text));
   if (stage.id === 'version-consistency' && !text.trim()) {
-    const pkg = (() => { try { return JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')); } catch { return {}; } })();
-    errorSections.push(`VERSION_CHECK_CONTEXT=package.json version=${pkg.version ?? 'unknown'} (mirror of the VERSION file, the only source)`);
+    errorSections.push(`VERSION_CHECK_CONTEXT=VERSION ${(() => { try { return fs.readFileSync(path.join(root, 'VERSION'), 'utf8').trim(); } catch { return 'unreadable'; } })()} (the only source)`);
     errorSections.push('VERSION_CHECK_SOURCE=scripts/check-version.mjs; rerun: node scripts/check-version.mjs');
   }
   if (stage.lastOutput?.length) errorSections.push(`LAST_OUTPUT=${stage.lastOutput.slice(-12).map((x) => oneLine(x,220)).join(' || ')}`);

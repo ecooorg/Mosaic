@@ -1,12 +1,12 @@
 {
-  "generatedAt": "2026-12-24T21:56:35.170Z",
+  "generatedAt": "2026-12-24T22:24:30.070Z",
   "generator": "scripts/architectureGenerateModuleMap.mjs",
   "root": "mosaic",
   "summary": {
     "moduleCount": 149,
-    "edgeCount": 318,
+    "edgeCount": 317,
     "cycleCount": 0,
-    "totalLines": 31657
+    "totalLines": 31642
   },
   "cycles": [],
   "layers": {
@@ -879,9 +879,7 @@
       "path": "src/config.ts",
       "layer": "src",
       "lines": 19,
-      "imports": [
-        "package.json"
-      ],
+      "imports": [],
       "fanIn": 7
     },
     {
@@ -1459,7 +1457,7 @@
     {
       "path": "vite.config.ts",
       "layer": "other",
-      "lines": 76,
+      "lines": 61,
       "imports": [],
       "fanIn": 0
     }

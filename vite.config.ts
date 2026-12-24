@@ -7,24 +7,8 @@ import { fileURLToPath } from 'node:url';
 import { defineConfig } from 'vite';
 
 const rootDir = path.dirname(fileURLToPath(import.meta.url));
-const rootPackageJson = path.join(rootDir, 'package.json');
-
-/** The browser bundle gets only package.json version, never scripts or other fields. */
-const VIRTUAL_PACKAGE = '\0version-only-package-json';
-const versionOnlyPackageJson = () => ({
-  name: 'version-only-package-json',
-  enforce: 'pre' as const,
-  async resolveId(this: any, source: string, importer?: string, options?: any) {
-    if (!source.endsWith('package.json')) return null;
-    const resolved = await this.resolve(source, importer, { ...options, skipSelf: true });
-    return resolved && path.normalize(resolved.id) === rootPackageJson ? VIRTUAL_PACKAGE : null;
-  },
-  load(id: string) {
-    if (id !== VIRTUAL_PACKAGE) return null;
-    const { version } = JSON.parse(fs.readFileSync(rootPackageJson, 'utf8'));
-    return `export default ${JSON.stringify({ version })};`;
-  },
-});
+/** Read at build time; the root VERSION file is the only version source. */
+const appVersion = fs.readFileSync(path.join(rootDir, 'VERSION'), 'utf8').trim();
 
 /**
  * Built pages may only run the application's own scripts (plus Google sign-in for Drive) and only talk to the
@@ -60,7 +44,8 @@ const contentSecurityPolicy = () => ({
 export default defineConfig(() => {
   return {
     base: process.env.VITE_BASE_PATH || '/',
-    plugins: [versionOnlyPackageJson(), react(), tailwindcss(), contentSecurityPolicy()],
+    define: { __APP_VERSION__: JSON.stringify(appVersion) },
+    plugins: [react(), tailwindcss(), contentSecurityPolicy()],
     resolve: {
       alias: {
         '@': path.resolve(rootDir, '.'),

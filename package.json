@@ -2,7 +2,6 @@
   "name": "mosaic",
   "description": "Mosaic",
   "private": true,
-  "version": "133.155.1",
   "type": "module",
   "scripts": {
     "dev": "vite",
@@ -36,8 +35,7 @@
     "product-lab:architect-browser": "node scripts/product-lab-architect-browser.mjs",
     "check": "node scripts/run-dag.mjs --profile check",
     "test": "npm run test:core",
-    "version:sync": "node scripts/version-metadata.mjs --write",
-    "version:check": "node scripts/version-metadata.mjs",
+    "version:check": "node scripts/check-version.mjs",
     "docs:integrity": "node scripts/docs-integrity.mjs && node scripts/docs-reference-integrity.mjs && node scripts/docs-env-example-check.mjs && node scripts/scripts-integrity.mjs && node scripts/docsCheckInventories.mjs",
     "test:models": "MODEL_MIN_INTERVAL_MS=0 node --import tsx --test --test-timeout=60000 tests/providers-models.test.mjs",
     "docs:check": "node scripts/docsCheckInventories.mjs",

@@ -14,6 +14,10 @@
 
 This was the temporary default adopted during the documentation audit. It is superseded by D-2026-12-05-02 below. Retained as historical decision context only.
 
+## D-2026-12-24-05 — SemVer as in Aether; numbering restarts at 1.3.3
+
+**Owner (2026-12-24).** Mosaic follows the Aether version standard: SemVer 2.0.0 in the root `VERSION` file, no second version in npm manifests, deliberate changes, automation that only validates. `133.155.1` is renumbered to `1.3.3`; the next delivery is `1.4.0`. Supersedes the numbering part of D-2026-12-24-01 and D-2026-12-05-02. Rules: `AGENTS.md` §9.1.
+
 ## D-2026-12-24-04 — Source policy restored in the Worker
 
 **Observed (2026-12-24).** Decision D-2026-11-04-02 was enforced only by the retired Express server; the deployed Worker did not apply it. **Fix:** the Worker filters every web-search result through `server/sourcePolicy.ts` and `config/source-policy.json` before evidence is built; a test covers zones, listed hosts and look-alike names. The decision itself is unchanged.

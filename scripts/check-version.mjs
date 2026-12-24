@@ -1,7 +1,7 @@
 /**
- * Version gate. The ONLY version source is the root VERSION file, "MAJOR.MINOR.PATCH" (AGENTS.md, "Version numbering"):
- * MAJOR = development cycle, MINOR = product delivery, PATCH = non-product delivery.
- * package.json "version" is a mirror for npm, written by `npm run version:sync`. Documents are never compared.
+ * Version gate. The root VERSION file is the only version source, SemVer 2.0.0 "MAJOR.MINOR.PATCH" (AGENTS.md,
+ * "Version numbering"). package.json and package-lock.json must not carry a product version. This script only
+ * validates; it never changes a version.
  */
 import fs from 'node:fs';
 import path from 'node:path';
@@ -23,17 +23,25 @@ export function comparePatch(a, b) {
 }
 
 export function versionErrors(text) {
-  return /^\d+\.\d+\.\d+$/.test(String(text ?? '')) ? [] : [`VERSION must be MAJOR.MINOR.PATCH (e.g. "133.151.0"), got ${JSON.stringify(text)}`];
+  return /^(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(String(text ?? '')) ? [] : [`VERSION must be SemVer MAJOR.MINOR.PATCH (e.g. "1.4.0"), got ${JSON.stringify(text)}`];
+}
+
+/** Names of manifests that carry a competing product version. */
+export function duplicateVersions({ pkg, lock }) {
+  return [
+    'version' in pkg && 'package.json',
+    ('version' in lock || 'version' in (lock.packages?.[''] ?? {})) && 'package-lock.json',
+  ].filter(Boolean);
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === path.resolve(process.argv[1])) {
-  let version, pkg;
+  const read = (name) => fs.readFileSync(path.resolve(process.cwd(), name), 'utf8');
+  let version, manifests;
   try {
-    version = fs.readFileSync(path.resolve(process.cwd(), 'VERSION'), 'utf8').trim();
-    pkg = JSON.parse(fs.readFileSync(path.resolve(process.cwd(), 'package.json'), 'utf8'));
+    version = read('VERSION').trim();
+    manifests = { pkg: JSON.parse(read('package.json')), lock: JSON.parse(read('package-lock.json')) };
   } catch (e) { console.error(`version files unreadable: ${e.message}`); process.exit(1); }
-  const errors = versionErrors(version);
-  if (pkg.version !== version) errors.push(`package.json version ${pkg.version} differs from VERSION ${version}; run npm run version:sync`);
+  const errors = [...versionErrors(version), ...duplicateVersions(manifests).map((name) => `${name} must not define a product version; VERSION is the only source`)];
   if (errors.length) { for (const e of errors) console.error(e); process.exit(1); }
   console.log(`Version check OK: ${version}`);
 }

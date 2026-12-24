@@ -624,16 +624,15 @@ Each REQ above carries its acceptance. Global product acceptance (current normat
 
 ## 11. Versioning and Patch Discipline
 
-- The root `VERSION` file is the sole version source: `MAJOR.MINOR.PATCH` (AGENTS.md §9.1).
-- `package.json` and `package-lock.json` mirror it (`npm run version:sync`).
-- `src/config.ts` derives APP_VERSION from the mirror via the Vite plugin.
-- `scripts/check-version.mjs` enforces consistency.
+- The root `VERSION` file is the sole version source: SemVer 2.0.0 (AGENTS.md §9.1).
+- Vite inserts it into the client at build time; npm manifests carry no product version.
+- `scripts/check-version.mjs` validates the format and rejects a second version source.
 
 **REQ-VER-001**  
-**Precondition:** Patch preparation.  
-**Behaviour:** Version fields updated; check-version passes.  
-**Error:** Mismatch aborts CI.  
-**Acceptance:** Version-consistency node green.
+**Precondition:** A product change is delivered.  
+**Behaviour:** `VERSION` is raised in the same commit according to SemVer.  
+**Error:** A malformed version or a competing one fails CI.  
+**Acceptance:** `version-consistency` is green.
 
 ---
 

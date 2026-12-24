@@ -192,7 +192,7 @@ One source of truth per subject. Documentation never proves implementation statu
 | Data, schemas, artifacts | `docs/DATA_AND_ARTIFACTS.md` | Respect schemas and delivery contract. |
 | Cross-cutting decisions | `docs/DECISIONS.md` | Supersede explicitly. |
 | Models | code and `config/model-sources.json` | Summary: `docs/MODEL_REGISTRY.md`. |
-| Version | root `VERSION` | `package.json` only mirrors it. |
+| Version | root `VERSION` | No other file repeats it. |
 | Documentation hierarchy | `docs/DOCUMENTATION_HIERARCHY.md` | Navigation and conflict resolution. |
 | ImmoGR | `docs/AGENTS_IMMOGR.md` | Cannot waive universal gates. |
 | Long-horizon strategy | `docs/VIX-CONCEPT.md` | Open only on explicit Owner request. |
@@ -319,18 +319,18 @@ Never claim PASS for checks not run (§4). For ImmoGR search evidence apply the 
 
 #### 9.1 Version numbering
 
-The root `VERSION` file is the only version source: `MAJOR.MINOR.PATCH`.
+The root `VERSION` file is the only version source, SemVer 2.0.0 `MAJOR.MINOR.PATCH`, as in Aether. Code, workflows and reports read that file at build time or run time. `package.json` and `package-lock.json` carry no product version.
 
-- `MAJOR` is the development cycle (`C<major>`).
-- Every product-code delivery raises `MINOR` by one and resets `PATCH` to 0. `MINOR` continues the former sequence `P133.<n>`.
-- Non-product deliveries that need a version (CI repair, governance, harness fix) raise `PATCH`.
-- After editing `VERSION` run `npm run version:sync` and `npm run version:check`; inspect the diff and leave dependency metadata alone. Without `npm`, set the same value by hand in `package.json` `version` and the lockfile's `version` and `packages[""].version`.
-- Documentation-only and data-only changes need no bump unless they alter a release contract or the Owner asks.
-- Never hard-code the current version in tests; never rewrite historical version strings.
+- `MAJOR`: a change that breaks existing use: stored projects, conversations or backups need a migration, or an API contract or user function is removed.
+- `MINOR`: a new or extended user function that stays compatible; `PATCH` returns to 0.
+- `PATCH`: a compatible correction of product behaviour or of the runtime.
+- Documentation, tests, data, CI and repository maintenance alone do not raise the version.
+- The change is deliberate: edit `VERSION` in the same commit as the product change it describes. Automation (`npm run version:check`) only validates; it never raises or copies a version. Tags and releases need explicit Owner authorization.
+- Numbering was reset on 2026-12-24: `133.155.1` became `1.3.3`. Older identifiers (`P133.<n>`, `133.x.y`) stay as written in history and test titles. Never hard-code the current version in tests.
 
 #### 9.2 Project history
 
-Git commits, tags and CI runs are the history; no CHANGELOG file is maintained (do not create `CHANGELOG.md` or `TECHNICAL_REPORT.md`). The commit subject states the problem and change; the body adds verification and `NOT_RUN` limits when they matter. History up to 133.151.0: `ecooorg/Mosaic-data` `archive/CHANGELOG.md`.
+Git commits, tags and CI runs are the history; no CHANGELOG file is maintained (do not create `CHANGELOG.md` or `TECHNICAL_REPORT.md`). The commit subject states the problem and change; the body adds verification and `NOT_RUN` limits when they matter. History up to 133.151.0 (old numbering): `ecooorg/Mosaic-data` `archive/CHANGELOG.md`.
 
 ### 10. Repository minimalism and maintained-file layout
 

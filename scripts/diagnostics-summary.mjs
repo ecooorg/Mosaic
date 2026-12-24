@@ -7,7 +7,7 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const dir = path.resolve(root, process.env.CI_LOGS_DIR || 'artifacts/diagnostics');
 fs.mkdirSync(dir, { recursive: true });
-const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+const appVersion = fs.readFileSync(path.join(root, 'VERSION'), 'utf8').trim();
 const ignored = new Set(['ASSISTANT_SUMMARY.md', 'checks.log', 'failures.log', 'environment.log']);
 const inputs = [];
 function walk(folder, depth = 0) {
@@ -109,7 +109,7 @@ const env = [
   `workflow=${process.env.GITHUB_WORKFLOW || 'local'}`, `run=${process.env.GITHUB_RUN_ID || 'n/a'}`,
   `commit=${process.env.GITHUB_SHA || 'unknown'}`, `ref=${process.env.GITHUB_REF || 'unknown'}`,
   `event=${process.env.GITHUB_EVENT_NAME || 'unknown'}`, `status=${process.env.CI_STATUS || 'unknown'}`,
-  `version=${pkg.version}`, `node=${process.version}`, `platform=${os.platform()} ${os.release()} ${os.arch()}`,
+  `version=${appVersion}`, `node=${process.version}`, `platform=${os.platform()} ${os.release()} ${os.arch()}`,
   `generated=${new Date().toISOString()}`,
 ].join('\n') + '\n';
 const checkLog = [...checks.map(c => `${c.state.padEnd(7)} ${c.file}${c.tests !== undefined ? ` — ${c.passed}/${c.tests} passed, ${c.failed} failed, ${c.skipped} skipped` : ''}`), ...stageChecks.map(c => `${c.status.padEnd(7)} ${c.id}${c.durationMs !== null ? ` — ${c.durationMs} ms` : ''}${c.log ? ` — log: ${c.log}` : ''}`)].join('\n') + '\n';
@@ -132,7 +132,7 @@ const summary = [
   '# BiForge — Diagnostic Report', '',
   `- **Workflow status:** ${workflowStatus}${rawWorkflowStatus !== workflowStatus.toLowerCase() ? ` (${rawWorkflowStatus})` : ''}`, 
   `- **Workflow:** ${process.env.GITHUB_WORKFLOW || 'local'}`,
-  `- **Version:** ${pkg.version}`,
+  `- **Version:** ${appVersion}`,
   `- **Commit:** ${process.env.GITHUB_SHA || 'unknown'}`,
   `- **Run:** ${runUrl || process.env.GITHUB_RUN_ID || 'local'}`,
   `- **Log files inspected:** ${checks.length}`,
