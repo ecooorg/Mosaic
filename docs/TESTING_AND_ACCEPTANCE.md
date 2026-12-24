@@ -78,8 +78,7 @@ For every failed DAG stage, retain the complete redacted stage log in `biforge-c
 
 ## Current Architect selection regression coverage (P121.0.48)
 
-- `tests/app-builder-dom-wiring-p118-5-6.test.mjs` also guards against distinct `this.*` controller properties being silently mapped to one DOM id during repair. This protects against a validator-green artifact with collapsed UI roles.
-- Route contract tests assert that `/project`, `/project-legacy`, and `/architect` use the selected `ProjectMode`, while `/architect-lab` remains a frozen diagnostic route.
+- `tests/agents-contract.test.mjs` asserts that Project opens on its own routes and that no Architectural Test Lab exists.
 - These source/contract checks do not prove a generated app works in a real browser; generated-artifact browser/mobile outcome remains separately required.
 
 ## P124.1 inventory integrity
@@ -123,17 +122,11 @@ Use `PASS`, `FAIL`, `BLOCKED`, `NOT_RUN`, and `SKIPPED_BY_POLICY` consistently w
 
 ## Useful commands
 
-- `npm run typecheck` — TypeScript check.
-- `npm run build` — client and server build.
-- `npm test` — repository test suite as defined by `package.json`.
-- `npm run test:app-builder` — App Builder / artifact behavior tests.
-- `npm run test:ui` — UI check (requires its browser prerequisites).
-- `npm run docs:check` — generated documentation inventory consistency.
-- `node scripts/docs-integrity.mjs` — canonical documentation structure and contract guard.
-- `npm run architecture:check` — architecture guardrails, if configured in this checkout.
-
-Check actual package scripts before running; command names can evolve only through a documented patch.
-
+- `npm run check` — the full local check chain (`docs/verification-manifest.json`, profile `check`); CI runs profile `ci`, which adds the production build. Most ImmoGR suites need private data in `data/`.
+- `npm run dev` — local client; it talks to the deployed Worker unless `VITE_CLOUDFLARE_API_URL` is set.
+- `npm run typecheck`, `npm run build`, `npm test` — single steps.
+- `npm run docs:integrity`, `npm run docs:generate`, `npm run architecture:check` — documents, inventories and import boundaries.
+- `npm run product-lab -- --live` — bounded live evaluation.
 
 ## Navigator verification channel
 
@@ -172,17 +165,14 @@ Every workflow uses the same companion log names: `checks.log` (per-log/per-suit
 
 ## P127.8 — Project Mode recovery and acceptance checklist
 
-Status of every item is `NOT_RUN` until evidence exists (record `PASS`/`FAIL`/`BLOCKED`/`NOT_RUN` with environment, commit and log). A local unit/contract test is not evidence of a live PostgreSQL race, browser rendering or deployed outcome.
+Status of every item is `NOT_RUN` until evidence exists (record `PASS`/`FAIL`/`BLOCKED`/`NOT_RUN` with environment, commit and log). A local unit/contract test is not evidence of a live queue retry, browser rendering or deployed outcome.
 
-**Automated:** `npm run test:project` (stale-job lease, app-builder checkpoint recovery), `npm run typecheck`, `npm run build`, `npm run docs:check`, `npm run test:core` (includes Simple direct-conversation and Expert/provider regression).
+**Automated:** `npm run test:project` (project workspace, builder core recovery), `npm run typecheck`, `npm run build`, `npm run docs:check`, `npm run test:core` (includes Simple direct-conversation and Expert/provider regression).
 
-**Live database recovery:**
-1. Start a staged build; wait until one unit result is persisted.
-2. Stop the worker without cancelling the job.
-3. Start two replicas against the same PostgreSQL database.
-4. Exactly one replica claims and resumes the stale job; the other skips the locked/fresh-heartbeat row.
-5. Completed units are reused from `app_build_unit_results`, only unfinished units are generated, the final ZIP is stored and downloadable.
-6. Cancelled and completed jobs are not resumed.
+**Live queue recovery:**
+1. Start a build and let it fail once: the queue retries it with the configured delay.
+2. A task that keeps failing reaches the dead-letter queue and the project shows a truthful failure.
+3. Completed and cancelled jobs are not executed again.
 
 **Browser acceptance (Project Mode):**
 1. Create a project; confirm its passport.

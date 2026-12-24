@@ -33,6 +33,7 @@ Inside `test('…')` names, prefix with the patch id when useful, e.g. `P126.17 
 - New files matching `p[0-9]+`, `*-p[0-9]+`, `c[0-9]+-*` under `tests/`
 - New npm scripts `test:pNNN-*`
 - One file per patch “for traceability”
+- A suite that neither an npm script nor a workflow runs (`tests/governance-repo.test.mjs` enforces it)
 
 ## E2E / live
 

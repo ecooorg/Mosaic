@@ -162,7 +162,7 @@ The product continues to define exactly three user-facing agents:
 2. **Expert** — investigate complex questions, compare alternatives against stated constraints, explain trade-offs, and produce a justified decision or actionable plan. **Current primary development target for C122.**
 3. **Architect** — the selected primary software-generation workflow, entered at `/project`; it is the only active Architect development target. **Frozen during C122.**
 
-BiForge retains the legacy Architect workflow as the selected primary Architect implementation. Architectural Test Lab (`/architect-lab`) remains available only as a frozen diagnostic experiment.
+BiForge retains the legacy Architect workflow as the selected primary Architect implementation. The Architectural Test Lab is retired and has no route.
 
 ## Architect product invariant (unchanged by C122)
 

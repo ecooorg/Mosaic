@@ -27,7 +27,7 @@ The `staging` suffixes are retained identifiers. By Owner decision, these existi
 
 The D1 database was inspected read-only. At audit time it contained 23 tables, including application/session/project/task and ImmoGR discovery tables. Observed row counts included 89 projects, 109 project artifacts and 75 ImmoGR discovery candidates. Counts are point-in-time observations, not permanent guarantees.
 
-R2 and Queue bindings are present in the deployed Worker architecture. Their complete object inventory, retention, backup and restore status must be confirmed in the relevant operational checks.
+On 2026-12-24 the backup held 25 D1 tables and 1021 R2 objects (OBSERVED). Queue consumer, retries and dead-letter handling are not verified with a real task.
 
 ## 3. Product capabilities and verification boundaries
 
@@ -57,7 +57,9 @@ Known limitations and owner decisions:
 | D1 + R2 backup/restore | OBSERVED 2026-12-24 | Repeat `rehearse_restore` after schema or backup changes |
 | Worker environment label | SOURCE | Document current `ENVIRONMENT=staging` behavior; do not change solely for naming |
 | Release and rollback procedure | SOURCE | Document current deployed commit, rollback and smoke checks |
-| Legacy data/history exposure | NOT_VERIFIED | Review repository history and private-data boundaries separately |
+| Private data in public history | PARTIAL 2026-12-24 | No file under `data/` was ever added in the public git history (OBSERVED, all branches). Other paths were not reviewed |
+| CodeQL and secret-scanning alerts | NOT_VERIFIED | The Owner checks the repository Security tab; assistant access is refused. npm audit and Dependabot alerts were empty on 2026-12-24 |
+| Legacy task worker in `Mosaic-data` | SOURCE | `mosaic-task-worker.yml` runs a pinned old Mosaic commit (last task 2026-12-16) and its recovery job still runs on a schedule. Owner decides whether to retire it |
 
 Also open (from the retired migration plan): verify queue consumer, retries and DLQ with a real task in the deployed environment; verify the GitHub Actions release and deployed-commit reporting; read-only review of security boundaries, secrets and private ImmoGR data exposure. Independence from `ecooorg/bf` and the paused Render service means the Mosaic runtime can operate, deploy, recover and serve all four workspaces; it does not mean every acceptance check has passed. Not planned: a second or permanent staging environment, new Cloudflare resources or data migration for naming reasons, frontend hosting or API-origin changes, automatic deletion of the legacy Worker.
 

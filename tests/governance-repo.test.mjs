@@ -224,3 +224,10 @@ test('AGENTS.md carries the unchanged Shared Core and the required structure', (
   assert.match(agents, /^## Project rules/m);
   assert.match(agents, /original\s+external source material/);
 });
+
+test('every test suite is run by an npm script or a workflow', () => {
+  const workflows = path.join(root, '.github/workflows');
+  const commands = Object.values(pkg.scripts).join(' ') + readdirSync(workflows).map((name) => readFileSync(path.join(workflows, name), 'utf8')).join(' ');
+  const idle = readdirSync(path.join(root, 'tests')).filter((name) => name.endsWith('.test.mjs') && !commands.includes('tests/' + name));
+  assert.deepEqual(idle, [], `suites that never run: ${idle.join(', ')}`);
+});

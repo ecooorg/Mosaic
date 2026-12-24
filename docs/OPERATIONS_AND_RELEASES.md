@@ -38,13 +38,19 @@ Prefer a reversible code rollback to a known-good commit and redeploy through th
 
 The nightly GitHub backup (`.github/workflows/data-backup.yml`, rule in `DATA_AND_ARTIFACTS.md`) copies all D1 rows and R2 objects into the private `Mosaic-data` repository; `rehearse_restore` proves the restore on temporary resources.
 
-Known evidence: the D1 and R2 restore from the GitHub backup was rehearsed on temporary resources (see `CURRENT_STATE.md`).
+Known evidence: the D1 and R2 restore from the GitHub backup was rehearsed on temporary resources (see `CURRENT_STATE.md`). A rehearsal takes about 25 minutes and holds the private-data writer queue. If it fails, look in Cloudflare for a leftover `mosaic-restore-rehearsal-*` database or bucket and remove it with Owner approval.
+
+Several jobs push to `Mosaic-data`. Every writer pulls with rebase and retries, so a rejected push is not a fault unless the job itself fails.
 
 ### Workflow run logs
 
-`.github/workflows/archive-workflow-logs.yml` (every 3 hours, public runner) copies the logs of completed runs of `Mosaic` and `Mosaic-data` to `Mosaic-data/logs/<repository>/workflow-logs/`: failed runs in full, successful runs as a summary, cancelled and skipped runs as one header. Nothing is deleted. Read a file with `zcat`; `_index/<day>.tsv` lists the runs of a day.
+`.github/workflows/archive-workflow-logs.yml` (every 3 hours, public runner) copies the logs of completed runs of `Mosaic` and `Mosaic-data` to `Mosaic-data/logs/<repository>/workflow-logs/`: failed runs in full, successful runs as a summary, cancelled and skipped runs as one header. Nothing is deleted; a retention limit is considered when `Mosaic-data` reaches about 500 MB (Owner, 2026-12-24). Read a file with `zcat`; `_index/<day>.tsv` lists the runs of a day.
 
-The `alerts` job of the same workflow opens one issue `Workflow failing: <name>` when the latest completed run of a workflow on `main` failed, and closes it after the next successful run.
+The `alerts` job of the same workflow opens one issue `Workflow failing: <name>` when the latest completed run of a workflow on `main` failed, and closes it after the next successful run. It runs every 3 hours, so an alert can be up to 3 hours late; cancelled runs are ignored.
+
+### Dependency updates
+
+Dependabot proposes updates as pull requests. They are applied directly on `main` with the full check chain, and the proposal then closes itself. Actions are pinned to a full commit SHA with the release in a comment; `tests/governance-workflow-pins.test.mjs` enforces it. A new major version is a separate delivery.
 
 ## 5. Monitoring and incident response
 

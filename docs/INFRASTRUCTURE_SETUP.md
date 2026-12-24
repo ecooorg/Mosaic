@@ -60,30 +60,32 @@ The browser flow uses PKCE, restricts the resulting user token to the immutable 
 
 The former source PostgreSQL database is preserved in `ecooorg/Mosaic-data` under `migration/`; no live PostgreSQL database is used.
 
-## 3. Provider credentials for the future private worker
+## 3. Secrets inventory
 
-The public Mosaic repository must not contain provider keys. Add provider credentials as **Actions secrets in private `ecooorg/Mosaic-data`**. The guarded workflow `.github/workflows/provider-live-acceptance.yml` checks secret presence without printing values, then can run explicit billable Gemini/Groq and Serper/Gemini/Jina smoke calls:
+Names only; values are never written to a repository, a workflow input or a chat. Observed 2026-12-24.
 
-| Secret | Source implementation |
+**Actions secrets of `ecooorg/Mosaic`**
+
+| Secret | Used for |
 |---|---|
-| `GEMINI_API_KEY` | Primary Gemini key |
-| `GEMINI_API_KEY_1` … `GEMINI_API_KEY_10` | Optional additional independent Gemini key slots, as in BiForge |
-| `GROQ_API_KEY` | Optional Groq fallback; keep fallback disabled until explicitly configured |
-| `SERPER_API_KEY` | Optional Serper search provider |
-| `JINA_API_KEY` | Optional Jina Reader |
-| `OPENAI_API_KEY` | Optional direct OpenAI Responses API credential smoke; it does not enable an OpenAI runtime provider yet |
-| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Optional Cloudflare Workers AI provider credentials; use a separate least-privilege token if needed |
+| `ECOOORG_DATA_TOKEN` | Fine-grained token for `ecooorg/Mosaic-data` with **Contents: read and write** and **Actions: read** (run-log archive). All jobs that read or write private data use it |
+| `ECOOORG_READ_TOKEN` | Read-only token for the same repository; checks prefer it and fall back to the data token |
+| `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Worker deployment, D1 migrations, nightly backup and restore rehearsal (Workers, D1 and R2 edit) |
+| `APP_CLIENT_ID`, `APP_CLIENT_SECRET` | GitHub App sign-in through the authorization broker |
+| `CODE_APP_ID`, `CODE_APP_PRIVATE_KEY` | GitHub App for Project code delivery |
+| `GEMINI_API_KEY`, `GEMINI_API_KEY_1` … `GEMINI_API_KEY_5` | Model keys copied to the Worker at deployment |
+| `GOOGLE_SERVICE_ACCOUNT_JSON`, `IMMOGR_DRIVE_FOLDER_ID` | Dormant manual Drive export |
 
-The current BiForge runtime has Gemini, Groq (via an OpenAI-compatible adapter), Serper, Jina Reader and optional Cloudflare Workers AI references. The live acceptance workflow probes Gemini, optional Groq, Serper/Gemini Search, optional Jina Reader, and an optional direct OpenAI Responses API credential smoke. The OpenAI smoke uses `gpt-6-luna` by default (override with repository variable `OPENAI_MODEL`) and sends `store:false`; it prints only pass/fail metadata. It verifies API reachability, not product integration. A direct `OPENAI_API_KEY` runtime adapter was not found in the current source snapshot. Cloudflare Workers AI is not included in that smoke yet.
+**Secrets of the Worker `mosaic-api-staging`:** the Gemini and code App secrets above, `MOSAIC_DATA_GITHUB_TOKEN`, `CODE_REPOSITORY`, `CODE_REPOSITORY_WRITE`, and the search providers `TAVILY_API_KEY`, `EXA_API_KEY`, `FIRECRAWL_API_KEY`, `BRIGHTDATA_API_KEY`, `KEENABLE_API_KEY`, `LANGSEARCH_API_KEY`, `LINKUP_API_KEY`, `PARALLEL_API_KEY`, `TINYSEARCH_API_KEY`, `YOU_API_KEY`. The search-provider keys exist only in Cloudflare: after a rebuild they must be entered again.
 
-After adding the desired secrets, open **Actions → Live provider acceptance (manual, billable)** in Mosaic-data, set `run_live_provider_calls` to `true`, and run it. The workflow requires an immutable 40-character `mosaic_commit` input; its default is the latest source commit that passed Core CI when this workflow was added. To test a newer build, use its full commit SHA after Core CI succeeds. The workflow is deliberately manual because provider calls can consume quota or incur charges. It stores only sanitized diagnostic output as a short-lived Actions artifact.
+**Secrets of the broker `mosaic-github-auth-broker`:** `APP_CLIENT_ID`, `APP_CLIENT_SECRET`, `MOSAIC_DATA_GITHUB_TOKEN`.
+
+When a token expires, the affected workflow fails and opens an issue (`OPERATIONS_AND_RELEASES.md` §4). `private-data-token-probe.yml` checks access to the private repository.
 
 ## 4. What cannot be completed by repository automation alone
 
 - Cloudflare account creation, API-token issuance, `workers.dev` activation, and billing/plan choices.
 - GitHub App registration, client-secret generation, and installation approval.
-- Adding external source database credentials to GitHub Actions secrets.
-- Starting the guarded source export after the secret is present.
 - Live provider acceptance until valid provider credentials have been added.
 
-No credentials should be sent through this chat. Once the four Mosaic deployment secrets and the private source database secret have been configured, the repository workflows can carry out the deploy and snapshot verification steps.
+No credentials should be sent through this chat. Once the secrets above are configured, the repository workflows carry out deployment, backup and verification.

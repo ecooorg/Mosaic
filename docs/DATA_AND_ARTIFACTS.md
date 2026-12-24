@@ -10,9 +10,11 @@ Cloudflare (D1, R2, Workers) and Render are runtime hosts only. They may be repl
   - `backup/r2/files/...` — every R2 object (build ZIPs, project artifacts, attachments), with `backup/r2/_manifest.json` mapping keys to files. Objects are never removed from the repository, even if they later vanish from R2.
   - `backup/manifest.json` — row counts per table at backup time.
   - Dialogues: Simple, Expert and Project chats are copied from the browser to the D1 table `conversations` (routes `/api/conversations`), so they are included in the D1 dump.
+  - `logs/` — archived workflow run logs; `archive/` — retired documents and the full history of shortened ones.
   - `data/immogr-candidates.html` — readable list of external-search candidates.
 - **Schedule:** `.github/workflows/data-backup.yml` runs nightly and on demand. `rehearse_restore` restores the backup into temporary D1 and R2 resources, compares counts, and deletes them.
 - **Restore:** `node scripts/data-restore.mjs <backup-dir> <d1-database-id> <r2-bucket>` (see `scripts/data-restore.mjs`). Deploy the Worker, restore the data, then set the secrets listed in `docs/INFRASTRUCTURE_SETUP.md` (names only; values are never stored in GitHub).
+- **Local runs:** a checkout of private data in `data/` or `private-data/` is ignored by git; CI removes it before publishing anything. Never commit it to this public repository.
 - **Rule for new features:** any new table, bucket prefix or stored file must be covered by the backup in the same change.
 
 
