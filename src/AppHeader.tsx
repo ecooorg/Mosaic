@@ -82,7 +82,6 @@ export function Header(props: {
   projectModeEnabled?: boolean;
   onUserGuide?: () => void;
   onProjectWorkspace?: () => void;
-  onGitHubRuntime?: () => void;
 }) {
   const [moreOpen, setMoreOpen] = useState(false);
   const [sub, setSub] = useState<'' | 'export' | 'import'>('');
@@ -118,7 +117,6 @@ export function Header(props: {
           </>
         )}
         {props.showNew !== false && <button className="ghost" onClick={props.onNew} title="Start a new conversation" aria-label="New conversation"><Plus size={14} /> <span className="lbl">New</span></button>}
-        {props.onGitHubRuntime && <button className="ghost" onClick={props.onGitHubRuntime} title="Open GitHub-only runtime preview">GitHub Runtime</button>}
         {props.onDrive && (
           <button className="ghost" onClick={props.onDrive} disabled={props.driveBusy} aria-label={driveLabel} title={driveTitle({ connected: Boolean(props.driveConnected) })}>
             {props.driveConnected ? <CloudUpload size={14} /> : <Cloud size={14} />} <span className="lbl">{driveLabel}</span>

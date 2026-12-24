@@ -5,23 +5,19 @@ import './index.css';
 import { ErrorBoundary } from './ErrorBoundary.tsx';
 import { installEmergencyDiagnostics } from './emergencyDiagnostics.ts';
 import { currentAppRoute } from './platform/appPaths.ts';
-import { isGitHubOnlyMode } from './platform/githubApiAdapter.ts';
 import { installCloudflareApiAdapter } from './platform/cloudflareApiAdapter.ts';
 
-// The full Mosaic interface uses the Cloudflare staging API for its /api calls.
-if (isGitHubOnlyMode()) installCloudflareApiAdapter();
+// All /api calls go to the Cloudflare Worker, in the published site and in local development.
+installCloudflareApiAdapter();
 
 installEmergencyDiagnostics();
 
 const path = currentAppRoute();
-// Keep the full Mosaic application as the Pages entry point. The GitHub-only runtime is a separate migration/diagnostic preview.
-const isRuntime = path === '/runtime';
 const isProject = ['/project', '/project-legacy', '/architect'].some((route) => path === route || path.startsWith(route + '/'));
 const isImmoGR = path === '/immogr' || path.startsWith('/immogr/');
 
 const ProjectMode = lazy(() => import('./ProjectMode.tsx'));
 const ImmoGR = lazy(() => import('./ImmoGR.tsx'));
-const GitHubRuntimePage = lazy(() => import('./GitHubRuntimePage.tsx'));
 
 function ProjectRoot() {
   return <Suspense fallback={<div className="shell"><div className="empty"><h1>Mosaic</h1><p>Loading…</p></div></div>}><ProjectMode /></Suspense>;
@@ -29,10 +25,9 @@ function ProjectRoot() {
 function ImmoGRRoot() {
   return <Suspense fallback={<div className="shell"><div className="empty"><h1>ImmoGR</h1><p>Loading…</p></div></div>}><ImmoGR /></Suspense>;
 }
-const RuntimeRoot = () => <Suspense fallback={<div className="shell"><div className="empty"><h1>Mosaic</h1><p>Loading GitHub runtime…</p></div></div>}><GitHubRuntimePage /></Suspense>;
-const Root = isRuntime ? RuntimeRoot : isImmoGR ? ImmoGRRoot : isProject ? ProjectRoot : App;
+const Root = isImmoGR ? ImmoGRRoot : isProject ? ProjectRoot : App;
 createRoot(document.getElementById('root')!).render(
   <React.StrictMode>
-    <ErrorBoundary label={isRuntime ? 'Mosaic Runtime' : isImmoGR ? 'ImmoGR' : isProject ? 'Project'  : 'Mosaic'}><Root /></ErrorBoundary>
+    <ErrorBoundary label={isImmoGR ? 'ImmoGR' : isProject ? 'Project'  : 'Mosaic'}><Root /></ErrorBoundary>
   </React.StrictMode>
 );

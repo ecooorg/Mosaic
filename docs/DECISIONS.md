@@ -14,6 +14,10 @@
 
 This was the temporary default adopted during the documentation audit. It is superseded by D-2026-12-05-02 below. Retained as historical decision context only.
 
+## D-2026-12-24-06 — Task worker in Mosaic-data retired
+
+**Owner (2026-12-24).** The GitHub Actions task worker (pinned to an old Mosaic commit, last task 2026-12-16), its recovery schedule and its tests are removed from `ecooorg/Mosaic-data`. The parts that only served it go with it: the `/runtime` preview page, its client modules and the task-upload route of the authorization broker. User task records in `users/` are kept.
+
 ## D-2026-12-24-05 — SemVer as in Aether; numbering restarts at 1.3.3
 
 **Owner (2026-12-24).** Mosaic follows the Aether version standard: SemVer 2.0.0 in the root `VERSION` file, no second version in npm manifests, deliberate changes, automation that only validates. `133.155.1` is renumbered to `1.3.3`; the next delivery is `1.4.0`. Supersedes the numbering part of D-2026-12-24-01 and D-2026-12-05-02. Rules: `AGENTS.md` §9.1.

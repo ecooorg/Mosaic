@@ -49,7 +49,6 @@ jobs:
       - name: Build static Pages site
         env:
           VITE_BASE_PATH: /Mosaic/
-          VITE_GITHUB_ONLY_MODE: 'true'
           VITE_CLOUDFLARE_API_URL: https://mosaic-api-staging.ecooorg.workers.dev
           VITE_GITHUB_APP_CLIENT_ID: ${{ secrets.APP_CLIENT_ID }}
           VITE_GOOGLE_CLIENT_ID: ${{ vars.GOOGLE_CLIENT_ID }}

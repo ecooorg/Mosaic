@@ -15,7 +15,6 @@ There is no persistent `NEXT_PATCH.md`: every session reconstructs the current s
 | Signed-in browser walkthrough (Simple, Expert, Architect, ImmoGR) | NOT_VERIFIED | A person or an authorised session completes each journey and the result is recorded |
 | Queue consumer, retries and dead-letter queue with a real task | NOT_VERIFIED | One failing and one succeeding task observed in the deployed environment |
 | Staged App Builder core (`appBuilder/`) | Not connected to the Worker; owner decision pending | Ported to the Worker with live evidence, or removed |
-| Legacy task worker in `Mosaic-data` | Owner decision pending | Workflows and scripts retired, or a current use is recorded |
 | Type safety: `any` and empty `catch` blocks | Open | Reduced module by module when a module is changed anyway |
 | Large files (`cloudflare/worker/worker.js`, `src/ExpertStepScreens.tsx`, `server/immogr/archive-collector.ts`) | Open | Split along existing responsibilities, without behaviour change |
 | Major dependency versions (TypeScript 7, `@google/genai` 3, `lucide-react` 1, `unpdf` 3) | Open | One upgrade per delivery with the full gate |

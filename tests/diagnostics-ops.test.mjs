@@ -30,10 +30,8 @@ test('Pages browser smoke verifies a real guest chat round-trip through the stag
 });
 
 test('ImmoGR locality catalogue is client-safe and server compatibility path only re-exports it', () => {
-  const page = read('src/GitHubRuntimePage.tsx');
   const serverEntry = read('server/immogr/localities.ts');
   const rules = JSON.parse(read('docs/architecture-boundary-rules.json'));
-  assert.match(page, /from '\.\/immogr\/localities\.ts'/);
   assert.match(serverEntry, /export \* from '\.\.\/\.\.\/src\/immogr\/localities\.ts'/);
   assert.ok(rules.allowedExceptions.some((entry) => entry.from === 'server/immogr/localities.ts' && entry.to === 'src/immogr/localities.ts'));
 });
@@ -171,7 +169,6 @@ test('Provider-free CI and independently scheduled ImmoGR writers are configured
       assert.ok(source.includes("github.event_name != 'pull_request'"));
       assert.doesNotMatch(source, /MOSAIC_PAGES_DEPLOY_ENABLED/);
       assert.match(source, /VITE_BASE_PATH: \/Mosaic\//);
-      assert.match(source, /VITE_GITHUB_ONLY_MODE: 'true'/);
       assert.match(source, /actions\/upload-pages-artifact@/);
       assert.match(source, /actions\/deploy-pages@/);
     } else if (name === 'deploy-github-auth-broker.yml') {

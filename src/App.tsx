@@ -1,4 +1,4 @@
-import React, { Component, ErrorInfo, useEffect, useMemo, useState, useCallback, useRef } from 'react';
+import React, { Component, Suspense, lazy, ErrorInfo, useEffect, useMemo, useState, useCallback, useRef } from 'react';
 import {
   AlertCircle, ArrowLeft, ArrowRight, BrainCircuit, Check, CircleHelp,
   Download, FlaskConical, KeyRound, Lock, Plus, ShieldAlert, Trash2, Upload,
@@ -46,7 +46,6 @@ import { isDriveConfigured } from './driveClient.ts';
 import { downloadDocument, uploadAttachment } from './attachments.ts';
 import { mirrorUserFile, setMirrorMode } from './driveMirror.ts';
 import { ModeMenu, START_MODE_KEY, type AppMode } from './ModeMenu.tsx';
-import { UserGuideModal } from './UserGuide.tsx';
 import { expertConversationFields } from './expertContext.ts';
 import { ExpertSidebar, ExpertBottomBar } from './ExpertNav.tsx';
 import { evaluateStageCompletion } from './finalDecisionDocument.ts';
@@ -77,6 +76,9 @@ import {
 import { BriefScreen, ConversationScreen, SharedConversationContext } from './ConversationScreens.tsx';
 import { isChatRoute } from './conversationRoutes.ts';
 import { appPath } from './platform/appPaths.ts';
+
+// The guide is a long text that most visits never open.
+const UserGuideModal = lazy(() => import('./UserGuide.tsx').then((module) => ({ default: module.UserGuideModal })));
 
 
 function StageReadinessBanner({ d }: { d: Decision }) {
@@ -576,7 +578,7 @@ export default function App() {
   if (!active) {
     return (
       <div className="shell">
-      <UserGuideModal open={showUserGuide} onClose={() => setShowUserGuide(false)} />
+      {showUserGuide && <Suspense fallback={null}><UserGuideModal open onClose={() => setShowUserGuide(false)} /></Suspense>}
         {historyPanel}
         <Header
           onNew={createNew}
@@ -599,7 +601,6 @@ export default function App() {
         onImportDrive={drive.onButton}
         onUserGuide={() => setShowUserGuide(true)}
         onProjectWorkspace={projectModeEnabled ? () => { window.location.href = appPath('/project'); } : undefined}
-        onGitHubRuntime={() => { window.location.href = appPath('/runtime'); }}
         />
         <div className="empty simple-empty">
           <h1>What would you like help with?</h1>
@@ -653,7 +654,7 @@ export default function App() {
 
   return (
     <div className="shell">
-      <UserGuideModal open={showUserGuide} onClose={() => setShowUserGuide(false)} />
+      {showUserGuide && <Suspense fallback={null}><UserGuideModal open onClose={() => setShowUserGuide(false)} /></Suspense>}
       {historyPanel}
       <Header
         onNew={createNew}

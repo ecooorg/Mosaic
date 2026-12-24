@@ -4,8 +4,7 @@ This Worker is the server-side OAuth code-exchange and private task-upload broke
 
 ## Security contract
 
-- Exact Origin allowlist; POST/OPTIONS only; JSON auth body capped at 4 KiB and task-request body capped at 1 MiB.
-- `/task-request` requires a short-lived GitHub user token, verifies that the envelope owner matches `/user`, verifies write access to the exact private Mosaic-data repository, rejects credential-like payload keys/arbitrary URLs, computes SHA-256 over exact request bytes, creates a private draft Release and uploads the immutable request asset server-side.
+- Exact Origin allowlist; POST/OPTIONS only; JSON auth body capped at 4 KiB.
 - Task upload returns only task ID, asset ID and SHA-256; it never echoes the request payload. Failed uploads attempt to remove the temporary draft release/tag.
 - PKCE verifier is forwarded to GitHub; callback URL is fixed in Worker configuration.
 - The broker supplies the GitHub App client secret and immutable private repository ID `1497525425`.
@@ -40,13 +39,10 @@ The workflow can be started manually after all four secrets exist. Push-triggere
 
 As of 2026-12-16, the GitHub authorization broker is deployed successfully. Workflow run 45 completed its offline security tests, deployment-credential validation, Worker deployment, and server-side secret configuration. The active Cloudflare bindings enforce a per-client-IP limit before OAuth code exchange and a separate per-user limit after identity verification.
 
-The main Pages application is wired to GitHub App OAuth with PKCE: `src/App.tsx` handles the callback and `src/main.tsx` installs the Cloudflare API adapter when `VITE_GITHUB_ONLY_MODE=true`. The Pages workflow sets that flag, the staging API URL, the App client ID, and the deployed broker URL. The browser keeps the GitHub token in memory during sign-in; the Cloudflare API creates its own opaque D1 session.
+The main Pages application is wired to GitHub App OAuth with PKCE: `src/App.tsx` handles the callback and `src/main.tsx` installs the Cloudflare API adapter. The Pages workflow sets the staging API URL, the App client ID, and the deployed broker URL. The browser keeps the GitHub token in memory during sign-in; the Cloudflare API creates its own opaque D1 session.
 
 Sign-in works on staging. This does **not** mean the workspaces have reached parity; current gaps are listed in `CURRENT_STATE.md`.
 
-The separate `/Mosaic/runtime` preview uses the GitHub Actions task adapter and private request/result assets. It is not the main application's Cloudflare API path. A real browser end-to-end acceptance run for OAuth, the four workspace flows, persistence, queue recovery, and rollback is still outstanding. Do not switch production traffic or describe the staging Worker as complete until those gates pass.
+A real browser end-to-end acceptance run for OAuth, the four workspace flows, persistence, queue recovery, and rollback is still outstanding. Do not switch production traffic or describe the staging Worker as complete until those gates pass.
 
 Do not put client secrets, access tokens, private keys, database URLs or provider keys in the public bundle, repository files, workflow inputs, logs or chat.
-
-
-The initial Pages runtime UI is at `/Mosaic/runtime`. It uses PKCE and the broker exchange, then calls the broker's `/task-request` route for private request assets. It dispatches only opaque request metadata to `mosaic-task-worker.yml`, reads task state from the private `users/<github-id>/tasks/<task-id>.json` namespace, and verifies result SHA-256 before rendering output. The client adapter and preview route are implemented, but real end-to-end use remains gated on the GitHub App client ID, deployed Worker URL/secrets/rate-limit bindings, and browser acceptance. See `GITHUB_PAGES.md`.

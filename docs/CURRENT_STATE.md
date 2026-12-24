@@ -59,7 +59,6 @@ Known limitations and owner decisions:
 | Release and rollback procedure | SOURCE | Document current deployed commit, rollback and smoke checks |
 | Private data in public history | PARTIAL 2026-12-24 | No file under `data/` was ever added in the public git history (OBSERVED, all branches). Other paths were not reviewed |
 | CodeQL and secret-scanning alerts | NOT_VERIFIED | The Owner checks the repository Security tab; assistant access is refused. npm audit and Dependabot alerts were empty on 2026-12-24 |
-| Legacy task worker in `Mosaic-data` | SOURCE | `mosaic-task-worker.yml` runs a pinned old Mosaic commit (last task 2026-12-16) and its recovery job still runs on a schedule. Owner decides whether to retire it |
 
 Also open (from the retired migration plan): verify queue consumer, retries and DLQ with a real task in the deployed environment; verify the GitHub Actions release and deployed-commit reporting; read-only review of security boundaries, secrets and private ImmoGR data exposure. Independence from `ecooorg/bf` and the paused Render service means the Mosaic runtime can operate, deploy, recover and serve all four workspaces; it does not mean every acceptance check has passed. Not planned: a second or permanent staging environment, new Cloudflare resources or data migration for naming reasons, frontend hosting or API-origin changes, automatic deletion of the legacy Worker.
 

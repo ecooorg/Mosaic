@@ -34,12 +34,12 @@ test('User-facing labels are Simple, Expert, Project (not Conversational / Archi
   assert.match(app, /<h2>Project<\/h2>/);
 });
 
-test('Pages root opens the full Mosaic app; runtime preview is isolated and OAuth callback returns to Mosaic', () => {
+test('Pages root opens the full Mosaic app; all API calls go to the Worker and OAuth callback returns to Mosaic', () => {
   const main = read('src/main.tsx');
-  assert.ok(main.includes("const isRuntime = path === '/runtime';"));
+  assert.match(main, /^installCloudflareApiAdapter\(\);$/m);
   assert.ok(!main.includes("path === '/auth/callback'"));
-  assert.ok(!main.includes("path === '/' || path === '/runtime'"));
-  assert.ok(main.includes('const Root = isRuntime ? RuntimeRoot : isImmoGR ? ImmoGRRoot : isProject ? ProjectRoot : App;'));
+  assert.doesNotMatch(main, /\/runtime/);
+  assert.ok(main.includes('const Root = isImmoGR ? ImmoGRRoot : isProject ? ProjectRoot : App;'));
   const app = read('src/App.tsx');
   assert.ok(app.includes('createGitHubAppAuth'));
   assert.ok(app.includes('completeLogin(window.location.search)'));

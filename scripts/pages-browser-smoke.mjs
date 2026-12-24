@@ -210,7 +210,6 @@ try {
   const projectDisabled = await authenticatedPage.getByTestId('start-mode-project').isDisabled();
   if (projectDisabled) throw new Error('Project Mode remained disabled despite the Cloudflare D1 backend capability.');
 
-  // /runtime is a separate migration preview; it is not the production Pages entrypoint and must not block its release.
 
   if (errors.length || failedRequests.length) {
     throw new Error('Browser errors: ' + JSON.stringify({ errors, failedRequests }));
