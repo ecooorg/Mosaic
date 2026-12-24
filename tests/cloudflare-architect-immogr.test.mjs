@@ -674,3 +674,14 @@ test('Every shared folder the Worker imports starts its deployment', () => {
   assert.ok(folders.has('appBuilder') && folders.has('server'));
   for (const folder of folders) assert.ok(paths.includes(`'${folder}/**'`), folder);
 });
+
+test('Only the Product Lab account can ask for the single-pass build',async()=>{
+  const DB=new ProjectDB(),token=await auth(DB),sent=[];
+  const env={DB,RESULTS:{put:async()=>{}},GEMINI_API_KEY:'test-key',TASKS:{send:async message=>sent.push(message)}};
+  const created=await worker.fetch(request('/api/projects','POST',{name:'Switch',state:{passport:{status:'confirmed',goal:'A counter'}}},token),env);
+  const project=(await created.json()).data;
+  const build=await worker.fetch(request('/api/projects/'+project.id+'/code/build','POST',{goal:'A counter',builder:'single_pass'},token),env);
+  assert.equal(build.status,202);
+  assert.equal(sent.at(-1).type,'architect_code_build');
+  assert.equal('singlePass' in sent.at(-1),false);
+});

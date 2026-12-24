@@ -1,6 +1,11 @@
 name: Mosaic Product Lab — Live Evaluation
 on:
   workflow_dispatch:
+    inputs:
+      comparison:
+        description: Build five programs both ways (staged and single pass) instead of the Product Lab
+        type: boolean
+        default: false
   # No push trigger: every change of Worker code starts the staging deploy, and the workflow_run below then evaluates it.
   # A parallel push run was cancelled by that run and showed red.
   # Worker changes are evaluated after the deploy finishes, never against the previous version.
@@ -15,11 +20,11 @@ permissions:
   actions: read
   id-token: write
 concurrency:
-  group: mosaic-product-lab-${{ github.ref }}
+  group: mosaic-product-lab-${{ github.ref }}-${{ inputs.comparison && 'comparison' || 'lab' }}
   cancel-in-progress: true
 jobs:
   evaluate:
-    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    if: (github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success') && !inputs.comparison
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
@@ -82,5 +87,45 @@ jobs:
           path: |
             artifacts/product-lab/
             artifacts/chat-regression/
+          if-no-files-found: warn
+          retention-days: 14
+  compare:
+    if: github.event_name == 'workflow_dispatch' && inputs.comparison
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+          cache-dependency-path: package-lock.json
+      - name: Install dependencies
+        run: npm ci --no-audit --no-fund
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('**/package-lock.json') }}
+      - name: Install Chromium for user and Architect browser validation
+        run: |
+          if [ "${{ steps.playwright-cache.outputs.cache-hit }}" = "true" ]; then
+            npx playwright install-deps chromium
+          else
+            npx playwright install --with-deps chromium
+          fi
+      - name: Build and check five programs both ways
+        env:
+          PRODUCT_LAB_BASE_URL: ${{ vars.PRODUCT_LAB_BASE_URL || 'https://mosaic-api-staging.ecooorg.workers.dev' }}
+        run: node scripts/builder-comparison.mjs
+      - name: Upload comparison evidence
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v4.6.2
+        with:
+          name: mosaic-builder-comparison-${{ github.run_id }}
+          path: artifacts/builder-comparison/
           if-no-files-found: warn
           retention-days: 14

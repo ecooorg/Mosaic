@@ -1,0 +1,27 @@
+{
+  "schemaVersion": 1,
+  "description": "Five programs built twice (staged builder and single-pass build) and opened in a network-denied browser. The goal states element ids and labels so both ways are judged by the same contract.",
+  "common": "One dependency-free browser app in plain HTML, CSS and JavaScript, with no external libraries and no build step. Use exactly the element ids, option values, button labels and messages given here.",
+  "programs": [
+    {
+      "id": "expenses",
+      "goal": "An expense tracker. Inputs with id \"description\" and id \"amount\" (number) and a button labelled \"Add\". Expenses are listed inside the element with id \"list\", each with its own button labelled \"Delete\". The element with id \"total\" shows the sum with two decimals. An empty description or an amount that is not a positive number adds nothing. Expenses stay after a page reload (localStorage)."
+    },
+    {
+      "id": "converter",
+      "goal": "A unit converter. A number input with id \"value\", a select with id \"conversion\" whose option values are km_to_mi, mi_to_km, c_to_f and f_to_c, and a button labelled \"Convert\". The element with id \"result\" shows the converted number rounded to two decimals, or the text \"Invalid input\" when the value is empty. The list with id \"history\" shows the last 5 conversions as list items and stays after a page reload (localStorage). A button labelled \"Clear history\" empties it."
+    },
+    {
+      "id": "quiz",
+      "goal": "A quiz with three questions, each with three radio buttons: (1) What is 2 + 2? Options 3, 4, 5; the answer is 4. (2) What is the capital of France? Options London, Paris, Rome; the answer is Paris. (3) How many days are in a week? Options 5, 6, 7; the answer is 7. Every option has a clickable label with exactly the option text. A button labelled \"Submit\" shows the score in the element with id \"score\" in the form 2/3, or the text \"Answer all questions\" if a question has no answer. A button labelled \"Restart\" unchecks everything and empties the score. The element with id \"best\" shows the best score in the same form and stays after a page reload (localStorage)."
+    },
+    {
+      "id": "notes",
+      "goal": "A notes app. An input with id \"title\", a textarea with id \"body\" and a button labelled \"Save\". Notes are listed inside the element with id \"notes\", each showing its title and text with buttons labelled \"Edit\" and \"Delete\". \"Edit\" puts the note back into the inputs, and \"Save\" then updates that note instead of adding a new one. An input with id \"search\" filters the list by title or text while typing. The element with id \"count\" shows the number of saved notes as digits only. A note with an empty title is not saved. Notes stay after a page reload (localStorage)."
+    },
+    {
+      "id": "calculator",
+      "goal": "A calculator with buttons labelled 0 to 9, \".\", \"+\", \"-\", \"*\", \"/\", \"=\" and \"C\". The element with id \"display\" shows 0 at the start and after \"C\", the typed numbers while typing, and the result after \"=\". Dividing by zero shows \"Error\". 0.1 + 0.2 shows 0.3. A result can be used as the first number of the next operation. The keyboard works too: digits, the operators, Enter for \"=\" and Escape for \"C\"."
+    }
+  ]
+}
