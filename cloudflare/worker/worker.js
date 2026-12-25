@@ -1340,7 +1340,8 @@ function isImmoListingResult(source,localityName) {
 }
 // One registry page per request. 256 KB meant ~31 requests for the 7.8 MB registry on every ImmoGR screen load
 // (7.7k search-all calls a day); 2 MB keeps the response small for a Worker and needs ~4.
-const IMMOGR_REGISTRY_PAGE_BYTES=2*1024*1024;
+// Small pages: each request has its own processor time allowance, and a large page goes over it.
+const IMMOGR_REGISTRY_PAGE_BYTES=512*1024;
 async function refreshImmoGRRegistry(env, requestId = "", options = {}) {
   if(!env.RESULTS?.get)return null;
   const key="immogr/properties.jsonl";
@@ -2205,7 +2206,9 @@ export default {
           response = await handleApi(request,env,{id:"guest",github_user_id:"guest",github_login:"Guest"},url,requestId);
         } else if (!user && guestChat) {
           const ip = request.headers.get("CF-Connecting-IP") || "unknown";
-          const limit = await env.GUEST_CHAT_LIMITER.limit({key:"guest-api:" + ip});
+          // Saving listing pages has its own limit: “Next 20” sends twenty at once, far above the chat limit.
+          const capture = url.pathname === "/api/immogr/capture" && env.IMMOGR_CAPTURE_LIMITER;
+          const limit = await (capture || env.GUEST_CHAT_LIMITER).limit({key:(capture ? "capture:" : "guest-api:") + ip});
           if (!limit?.success) response = json({success:false,error:"Guest chat limit reached. Please try again in a minute or sign in.",code:"GUEST_RATE_LIMITED",retryable:true},429);
           else response = await handleApi(request,env,{id:"guest",github_user_id:"guest",github_login:"Guest"},url,requestId);
         } else if (!user) response = json({success:false,error:"Sign in with GitHub to continue. Guest access is limited to chat.",code:"UNAUTHORIZED"},401);

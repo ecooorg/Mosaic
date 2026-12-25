@@ -36,14 +36,22 @@ function waitFor(cardId: string) {
   poll ??= window.setInterval(() => void askServer(), 3000);
 }
 
+const READ_AFTER_MS = 4000;
+const READ_AT_LEAST_MS = 30_000;
 /** Calls back when a page was saved, here or in another tab. */
 export function useCaptureSaved(onSaved: () => void) {
   // Also read again when the Owner returns after pressing a banner, in case nothing announced the save.
   const latest = useRef(onSaved);
   latest.current = onSaved;
   useEffect(() => {
-    let pressed = false;
-    const run = () => latest.current();
+    let pressed = false, soon: number | undefined, since = 0;
+    // Every read fetches the whole list, so saves that arrive together are read once: a few seconds after the last
+    // one, and at least every half minute while they keep coming.
+    const run = () => {
+      since ||= Date.now();
+      window.clearTimeout(soon);
+      soon = window.setTimeout(() => { since = 0; latest.current(); }, Math.min(READ_AFTER_MS, Math.max(0, since + READ_AT_LEAST_MS - Date.now())));
+    };
     const press = (event: Event) => { if ((event.target as Element | null)?.closest?.('a[data-immogr-card]')) pressed = true; };
     const back = () => { if (pressed && !document.hidden) { pressed = false; run(); } };
     document.addEventListener('click', press, true);
@@ -51,7 +59,7 @@ export function useCaptureSaved(onSaved: () => void) {
     window.addEventListener('immogr-saved', run); // sent by the helper
     const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL);
     if (channel) channel.onmessage = run;
-    return () => { window.removeEventListener('immogr-saved', run); document.removeEventListener('click', press, true); document.removeEventListener('visibilitychange', back); channel?.close(); };
+    return () => { window.clearTimeout(soon); window.removeEventListener('immogr-saved', run); document.removeEventListener('click', press, true); document.removeEventListener('visibilitychange', back); channel?.close(); };
   }, []);
 }
 export function summary(saved: Saved): string {

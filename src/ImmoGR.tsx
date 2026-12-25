@@ -138,10 +138,17 @@ const HIDDEN_KINDS=[['sale','Sales'],['not_listing','Not a single listing'],['no
 const SORTED_LOCALITIES=[...LOCALITIES].sort((a,b)=>a[1].localeCompare(b[1],'de-CH'));
 function immogrReadHeaders(headers:Record<string,string>={}):Record<string,string>{let guest=false;try{guest=sessionStorage.getItem('mosaic-guest-mode')==='1';}catch{}return {...headers,...(guest?{'X-Mosaic-Guest':'1'}:{})};}
 const REGISTRY_SNAPSHOT_KEY='immogr.canonical-registry-snapshot.v1';
+// The server sometimes refuses a request for lack of processor time; the same request passes a moment later.
+async function withRetry(send:()=>Promise<Response>,waits=[1500,4000]):Promise<Response>{
+ try{const response=await send();if(response.status!==503||!waits.length)return response;}
+ catch(error){if(!waits.length)throw error;}
+ await new Promise(done=>setTimeout(done,waits[0]));
+ return withRetry(send,waits.slice(1));
+}
 async function loadCanonicalArchive(): Promise<ArchiveReport> {
  let offset=0;const cards:ArchiveCard[]=[];let totalBytes=0;let first:ArchiveReport|null=null;
  for(let page=0;page<128;page++){
-  const response=await fetch('/api/immogr/search-all?offset='+offset,{method:'POST',credentials:'same-origin',headers:immogrReadHeaders({'Content-Type':'application/json'}),body:JSON.stringify({})});
+  const response=await withRetry(()=>fetch('/api/immogr/search-all?offset='+offset,{method:'POST',credentials:'same-origin',headers:immogrReadHeaders({'Content-Type':'application/json'}),body:JSON.stringify({})}));
   const body=await response.json().catch(()=>({}));
   if(!response.ok||!body.success||body.localityId!=='all'||!Array.isArray(body.cards))throw new Error(body.error||('Registry load failed ('+response.status+')'));
   if(!first)first=body as ArchiveReport;
@@ -218,7 +225,7 @@ export default function ImmoGR() {
   if(candidateCatalogLoading)return;
   setCandidateCatalogLoading(true);
   try{
-   const response=await fetch('/api/immogr/candidates',{method:'GET',credentials:'same-origin',headers:immogrReadHeaders({'Accept':'application/json'})});
+   const response=await withRetry(()=>fetch('/api/immogr/candidates',{method:'GET',credentials:'same-origin',headers:immogrReadHeaders({'Accept':'application/json'})}));
    const payload=await response.json().catch(()=>({}));
    if(!response.ok||!payload.success||!Array.isArray(payload.candidates))throw new Error(payload.error||('Candidate catalog failed ('+response.status+')'));
    setCandidateCatalog(payload.candidates);
@@ -269,7 +276,7 @@ export default function ImmoGR() {
  const refreshSequence=useRef(0);
  useCaptureSaved(()=>{
   const sequence=++refreshSequence.current;
-  if(catalogView==='candidates')void fetch('/api/immogr/candidates',{method:'GET',credentials:'same-origin',headers:immogrReadHeaders({'Accept':'application/json'})})
+  if(catalogView==='candidates')void withRetry(()=>fetch('/api/immogr/candidates',{method:'GET',credentials:'same-origin',headers:immogrReadHeaders({'Accept':'application/json'})}))
    .then(response=>response.json()).then(payload=>{if(sequence===refreshSequence.current&&payload.success&&Array.isArray(payload.candidates))setCandidateCatalog(payload.candidates);}).catch(()=>{});
   void loadCanonicalArchive().then(body=>{if(sequence!==refreshSequence.current)return;setReport(body);try{sessionStorage.setItem(REGISTRY_SNAPSHOT_KEY,JSON.stringify(body));}catch{/* Snapshot caching is best-effort. */}}).catch(()=>{});
  });

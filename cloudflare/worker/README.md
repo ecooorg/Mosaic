@@ -95,6 +95,7 @@ Every setting the Worker reads. A test keeps this list complete. The generated f
 | `RESULTS` | R2 binding | files, attachments, registry cache | no files or ImmoGR search |
 | `TASKS`, `TASKS_DLQ` | queue bindings | background work and dead letters | no background work |
 | `GUEST_CHAT_LIMITER` | rate limit binding | guest requests | guest requests fail |
+| `IMMOGR_CAPTURE_LIMITER` | rate limit binding | listing pages saved by a guest (60/min) | the chat limit applies |
 | `LOGIN_LIMITER` | rate limit binding | sign-ins per address (10/min) | sign-in answers 503 |
 | `ENVIRONMENT` | variable | `staging` | diagnostics trigger is off |
 | `GEMINI_API_KEY`, `GEMINI_API_KEY_1`..`_10` | secrets | model calls, rotated in turn | no answers |

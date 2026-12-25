@@ -147,3 +147,10 @@ This temporary branch/PR rule is superseded by D-IMMOGR-054. Retained as histori
   taken waits for a later press.
 - A banner already tried in this browser session is skipped until every banner of the view has been tried.
 - The diagnostics API stays; only its panel is gone from this page.
+
+## D-IMMOGR-060 — Twenty pages at once must all be saved (2026-12-25)
+
+- Guest saves of listing pages have their own rate limit (60 a minute); the chat limit of 8 a minute refused 9 of 20.
+- The list is read again once after a group of saves, not after each one, in smaller pages, and a refused read is
+  repeated: repeated full reads exceeded the Worker's processor time and left the page empty.
+

@@ -432,3 +432,14 @@ test('the Owner can show only the cards that show a red banner, and no banner le
   assert.match(read('src/ImmoGR.tsx'), /data-testid="immogr-filter-added"/);
   assert.match(read('src/immogr/ManualCapture.tsx'), /!isNoListing\(value\)/);
 });
+
+test('a guest saving listing pages is not held to the chat limit', async () => {
+  const used = [];
+  const limiter = (name) => ({ limit: async ({ key }) => { used.push(name + ' ' + key.split(':')[0]); return { success: false }; } });
+  const env = { GUEST_CHAT_LIMITER: limiter('chat'), IMMOGR_CAPTURE_LIMITER: limiter('capture') };
+  const response = await worker.fetch(new Request('https://mosaic-api-staging.ecooorg.workers.dev/api/immogr/capture', {
+    method: 'POST', headers: { 'X-Mosaic-Guest': '1', 'Content-Type': 'application/json' }, body: '{}',
+  }), env, { waitUntil() {} });
+  assert.equal(response.status, 429);
+  assert.deepEqual(used, ['capture capture']);
+});
