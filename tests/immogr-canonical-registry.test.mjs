@@ -698,3 +698,12 @@ test('a candidate with a read page, house address, rooms and rent becomes a regi
  assert.equal(promoteCandidates([candidate('lead-100001')],run.rows).added,0,'the same advertisement never adds a second card');
  assert.equal(promoteCandidates([candidate('lead-100001')],[],[{...run.rows[1],exclusion:{removedByOwner:true}}]).added,0,'a card the Owner removed stays removed');
 });
+
+test('promotion reads a place with a suffix and a street with the place in front (D-IMMOGR-063)',()=>{
+ const candidate=(id,address)=>({id,url:`https://flatfox.ch/en/flat/x/${id.replace(/\D/g,'')}/`,localityId:'chur',address,rooms:2,askingRentCHF:1400,listingType:'rent',manualCapture:{capturedAt:'2026-12-25'}});
+ const known=property('known',{localityId:'bonaduz',address:'Dorfstrasse 15, 7402 Bonaduz',rooms:2,areaSqm:null});
+ const run=promoteCandidates([candidate('lead-200001','Bonaduz Dorfstrasse 15, 7402 Bonaduz'),candidate('lead-200002','Via Marcau 8, 7031 Laax GR'),candidate('lead-200003','Schöne 3')],[known]);
+ assert.deepEqual(run.rows.map(row=>[row.propertyId,row.localityId]),[['known','bonaduz'],['lead-200002','laax']]);
+ assert.equal(run.held,1);
+ assert.equal(toPropertyDisplayModel(run.rows[1]).propertyUrl,'https://flatfox.ch/en/flat/x/200002');
+});

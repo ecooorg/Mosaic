@@ -168,6 +168,8 @@ function isPropertyDetailUrl(value: unknown): boolean {
     if (host === 'graubuenden.ch') return /^\/(?:de\/beherbergung|en\/lodging)\/[a-z0-9-]+$/i.test(path);
     if (host === 'shop.churtourismus.ch') return /^\/[^/]+\/ukv\/(?:house|apartment|holidayhome|ferienwohnung)\/tds[a-z0-9]+$/i.test(path);
     if (host === 'outdooractive.com') return /^\/[^/]+\/accommodation\/.+\/\d{6,}$/i.test(path);
+    if (host === 'flatfox.ch') return /^\/(?:[a-z]{2}\/)?(?:flat|wohnung)\/.+\/\d{6,}$/i.test(path);
+    if (host === 'tutti.ch' || host === 'anibis.ch') return /^\/[a-z]{2}\/vi\/\d{6,}$/i.test(path);
     if (host === 'ortio.ch') return /^\/inserat\/[^/]+-[a-f0-9]{8,}$/i.test(path);
     if (host === 'bestzeitferienwohnungen.ch') return /^\/unterkuenfte\/\d+\/[a-z0-9_-]+$/i.test(path);
     return false;

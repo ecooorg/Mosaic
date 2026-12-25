@@ -12,7 +12,10 @@ const places = new Map(IMMOGR_LOCALITIES.map((place) => [flat(place.name), place
 /** Street with house number, in one spelling. Empty when the address names no house. */
 const streetOf = (address: unknown) => {
   const street = String(address || '').split(',')[0].replace(/\b7\d{3}\b.*$/, '').replace(/str(?:\.|asse)/i, 'str');
-  return /[a-zäöü]{3}.*\s\d+\s?[a-z]?\b/i.test(street) ? flat(street) : '';
+  if (!/[a-zäöü]{3}.*\s\d+\s?[a-z]?\b/i.test(street) || /^(?:schöne|helle|moderne|grosse|neue)\s+\d/i.test(street.trim())) return '';
+  // "Bonaduz Dorfstrasse 15" is Dorfstrasse 15.
+  const [first, ...rest] = street.trim().split(/\s+/);
+  return flat(places.has(flat(first)) && rest.length > 1 ? rest.join(' ') : street);
 };
 
 /** The place the address is in: its own town when it names one, else the place the candidate was found for. */
@@ -20,7 +23,14 @@ function localityOf(card: Card): string {
   const address = String(card.address || '');
   const town = /\b(\d{4})\s+([^,(]+)/.exec(address);
   if (!town) return String(card.localityId || '');
-  return town[1].startsWith('7') ? places.get(flat(town[2])) || '' : '';
+  if (!town[1].startsWith('7')) return '';
+  // "Flims Dorf" and "Laax GR" name Flims and Laax; "Trin Mulin" is a place of its own.
+  const words = town[2].trim().split(/\s+/);
+  for (let count = words.length; count; count -= 1) {
+    const id = places.get(flat(words.slice(0, count).join(' ')));
+    if (id) return id;
+  }
+  return '';
 }
 
 const addressKey = (card: Card) => (streetOf(card.address) ? localityOf(card) + '|' + streetOf(card.address) + '|' + Number(card.rooms) : '');
@@ -74,7 +84,7 @@ export function promotedRecord(card: Card): Card | null {
     askingRentCHF: card.askingRentCHF ?? null, askingRentPeriod: card.askingRentPeriod ?? null, priceText: card.priceText ?? null,
     description: String(card.description || '').replace(/\[(?:phone|contact) omitted\]/g, '').slice(0, 1200),
     contacts: card.contacts || [], roles: card.roles || [], aliases: card.title ? [String(card.title)] : [],
-    evidence: [url, ...links.filter((other) => other !== url)].map((link) => ({ sourceId: 'immogr-candidate', url: link, title: String(card.title || ''), quote: '', retrievedAt: card.manualCapture?.capturedAt || card.lastSeenAt || null })),
+    evidence: [url, ...links.filter((other) => other !== url)].map((link) => ({ sourceId: 'immogr-candidate', url: link, title: String(card.title || ''), quote: String(card.address), retrievedAt: card.manualCapture?.capturedAt || card.lastSeenAt || null })),
     rentalEpisodes: [], reviewStatus: 'requires_confirmation', registryStatus: removed ? 'listing_removed' : 'promoted_candidate',
     ...(removed ? { listingType: 'inactive' } : {}),
     ...(card.manualCapture ? { manualCapture: card.manualCapture } : {}),
