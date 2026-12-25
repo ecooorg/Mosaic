@@ -602,7 +602,7 @@ test('Scheduled maintenance removes expired sessions, recovers stalled work and 
 
   const deleted = [];
   const old = new Date(nowMs - 3 * 24 * 3600 * 1000), young = new Date(nowMs - 3600 * 1000);
-  const sweepEnv = { DB: scriptedDB([{ match: 'FROM project_artifacts', first: ([key]) => (key === 'known' ? { found: 1 } : null) }]),
+  const sweepEnv = { DB: scriptedDB([{ match: 'FROM project_artifacts', all: (keys) => ({ results: keys.filter((key) => key === 'known').map((object_key) => ({ object_key })) }) }]),
     RESULTS: { list: async () => ({ objects: [{ key: 'orphan', uploaded: old }, { key: 'known', uploaded: old }, { key: 'fresh', uploaded: young }] }), delete: async (key) => deleted.push(key) } };
   assert.deepEqual(await sweepOrphanObjects(sweepEnv, nowMs), { scanned: 3, deleted: 1 });
   assert.deepEqual(deleted, ['orphan']);

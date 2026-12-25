@@ -16,7 +16,7 @@ type ArchiveCard = PropertyCardInput & {
   contacts: NonNullable<PropertyCardInput['contacts']>;
 };
 type DocumentMatch = { id: string; title: string; url: string; archiveUrl?: string | null; publisher?: string | null; sourceFamily: string; publishedAt?: string | null; retrievedAt: string; excerpt: string; score: number };
-type ArchiveReport = { success: boolean; mode: string; localityId: string; localityName: string; summary: Record<string, number>; cards: ArchiveCard[]; documentMatches: DocumentMatch[]; coverage: unknown[]; completeness: unknown; disclaimer: string; registrySyncedAt?: string|null; days?: number; collection?: {status:string;lastCompletedAt?:string|null;lastError?:string|null;totalLeads?:number;cadence?:string;lastLocalities?:string[]}; };
+type ArchiveReport = { success: boolean; mode: string; localityId: string; localityName: string; summary: Record<string, number>; cards: ArchiveCard[]; documentMatches: DocumentMatch[]; coverage: unknown[]; completeness: unknown; disclaimer: string; registrySyncedAt?: string|null; days?: number; savedPagesUnavailable?: boolean; collection?: {status:string;lastCompletedAt?:string|null;lastError?:string|null;totalLeads?:number;cadence?:string;lastLocalities?:string[]}; };
 const LOCALITIES = [
  ['araschgen','Araschgen'],
  ['bonaduz','Bonaduz'],
@@ -341,6 +341,7 @@ export default function ImmoGR() {
    {!isGuest()&&<NextBatch key={catalogView} onStatus={setBatchStatus} style={{flex:'1 1 0',minWidth:0,boxSizing:'border-box',padding:'0 5px',fontSize:'clamp(10px, 2.8vw, 14px)',whiteSpace:'normal',overflowWrap:'anywhere',borderRadius:9,fontWeight:700}}/>}
   </section>
   {batchStatus&&<p role="status" data-testid="immogr-next-batch-status" style={{margin:'0 0 14px',fontWeight:700}}>{batchStatus}</p>}
+  {report?.savedPagesUnavailable&&<p role="alert" data-testid="immogr-saved-pages-unavailable" style={{margin:'0 0 14px',padding:14,border:'2px solid #c5221f',borderRadius:10,background:'#fdecea',color:'#8c1d18'}}>Saved pages could not be read just now, so some cards look unfilled and show a red banner again. Nothing is lost; there is no need to save them again.</p>}
   {staleSince&&<div role="alert" data-testid="immogr-registry-stale" style={{margin:'0 0 14px',padding:14,border:'2px solid #c5221f',borderRadius:10,background:'#fdecea',color:'#8c1d18'}}>
    <strong style={{fontSize:17}}>The registry is out of date — last updated {new Date(staleSince).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}</strong>
    <div style={{marginTop:4,fontSize:14}}>The site cannot read the private data, so the cards below may be old. Check the access token of the Worker.</div>

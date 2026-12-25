@@ -1912,12 +1912,23 @@ async function listImmoGRLeadCards(env,limit=100,localityId="") {
   return groupCandidateCards(rows.map(leadRowToCard),await listImmoGRCaptures(env));
 }
 // Pages the Owner saved by hand. The newest come last, so they win.
+// Saved pages are only ever added, so each Worker instance keeps what it has read and asks for newer rows only.
+// Reading the whole table on every page of every list used up the daily row limit of the database (D-IMMOGR-070).
+const immogrCaptureCopies=new WeakMap();
+async function loadImmoGRCaptures(env) {
+  const copy=immogrCaptureCopies.get(env.DB)||{last:0,rows:[]};
+  const fresh=(await env.DB.prepare("SELECT rowid AS seq,card_id,url,listing_key,fields_json,captured_at FROM immogr_captures WHERE rowid>? ORDER BY rowid").bind(copy.last).all()).results||[];
+  if(!fresh.length)return copy.rows;
+  const rows=[...copy.rows,...fresh].sort((a,b)=>String(a.captured_at).localeCompare(String(b.captured_at)));
+  immogrCaptureCopies.set(env.DB,{last:fresh.reduce((last,row)=>Math.max(last,Number(row.seq)||0),copy.last),rows});
+  return rows;
+}
 async function listImmoGRCaptures(env) {
   try {
-    return (await env.DB.prepare("SELECT card_id,url,listing_key,fields_json,captured_at FROM immogr_captures ORDER BY captured_at").all()).results||[];
+    return await loadImmoGRCaptures(env);
   } catch(error) {
     logEvent("immogr_captures_read_failed",{code:String(error?.message||error).slice(0,120)});
-    return [];
+    return immogrCaptureCopies.get(env.DB)?.rows||Object.assign([],{unavailable:true});
   }
 }
 /** Stores one page the Owner opened and saved, and returns what it filled. Nothing stored earlier is overwritten. */
@@ -1985,7 +1996,7 @@ async function readImmoGRCandidateRows(env,from) {
   const offset=Math.max(0,Math.floor(Number(from)||0)),size=IMMOGR_CANDIDATE_PAGE_ROWS;
   const rows=async sql=>(await env.DB.prepare(sql).bind(size,offset).all()).results||[];
   const leads=await rows("SELECT * FROM immogr_discovery_leads ORDER BY id LIMIT ? OFFSET ?");
-  const captures=await rows("SELECT card_id,url,listing_key,fields_json,captured_at FROM immogr_captures ORDER BY captured_at,rowid LIMIT ? OFFSET ?");
+  const captures=(await loadImmoGRCaptures(env)).slice(offset,offset+size);
   return {success:true,leads,captures,nextOffset:leads.length<size&&captures.length<size?null:offset+size};
 }
 // Dialogues live in the browser; these routes keep a server copy so the nightly backup can put them in GitHub.
@@ -2048,6 +2059,7 @@ async function handleApi(request, env, user, url, requestId) {
       return json({success:true,candidates,count:candidates.length,source:"complete_immogr_discovery_ledger"});
     } catch(error) {
       logEvent("immogr_candidate_catalog_failed",{code:String(error?.message||"CANDIDATE_CATALOG_READ_FAILED").slice(0,120)});
+      if(/daily row read limit/i.test(String(error?.message)))return json({success:false,error:"The free daily limit of the database is used up. Candidates load again after 00:00 UTC.",code:"IMMOGR_DAILY_LIMIT"},503);
       return json({success:false,error:"The complete ImmoGR candidate catalogue could not be read.",code:"IMMOGR_CANDIDATE_CATALOG_READ_FAILED"},503);
     }
   }
@@ -2118,7 +2130,7 @@ async function handleApi(request, env, user, url, requestId) {
       // A saved listing page belongs to a registry card by its id only when it was saved from that card.
       return applyCaptures(card,capturesFor(card,captures));
     });
-    return json({success:true,mode:"canonical-registry",registrySyncedAt:object.customMetadata?.syncedAt||null,localityId:"all",localityName:"All localities",cards,summary:{pageCards:cards.length,canonicalCards:cards.length,discoveryLeads:0,totalDiscoveryLeads:0},documentMatches:[],coverage:[],completeness:{source:"Mosaic-data canonical property registry only; external discovery candidates are held separately",totalBytes:object.size},disclaimer:"This response contains only saved canonical property records. External discovery candidates are stored and displayed separately and are not included in local archive search results.",page:{offset,nextOffset:nextOffset>=object.size?null:nextOffset,totalBytes:object.size}});
+    return json({success:true,savedPagesUnavailable:Boolean(captures.unavailable),mode:"canonical-registry",registrySyncedAt:object.customMetadata?.syncedAt||null,localityId:"all",localityName:"All localities",cards,summary:{pageCards:cards.length,canonicalCards:cards.length,discoveryLeads:0,totalDiscoveryLeads:0},documentMatches:[],coverage:[],completeness:{source:"Mosaic-data canonical property registry only; external discovery candidates are held separately",totalBytes:object.size},disclaimer:"This response contains only saved canonical property records. External discovery candidates are stored and displayed separately and are not included in local archive search results.",page:{offset,nextOffset:nextOffset>=object.size?null:nextOffset,totalBytes:object.size}});
   }
   if ((path === "diagnostics" || path === "diagnostics/run" || path === "diagnostics/immogr") && method === "GET") {
     const deep = url.searchParams.get("deep") === "1" || path === "diagnostics/immogr";

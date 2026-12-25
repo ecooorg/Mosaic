@@ -456,13 +456,19 @@ test('candidates read in pages of rows give the same cards as the Worker builds 
 
 test('the candidate rows route returns bounded pages of the whole ledger', async () => {
   const bound = [];
-  const DB = { prepare(sql) { return { bind(limit, offset) { bound.push([sql.includes('immogr_captures') ? 'captures' : 'leads', limit, offset]); return { all: async () => ({ results: sql.includes('immogr_captures') || offset ? [] : Array.from({ length: limit }, (_, i) => ({ id: 'lead-' + i })) }) }; } }; } };
+  const saved = Array.from({ length: 130 }, (_, i) => ({ seq: i + 1, card_id: 'card-' + i, captured_at: new Date(Date.UTC(2026, 11, 1, 0, i)).toISOString() }));
+  const DB = { prepare(sql) { return { bind(...values) { bound.push([sql.includes('immogr_captures') ? 'captures' : 'leads', ...values]); return { all: async () => ({ results: sql.includes('immogr_captures') ? saved.filter((row) => row.seq > values[0]) : values[1] ? [] : Array.from({ length: values[0] }, (_, i) => ({ id: 'lead-' + i })) }) }; } }; } };
   const read = async (offset) => (await worker.fetch(new Request('https://mosaic-api-staging.ecooorg.workers.dev/api/immogr/candidates?view=rows&offset=' + offset), { DB })).json();
   const first = await read(0);
   assert.equal(first.leads.length, 100);
   assert.equal(first.nextOffset, 100);
-  assert.equal((await read(100)).nextOffset, null);
-  assert.deepEqual(bound.at(-1), ['captures', 100, 100]);
+  assert.equal(first.captures.length, 100);
+  const second = await read(100);
+  assert.equal(second.nextOffset, null);
+  assert.deepEqual(second.captures.map((row) => row.card_id), saved.slice(100).map((row) => row.card_id));
+  assert.deepEqual(bound.at(-1), ['captures', 130], 'saved pages already read are not read from the database again');
+  saved.push({ seq: 131, card_id: 'card-new', captured_at: '2026-12-02T00:00:00.000Z' });
+  assert.equal((await read(100)).captures.at(-1).card_id, 'card-new', 'a page saved since then still arrives');
 });
 
 test('a registry page filtered by days returns only what was found in that time', async () => {

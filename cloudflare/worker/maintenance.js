@@ -51,14 +51,21 @@ export async function sweepOrphanObjects(env, nowMs = Date.now()) {
   const out = { scanned: 0, deleted: 0 };
   if (!env.RESULTS?.list || !env.RESULTS?.delete || !env.DB?.prepare) return out;
   const listed = await env.RESULTS.list({ prefix: "project-artifacts/", limit: 200 });
-  for (const object of listed.objects || []) {
+  const old = (listed.objects || []).filter((object) => {
     out.scanned++;
     const uploaded = new Date(object.uploaded || 0).getTime();
-    if (!uploaded || nowMs - uploaded < ORPHAN_MIN_AGE_MS) continue;
-    const known = await env.DB.prepare("SELECT 1 AS found FROM project_artifacts WHERE object_key=? LIMIT 1").bind(object.key).first();
-    if (known) continue;
-    await env.RESULTS.delete(object.key);
-    out.deleted++;
+    return uploaded && nowMs - uploaded >= ORPHAN_MIN_AGE_MS;
+  });
+  // Asked in groups: the column has no index, so one question per file read the whole table once for every file.
+  for (let at = 0; at < old.length; at += 100) {
+    const keys = old.slice(at, at + 100).map((object) => object.key);
+    const found = await env.DB.prepare("SELECT object_key FROM project_artifacts WHERE object_key IN (" + keys.map(() => "?").join(",") + ")").bind(...keys).all();
+    const known = new Set((found.results || []).map((row) => row.object_key));
+    for (const key of keys) {
+      if (known.has(key)) continue;
+      await env.RESULTS.delete(key);
+      out.deleted++;
+    }
   }
   return out;
 }

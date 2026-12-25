@@ -227,3 +227,15 @@ the Owner's own device with the helper. Cards and red banners stay as they are f
 The Owner decides possible duplicates. A confirmed advertisement is added to the registry card as evidence, empty card
 fields are filled from it, and its listing key is kept in the card's `mergedListings`, so it is never listed as a
 candidate again even when another card shares the same link.
+
+## D-IMMOGR-070 — Database reads stay far below the free daily limit (2026-12-25)
+
+On 2026-12-25 the lists stopped loading: the database allows 5 million rows read a day on the free plan, and about two
+thirds were spent reading every saved page again for every page of a list.
+
+- A request never reads a whole growing table again when it already has its content. Saved pages are only added, so a
+  Worker instance reads each once and afterwards asks for newer rows only. A feature that edits or deletes saved pages
+  must replace this rule first.
+- Scheduled work asks for many items in one query, never one query per item on a column without an index.
+- A new screen or job that reads the database states how many rows one use reads.
+- When the limit is used up, the Owner is told so and when it ends.
