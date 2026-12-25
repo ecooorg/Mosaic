@@ -162,3 +162,11 @@ This temporary branch/PR rule is superseded by D-IMMOGR-054. Retained as histori
   The stored record stays.
 - A price per week is recorded as per week, never as per month. An address outside post codes 7xxx is not the object's.
 
+
+## D-IMMOGR-062 — A banner that cannot fill anything is removed (2026-12-25)
+
+- The Owner asked to delete such cards or remove their banners.
+- A link checked by hand to be withdrawn is recorded as a saved “listing no longer exists” result; the card keeps
+  its data.
+- A copied brochure (expydoc.com), the 2022 Landquart list on immoyou.ch and accommodation result pages
+  (`/ukv/result…`) ask for no capture. Result pages count as “Not a single listing”. Nothing stored is deleted.

@@ -88,7 +88,7 @@ const SALE_TITLE = /\b(?:kaufen|zu verkaufen|verkauf|for sale|to buy|[\u00e0a] v
 const RENT_TEXT = /(?:\/(?:rent|mieten|louer|affittare|flat|wohnung)\/|\bmieten\b|zu vermieten|\bfor rent\b|\bto rent\b|\brental\b|\bmiete\b|per month|\/ ?month|\/ ?monat|pro monat|affitto|louer)/i;
 const NOT_HOUSING = /\b(?:parkplatz|einstellplatz|parking|garage|lager\w*|b\u00fcro\w*|gewerbe\w*|office|commercial|werkstatt|praxis|atelier|storage|ladenlokal|retail|hobbyraum|bastelraum)\b/i;
 const HOUSING = /(?:wohnung|wohnen|haus\b|h\u00e4usli|apartment|flat\b|house|studio|chalet|maisonette|zimmer|rooms?\b|loft)/i;
-const CATALOGUE_URL = /\/(?:matching-list|trefferliste|real-estate\/|ort-)|\/(?:mieten|kaufen)\/?$|\/immobilien\/marktplatz\//i;
+const CATALOGUE_URL = /\/(?:matching-list|trefferliste|real-estate\/|ort-)|\/(?:mieten|kaufen)\/?$|\/immobilien\/marktplatz\/|\/ukv\/(?:result|ukv_result_order)(?:[\/?#]|$)/i;
 
 /** "rent", "sale", "not_listing", "not_housing", "inactive" or "unclear". */
 export function listingType({ title = '', description = '', url = '', sourceStatus = '' } = {}) {

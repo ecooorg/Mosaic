@@ -118,3 +118,12 @@ test('a saved page that is gone, for sale or priced by the week says so', async 
   assert.deepEqual([week.fields.askingRentCHF, week.fields.askingRentPeriod, week.sale], [1600, 'week', undefined]);
   assert.equal(read('https://www.tutti.ch/de/vi/1', 'Wohnung\nMiete CHF 1500 pro Monat').sale, undefined);
 });
+
+test('an accommodation result page, a copied brochure and the 2022 Landquart list ask for no capture', async () => {
+  const { listingType } = await import('../cloudflare/worker/immogr-fields.js');
+  const { captureAddress } = await import('../src/immogr/ManualCapture.tsx');
+  assert.equal(listingType({ title: 'The Alpina Mountain Resort', url: 'https://shop.churtourismus.ch/Tschiertschen/ukv/result/?page=2' }), 'not_listing');
+  assert.equal(listingType({ title: 'The Alpina Mountain Resort', url: 'https://shop.churtourismus.ch/Tschiertschen/ukv/ukv_result_order/2desc' }), 'not_listing');
+  assert.equal(captureAddress(['https://expydoc.com/doc/5573966/unterkunftsbrosch%C3%BCre']), '');
+  assert.equal(captureAddress(['https://www.immoyou.ch/mieten-gemeinde-landquart']), '');
+});

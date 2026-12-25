@@ -103,7 +103,7 @@ export const isListLink = (url: string) => isResultsPage(url) || isSiteList(url)
 const OWN_PAGE = /\/(?:beherbergung|lodging|uebersicht-unterkuenfte|ubersicht-accommodation)\/[^/?#]+|\/(?:ferienwohnung|holiday-rentals)\/[^/?#]+\/[^/?#]+-[0-9a-f]{32}/i;
 
 // The building register, contact pages, directories, documents and homepages describe no object: no banner for them.
-const isNoListing = (url: string) => /gwr\.admin\.ch|\/(?:kontakt|contact|ueber-uns|about-us|oeffnungszeiten|team)(?:[\/?#.-]|$)|kontaktinformationen|\/\/(?:www\.)?(?:search\.ch\/tel|local\.ch|opendi|swissyp|moneyhouse)|\.opendi\.|\.pdf(?:[?#]|$)|^https?:\/\/[^\/?#]+\/?$/i.test(url);
+const isNoListing = (url: string) => /gwr\.admin\.ch|\/(?:kontakt|contact|ueber-uns|about-us|oeffnungszeiten|team)(?:[\/?#.-]|$)|kontaktinformationen|\/\/(?:www\.)?(?:search\.ch\/tel|local\.ch|opendi|swissyp|moneyhouse)|\.opendi\.|\/\/(?:www\.)?expydoc\.com|immoyou\.ch\/mieten-gemeinde-landquart|\.pdf(?:[?#]|$)|^https?:\/\/[^\/?#]+\/?$/i.test(url);
 
 /** The page to open: one numbered listing is better than a list of results; among equals the given order holds. */
 export function captureAddress(addresses: unknown[]): string {
