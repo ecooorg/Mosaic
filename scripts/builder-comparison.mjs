@@ -38,7 +38,7 @@ async function build(program, way) {
     budget: { calls: 30, tokens: 120000, executorRuns: 0 }, executor: 'manual', humanLevel: 'supervised' } } });
   const route = `/api/projects/${encodeURIComponent(project.id)}/code/build`;
   const started = Date.now();
-  const { jobId } = await api(route, { goal, ...(way === 'single_pass' ? { builder: way } : {}) });
+  const { jobId } = await api(route, { goal, builder: way });
   let job;
   while (Date.now() - started < 13 * 60 * 1000) {
     await sleep(5000);

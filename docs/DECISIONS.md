@@ -14,6 +14,10 @@
 
 This was the temporary default adopted during the documentation audit. It is superseded by D-2026-12-05-02 below. Retained as historical decision context only.
 
+## D-2026-12-25-01 — The single-pass build is the default again
+
+**Owner (2026-12-25).** `ARCHITECT_STAGED_BUILDER=off`: new programs are built with one model answer. On five small programs the staged builder passed 30 of 32 checks against 32 of 32 and took longer (`docs/EXPERIMENTS.md`). The staged builder stays in the repository, and only the comparison run can select it. Turning it on again waits for a comparison on large programs. Supersedes point 1 of D-2026-12-24-07 as the default.
+
 ## D-2026-12-24-07 — Staged builder connected to the Worker
 
 **Owner (2026-12-24).** `appBuilder/` is connected, not removed. How it runs:

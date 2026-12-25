@@ -834,10 +834,11 @@ async function processArchitectCodeBuild(env,payload) {
       }
     }
   }
-  // New browser programs go through the staged builder; continuations, other stacks and goals it could not finish use one model answer.
+  // One model answer is the default (ARCHITECT_STAGED_BUILDER=off, D-2026-12-25-01). When the staged builder is on, it serves new
+  // browser programs; continuations, other stacks and goals it could not finish still use one answer.
   let builder;
   try{builder=await import("./architect-build.js");}catch(error){logEvent("architect_builder_unavailable",{jobId:job.id,code:String(error?.message||"IMPORT_FAILED").slice(0,160)});}
-  let stagedReason=job.base_job_id?"continuation":payload.singlePass?"requested":env.ARCHITECT_STAGED_BUILDER==="off"?"disabled":!builder?"builder_unavailable":builder.needsOtherStack([job.goal,job.approved_brief,job.user_notes].join(" "))?"other_stack":"";
+  let stagedReason=job.base_job_id?"continuation":payload.builder==="single_pass"?"requested":env.ARCHITECT_STAGED_BUILDER==="off"&&payload.builder!=="staged"?"disabled":!builder?"builder_unavailable":builder.needsOtherStack([job.goal,job.approved_brief,job.user_notes].join(" "))?"other_stack":"";
   if(!stagedReason){
     const clearState=async()=>{if(typeof env.RESULTS?.delete==="function")await env.RESULTS.delete(buildStateKey(payload.ownerId,payload.projectId,job.id)).catch(()=>{});};
     const staged=await builder.runStagedBuild(env,payload,{job,project,runCascade,logEvent,safePath:safeGeneratedPath,now,stateKey:buildStateKey(payload.ownerId,payload.projectId,job.id)});
@@ -1260,9 +1261,9 @@ async function handleProject(request, env, user, url, requestId = "") {
     const jobId=crypto.randomUUID(),stamp=now();
     await env.DB.prepare("INSERT INTO project_build_jobs(id,project_id,owner_id,goal,constraints_text,approved_brief,user_notes,base_job_id,status,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,'queued',?,?)")
       .bind(jobId,id,user.id,goal,projectConstraints.slice(0,4000),String(body.approvedBrief||"").slice(0,4000),String(body.userNotes||"").slice(0,2000),baseJobId,stamp,stamp).run();
-    // The comparison run of the Product Lab account may ask for the single-pass build; users cannot.
-    const singlePass=user.id==="product-lab:ecooorg/Mosaic"&&body.builder==="single_pass";
-    try{await env.TASKS.send({type:"architect_code_build",jobId,projectId:id,ownerId:user.id,requestId,...(singlePass?{singlePass}:{})});}
+    // The comparison run of the Product Lab account may pick either build; users cannot.
+    const builder=user.id==="product-lab:ecooorg/Mosaic"&&["staged","single_pass"].includes(body.builder)?body.builder:"";
+    try{await env.TASKS.send({type:"architect_code_build",jobId,projectId:id,ownerId:user.id,requestId,...(builder?{builder}:{})});}
     catch(error){
       const code=String(error?.message||"QUEUE_SEND_FAILED").slice(0,100);
       await env.DB.prepare("UPDATE project_build_jobs SET status='failed',error_code=?,note=?,updated_at=?,completed_at=? WHERE id=? AND owner_id=? AND status!='cancelled'")

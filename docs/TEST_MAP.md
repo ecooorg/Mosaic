@@ -73,4 +73,4 @@ Commands:
 - `npm run product-lab -- --live` — bounded live API evaluation.
 - `npm run product-lab:user-browser` — real Mosaic browser journey (requires Playwright Chromium; the local ImmoGR archive UI step and Architect project/build flow require the staging session token; external ImmoGR search is guest-enabled and rate-limited).
 - `npm run product-lab:architect-browser` — isolated generated-app browser validation.
-- `scripts/builder-comparison.mjs` — five programs of `config/builder-comparison.json` built by the staged builder and by the single-pass build, each opened and checked in a network-denied browser. Run by dispatching the Product Lab workflow with `comparison` set; it needs that workflow's OIDC identity, and only this identity may request the single-pass build.
+- `scripts/builder-comparison.mjs` — five programs of `config/builder-comparison.json` built by the staged builder and by the single-pass build, each opened and checked in a network-denied browser. Run by dispatching the Product Lab workflow with `comparison` set; it needs that workflow's OIDC identity, and only this identity may pick the build way.

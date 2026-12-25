@@ -111,7 +111,7 @@ Every setting the Worker reads. A test keeps this list complete. The generated f
 | `CODE_REPOSITORY_BRANCH` | variable, optional, set on the Worker | base branch | `main` |
 | `AI_RETRY_DELAY_MS` | variable, tests | pause between model retries | built-in pause |
 | `AI_KEY_COOLDOWN_MS` | variable, tests | how long a key slot that answered 429 is tried last (401/403: ten times longer); `0` turns it off | 60000 |
-| `ARCHITECT_STAGED_BUILDER` | variable, optional | `off` sends every Architect build through the single-pass path instead of the staged builder | on |
+| `ARCHITECT_STAGED_BUILDER` | variable, optional | `off` sends every Architect build through the single-pass path instead of the staged builder | `off` in `wrangler.jsonc` |
 
 ## Routes
 

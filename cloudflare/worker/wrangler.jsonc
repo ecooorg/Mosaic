@@ -12,7 +12,8 @@
   "workers_dev": true,
   "preview_urls": false,
   "keep_vars": true,
-  "vars": { "ENVIRONMENT": "staging" },
+  // The staged builder stays off until it does at least as well as the single-pass build (D-2026-12-25-01).
+  "vars": { "ENVIRONMENT": "staging", "ARCHITECT_STAGED_BUILDER": "off" },
   "ai": { "binding": "AI" },
   "d1_databases": [{ "binding": "DB", "database_name": "mosaic-staging-db", "database_id": "0e863f76-7fc4-4a94-952b-9e133d583c07", "migrations_dir": "migrations" }],
   "r2_buckets": [{ "binding": "RESULTS", "bucket_name": "mosaic-staging-objects" }],

@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import worker from '../cloudflare/worker/worker.js';
@@ -679,13 +680,23 @@ test('Every shared folder the Worker imports starts its deployment', () => {
   for (const folder of folders) assert.ok(paths.includes(`'${folder}/**'`), folder);
 });
 
-test('Only the Product Lab account can ask for the single-pass build',async()=>{
+test('Only the Product Lab account can pick the build way',async()=>{
   const DB=new ProjectDB(),token=await auth(DB),sent=[];
   const env={DB,RESULTS:{put:async()=>{}},GEMINI_API_KEY:'test-key',TASKS:{send:async message=>sent.push(message)}};
   const created=await worker.fetch(request('/api/projects','POST',{name:'Switch',state:{passport:{status:'confirmed',goal:'A counter'}}},token),env);
   const project=(await created.json()).data;
-  const build=await worker.fetch(request('/api/projects/'+project.id+'/code/build','POST',{goal:'A counter',builder:'single_pass'},token),env);
-  assert.equal(build.status,202);
-  assert.equal(sent.at(-1).type,'architect_code_build');
-  assert.equal('singlePass' in sent.at(-1),false);
+  for(const way of ['single_pass','staged']){
+    const build=await worker.fetch(request('/api/projects/'+project.id+'/code/build','POST',{goal:'A counter',builder:way},token),env);
+    assert.equal(build.status,202);
+    assert.equal(sent.at(-1).type,'architect_code_build');
+    assert.equal('builder' in sent.at(-1),false);
+  }
+});
+
+test('The deployed Worker builds with one model answer by default, and the comparison can still run the staged builder',async()=>{
+  assert.match(await readFile(new URL('../cloudflare/worker/wrangler.jsonc',import.meta.url),'utf8'),/"ARCHITECT_STAGED_BUILDER": "off"/);
+  const t=await stagedSetup();t.env.ARCHITECT_STAGED_BUILDER='off';
+  t.sent[t.sent.length-1]={...t.sent.at(-1),builder:'staged'};
+  stagedModel();await t.run();
+  assert.equal((await t.status()).report.engine,'staged');
 });

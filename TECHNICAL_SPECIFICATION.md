@@ -217,7 +217,7 @@ Legacy four-mode UI (Simple / Expert / Project / Project-Advanced) is transition
 | API | Cloudflare Worker `cloudflare/worker/worker.js` with `architect-build.js`, `delivery.js`, `expert-files.js`, `diagnostics-api.js`, `immogr-leads.js`, `maintenance.js`; sign-in through the separate GitHub authorization broker |
 | Shared server modules | `server/`: Expert stages, documents, files, prompt blocks, gates, repair rules, GitHub integration (imported by the Worker) and the ImmoGR archive modules `server/immogr/` (run by GitHub Actions jobs) |
 | Persistence | D1 (records), R2 (files), Queues with a dead-letter queue (async work), private `ecooorg/Mosaic-data` (ImmoGR data, backups, logs) |
-| App Builder core | `appBuilder/`: a tested pure library with ports. `cloudflare/worker/architect-build.js` runs it in the queue consumer for new browser programs; the single-pass build in `worker.js` serves continuations, other stacks and goals the staged build cannot finish |
+| App Builder core | `appBuilder/`: a tested pure library with ports. `cloudflare/worker/architect-build.js` can run it in the queue consumer for new browser programs; it is off by default (D-2026-12-25-01), and the single-pass build in `worker.js` serves every user build |
 
 The former Express server and its PostgreSQL schema were removed on 2026-12-24 (`docs/DECISIONS.md` D-2026-12-24-03). Sections below that name PostgreSQL tables or Express modules keep only the behaviour they require.
 
@@ -355,7 +355,7 @@ Transitions validated; terminal states cannot silently become success.
 
 ### 5.2 App Builder (Architect) Pipeline
 
-> The stages below describe the core in `appBuilder/`, which the Worker runs for new browser programs (D-2026-12-24-07).
+> The stages below describe the core in `appBuilder/`, which the Worker runs for new browser programs when it is on (D-2026-12-24-07); it is off by default (D-2026-12-25-01).
 
 In the Worker:
 
