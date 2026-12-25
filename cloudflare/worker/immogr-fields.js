@@ -177,6 +177,15 @@ const PLACEHOLDER = /historical accommodation catalogue candidate|additional ren
 function applyCapture(card, capture) {
   let saved;
   try { saved = JSON.parse(capture.fields_json); } catch { return card; }
+  // A saved list fills nothing by guess: the card gets its own link and price only if the list names it.
+  if (saved.list) {
+    const entry = listEntryFor(card, saved.list);
+    const listed = { ...card, listParsedAt: capture.captured_at };
+    if (!entry) return listed;
+    listed.listedUrl = entry.url;
+    if (entry.fields.priceText && (EMPTY(card.priceText) || /^not (?:recorded|specified)$/i.test(card.priceText))) listed.priceText = entry.fields.priceText;
+    return listed;
+  }
   const next = { ...card, manualCapture: { capturedAt: capture.captured_at, url: capture.url } };
   if (saved.removed || GONE_URL.test(String(capture.url))) return { ...next, listingType: 'inactive' };
   const guessed = new Set(card.derivedFields || []);
@@ -188,11 +197,54 @@ function applyCapture(card, capture) {
   return next;
 }
 
+// A page that describes many objects. It is split into its entries instead of filling one card.
+const LIST_PAGE = /matching-list|trefferliste|marktplatz\/?(?:\?|$)|\/(?:mieten|kaufen|louer|affittare|rent|buy)\/?(?:\?|$)|\/(?:city|ort)-[^/]+\/?$|\/(?:ferienwohnung|holiday-rentals|location-vacances|appartamenti-vacanza)\/[^/?#]+\/?(?:[?#]|$)|mieten-gemeinde|\/ukv\/?$/i;
+export const isListPage = (url) => !/\d{6,}\/?(?:[?#]|$)|[0-9a-f]{32}/i.test(String(url)) && LIST_PAGE.test(String(url));
+
+const GENERIC_NAME = /^(?:ferienwohnung|ferienhaus|wohnung|apartment|studio|chalet|haus)$/;
+const plain = (value) => String(value || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '');
+
+/** The single objects of a saved list page, from the links the helper found and the text around each. */
+export function listEntries(listUrl, items = []) {
+  let list;
+  try { list = new URL(listUrl); } catch { return []; }
+  const host = (url) => url.hostname.replace(/^www\./, '');
+  const base = list.pathname.replace(/\/+$/, '') + '/';
+  const found = new Map();
+  for (const item of items) {
+    let url;
+    try { url = new URL(String(item.url)); } catch { continue; }
+    if (host(url) !== host(list)) continue;
+    if (!(url.pathname.startsWith(base) && url.pathname.length > base.length + 1) && !/\d{6,}\/?$|[0-9a-f]{32}\/?$/i.test(url.pathname)) continue;
+    url.hash = '';
+    const text = String(item.text || '').slice(0, 300);
+    const name = String(item.name || '').trim().slice(0, 120) || text.trim().split('\n')[0].slice(0, 120);
+    if (!name || isListPage(url.href) || found.has(url.href)) continue;
+    const fields = fieldsFromText(name, text);
+    const price = /CHF\s*(\d[\d\u2019',]*)/i.exec(text);
+    if (price && /woche|week|semaine|settimana/i.test(text)) {
+      delete fields.askingRentCHF;
+      delete fields.askingRentPeriod;
+      fields.priceText = 'from CHF ' + price[1].replace(/[,\u2019]/g, "'") + ' per week (holiday rental)';
+    }
+    found.set(url.href, { url: url.href, name, fields });
+  }
+  return [...found.values()].slice(0, 200);
+}
+
+/** The entry of a list that is this card: the same name, once, and not a word every flat is called by. */
+export function listEntryFor(card, entries) {
+  const names = [card.displayName, card.title, ...(card.aliases || [])].map(plain).filter((name) => name.length > 2 && !GENERIC_NAME.test(name));
+  const matches = entries.filter((entry) => names.includes(plain(entry.name)));
+  return matches.length === 1 ? matches[0] : null;
+}
+
 /** The saved pages of a card, found by the card itself or by the advertisement's number. */
 export function capturesFor(card, captures) {
   // A numbered advertisement is recognised by its number. An address shared by many cards (an archive document) is not.
   const key = listingKey(card.url).includes(':') ? listingKey(card.url) : '';
-  return captures.filter((item) => item.card_id === card.id || (key && item.listing_key === key));
+  const links = new Set([card.url, ...(card.evidence || []).map((item) => item?.url)].filter((url) => url && isListPage(url)).map(listingKey));
+  return captures.filter((item) => item.card_id === card.id || (key && item.listing_key === key) || (isListPage(item.url) && links.has(item.listing_key)));
 }
 
 const FILLABLE = ['rooms', 'askingRentCHF', 'askingRentPeriod', 'areaSqm', 'address', 'priceText', 'description'];

@@ -4,6 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import worker from '../cloudflare/worker/worker.js';
 import { createCloudflareApiAdapter } from '../src/platform/cloudflareApiAdapter.ts';
+import { applyCaptures, capturesFor } from '../cloudflare/worker/immogr-fields.js';
 
 const token = 'mosaic-session-token';
 const path = '/api/immogr/search-all?offset=99999999';
@@ -373,4 +374,35 @@ test('MANUAL PAGE CAPTURE is an Owner requirement: red banner, helper, open rout
   const asked = await worker.fetch(new Request('https://mosaic-api-staging.ecooorg.workers.dev/api/immogr/capture?cards=lead-1,other'),
     { DB: { prepare: () => ({ bind() { return this; }, all: async () => ({ results: [{ card_id: 'lead-1' }] }), run: async () => ({}) }) } }, { waitUntil() {} });
   assert.deepEqual((await asked.json()).captured, ['lead-1'], 'the open view learns which page was saved');
+});
+
+test('A list of objects is split into its entries; a card takes only the entry that names it', async () => {
+  const list = 'https://chalet.myswitzerland.com/ferienwohnung/churwalden';
+  const object = list + '/casa-hermi-65213f9758a44cd6afa9fde08f942b6f/';
+  const items = [
+    { url: object, name: 'Casa Hermi', text: 'Casa Hermi\nChurwalden\n1 Woche\nab CHF 1381.–' },
+    { url: list + '/', name: 'Seite 1', text: '1' },
+    { url: 'https://www.facebook.com/x/123456789', name: 'Facebook', text: '' }
+  ];
+  const written = [];
+  const DB = { prepare: (sql) => ({ bind(...values) { if (sql.startsWith('INSERT')) written.push([sql, values]); return this; }, all: async () => ({ results: [] }), run: async () => ({}) }) };
+  const post = (body) => worker.fetch(new Request('https://mosaic-api-staging.ecooorg.workers.dev/api/immogr/capture', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Mosaic-Guest': '1' }, body: JSON.stringify(body)
+  }), { DB, GUEST_CHAT_LIMITER: { limit: async () => ({ success: true }) } }, { waitUntil() {} });
+  const saved = await (await post({ cardId: 'card-1', url: list + '/', pressed: list, title: 'Ferienwohnungen', text: 'Liste '.repeat(30), items })).json();
+  assert.equal(saved.success, true, JSON.stringify(saved));
+  assert.equal(saved.data.listed, 1);
+  assert.equal(saved.data.added, 1, 'a new object becomes a candidate');
+  const capture = written.find(([sql]) => sql.includes('immogr_captures'))[1];
+  const row = { card_id: capture[1], url: capture[2], listing_key: capture[3], fields_json: capture[6], captured_at: capture[7] };
+  const card = { id: 'other-card', displayName: 'Casa Hermi', priceText: 'Not recorded', url: list };
+  const filled = applyCaptures(card, capturesFor(card, [row]));
+  assert.equal(filled.listedUrl, object);
+  assert.match(filled.priceText, /per week/);
+  assert.equal(filled.manualCapture, undefined, 'its own page can still be loaded');
+  const stranger = applyCaptures({ ...card, displayName: 'Ruggli' }, [row]);
+  assert.equal(stranger.listedUrl, undefined);
+  assert.ok(stranger.listParsedAt, 'the list is not asked for again');
+  const empty = await post({ cardId: 'card-1', url: list, pressed: list, text: 'Liste '.repeat(30), items: [] });
+  assert.equal(empty.status, 422);
 });

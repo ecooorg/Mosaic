@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         ImmoGR helper
 // @namespace    https://github.com/ecooorg/Mosaic
-// @version      4
-// @description  Loads the listing of a red ImmoGR banner in a background tab and saves it into ImmoGR. It reads no other page.
+// @version      5
+// @description  Loads the listing or list of a red ImmoGR banner in a background tab and saves it into ImmoGR. It reads no other page.
 // @match        https://ecooorg.github.io/Mosaic/*
 // @match        *://*/*
 // @downloadURL  https://ecooorg.github.io/Mosaic/immogr-helper.user.js
@@ -31,7 +31,7 @@
 
   // In ImmoGR: a banner opens its listing behind this tab, so the Owner stays on the list and presses the next one.
   if (location.pathname.startsWith('/Mosaic')) {
-    document.documentElement.dataset.immogrHelper = '4';
+    document.documentElement.dataset.immogrHelper = '5';
     const arm = (event) => {
       const banner = event.target.closest && event.target.closest('a[data-immogr-card]');
       if (!banner) return;
@@ -53,7 +53,9 @@
   const pending = waiting().find((item) => {
     if (site(item.url) !== site(location.href)) return false;
     const wanted = listingNumber(item.url);
-    return wanted ? location.href.includes(wanted) : new URL(item.url).pathname === location.pathname;
+    // Sites add a closing slash on the way.
+    const path = (value) => value.replace(/\/+$/, '');
+    return wanted ? location.href.includes(wanted) : path(new URL(item.url).pathname) === path(location.pathname);
   });
   if (!pending || Date.now() - pending.at > WAIT_MS) return;
 
@@ -68,7 +70,13 @@
   function send() {
     note.remove();
     const body = {
-      cardId: pending.cardId, url: location.href, title: document.title,
+      cardId: pending.cardId, url: location.href, pressed: pending.url, title: document.title,
+      // The links of this site with the text around each: a list page is split into these entries.
+      items: [...document.querySelectorAll('a[href]')].filter((a) => a.hostname === location.hostname).slice(0, 300).map((a) => {
+        const block = a.closest('article, li') || a;
+        const heading = block.querySelector('h1, h2, h3, h4');
+        return { url: a.href, name: (heading ? heading.textContent : a.textContent || '').trim().slice(0, 120), text: (block.innerText || '').slice(0, 300) };
+      }),
       text: document.body.innerText.slice(0, 120000),
       jsonLd: [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) => s.textContent).join('\n\u0000\n').slice(0, 60000),
       links: [...document.querySelectorAll('a[href^="tel:"],a[href^="mailto:"]')].map((a) => a.getAttribute('href')).slice(0, 40),

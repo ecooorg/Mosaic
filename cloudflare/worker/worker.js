@@ -3,7 +3,7 @@ import { isExcludedSource } from "../../server/sourcePolicy.ts";
 import { handleDelivery, repositoryCapabilities } from "./delivery.js";
 import { queueHealth, replayFailed, runMaintenance } from "./maintenance.js";
 import { nonRentalReason, leadRowToCard } from "./immogr-leads.js";
-import { applyCaptures, capturesFor, fieldsFromPage, groupCandidateCards, listingKey } from "./immogr-fields.js";
+import { applyCaptures, capturesFor, fieldsFromPage, groupCandidateCards, isListPage, listEntries, listEntryFor, listingKey } from "./immogr-fields.js";
 import { handleDiagnostics, purgeOldEvents, recordEvent } from "./diagnostics-api.js";
 import { EXPERT_STAGE_ROUTES, chatAttachments, handleAttach, handleExpertStage, handleExportDocument, purgeExpiredAttachments } from "./expert-files.js";
 const ALLOWED_ORIGINS = new Set([
@@ -1914,6 +1914,8 @@ async function saveImmoGRCapture(env,body) {
   if(url&&(!parsed||!/^https?:$/.test(parsed.protocol)))return {error:"The page address is not a web address.",code:"IMMOGR_CAPTURE_URL_INVALID",status:400};
   if(!removed&&text.trim().length<80)return {error:"The page text is too short. Select the whole listing page, copy it and paste it again.",code:"IMMOGR_CAPTURE_EMPTY",status:400};
   const key=listingKey(url);
+  // The address the banner asked for says whether a list was wanted; a single listing that lands on a list is gone.
+  if(!removed&&isListPage(String(body.pressed||url)))return saveImmoGRList(env,{cardId,url:String(body.pressed||url),title,text,items:Array.isArray(body.items)?body.items.slice(0,300):[]});
   const read=removed?{fields:{},removed:true}:fieldsFromPage({url,title,text,jsonLd:String(body.jsonLd||"").slice(0,60000),links:(Array.isArray(body.links)?body.links:[]).slice(0,40).map(value=>String(value).slice(0,300))});
   const rows=(await env.DB.prepare("SELECT id,canonical_url,title FROM immogr_discovery_leads").all()).results||[];
   let matched=rows.filter(row=>row.id===cardId||(key&&listingKey(row.canonical_url)===key)).map(row=>row.id);
@@ -1933,6 +1935,27 @@ async function saveImmoGRCapture(env,body) {
     .bind("capture-"+crypto.randomUUID(),cardId||matched[0]||"",url,key,title,text,JSON.stringify(read),stamp).run();
   const {contacts=[],description,...fields}=read.fields;
   return {cardId:cardId||matched[0],fields,contacts:contacts.map(item=>item.value),hasDescription:Boolean(description),removed:read.removed,capturedAt:stamp};
+}
+// A list of objects: each entry with its own link becomes a candidate, unless the registry or the catalogue has it.
+async function saveImmoGRList(env,{cardId,url,title,text,items}) {
+  const entries=listEntries(url,items);
+  if(!entries.length)return {error:"No single listings were recognised on this page. Update the helper if it is old.",code:"IMMOGR_LIST_EMPTY",status:422};
+  const leads=(await env.DB.prepare("SELECT id,canonical_url,title,locality_id FROM immogr_discovery_leads").all()).results||[];
+  const object=env.RESULTS?.get?await env.RESULTS.get("immogr/properties.jsonl"):null;
+  const registry=object?(await object.text()).split("\n").filter(Boolean).map(line=>JSON.parse(line)):[];
+  const card=registry.find(item=>item.propertyId===cardId),localityId=String(card?.localityId||leads.find(item=>item.id===cardId)?.locality_id||"");
+  const known=new Set(leads.map(item=>listingKey(item.canonical_url)));
+  const inRegistry=new Set(registry.filter(item=>item.localityId===localityId).map(item=>listEntryFor(item,entries)?.url).filter(Boolean));
+  const stamp=now();let added=0;
+  for(const entry of entries){
+    if(known.has(listingKey(entry.url))||inRegistry.has(entry.url))continue;
+    await env.DB.prepare("INSERT OR IGNORE INTO immogr_discovery_leads(id,canonical_url,title,description,locality_id,source_host,source_provider,published_at,discovered_at,last_seen_at,source_status,verification_status,extracted_json,evidence_json) VALUES(?,?,?,'',?,?,'owner-list',NULL,?,?,'page_accessible','unverified',?,'{}')")
+      .bind("lead-"+(await hash(entry.url)).slice(0,24),entry.url,entry.name,localityId,new URL(entry.url).hostname,stamp,stamp,JSON.stringify(entry.fields)).run();
+    added+=1;
+  }
+  await env.DB.prepare("INSERT INTO immogr_captures(id,card_id,url,listing_key,title,page_text,fields_json,captured_at) VALUES(?,?,?,?,?,?,?,?)")
+    .bind("capture-"+crypto.randomUUID(),cardId,url,listingKey(url),title,text,JSON.stringify({list:entries,fields:{}}),stamp).run();
+  return {cardId,fields:{},contacts:[],removed:false,listed:entries.length,added,capturedAt:stamp};
 }
 async function listAllImmoGRCandidateCards(env) {
   if(!env.DB?.prepare)throw new Error("D1 binding unavailable");

@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
 import { TopBar } from './TopBar';
-import { CaptureBanner, HelperSetup, captureAddress, useCaptureSaved } from './immogr/ManualCapture';
+import { CaptureBanner, HelperSetup, captureAddress, isResultsPage, useCaptureSaved } from './immogr/ManualCapture';
 import { toEnglishDeep, toEnglishNotes } from './immogr/english-notes';
 import { PROPERTY_CARD_DISPLAY_LIMITS, compactDisplayText, compactPropertyCharacteristics, filterPropertyCards, toPropertyDisplayModel, type PropertyCardFilters, type PropertyCardInput } from './immogr/property-display-model';
 type ArchiveCard = PropertyCardInput & {
+  listedUrl?: string; listParsedAt?: string;
   supportingDocuments?: Array<{ id: string; title: string; url: string; excerpt?: string; sourceFamily?: string; pageCount?: number; sha256?: string }>;
   id: string; localityId?: string; url: string; host: string; sourceId: string; excerpt: string;
   evidence: NonNullable<PropertyCardInput['evidence']>;
@@ -76,8 +77,10 @@ function PropertyCard({card:stored}:{card:ArchiveCard}) {
  const mapUrl=model.mapUrl||('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([model.address,model.locality].filter(Boolean).join(', ')||model.title));
  const sources=model.sources;
  // Something is missing and there is a page to read it from: the card asks the Owner to save that page.
- const captureUrl=captureAddress([model.propertyUrl,stored.url,...sources.map(source=>source.url)]);
- const needsCapture=Boolean(captureUrl)&&!stored.manualCapture&&!['sale','not_listing','not_housing','inactive'].includes(stored.listingType)
+ const captureUrl=stored.listedUrl||captureAddress([model.propertyUrl,stored.url,...sources.map(source=>source.url)]);
+ // A list is parsed once; the card then keeps what the list said about it.
+ const listDone=Boolean(stored.listParsedAt)&&isResultsPage(captureUrl);
+ const needsCapture=Boolean(captureUrl)&&!stored.manualCapture&&!listDone&&!['sale','not_listing','not_housing','inactive'].includes(stored.listingType)
   &&(model.rooms==null||!model.price||!model.address||contacts.length===0);
  const backupFields=['backupCharacteristics','backupOtherParties','backupRentalHistory','buildingContext','contactPostalAddress','originalUnitType','priceTextRaw','registryStatus','reviewStatusRaw','updatedAt','recoverySources','officialGwr','fieldEvidence','extraction'].filter(key=>{const value=(card as any)[key];return value!=null&&value!==''&&!(Array.isArray(value)&&value.length===0)&&!(typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===0)});
  return <article className="immogr-card" data-testid="immogr-property-card" style={{border:'1px solid #d9e0e7',borderRadius:10,background:'#fff',color:'#000',padding:'12px 14px',minWidth:0,width:'100%',maxWidth:760,boxShadow:'0 1px 3px rgba(0,0,0,.04)',overflowWrap:'anywhere'}}>
@@ -86,13 +89,14 @@ function PropertyCard({card:stored}:{card:ArchiveCard}) {
     :captureUrl?<a data-immogr-card={stored.id} href={captureUrl} target="_blank" rel="noopener noreferrer" title="Open the listing and save it again" style={{color:'inherit'}}>Loaded from the listing page on {String(stored.manualCapture.capturedAt).slice(0,10)}</a>
     :'Loaded from the listing page on '+String(stored.manualCapture.capturedAt).slice(0,10)}
   </p>}
-  {needsCapture&&<CaptureBanner cardId={stored.id} url={captureUrl}/>}
+  {needsCapture&&<CaptureBanner key={captureUrl} cardId={stored.id} url={captureUrl}/>}
+  {stored.listParsedAt&&<p data-testid="immogr-list-parsed" style={{...rowStyle,color:'#188038',fontWeight:700}}>List parsed on {String(stored.listParsedAt).slice(0,10)}{stored.listedUrl?'':' — this object is not named in it'}</p>}
   {!!stored.possibleDuplicates?.length&&<p data-testid="immogr-possible-duplicate" style={{...rowStyle,color:'#8a5a00',fontWeight:700}}>Possible duplicate (same address and rent): {stored.possibleDuplicates.map((item:{url:string;title:string})=><a key={item.url} href={item.url} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}> {new URL(item.url).hostname.replace(/^www\./,'')}</a>)}</p>}
   {(stored.records?.length||0)>1&&<p data-testid="immogr-same-listing" style={rowStyle}><strong>Same listing, {stored.records.length} links:</strong> {stored.records.map((item:{id:string;url:string})=><a key={item.id} href={item.url} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}> {new URL(item.url).hostname.replace(/^www\./,'')}</a>)}</p>}
   <p style={rowStyle}><strong>Address:</strong> {model.address||<Missing>Not specified</Missing>}</p>
   <p style={rowStyle}><strong>Type and characteristics:</strong> {compactPropertyCharacteristics(model)||<Missing>Not specified</Missing>}</p>
   {model.provisionalCharacteristics.length>0&&<div data-testid="immogr-provisional-characteristics" style={{margin:'7px 0',padding:'8px 10px',borderLeft:'3px solid #c58b25',background:'#fff8e6',borderRadius:4}}><strong>Provisional characteristics — confirmation required:</strong><ul style={{margin:'4px 0',paddingLeft:20}}>{model.provisionalCharacteristics.map((item,index)=><li key={item.label+index} style={{margin:'4px 0'}}><strong>{item.label}:</strong> {item.value} · confidence: {item.confidence}{item.sourceUrl?<span> · <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}>Source</a></span>:null}{item.note?<div style={{fontSize:12,color:'#4d5660'}}>{compactDisplayText(item.note,180)}</div>:null}</li>)}</ul></div>}
-  <p style={rowStyle}><strong>Property page:</strong> {model.propertyUrl?<a href={model.propertyUrl} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}>{model.propertyUrlTitle||'Open property page'}</a>:<Missing>Direct link not found</Missing>}</p>
+  <p style={rowStyle}><strong>Property page:</strong> {stored.listedUrl?<a href={stored.listedUrl} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}>Open property page</a>:model.propertyUrl?<a href={model.propertyUrl} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}>{model.propertyUrlTitle||'Open property page'}</a>:<Missing>Direct link not found</Missing>}</p>
   <p style={rowStyle}><strong>Number of rooms:</strong> {model.rooms==null?<Missing>Not specified</Missing>:<>{model.rooms}{model.roomsRequiresConfirmation?' (provisional)':''}</>}</p>
   <p style={rowStyle}><strong>Price:</strong> {model.price||<Missing>Not specified</Missing>}</p>
   <p style={rowStyle}><strong>Google Maps:</strong> <a href={mapUrl} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}>Open map</a></p>

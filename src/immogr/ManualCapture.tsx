@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from 'react';
 import { appPath } from '../platform/appPaths.ts';
 
 const CHANNEL = 'immogr-capture';
-type Saved = { cardId?: string; fields: Record<string, unknown>; contacts: string[]; removed: boolean };
+type Saved = { cardId?: string; fields: Record<string, unknown>; contacts: string[]; removed: boolean; listed?: number; added?: number };
 
 async function save(body: Record<string, unknown>): Promise<Saved> {
   const response = await fetch('/api/immogr/capture', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -56,13 +56,16 @@ export function useCaptureSaved(onSaved: () => void) {
 }
 export function summary(saved: Saved): string {
   if (saved.removed) return 'Marked as removed.';
+  if (saved.listed) return 'List parsed: ' + saved.listed + ' listings, ' + saved.added + ' new candidates.';
   const names: Record<string, string> = { rooms: 'rooms', askingRentCHF: 'rent CHF', areaSqm: 'area m²', address: 'address' };
   const found = Object.entries(names).filter(([key]) => saved.fields[key] != null).map(([key, label]) => label + ' ' + String(saved.fields[key]));
   if (saved.contacts.length) found.push('contacts ' + saved.contacts.join(', '));
   return found.length ? 'Saved: ' + found.join(' · ') : 'Page saved. No new fields were recognised in it.';
 }
 
-const HELPER_VERSION = 4;
+// Version 4 loads in the background; version 5 also reads the single links of a list.
+const HELPER_VERSION = 5;
+const BACKGROUND_VERSION = 4;
 const helperVersion = () => Number(document.documentElement.dataset.immogrHelper || 0);
 
 /** How to install the helper, once on each device. */
@@ -72,7 +75,7 @@ export function HelperSetup() {
   useEffect(() => { const timer = setTimeout(() => setVersion(helperVersion()), 800); return () => clearTimeout(timer); }, []);
   const update = <a href={appPath('/immogr-helper.user.js')} target="_blank" rel="noopener noreferrer">Update the helper</a>;
   if (version >= HELPER_VERSION) return <p data-testid="immogr-helper-setup" style={{ margin: '0 0 14px', color: '#188038', fontWeight: 700 }}>Helper installed: press red banners one after another. Each listing loads in the background and its card updates here. {update}</p>;
-  if (version) return <p data-testid="immogr-helper-setup" style={{ margin: '0 0 14px', padding: 12, border: '2px solid #c5221f', borderRadius: 10, color: '#c5221f', fontWeight: 700 }}>Your helper is old: listings still open in front of you. {update}, press “Update” and reload this page.</p>;
+  if (version) return <p data-testid="immogr-helper-setup" style={{ margin: '0 0 14px', padding: 12, border: '2px solid #c5221f', borderRadius: 10, color: '#c5221f', fontWeight: 700 }}>Your helper is old: it cannot parse lists. {update}, press “Update” and reload this page.</p>;
   return <details data-testid="immogr-helper-setup" style={{ margin: '0 0 14px', padding: 12, border: '2px solid #c5221f', borderRadius: 10 }}>
     <summary><strong style={{ color: '#c5221f' }}>Install the ImmoGR helper (once on each device)</strong></summary>
     <p>1. Add the <a href="https://www.tampermonkey.net/" target="_blank" rel="noopener noreferrer">Tampermonkey</a> extension to your browser. In Chrome or Edge also switch on “Allow user scripts” in the extension’s details.</p>
@@ -81,14 +84,17 @@ export function HelperSetup() {
   </details>;
 }
 
-// A list of results describes many flats; saving it would put another flat's data on the card.
-const isResultsPage = (url: string) => !/\d{5,}|apartmentUid|[?&]id=/i.test(url)
-  && /matching-list|trefferliste|marktplatz|\/(?:mieten|kaufen|louer|affittare|rent|buy)(?:[/?]|$)|\/(?:city|ort)-/i.test(url);
+// A list of results describes many flats: it is parsed into its entries, never saved as this card's page.
+export const isResultsPage = (url: string) => !/\d{6,}\/?(?:[?#]|$)|[0-9a-f]{32}|apartmentUid|[?&]id=/i.test(url)
+  && /matching-list|trefferliste|marktplatz\/?(?:\?|$)|\/(?:mieten|kaufen|louer|affittare|rent|buy)\/?(?:\?|$)|\/(?:city|ort)-[^/]+\/?$|\/(?:ferienwohnung|holiday-rentals|location-vacances|appartamenti-vacanza)\/[^/?#]+\/?(?:[?#]|$)|mieten-gemeinde|\/ukv\/?$/i.test(url);
+// A building register or a company's contact page describes no offer; it is the last choice.
+const isNoListing = (url: string) => /gwr\.admin\.ch|kontakt|contact|oeffnungszeiten|\.pdf(?:$|\?)|^https?:\/\/[^/]+\/?$/i.test(url);
 
-/** The page to open: one numbered listing is better than a list of results; among equals the given order holds. */
+/** The page to open: one listing is better than a list, a list better than a page with no offer. */
 export function captureAddress(addresses: unknown[]): string {
   const web = addresses.map((value) => String(value || '')).filter((value) => /^https?:\/\//i.test(value));
-  return web.find((value) => /\d{6,}\/?(?:[?#]|$)/.test(value)) || web.find((value) => !isResultsPage(value)) || '';
+  return web.find((value) => /\d{6,}\/?(?:[?#]|$)/.test(value)) || web.find((value) => !isResultsPage(value) && !isNoListing(value))
+    || web.find((value) => isResultsPage(value)) || web[0] || '';
 }
 
 /** The red banner of one card. */
@@ -111,9 +117,9 @@ export function CaptureBanner({ cardId, url }: { cardId: string; url: string }) 
   };
   // The banner goes the moment the page is saved; the card's own fields follow when it has been read again.
   if (state === 'saved') return <p data-testid="immogr-capture-saved" role="status" style={{ margin: '0 0 8px', color: '#188038', fontWeight: 700 }}>✓ Saved — updating the card… {status}</p>;
-  const label = state === 'loading' ? 'LOADING… you can press the next one' : state === 'failed' ? 'NOT LOADED — press to try again' : 'LOAD THE DATA — open the listing';
+  const label = state === 'loading' ? 'LOADING… you can press the next one' : state === 'failed' ? 'NOT LOADED — press to try again' : isResultsPage(url) ? 'PARSE THE LIST — open the list' : 'LOAD THE DATA — open the listing';
   return <div data-testid="immogr-capture" style={{ margin: '0 0 8px' }}>
-    <a data-testid="immogr-capture-banner" data-immogr-card={cardId} href={url} target="_blank" rel="noopener noreferrer" onClick={() => { setOpen(false); if (helperVersion() >= HELPER_VERSION) { setState('loading'); waitFor(cardId); } }} style={{ display: 'block', padding: '10px 12px', borderRadius: 8, background: '#c5221f', opacity: state === 'loading' ? 0.55 : 1, color: '#fff', fontWeight: 800, textAlign: 'center', textDecoration: 'none' }}>
+    <a data-testid="immogr-capture-banner" data-immogr-card={cardId} href={url} target="_blank" rel="noopener noreferrer" onClick={() => { setOpen(false); if (helperVersion() >= BACKGROUND_VERSION) { setState('loading'); waitFor(cardId); } }} style={{ display: 'block', padding: '10px 12px', borderRadius: 8, background: '#c5221f', opacity: state === 'loading' ? 0.55 : 1, color: '#fff', fontWeight: 800, textAlign: 'center', textDecoration: 'none' }}>
       {label}
     </a>
     {!open && <button type="button" onClick={() => setOpen(true)} style={{ marginTop: 4 }}>Paste the page</button>}
