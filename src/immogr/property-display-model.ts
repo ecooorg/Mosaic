@@ -641,6 +641,12 @@ export function cardAddedAt(card: PropertyCardInput): number | null {
   return Number.isFinite(added) ? added : null;
 }
 
+/** When the served registry copy was last read from the private source, if that was more than a day ago. */
+export function registryStaleSince(syncedAt: unknown, now = Date.now()): string | null {
+  const read = typeof syncedAt === 'string' ? Date.parse(syncedAt) : NaN;
+  return Number.isFinite(read) && now - read > 24 * 60 * 60 * 1000 ? new Date(read).toISOString() : null;
+}
+
 export function filterPropertyCards<T extends PropertyCardInput>(
   cards: T[],
   filters: PropertyCardFilters

@@ -131,3 +131,8 @@ This temporary branch/PR rule is superseded by D-IMMOGR-054. Retained as histori
 - The Owner may have a card removed. The record moves to `excluded-properties.jsonl` with `exclusion.removedByOwner`; registry rebuilds do not bring it back. Automation still never removes or hides a card by itself.
 - A card that links only to the building register, a contact page, a directory, a document or a homepage shows no red banner; a page saved from such an address fills nothing and does not mark the card as loaded.
 - The filter settings of the registry and of Candidates add “Show cards added” (all, year, month, week, 24 hours) and “Only cards that need updating” (those with a red banner).
+
+## D-IMMOGR-058 — One data token; an old registry copy is visible (2026-12-25)
+
+- The Worker reads the private registry with `ECOOORG_DATA_TOKEN`, copied to `MOSAIC_DATA_GITHUB_TOKEN` at deployment. From 2026-12-20 to 2026-12-25 the separate Worker token was rejected (HTTP 401) and the site silently served the old copy.
+- When the served copy was last read more than a day ago, ImmoGR shows a red warning with that date.

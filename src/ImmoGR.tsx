@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { TopBar } from './TopBar';
 import { CaptureBanner, HelperSetup, captureAddress, isListLink, useCaptureSaved } from './immogr/ManualCapture';
 import { toEnglishDeep, toEnglishNotes } from './immogr/english-notes';
-import { PROPERTY_CARD_DISPLAY_LIMITS, compactDisplayText, compactPropertyCharacteristics, filterPropertyCards, toPropertyDisplayModel, type PropertyCardFilters, type PropertyCardInput } from './immogr/property-display-model';
+import { PROPERTY_CARD_DISPLAY_LIMITS, compactDisplayText, compactPropertyCharacteristics, filterPropertyCards, registryStaleSince, toPropertyDisplayModel, type PropertyCardFilters, type PropertyCardInput } from './immogr/property-display-model';
 type ArchiveCard = PropertyCardInput & {
   listedUrl?: string; listParsedAt?: string;
   supportingDocuments?: Array<{ id: string; title: string; url: string; excerpt?: string; sourceFamily?: string; pageCount?: number; sha256?: string }>;
@@ -13,7 +13,7 @@ type ArchiveCard = PropertyCardInput & {
   contacts: NonNullable<PropertyCardInput['contacts']>;
 };
 type DocumentMatch = { id: string; title: string; url: string; archiveUrl?: string | null; publisher?: string | null; sourceFamily: string; publishedAt?: string | null; retrievedAt: string; excerpt: string; score: number };
-type ArchiveReport = { success: boolean; mode: string; localityId: string; localityName: string; summary: Record<string, number>; cards: ArchiveCard[]; documentMatches: DocumentMatch[]; coverage: unknown[]; completeness: unknown; disclaimer: string; collection?: {status:string;lastCompletedAt?:string|null;lastError?:string|null;totalLeads?:number;cadence?:string;lastLocalities?:string[]}; };
+type ArchiveReport = { success: boolean; mode: string; localityId: string; localityName: string; summary: Record<string, number>; cards: ArchiveCard[]; documentMatches: DocumentMatch[]; coverage: unknown[]; completeness: unknown; disclaimer: string; registrySyncedAt?: string|null; collection?: {status:string;lastCompletedAt?:string|null;lastError?:string|null;totalLeads?:number;cadence?:string;lastLocalities?:string[]}; };
 const LOCALITIES = [
  ['araschgen','Araschgen'],
  ['bonaduz','Bonaduz'],
@@ -163,6 +163,7 @@ export default function ImmoGR() {
  const [report,setReport]=useState<ArchiveReport|null>(null),[error,setError]=useState('');
  const [processingReport,setProcessingReport]=useState<Record<string,any>|null>(null),[externalCandidates,setExternalCandidates]=useState<ArchiveCard[]>([]),[candidateCatalog,setCandidateCatalog]=useState<ArchiveCard[]|null>(null),[candidateCatalogLoading,setCandidateCatalogLoading]=useState(false),[catalogView,setCatalogView]=useState<'registry'|'candidates'>('registry');
  const requestSequence=useRef(0);
+ const [staleSince,setStaleSince]=useState<string|null>(null);
  const [diagnostics,setDiagnostics]=useState<any|null>(null),[diagnosticsBusy,setDiagnosticsBusy]=useState(false),[diagnosticsError,setDiagnosticsError]=useState("");
  async function runBackendDiagnostics(){
   if(diagnosticsBusy)return;
@@ -192,7 +193,7 @@ export default function ImmoGR() {
   if(cached)setReport(cached);
   setError('');setProcessingReport(null);setBusy(false);setLoadingSaved(!cached);
   void loadCanonicalArchive()
-   .then(body=>{if(active&&sequence===requestSequence.current){setReport(body);try{sessionStorage.setItem(REGISTRY_SNAPSHOT_KEY,JSON.stringify(body));}catch{/* Snapshot caching is best-effort; in-memory view remains valid. */}}})
+   .then(body=>{if(active&&sequence===requestSequence.current){setReport(body);setStaleSince(registryStaleSince(body.registrySyncedAt));try{sessionStorage.setItem(REGISTRY_SNAPSHOT_KEY,JSON.stringify(body));}catch{/* Snapshot caching is best-effort; in-memory view remains valid. */}}})
    .catch(reason=>{if(active&&sequence===requestSequence.current&&!cached)setError(reason instanceof Error?reason.message:'Could not load saved cards');})
    .finally(()=>{if(active&&sequence===requestSequence.current)setLoadingSaved(false);});
   return ()=>{active=false;};
@@ -314,6 +315,10 @@ export default function ImmoGR() {
    <button type="button" data-testid="immogr-save-html" onClick={saveCurrentViewAsHtml} style={{flex:'1 1 0',minWidth:0,boxSizing:'border-box',padding:'0 5px',fontSize:'clamp(10px, 2.8vw, 14px)',whiteSpace:'normal',overflowWrap:'anywhere',border:'1px solid #52708e',borderRadius:9,background:'#14283e',color:'#eef4ff',fontWeight:700,cursor:'pointer'}}>↓ Save</button>
    <button type="button" data-testid="immogr-candidates-catalog" onClick={()=>void openCandidateCatalog()} disabled={candidateCatalogLoading} title="Open every saved discovery candidate, including unverified and inactive records; nothing is imported into the canonical registry." style={{flex:'1 1 0',minWidth:0,boxSizing:'border-box',padding:'0 5px',fontSize:'clamp(10px, 2.8vw, 14px)',whiteSpace:'normal',overflowWrap:'anywhere',border:'1px solid #52708e',borderRadius:9,background:candidateCatalogLoading?'#526b83':'#14283e',color:'#eef4ff',fontWeight:750,cursor:candidateCatalogLoading?'wait':'pointer'}}>Candidates{candidateCatalogLoading?'…':''}</button>
   </section>
+  {staleSince&&<div role="alert" data-testid="immogr-registry-stale" style={{margin:'0 0 14px',padding:14,border:'2px solid #c5221f',borderRadius:10,background:'#fdecea',color:'#8c1d18'}}>
+   <strong style={{fontSize:17}}>The registry is out of date — last updated {new Date(staleSince).toLocaleDateString('en-GB',{day:'numeric',month:'long',year:'numeric'})}</strong>
+   <div style={{marginTop:4,fontSize:14}}>The site cannot read the private data, so the cards below may be old. Check the access token of the Worker.</div>
+  </div>}
   <section data-testid="immogr-backend-diagnostics" style={{margin:'0 0 14px',padding:12,border:'1px solid #9bb0c4',borderRadius:10,background:'#f2f6fa',color:'#17212b'}}>
    <div style={{display:'flex',alignItems:'center',justifyContent:'space-between',gap:10,flexWrap:'wrap'}}>
     <div><strong>Backend diagnostics</strong><div style={{fontSize:12,color:'#526273'}}>Live GitHub, private manifest, D1, R2 and Worker checks. Secret values are never shown.</div></div>

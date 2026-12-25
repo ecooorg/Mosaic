@@ -150,6 +150,10 @@ test('guest mode can load the canonical ImmoGR registry from the verified privat
     const stored = objects.get('immogr/properties.jsonl');
     assert.equal(stored.metadata.sourceRepository, 'ecooorg/Mosaic-data');
     assert.equal(stored.metadata.sourceSha256, digest);
+    assert.equal(body.registrySyncedAt, stored.metadata.syncedAt, 'the screen is told how old the served copy is');
+    const deploy = readFileSync(new URL('../.github/workflows/deploy-worker-staging.yml', import.meta.url), 'utf8');
+    assert.match(deploy, /MOSAIC_DATA_GITHUB_TOKEN: \$\{\{ secrets\.ECOOORG_DATA_TOKEN \}\}/);
+    assert.match(deploy, /for name in [^\n]*\bMOSAIC_DATA_GITHUB_TOKEN; do/);
   } finally {
     globalThis.fetch = originalFetch;
   }

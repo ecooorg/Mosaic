@@ -2066,7 +2066,7 @@ async function handleApi(request, env, user, url, requestId) {
     catch(error) { logEvent("immogr_registry_refresh_failed",{requestId,code:String(error?.message||"REGISTRY_REFRESH_FAILED").slice(0,160),stage:"canonical_registry_refresh"}); }
     if(!object)return json({success:false,error:"The canonical ImmoGR registry could not be read from the private Mosaic-data source.",code:"IMMOGR_SOURCE_UNAVAILABLE"},503);
     const offset=Math.max(0,Math.floor(Number(url.searchParams.get("offset")||0)));
-    if(offset>=object.size)return json({success:true,localityId:"all",mode:"canonical-registry",cards:[],page:{offset,nextOffset:null,totalBytes:object.size}});
+    if(offset>=object.size)return json({success:true,localityId:"all",mode:"canonical-registry",cards:[],registrySyncedAt:object.customMetadata?.syncedAt||null,page:{offset,nextOffset:null,totalBytes:object.size}});
     let length=Math.min(IMMOGR_REGISTRY_PAGE_BYTES,object.size-offset),raw="",isLast=false,lastNewline=-1,chunk=null;
     while(true){
       chunk=await env.RESULTS.get("immogr/properties.jsonl",{range:{offset,length}});
@@ -2088,7 +2088,7 @@ async function handleApi(request, env, user, url, requestId) {
       // A saved listing page belongs to a registry card by its id only when it was saved from that card.
       return applyCaptures(card,capturesFor(card,captures));
     });
-    return json({success:true,mode:"canonical-registry",localityId:"all",localityName:"All localities",cards,summary:{pageCards:cards.length,canonicalCards:cards.length,discoveryLeads:0,totalDiscoveryLeads:0},documentMatches:[],coverage:[],completeness:{source:"Mosaic-data canonical property registry only; external discovery candidates are held separately",totalBytes:object.size},disclaimer:"This response contains only saved canonical property records. External discovery candidates are stored and displayed separately and are not included in local archive search results.",page:{offset,nextOffset:nextOffset>=object.size?null:nextOffset,totalBytes:object.size}});
+    return json({success:true,mode:"canonical-registry",registrySyncedAt:object.customMetadata?.syncedAt||null,localityId:"all",localityName:"All localities",cards,summary:{pageCards:cards.length,canonicalCards:cards.length,discoveryLeads:0,totalDiscoveryLeads:0},documentMatches:[],coverage:[],completeness:{source:"Mosaic-data canonical property registry only; external discovery candidates are held separately",totalBytes:object.size},disclaimer:"This response contains only saved canonical property records. External discovery candidates are stored and displayed separately and are not included in local archive search results.",page:{offset,nextOffset:nextOffset>=object.size?null:nextOffset,totalBytes:object.size}});
   }
   if ((path === "diagnostics" || path === "diagnostics/run" || path === "diagnostics/immogr") && method === "GET") {
     const deep = url.searchParams.get("deep") === "1" || path === "diagnostics/immogr";

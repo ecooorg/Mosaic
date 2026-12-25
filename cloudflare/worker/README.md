@@ -44,7 +44,7 @@ The immutable `ecooorg/bf` repository, the production `biforge` Worker, and the 
 
 ## Private ImmoGR registry secret
 
-The Worker reads the canonical property registry through the private `ecooorg/Mosaic-data` repository. Configure the Worker secret `MOSAIC_DATA_GITHUB_TOKEN` with a fine-grained GitHub token scoped to **only** `ecooorg/Mosaic-data` and `Contents: Read-only`. The token is used server-side to read `migration/public-mosaic/latest.json` and its private Release asset; it is never returned to the browser or written to D1/logs. The Worker fails closed if the secret or private asset is unavailable and will not fall back to the public Mosaic repository or `ecooorg/bf`. A previously verified private R2 cache may be served during a temporary GitHub outage.
+The Worker reads the canonical property registry through the private `ecooorg/Mosaic-data` repository. The deployment workflow sets the Worker secret `MOSAIC_DATA_GITHUB_TOKEN` from the repository secret `ECOOORG_DATA_TOKEN` (Owner decision 2026-12-25; the token can write to the private repository, the Worker only reads). After the token is renewed, run the deployment again. ImmoGR shows a warning when the served registry copy is more than a day old. The token is used server-side to read `migration/public-mosaic/latest.json` and its private Release asset; it is never returned to the browser or written to D1/logs. The Worker fails closed if the secret or private asset is unavailable and will not fall back to the public Mosaic repository or `ecooorg/bf`. A previously verified private R2 cache may be served during a temporary GitHub outage.
 
 ## Deployment
 

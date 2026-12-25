@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { filterPropertyCards } from '../src/immogr/property-display-model.ts';
+import { filterPropertyCards, registryStaleSince } from '../src/immogr/property-display-model.ts';
 
 const cards = [
   { id: 'a', title: 'Small', locality: 'A', rooms: 2, askingRentCHF: 1200, areaSqm: 48 },
@@ -78,4 +78,12 @@ test('cards can be limited to those first seen within a period', () => {
   assert.deepEqual(filterPropertyCards(dated, { addedWithinDays: 1 }).map(card => card.id), ['today']);
   assert.deepEqual(filterPropertyCards(dated, { addedWithinDays: 31 }).map(card => card.id), ['today', 'month']);
   assert.equal(filterPropertyCards(dated, {}).length, 3);
+});
+
+test('ImmoGR warns when the registry copy was read more than a day ago', () => {
+  const now = Date.parse('2026-12-25T12:00:00Z');
+  assert.equal(registryStaleSince('2026-12-20T06:30:57.078Z', now), '2026-12-20T06:30:57.078Z');
+  assert.equal(registryStaleSince('2026-12-24T12:00:00Z', now), null, 'exactly one day is not yet old');
+  assert.equal(registryStaleSince('2026-12-25T11:00:00Z', now), null);
+  assert.equal(registryStaleSince(null, now), null);
 });

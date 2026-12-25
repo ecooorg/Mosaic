@@ -68,7 +68,7 @@ Names only; values are never written to a repository, a workflow input or a chat
 
 | Secret | Used for |
 |---|---|
-| `ECOOORG_DATA_TOKEN` | Fine-grained token for `ecooorg/Mosaic-data` with **Contents: read and write** and **Actions: read** (run-log archive). All jobs that read or write private data use it |
+| `ECOOORG_DATA_TOKEN` | Fine-grained token for `ecooorg/Mosaic-data` with **Contents: read and write** and **Actions: read** (run-log archive). All jobs that read or write private data use it, and the Worker deployment copies it to the Worker secret `MOSAIC_DATA_GITHUB_TOKEN` |
 | `ECOOORG_READ_TOKEN` | Read-only token for the same repository; checks prefer it and fall back to the data token |
 | `CLOUDFLARE_API_TOKEN`, `CLOUDFLARE_ACCOUNT_ID` | Worker deployment, D1 migrations, nightly backup and restore rehearsal (Workers, D1 and R2 edit) |
 | `APP_CLIENT_ID`, `APP_CLIENT_SECRET` | GitHub App sign-in through the authorization broker |
@@ -78,7 +78,7 @@ Names only; values are never written to a repository, a workflow input or a chat
 
 **Secrets of the Worker `mosaic-api-staging`:** the Gemini and code App secrets above, `MOSAIC_DATA_GITHUB_TOKEN`, `CODE_REPOSITORY`, `CODE_REPOSITORY_WRITE`, and the search providers `TAVILY_API_KEY`, `EXA_API_KEY`, `FIRECRAWL_API_KEY`, `BRIGHTDATA_API_KEY`, `KEENABLE_API_KEY`, `LANGSEARCH_API_KEY`, `LINKUP_API_KEY`, `PARALLEL_API_KEY`, `TINYSEARCH_API_KEY`, `YOU_API_KEY`. The search-provider keys exist only in Cloudflare: after a rebuild they must be entered again.
 
-**Secrets of the broker `mosaic-github-auth-broker`:** `APP_CLIENT_ID`, `APP_CLIENT_SECRET`, `MOSAIC_DATA_GITHUB_TOKEN`.
+**Secrets of the broker `mosaic-github-auth-broker`:** `APP_CLIENT_ID`, `APP_CLIENT_SECRET`.
 
 When a token expires, the affected workflow fails and opens an issue (`OPERATIONS_AND_RELEASES.md` §4). `private-data-token-probe.yml` checks access to the private repository.
 
