@@ -18,14 +18,20 @@ function announce() {
 }
 /** Calls back when a page was saved, here or in another tab. */
 export function useCaptureSaved(onSaved: () => void) {
+  // Also read again when the Owner returns after pressing a banner, in case nothing announced the save.
   const latest = useRef(onSaved);
   latest.current = onSaved;
   useEffect(() => {
+    let pressed = false;
     const run = () => latest.current();
+    const press = (event: Event) => { if ((event.target as Element | null)?.closest?.('a[data-immogr-card]')) pressed = true; };
+    const back = () => { if (pressed && !document.hidden) { pressed = false; run(); } };
+    document.addEventListener('click', press, true);
+    document.addEventListener('visibilitychange', back);
     window.addEventListener('immogr-saved', run); // sent by the helper
     const channel = typeof BroadcastChannel === 'undefined' ? null : new BroadcastChannel(CHANNEL);
     if (channel) channel.onmessage = run;
-    return () => { window.removeEventListener('immogr-saved', run); channel?.close(); };
+    return () => { window.removeEventListener('immogr-saved', run); document.removeEventListener('click', press, true); document.removeEventListener('visibilitychange', back); channel?.close(); };
   }, []);
 }
 export function summary(saved: Saved): string {
@@ -36,12 +42,17 @@ export function summary(saved: Saved): string {
   return found.length ? 'Saved: ' + found.join(' · ') : 'Page saved. No new fields were recognised in it.';
 }
 
+const HELPER_VERSION = 4;
+const helperVersion = () => Number(document.documentElement.dataset.immogrHelper || 0);
+
 /** How to install the helper, once on each device. */
 export function HelperSetup() {
-  const [installed, setInstalled] = useState(false);
+  const [version, setVersion] = useState(0);
   // The helper marks the page when it runs here.
-  useEffect(() => { const timer = setTimeout(() => setInstalled(document.documentElement.dataset.immogrHelper === '1'), 800); return () => clearTimeout(timer); }, []);
-  if (installed) return <p data-testid="immogr-helper-setup" style={{ margin: '0 0 14px', color: '#188038', fontWeight: 700 }}>Helper installed: press a red banner and the listing is saved by itself. <a href={appPath('/immogr-helper.user.js')} target="_blank" rel="noopener noreferrer">Update the helper</a></p>;
+  useEffect(() => { const timer = setTimeout(() => setVersion(helperVersion()), 800); return () => clearTimeout(timer); }, []);
+  const update = <a href={appPath('/immogr-helper.user.js')} target="_blank" rel="noopener noreferrer">Update the helper</a>;
+  if (version >= HELPER_VERSION) return <p data-testid="immogr-helper-setup" style={{ margin: '0 0 14px', color: '#188038', fontWeight: 700 }}>Helper installed: press red banners one after another. Each listing loads in the background and its card updates here. {update}</p>;
+  if (version) return <p data-testid="immogr-helper-setup" style={{ margin: '0 0 14px', padding: 12, border: '2px solid #c5221f', borderRadius: 10, color: '#c5221f', fontWeight: 700 }}>Your helper is old: listings still open in front of you. {update}, press “Update” and reload this page.</p>;
   return <details data-testid="immogr-helper-setup" style={{ margin: '0 0 14px', padding: 12, border: '2px solid #c5221f', borderRadius: 10 }}>
     <summary><strong style={{ color: '#c5221f' }}>Install the ImmoGR helper (once on each device)</strong></summary>
     <p>1. Add the <a href="https://www.tampermonkey.net/" target="_blank" rel="noopener noreferrer">Tampermonkey</a> extension to your browser. In Chrome or Edge also switch on “Allow user scripts” in the extension’s details.</p>
@@ -62,17 +73,28 @@ export function captureAddress(addresses: unknown[]): string {
 
 /** The red banner of one card. */
 export function CaptureBanner({ cardId, url }: { cardId: string; url: string }) {
+  const [state, setState] = useState<'' | 'loading' | 'saved' | 'failed'>('');
+  useEffect(() => {
+    const on = (next: 'saved' | 'failed') => (event: Event) => { if ((event as CustomEvent).detail === cardId) setState(next); };
+    const saved = on('saved'), failed = on('failed');
+    window.addEventListener('immogr-saved', saved);
+    window.addEventListener('immogr-failed', failed);
+    return () => { window.removeEventListener('immogr-saved', saved); window.removeEventListener('immogr-failed', failed); };
+  }, [cardId]);
   const [open, setOpen] = useState(false), [text, setText] = useState(''), [status, setStatus] = useState(''), [busy, setBusy] = useState(false);
   const send = (body: Record<string, unknown>) => {
     setBusy(true);
     save({ cardId, url, ...body })
-      .then((saved) => { setStatus(summary(saved)); setText(''); announce(); })
+      .then((saved) => { setStatus(summary(saved)); setText(''); setState('saved'); announce(); })
       .catch((error: Error) => setStatus(error.message))
       .finally(() => setBusy(false));
   };
+  // The banner goes the moment the page is saved; the card's own fields follow when it has been read again.
+  if (state === 'saved') return <p data-testid="immogr-capture-saved" role="status" style={{ margin: '0 0 8px', color: '#188038', fontWeight: 700 }}>✓ Saved — updating the card… {status}</p>;
+  const label = state === 'loading' ? 'LOADING… you can press the next one' : state === 'failed' ? 'NOT LOADED — press to try again' : 'LOAD THE DATA — open the listing';
   return <div data-testid="immogr-capture" style={{ margin: '0 0 8px' }}>
-    <a data-testid="immogr-capture-banner" data-immogr-card={cardId} href={url} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)} style={{ display: 'block', padding: '10px 12px', borderRadius: 8, background: '#c5221f', color: '#fff', fontWeight: 800, textAlign: 'center', textDecoration: 'none' }}>
-      LOAD THE DATA — open the listing
+    <a data-testid="immogr-capture-banner" data-immogr-card={cardId} href={url} target="_blank" rel="noopener noreferrer" onClick={() => { setOpen(false); if (helperVersion() >= HELPER_VERSION) setState('loading'); }} style={{ display: 'block', padding: '10px 12px', borderRadius: 8, background: '#c5221f', opacity: state === 'loading' ? 0.55 : 1, color: '#fff', fontWeight: 800, textAlign: 'center', textDecoration: 'none' }}>
+      {label}
     </a>
     {!open && <button type="button" onClick={() => setOpen(true)} style={{ marginTop: 4 }}>Paste the page</button>}
     {open && <div style={{ marginTop: 6 }}>

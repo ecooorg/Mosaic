@@ -1,8 +1,8 @@
 // ==UserScript==
 // @name         ImmoGR helper
 // @namespace    https://github.com/ecooorg/Mosaic
-// @version      3
-// @description  Saves the listing you open with a red ImmoGR banner into ImmoGR. It reads no other page.
+// @version      4
+// @description  Loads the listing of a red ImmoGR banner in a background tab and saves it into ImmoGR. It reads no other page.
 // @match        https://ecooorg.github.io/Mosaic/*
 // @match        *://*/*
 // @downloadURL  https://ecooorg.github.io/Mosaic/immogr-helper.user.js
@@ -12,7 +12,9 @@
 // @grant        GM_deleteValue
 // @grant        GM_addValueChangeListener
 // @grant        GM_xmlhttpRequest
+// @grant        GM_openInTab
 // @grant        window.close
+// @grant        window.focus
 // @connect      mosaic-api-staging.ecooorg.workers.dev
 // @run-at       document-idle
 // @noframes
@@ -24,29 +26,44 @@
   const listingNumber = (url) => (/(\d{6,})(?:\/)?(?:[?#]|$)/.exec(String(url)) || [])[1] || '';
   const site = (url) => new URL(url).hostname.split('.').slice(-2).join('.');
 
-  // In ImmoGR: remember which card the red banner belongs to, and tell the open view when its page is saved.
+  // Banners pressed and not yet saved. Several can load at once.
+  const waiting = () => (GM_getValue('queue', []) || []).filter((item) => Date.now() - item.at < WAIT_MS);
+
+  // In ImmoGR: a banner opens its listing behind this tab, so the Owner stays on the list and presses the next one.
   if (location.pathname.startsWith('/Mosaic')) {
-    document.documentElement.dataset.immogrHelper = '1';
+    document.documentElement.dataset.immogrHelper = '4';
     const arm = (event) => {
       const banner = event.target.closest && event.target.closest('a[data-immogr-card]');
-      if (banner) GM_setValue('pending', { cardId: banner.dataset.immogrCard, url: banner.href, back: location.href, at: Date.now() });
+      if (!banner) return;
+      const entry = { cardId: banner.dataset.immogrCard, url: banner.href, back: location.href, at: Date.now() };
+      GM_setValue('queue', [...waiting().filter((item) => item.cardId !== entry.cardId), entry]);
+      if (event.type !== 'click' || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      event.preventDefault();
+      GM_openInTab(banner.href, { active: false, insert: true, setParent: true });
     };
     document.addEventListener('click', arm, true);
     document.addEventListener('auxclick', arm, true);
-    GM_addValueChangeListener('saved', () => window.dispatchEvent(new Event('immogr-saved')));
+    const tell = (name) => (key, before, value) => window.dispatchEvent(new CustomEvent(name, { detail: String((value && value.cardId) || '') }));
+    GM_addValueChangeListener('saved', tell('immogr-saved'));
+    GM_addValueChangeListener('failed', tell('immogr-failed'));
     return;
   }
 
-  // Anywhere else (a card may link to any site): do nothing unless this is the page the banner was pressed for.
-  const pending = GM_getValue('pending', null);
-  if (!pending || Date.now() - pending.at > WAIT_MS || site(pending.url) !== site(location.href)) return;
-  const wanted = listingNumber(pending.url);
-  if (wanted ? !location.href.includes(wanted) : new URL(pending.url).pathname !== location.pathname) return;
+  // Anywhere else (a card may link to any site): do nothing unless this is the page a banner was pressed for.
+  const pending = waiting().find((item) => {
+    if (site(item.url) !== site(location.href)) return false;
+    const wanted = listingNumber(item.url);
+    return wanted ? location.href.includes(wanted) : new URL(item.url).pathname === location.pathname;
+  });
+  if (!pending || Date.now() - pending.at > WAIT_MS) return;
 
   const note = document.createElement('div');
   note.setAttribute('data-immogr-note', '1');
   note.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:2147483647;padding:12px;border-radius:10px;background:#c5221f;color:#fff;font:700 15px system-ui,sans-serif;text-align:center';
   const say = (text) => { note.textContent = text; if (!note.isConnected) document.body.appendChild(note); };
+
+  // Something needs you (a check, a page that will not load, no connection): the tab comes forward and says what.
+  const fail = (text) => { say(text); GM_setValue('failed', { cardId: pending.cardId, at: Date.now() }); window.focus(); };
 
   function send() {
     note.remove();
@@ -63,26 +80,28 @@
       onload: (response) => {
         let payload = {};
         try { payload = JSON.parse(response.responseText); } catch { /* reported below */ }
-        if (response.status !== 200 || !payload.success) return say('ImmoGR: not saved. ' + (payload.error || response.status));
-        GM_deleteValue('pending');
-        GM_setValue('saved', Date.now());
-        // Nothing to read here: go back to ImmoGR, where the card shows what was saved.
+        if (response.status !== 200 || !payload.success) return fail('ImmoGR: not saved. ' + (payload.error || response.status));
+        GM_setValue('queue', waiting().filter((item) => item.cardId !== pending.cardId));
+        GM_setValue('saved', { cardId: pending.cardId, at: Date.now() });
+        // Nothing to read here: the tab goes away and the card in ImmoGR shows what was saved.
         note.remove();
         window.close();
         // A browser that will not close the tab is sent back instead.
         setTimeout(() => location.assign(pending.back || 'https://ecooorg.github.io/Mosaic/immogr/'), 800);
       },
-      onerror: () => say('ImmoGR: not saved, no connection. Reload this page to try again.'),
+      onerror: () => fail('ImmoGR: not saved, no connection. Reload this page to try again.'),
     });
   }
 
   // Listing pages fill themselves after loading, and may first show a check that only you can pass. Wait for the text.
-  let tries = 0, last = 0;
+  // A tab in the background that stays empty is brought forward: some sites draw only on screen.
+  let tries = 0, last = 0, shown = false;
   const timer = setInterval(() => {
     const length = document.body.innerText.length;
     const ready = length > 600 && /CHF|Zimmer|rooms|locali|pièces|nicht mehr verfügbar|no longer available/i.test(document.body.innerText) && length === last;
     last = length;
     if (ready) { clearInterval(timer); send(); }
-    else if (++tries > 120) { clearInterval(timer); say('ImmoGR: the listing did not appear. Reload the page, or use “Paste the page” on the card.'); }
+    else if (++tries === 14 && document.hidden && !shown) { shown = true; window.focus(); }
+    else if (tries > 120) { clearInterval(timer); fail('ImmoGR: the listing did not appear. Reload the page, or use “Paste the page” on the card.'); }
   }, 1500);
 })();

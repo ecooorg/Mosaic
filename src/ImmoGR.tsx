@@ -268,10 +268,13 @@ export default function ImmoGR() {
  const filtersActive=Object.values(activeFilters).some(value=>value!=null);
  const [shownKinds,setShownKinds]=useState<string[]>([]);
  const filteredCandidates=filterPropertyCards(candidateCatalog||[],activeFilters).filter(card=>!HIDDEN_KINDS.some(([kind])=>kind===card.listingType)||shownKinds.includes(card.listingType));
- // A page saved in another tab: read the open view again, keeping the place on screen.
+ // A page saved in another tab: read the open view again quietly, keeping the place on screen. The last answer wins.
+ const refreshSequence=useRef(0);
  useCaptureSaved(()=>{
-  if(catalogView==='candidates')void openCandidateCatalog();
-  void loadCanonicalArchive().then(body=>{setReport(body);try{sessionStorage.setItem(REGISTRY_SNAPSHOT_KEY,JSON.stringify(body));}catch{/* Snapshot caching is best-effort. */}}).catch(()=>{});
+  const sequence=++refreshSequence.current;
+  if(catalogView==='candidates')void fetch('/api/immogr/candidates',{method:'GET',credentials:'same-origin',headers:immogrReadHeaders({'Accept':'application/json'})})
+   .then(response=>response.json()).then(payload=>{if(sequence===refreshSequence.current&&payload.success&&Array.isArray(payload.candidates))setCandidateCatalog(payload.candidates);}).catch(()=>{});
+  void loadCanonicalArchive().then(body=>{if(sequence!==refreshSequence.current)return;setReport(body);try{sessionStorage.setItem(REGISTRY_SNAPSHOT_KEY,JSON.stringify(body));}catch{/* Snapshot caching is best-effort. */}}).catch(()=>{});
  });
  const candidateGroups=filteredCandidates.reduce((groups,card)=>{
   const id=card.localityId||'unknown';
