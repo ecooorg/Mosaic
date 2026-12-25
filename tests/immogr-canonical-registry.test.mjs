@@ -707,3 +707,9 @@ test('promotion reads a place with a suffix and a street with the place in front
  assert.equal(run.held,1);
  assert.equal(toPropertyDisplayModel(run.rows[1]).propertyUrl,'https://flatfox.ch/en/flat/x/200002');
 });
+
+test('records promoted from candidates do not reopen the one-time valuation integration',()=>{
+ const done={fieldEvidence:{valuationResearch:{integrationVersion:2,sourceManifest:'data/immogr/enrichment/review/valuation-research-candidate-manifest.json'}}};
+ assert.equal(valuationAlreadyApplied([done,{registryStatus:'promoted_candidate'},{registryStatus:'listing_removed'}]),true);
+ assert.equal(valuationAlreadyApplied([done,{}]),false);
+});

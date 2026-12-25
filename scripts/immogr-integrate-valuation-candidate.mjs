@@ -357,8 +357,10 @@ function readJsonl(path) {
   return parseJsonl(readFileSync(join(ROOT, path), 'utf8'), path);
 }
 
-/** The one-time integration is done when every record carries it; the Owner may have removed records since. */
-export function valuationAlreadyApplied(rows) {
+/** The one-time integration is done when every record it covered carries it; the Owner may have removed records since,
+ *  and records promoted from candidates (D-IMMOGR-063) came after it. */
+export function valuationAlreadyApplied(all) {
+  const rows = all.filter(row => !['promoted_candidate', 'listing_removed'].includes(row.registryStatus));
   return rows.length > 0 && rows.every(row =>
     row.fieldEvidence?.valuationResearch?.integrationVersion === 2 &&
     row.fieldEvidence?.valuationResearch?.sourceManifest === CANDIDATE_MANIFEST);
