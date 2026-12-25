@@ -7,7 +7,7 @@ const unique = (items, key) => [...new Map(items.map((item) => [key(item), item]
 function roomsIn(text) {
   const half = String(text).replace(/(\d)\s?(?:\u00bd|1\/2)/g, '$1.5').replace(/\*\*/g, '');
   const found = /(\d{1,2}(?:[.,]5)?)[\s-]*(?:Zimmer|Zi\b|Zim\.|rooms?\b|pi\u00e8ces|locali|locale)/i.exec(half)
-    || /(?:No\. of rooms|Number of rooms|Anzahl Zimmer|Zimmer|Rooms)[\s:|]*(\d{1,2}(?:[.,]5)?)(?![\d.,])/i.exec(half);
+    || /(?:No\. of rooms|Number of rooms|Anzahl Zimmer|Zimmer|Rooms|R\u00e4ume)[\s:|]*(\d{1,2}(?:[.,]5)?)(?![\d.,])/i.exec(half);
   const rooms = found ? number(found[1]) : null;
   return rooms >= 1 && rooms <= 15 ? rooms : null;
 }
@@ -139,6 +139,11 @@ export function fieldsFromPage({ url = '', title = '', text = '', jsonLd = '', l
   if (data.areaSqm >= 10 && data.areaSqm <= 600) fields.areaSqm = data.areaSqm;
   if (data.price >= 200 && data.price <= 20000) { fields.askingRentCHF = data.price; fields.askingRentPeriod = 'month'; }
   if (data.address) fields.address = data.address;
+  if (!fields.address) {
+    // Some sites write the town first: "7402 Bonaduz - Sculmserstrasse 14".
+    const townFirst = /^\s*(7\d{3} [A-Z\u00c4\u00d6\u00dc][^\n,\d-]{1,30}?) - ([A-Z\u00c4\u00d6\u00dc][^\d\n,]{2,40}\s\d{1,3}\s?[a-z]?)\s*$/m.exec(body);
+    if (townFirst) fields.address = townFirst[2].trim() + ', ' + townFirst[1].trim();
+  }
   if (!fields.address) {
     const street = /^\s*([A-Z\u00c4\u00d6\u00dc][^\d\n,]{2,40}\s\d{1,3}\s?[a-z]?),?\s*\n?\s*(\d{4}\s+[A-Z\u00c4\u00d6\u00dc][^\n,]{1,40})/m.exec(body);
     if (street) fields.address = street[1].trim() + ', ' + street[2].trim();

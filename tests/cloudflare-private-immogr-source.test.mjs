@@ -300,6 +300,9 @@ test('a listing is read, typed and grouped without opening its page', async () =
   const stored = apply({ contacts: [], derivedFields: [] }, [{ captured_at: '2026-12-25', url: gone, fields_json: JSON.stringify({ fields: { areaSqm: 100 }, removed: false }) }]);
   assert.equal(stored.areaSqm, undefined);
   assert.equal(stored.listingType, 'inactive');
+  const lookmove = read({ title: '95 m² | Wohnung zur Miete', text: '7402 Bonaduz - Sculmserstrasse 14\nCHF 2’290.- / Monat\nWohnfläche\n95 m²\nRäume\n4.5' }).fields;
+  assert.equal(lookmove.rooms, 4.5);
+  assert.equal(lookmove.address, 'Sculmserstrasse 14, 7402 Bonaduz');
   assert.deepEqual(read({ title: 'newhome.ch', text: 'Inserat nicht mehr verfügbar\n3.5 Zimmer Wohnung\nHirschengasse 20, 7206 Igis\nMiete CHF/Monat\n2’050.–' }), { fields: { contacts: [] }, removed: true });
   assert.equal(listingType({ title: 'Dorfstrasse 50 - CHF 1’300’000', url: 'https://flatfox.ch/en/flat/x/1234567/' }), 'sale');
   assert.equal(listingType({ title: 'Lager in Domat/Ems mieten' }), 'not_housing');
