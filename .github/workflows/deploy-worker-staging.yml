@@ -74,12 +74,12 @@ jobs:
           # ledger was baselined with 0001-0006 on 2026-12-18). If the deploy token has no D1 permission, a push that
           # adds a migration stops here; any other push deploys with a warning.
           if ! $WRANGLER d1 migrations apply mosaic-staging-db --remote --config "$CONFIG" 2>&1 | tee "$RUNNER_TEMP/migrations.log"; then
-            if grep -q "code: 7403" "$RUNNER_TEMP/migrations.log"; then
+            if grep -q "code: 7403\|daily row read limit" "$RUNNER_TEMP/migrations.log"; then
               if git diff --name-only HEAD~1 HEAD -- cloudflare/worker/migrations | grep -q .; then
                 echo "::error title=D1 migrations::this push adds a migration, but CLOUDFLARE_API_TOKEN has no D1 permission (add D1: Edit)"
                 exit 1
               fi
-              echo "::warning title=D1 migrations::CLOUDFLARE_API_TOKEN has no D1 permission (add D1: Edit); no migration changed in this push, deploying"
+              echo "::warning title=D1 migrations::the database could not be checked (no D1 permission or daily limit used up); no migration changed in this push, deploying"
             else
               echo "::error title=D1 migrations::migration apply failed"
               exit 1
