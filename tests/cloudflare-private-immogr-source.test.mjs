@@ -443,3 +443,24 @@ test('a guest saving listing pages is not held to the chat limit', async () => {
   assert.equal(response.status, 429);
   assert.deepEqual(used, ['capture capture']);
 });
+
+test('candidates read in pages of rows give the same cards as the Worker builds itself (D-IMMOGR-065)', async () => {
+  const { collectCandidates } = await import('../src/immogr/candidates.ts');
+  const { groupCandidateCards } = await import('../cloudflare/worker/immogr-fields.js');
+  const { leadRowToCard } = await import('../cloudflare/worker/immogr-leads.js');
+  const lead = (number, discovered) => ({ id: 'lead-' + number, canonical_url: 'https://flatfox.ch/en/flat/x/8660307' + number, title: '2.5 rooms, Kirchgasse ' + number + ', 7000 Chur', description: 'CHF 1500 per month', locality_id: 'chur', source_host: 'flatfox.ch', source_provider: 'public-web', discovered_at: discovered, last_seen_at: discovered, source_status: 'page_accessible', verification_status: 'unverified', extracted_json: '{}', evidence_json: '{}' });
+  const rows = [lead(1, '2026-12-01'), lead(2, '2026-12-03'), lead(3, '2026-12-02')];
+  const cards = await collectCandidates(async (offset) => ({ success: true, leads: rows.slice(offset, offset + 2), captures: [], nextOffset: offset + 2 < rows.length ? offset + 2 : null }));
+  assert.deepEqual(cards, groupCandidateCards([rows[1], rows[2], rows[0]].map(leadRowToCard), []));
+});
+
+test('the candidate rows route returns bounded pages of the whole ledger', async () => {
+  const bound = [];
+  const DB = { prepare(sql) { return { bind(limit, offset) { bound.push([sql.includes('immogr_captures') ? 'captures' : 'leads', limit, offset]); return { all: async () => ({ results: sql.includes('immogr_captures') || offset ? [] : Array.from({ length: limit }, (_, i) => ({ id: 'lead-' + i })) }) }; } }; } };
+  const read = async (offset) => (await worker.fetch(new Request('https://mosaic-api-staging.ecooorg.workers.dev/api/immogr/candidates?view=rows&offset=' + offset), { DB })).json();
+  const first = await read(0);
+  assert.equal(first.leads.length, 100);
+  assert.equal(first.nextOffset, 100);
+  assert.equal((await read(100)).nextOffset, null);
+  assert.deepEqual(bound.at(-1), ['captures', 100, 100]);
+});

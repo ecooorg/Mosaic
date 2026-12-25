@@ -4,6 +4,7 @@ import { CaptureBanner, HelperSetup, NextBatch, captureAddress, isListLink, useC
 import { toEnglishDeep, toEnglishNotes } from './immogr/english-notes';
 import { readPlace, useKeepPlace } from './immogr/keepPlace';
 import { matchRegistry, registryIndex } from './immogr/promotion';
+import { collectCandidates } from './immogr/candidates';
 import { PROPERTY_CARD_DISPLAY_LIMITS, compactDisplayText, compactPropertyCharacteristics, filterPropertyCards, registryStaleSince, toPropertyDisplayModel, type PropertyCardFilters, type PropertyCardInput } from './immogr/property-display-model';
 type ArchiveCard = PropertyCardInput & {
   listedUrl?: string; listParsedAt?: string;
@@ -167,6 +168,14 @@ async function loadCanonicalArchive(): Promise<ArchiveReport> {
  }
  throw new Error('ImmoGR registry exceeded the maximum number of pages.');
 }
+function loadCandidates(): Promise<ArchiveCard[]> {
+ return collectCandidates(async offset=>{
+  const response=await withRetry(()=>fetch('/api/immogr/candidates?view=rows&offset='+offset,{method:'GET',credentials:'same-origin',headers:immogrReadHeaders({'Accept':'application/json'})}));
+  const payload=await response.json().catch(()=>({}));
+  if(!response.ok)throw new Error(payload.error||('Candidate catalog failed ('+response.status+')'));
+  return payload;
+ });
+}
 export default function ImmoGR() {
  const [place]=useState(readPlace);
  const [selectedLocalities,setSelectedLocalities]=useState<string[]>(()=>place.localities||LOCALITIES.map(([id])=>id)),[localityPickerOpen,setLocalityPickerOpen]=useState(false),[busy,setBusy]=useState(false),[loadingSaved,setLoadingSaved]=useState(false);
@@ -231,10 +240,7 @@ export default function ImmoGR() {
   if(candidateCatalogLoading)return;
   setCandidateCatalogLoading(true);
   try{
-   const response=await withRetry(()=>fetch('/api/immogr/candidates',{method:'GET',credentials:'same-origin',headers:immogrReadHeaders({'Accept':'application/json'})}));
-   const payload=await response.json().catch(()=>({}));
-   if(!response.ok||!payload.success||!Array.isArray(payload.candidates))throw new Error(payload.error||('Candidate catalog failed ('+response.status+')'));
-   setCandidateCatalog(payload.candidates);
+   setCandidateCatalog(await loadCandidates());
   }catch(reason){setError(reason instanceof Error?reason.message:'Could not load the candidate catalog.');}
   finally{setCandidateCatalogLoading(false);}
  }
@@ -288,8 +294,7 @@ export default function ImmoGR() {
  const refreshSequence=useRef(0);
  useCaptureSaved(()=>{
   const sequence=++refreshSequence.current;
-  if(catalogView==='candidates')void withRetry(()=>fetch('/api/immogr/candidates',{method:'GET',credentials:'same-origin',headers:immogrReadHeaders({'Accept':'application/json'})}))
-   .then(response=>response.json()).then(payload=>{if(sequence===refreshSequence.current&&payload.success&&Array.isArray(payload.candidates))setCandidateCatalog(payload.candidates);}).catch(()=>{});
+  if(catalogView==='candidates')void loadCandidates().then(cards=>{if(sequence===refreshSequence.current)setCandidateCatalog(cards);}).catch(()=>{});
   void loadCanonicalArchive().then(body=>{if(sequence!==refreshSequence.current)return;setReport(body);try{sessionStorage.setItem(REGISTRY_SNAPSHOT_KEY,JSON.stringify(body));}catch{/* Snapshot caching is best-effort. */}}).catch(()=>{});
  });
  const candidateGroups=filteredCandidates.reduce((groups,card)=>{

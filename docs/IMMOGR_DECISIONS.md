@@ -195,3 +195,12 @@ A promoted candidate is no longer listed in Candidates and stays in the registry
 
 Owner decision. After a page reload ImmoGR shows the same view (registry or Candidates), the same localities, filters and
 shown kinds, and the same card at the same place on screen. It is kept for the browser tab only (`src/immogr/keepPlace.ts`).
+
+## D-IMMOGR-065 — A request stays within the Worker's processor time (2026-12-25)
+
+The Worker runs on the free plan and is stopped when one request takes too much processor time; the browser then shows
+only "NetworkError". The catalogue has outgrown two requests, so:
+- every listing address is parsed once, and saved pages are looked up by index instead of compared card by card;
+- the screen and the promotion run read candidates as pages of stored rows (`/api/immogr/candidates?view=rows`) and
+  build the cards themselves with the Worker's own functions (`src/immogr/candidates.ts`).
+The request without `view=rows` still answers with built cards, but may be stopped on a large catalogue.

@@ -52,6 +52,16 @@
   ],
   "allowedExceptions": [
     {
+      "from": "src/immogr/candidates.ts",
+      "to": "cloudflare/worker/immogr-fields.js",
+      "reason": "The browser assembles candidate cards because one Worker request lacks the processor time (D-IMMOGR-065); the same pure functions keep both identical."
+    },
+    {
+      "from": "src/immogr/candidates.ts",
+      "to": "cloudflare/worker/immogr-leads.js",
+      "reason": "Same as above; immogr-leads.js is pure and imports only immogr-fields.js."
+    },
+    {
       "from": "src/immogr/promotion.ts",
       "to": "cloudflare/worker/immogr-fields.js",
       "reason": "The candidate promotion rule must recognise an advertisement exactly as the Worker does; immogr-fields.js is pure and has no imports."

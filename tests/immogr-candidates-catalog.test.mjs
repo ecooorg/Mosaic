@@ -13,7 +13,7 @@ test('ImmoGR exposes a separate Candidates view and loads the dedicated all-lead
   assert.ok(ui.includes("flexWrap:'nowrap'"), 'The four controls stay on one row at every viewport width.');
   assert.ok(ui.includes("width:'100%',minWidth:0,boxSizing:'border-box'"), 'The controls fit inside the viewport without horizontal overflow.');
   assert.ok(ui.includes("flex:'1 1 0',minWidth:0"), 'Controls shrink evenly without forcing a wrap.');
-  assert.match(ui, /fetch\('\/api\/immogr\/candidates'/);
+  assert.match(ui, /fetch\('\/api\/immogr\/candidates\?view=rows&offset='/);
   assert.match(ui, /data-testid="immogr-candidate-catalog"/);
   assert.match(ui, /data-testid="immogr-candidate-cards"/);
   assert.match(ui, /card\.discoveryRecord&&/);
@@ -43,7 +43,7 @@ test('guest mode sends the guest marker for both ImmoGR catalogues and Worker al
   assert.match(ui, /function immogrReadHeaders/);
   assert.match(ui, /sessionStorage\.getItem\('mosaic-guest-mode'\)==='1'/);
   assert.match(ui, /fetch\('\/api\/immogr\/search-all\?offset=/);
-  assert.match(ui, /fetch\('\/api\/immogr\/candidates'/);
+  assert.match(ui, /fetch\('\/api\/immogr\/candidates\?view=rows&offset='/);
   assert.match(worker, /request\.method === "POST" && url\.pathname === "\/api\/immogr\/search-all"/);
   assert.match(worker, /request\.method === "GET" && \(url\.pathname === "\/api\/immogr\/candidates" \|\|/);
   assert.match(worker, /guestImmoGRRead/);

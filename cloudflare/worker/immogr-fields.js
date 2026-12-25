@@ -102,8 +102,25 @@ export function listingType({ title = '', description = '', url = '', sourceStat
   return 'unclear';
 }
 
+// Parsing an address is the costly part of matching saved pages to cards, and the same addresses come back for every
+// card. A Worker request has only a few milliseconds of processor time, so each address is read once.
+function once(read) {
+  const known = new Map();
+  return (url) => {
+    const address = String(url);
+    let value = known.get(address);
+    if (value === undefined) {
+      if (known.size >= 20000) known.clear();
+      known.set(address, value = read(address));
+    }
+    return value;
+  };
+}
+
 /** The same advertisement has one key on every address it is published under. */
-export function listingKey(url) {
+export const listingKey = once(readListingKey);
+
+function readListingKey(url) {
   let parsed;
   try { parsed = new URL(String(url)); } catch { return ''; }
   const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
@@ -240,7 +257,7 @@ function applyCapture(card, capture) {
 
 // A page that describes many objects. It is split into its entries instead of filling one card.
 const LIST_PAGE = /matching-list|trefferliste|marktplatz|\/(?:mieten|kaufen|louer|affittare|rent|buy)(?:[/?]|$)|\/(?:city|ort)-|\/(?:ferienwohnung|holiday-rentals|location-vacances|appartamenti-vacanza)\/[^/?#]+\/?(?:[?#]|$)|mieten-gemeinde|\/ukv\/?$/i;
-export const isListPage = (url) => !/\d{5,}|[0-9a-f]{32}|apartmentUid|[?&]id=/i.test(String(url)) && LIST_PAGE.test(String(url));
+export const isListPage = once((url) => !/\d{5,}|[0-9a-f]{32}|apartmentUid|[?&]id=/i.test(String(url)) && LIST_PAGE.test(String(url)));
 
 const GENERIC_NAME = /^(?:ferienwohnung|ferienhaus|wohnung|apartment|studio|chalet|haus)$/;
 const plain = (value) => String(value || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '');
@@ -280,12 +297,31 @@ export function listEntryFor(card, entries) {
   return matches.length === 1 ? matches[0] : null;
 }
 
+// The saved pages sorted by what finds them, built once for one list of captures.
+const indexes = new WeakMap();
+function captureIndex(captures) {
+  let index = indexes.get(captures);
+  if (!index) {
+    index = { card: new Map(), key: new Map(), list: new Map() };
+    const add = (map, key, item) => { if (!key) return; const found = map.get(key); if (found) found.push(item); else map.set(key, [item]); };
+    for (const item of captures) {
+      add(index.card, item.card_id, item);
+      add(index.key, item.listing_key, item);
+      if (isListPage(item.url)) add(index.list, item.listing_key, item);
+    }
+    indexes.set(captures, index);
+  }
+  return index;
+}
+
 /** The saved pages of a card, found by the card itself or by the advertisement's number. */
 export function capturesFor(card, captures) {
   // A numbered advertisement is recognised by its number. An address shared by many cards (an archive document) is not.
   const key = listingKey(card.url).includes(':') ? listingKey(card.url) : '';
   const links = new Set([card.url, ...(card.evidence || []).map((item) => item?.url)].filter((url) => url && isListPage(url)).map(listingKey));
-  return captures.filter((item) => item.card_id === card.id || (key && item.listing_key === key) || (isListPage(item.url) && links.has(item.listing_key)));
+  const index = captureIndex(captures);
+  const found = new Set([...(index.card.get(card.id) || []), ...(index.key.get(key) || []), ...[...links].flatMap((link) => index.list.get(link) || [])]);
+  return [...found];
 }
 
 const FILLABLE = ['rooms', 'askingRentCHF', 'askingRentPeriod', 'areaSqm', 'address', 'priceText', 'description'];
@@ -308,7 +344,9 @@ export function groupCandidateCards(cards, captures = []) {
     for (const other of rest) for (const key of FILLABLE) if (EMPTY(card[key]) && !EMPTY(other[key])) card[key] = other[key];
     card.listingType = RANK.find((type) => members.some((item) => item.listingType === type)) || 'unclear';
     card.records = members.map((item) => ({ id: item.id, url: item.url, title: item.title }));
-    return applyCaptures(card, captures.filter((item) => members.some((member) => member.id === item.card_id) || item.listing_key === listingKey(first.url)));
+    const index = captureIndex(captures);
+    const found = new Set([...members.flatMap((member) => index.card.get(member.id) || []), ...(index.key.get(listingKey(first.url)) || [])]);
+    return applyCaptures(card, [...found]);
   });
   const place = (card) => (card.address && card.askingRentCHF ? [card.localityId, String(card.address).split(',')[0].toLowerCase().replace(/str\./, 'strasse').replace(/\s+/g, ''), card.askingRentCHF].join('|') : '');
   const places = new Map();

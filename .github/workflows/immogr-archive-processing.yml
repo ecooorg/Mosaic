@@ -10,6 +10,7 @@ on:
       - 'scripts/immogr-contact-enrichment.py'
       - 'scripts/immogr-manual-zip-import.py'
       - 'scripts/immogr-promote-candidates.mjs'
+      - 'src/immogr/candidates.ts'
       - 'src/immogr/promotion.ts'
       - 'server/immogr/archive-collector.ts'
       - 'server/immogr/locality-archive.ts'

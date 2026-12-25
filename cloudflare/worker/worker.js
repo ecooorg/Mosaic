@@ -1964,6 +1964,17 @@ async function listAllImmoGRCandidateCards(env) {
   const result=await env.DB.prepare("SELECT * FROM immogr_discovery_leads ORDER BY discovered_at DESC,last_seen_at DESC,id ASC").all();
   return groupCandidateCards((result.results||[]).map(leadRowToCard),await listImmoGRCaptures(env));
 }
+// The same complete ledger in pages of stored rows, for a browser that builds the cards itself: building hundreds of
+// cards takes far more processor time than one request has.
+const IMMOGR_CANDIDATE_PAGE_ROWS=100;
+async function readImmoGRCandidateRows(env,from) {
+  if(!env.DB?.prepare)throw new Error("D1 binding unavailable");
+  const offset=Math.max(0,Math.floor(Number(from)||0)),size=IMMOGR_CANDIDATE_PAGE_ROWS;
+  const rows=async sql=>(await env.DB.prepare(sql).bind(size,offset).all()).results||[];
+  const leads=await rows("SELECT * FROM immogr_discovery_leads ORDER BY id LIMIT ? OFFSET ?");
+  const captures=await rows("SELECT card_id,url,listing_key,fields_json,captured_at FROM immogr_captures ORDER BY captured_at,rowid LIMIT ? OFFSET ?");
+  return {success:true,leads,captures,nextOffset:leads.length<size&&captures.length<size?null:offset+size};
+}
 // Dialogues live in the browser; these routes keep a server copy so the nightly backup can put them in GitHub.
 async function handleConversations(request, env, user, path) {
   if(!user?.id)return json({success:false,error:"Sign in required.",code:"AUTH_REQUIRED"},401);
@@ -2019,6 +2030,7 @@ async function handleApi(request, env, user, url, requestId) {
   }
   if (path === "immogr/candidates" && method === "GET") {
     try {
+      if(url.searchParams.get("view")==="rows")return json(await readImmoGRCandidateRows(env,url.searchParams.get("offset")));
       const candidates=await listAllImmoGRCandidateCards(env);
       return json({success:true,candidates,count:candidates.length,source:"complete_immogr_discovery_ledger"});
     } catch(error) {
