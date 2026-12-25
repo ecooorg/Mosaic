@@ -475,3 +475,10 @@ test('a registry page filtered by days returns only what was found in that time'
   assert.deepEqual((await read('&days=7')).cards.map((card) => card.id), ['new']);
   assert.deepEqual((await read('')).cards.map((card) => card.id), ['old', 'new', 'seen-again']);
 });
+
+test('a screen in guest mode sends the guest marker once, not twice', async () => {
+  const calls = [];
+  const adapter = createCloudflareApiAdapter(async (url, init = {}) => { calls.push(new Headers(init.headers).get('x-mosaic-guest')); return new Response('{"success":true}'); });
+  await adapter.fetch('/api/immogr/search-all?offset=0&days=7', { method: 'POST', headers: { 'X-Mosaic-Guest': '1' }, body: '{}' });
+  assert.deepEqual(calls, ['1']);
+});

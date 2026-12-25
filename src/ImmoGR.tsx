@@ -143,7 +143,8 @@ function PropertyCard({card:stored}:{card:ArchiveCard}) {
 // stored, so that the search does not bring them back, and are not shown (D-IMMOGR-067).
 const HIDDEN_KINDS:readonly string[]=['sale','not_listing','not_housing','inactive'];
 const SORTED_LOCALITIES=[...LOCALITIES].sort((a,b)=>a[1].localeCompare(b[1],'de-CH'));
-function immogrReadHeaders(headers:Record<string,string>={}):Record<string,string>{let guest=false;try{guest=sessionStorage.getItem('mosaic-guest-mode')==='1';}catch{}return {...headers,...(guest?{'X-Mosaic-Guest':'1'}:{})};}
+const isGuest=()=>{try{return sessionStorage.getItem('mosaic-guest-mode')==='1';}catch{return false;}};
+function immogrReadHeaders(headers:Record<string,string>={}):Record<string,string>{return {...headers,...(isGuest()?{'X-Mosaic-Guest':'1'}:{})};}
 const REGISTRY_SNAPSHOT_KEY='immogr.canonical-registry-snapshot.v1';
 // The server sometimes refuses a request for lack of processor time; the same request passes a moment later.
 async function withRetry(send:()=>Promise<Response>,waits=[1500,4000]):Promise<Response>{
@@ -337,7 +338,7 @@ export default function ImmoGR() {
    <button type="button" data-testid="immogr-save-html" onClick={saveCurrentViewAsHtml} style={{flex:'1 1 0',minWidth:0,boxSizing:'border-box',padding:'0 5px',fontSize:'clamp(10px, 2.8vw, 14px)',whiteSpace:'normal',overflowWrap:'anywhere',border:'1px solid #52708e',borderRadius:9,background:'#14283e',color:'#eef4ff',fontWeight:700,cursor:'pointer'}}>↓ Save</button>
    {catalogView==='candidates'?<button type="button" data-testid="immogr-back-to-registry" onClick={()=>{setCatalogView('registry');window.scrollTo(0,0);}} title="Back to the property registry." style={{flex:'1 1 0',minWidth:0,boxSizing:'border-box',padding:'0 5px',fontSize:'clamp(10px, 2.8vw, 14px)',border:'1px solid #52708e',borderRadius:9,background:'#14283e',color:'#eef4ff',fontWeight:750,cursor:'pointer'}}>← Registry</button>:
    <button type="button" data-testid="immogr-candidates-catalog" onClick={()=>void openCandidateCatalog()} disabled={candidateCatalogLoading} title="Open every saved discovery candidate, including unverified and inactive records; nothing is imported into the canonical registry." style={{flex:'1 1 0',minWidth:0,boxSizing:'border-box',padding:'0 5px',fontSize:'clamp(10px, 2.8vw, 14px)',whiteSpace:'normal',overflowWrap:'anywhere',border:'1px solid #52708e',borderRadius:9,background:candidateCatalogLoading?'#526b83':'#14283e',color:'#eef4ff',fontWeight:750,cursor:candidateCatalogLoading?'wait':'pointer'}}>Candidates{candidateCatalogLoading?'…':''}</button>}
-   <NextBatch key={catalogView} onStatus={setBatchStatus} style={{flex:'1 1 0',minWidth:0,boxSizing:'border-box',padding:'0 5px',fontSize:'clamp(10px, 2.8vw, 14px)',whiteSpace:'normal',overflowWrap:'anywhere',borderRadius:9,fontWeight:700}}/>
+   {!isGuest()&&<NextBatch key={catalogView} onStatus={setBatchStatus} style={{flex:'1 1 0',minWidth:0,boxSizing:'border-box',padding:'0 5px',fontSize:'clamp(10px, 2.8vw, 14px)',whiteSpace:'normal',overflowWrap:'anywhere',borderRadius:9,fontWeight:700}}/>}
   </section>
   {batchStatus&&<p role="status" data-testid="immogr-next-batch-status" style={{margin:'0 0 14px',fontWeight:700}}>{batchStatus}</p>}
   {staleSince&&<div role="alert" data-testid="immogr-registry-stale" style={{margin:'0 0 14px',padding:14,border:'2px solid #c5221f',borderRadius:10,background:'#fdecea',color:'#8c1d18'}}>
@@ -392,7 +393,7 @@ export default function ImmoGR() {
    <span> · Discovery candidates are unverified until their original listing pages are checked.</span>
   </p>}
   {error&&<div role="alert" style={{padding:10,marginBottom:12,borderRadius:8,background:'#38271f',border:'1px solid #79523c',color:'#ffd0bd'}}>{error}</div>}
-  <HelperSetup/>
+  {!isGuest()&&<HelperSetup/>}
   {catalogView==='registry'&&externalCandidates.length>0&&<section data-testid="immogr-external-candidates" style={{margin:'0 0 18px',padding:12,border:'1px solid #d2b47a',borderRadius:10,background:'#fff9eb'}}>
     <h2 style={{fontSize:18,margin:'0 0 6px'}}>External search candidates · {externalCandidates.length}</h2>
     <p style={{margin:'0 0 12px',fontSize:13,color:'#654d22'}}>Unverified public-web leads. Check the original listing, property identity, address, availability and terms manually. These candidates are not part of the canonical archive.</p>

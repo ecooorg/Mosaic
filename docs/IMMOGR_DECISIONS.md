@@ -216,3 +216,8 @@ because a candidate is compared with every card.
 Owner direction. Sales, result pages, non-housing and removed listings are not what is searched for: Candidates no
 longer offers to show them. The records stay stored, so that the search does not collect the same addresses again.
 In Candidates the fourth button of the top row is “← Registry”.
+
+## D-IMMOGR-068 — Guest mode: no helper notice, no “Next 20” (2026-12-25)
+
+Owner decision. In guest mode the screen shows neither the helper installation notice nor “Next 20”: both belong to
+the Owner's own device with the helper. Cards and red banners stay as they are for everyone.

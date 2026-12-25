@@ -32,7 +32,9 @@ export function createCloudflareApiAdapter(fetchImpl: FetchLike = globalThis.fet
       || (route === "immogr/external-search" && method === "POST") || (route === "immogr/status" && method === "GET") || (route === "immogr/candidates" && method === "GET");
     if (openImmoGR) {
       const body = method === "GET" ? undefined : (init?.body ?? (input instanceof Request ? await input.clone().arrayBuffer() : undefined));
-      const send = (extra: Record<string,string>) => fetchImpl(API_BASE + url.pathname + url.search,{method,headers:new Headers([...headers,...Object.entries(extra)]),body,signal:init?.signal,redirect:init?.redirect,cache:"no-store"});
+      // set, not append: a screen in guest mode already sends the marker, and "1, 1" is refused.
+      const withHeaders = (extra: Record<string,string>) => { const all = new Headers(headers); for (const [name,value] of Object.entries(extra)) all.set(name,value); return all; };
+      const send = (extra: Record<string,string>) => fetchImpl(API_BASE + url.pathname + url.search,{method,headers:withHeaders(extra),body,signal:init?.signal,redirect:init?.redirect,cache:"no-store"});
       if (token) {
         const response = await send({Authorization:"Bearer "+token});
         if (response.status !== 401) return response;
