@@ -221,3 +221,9 @@ In Candidates the fourth button of the top row is “← Registry”.
 
 Owner decision. In guest mode the screen shows neither the helper installation notice nor “Next 20”: both belong to
 the Owner's own device with the helper. Cards and red banners stay as they are for everyone.
+
+## D-IMMOGR-069 — Duplicates the Owner confirms are joined to one card (2026-12-25)
+
+The Owner decides possible duplicates. A confirmed advertisement is added to the registry card as evidence, empty card
+fields are filled from it, and its listing key is kept in the card's `mergedListings`, so it is never listed as a
+candidate again even when another card shares the same link.

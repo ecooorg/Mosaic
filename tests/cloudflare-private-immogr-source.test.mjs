@@ -482,3 +482,13 @@ test('a screen in guest mode sends the guest marker once, not twice', async () =
   await adapter.fetch('/api/immogr/search-all?offset=0&days=7', { method: 'POST', headers: { 'X-Mosaic-Guest': '1' }, body: '{}' });
   assert.deepEqual(calls, ['1']);
 });
+
+test('an advertisement the Owner joined to a card stays that card', async () => {
+  const { registryIndex, matchRegistry } = await import('../src/immogr/promotion.ts');
+  const { listingKey } = await import('../cloudflare/worker/immogr-fields.js');
+  const url = 'https://flatfox.ch/en/flat/x/86603999';
+  const row = (propertyId, extra) => ({ propertyId, localityId: 'chur', address: 'Kirchgasse 1, 7000 Chur', rooms: 2.5, evidence: [{ url }], ...extra });
+  const card = { id: 'lead-9', url, address: 'Kirchgasse 1, 7000 Chur', rooms: 2.5 };
+  assert.deepEqual(matchRegistry(card, registryIndex([row('a'), row('b')])), { possible: true });
+  assert.deepEqual(matchRegistry(card, registryIndex([row('a'), row('b', { mergedListings: [listingKey(url)] })])), { same: 'b' });
+});

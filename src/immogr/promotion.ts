@@ -39,21 +39,25 @@ const urlsOf = (card: Card): string[] => [...new Set([card.url, ...(card.records
 const ownUrls = (card: Card): string[] => [...new Set([card.url, ...(card.records || []).map((item: Card) => item.url)].filter((url) => url && !isListPage(url)) as string[])];
 
 export function registryIndex(rows: Card[]) {
-  const ids = new Set<string>(), links = new Map<string, Set<string>>(), addresses = new Map<string, Card[]>();
+  const ids = new Set<string>(), links = new Map<string, Set<string>>(), addresses = new Map<string, Card[]>(), merged = new Map<string, string>();
   const add = (row: Card) => {
     const id = String(row.propertyId || row.id);
     ids.add(id);
+    for (const key of row.mergedListings || []) merged.set(String(key), id);
     for (const url of urlsOf(row)) links.set(listingKey(url), (links.get(listingKey(url)) || new Set()).add(id));
     const key = addressKey(row);
     if (key) addresses.set(key, [...(addresses.get(key) || []), row]);
   };
   rows.forEach(add);
-  return { ids, links, addresses, add };
+  return { ids, links, addresses, merged, add };
 }
 
 /** `same`: the card of this very advertisement. `possible`: one that looks like the same flat; the Owner decides. */
 export function matchRegistry(card: Card, index: ReturnType<typeof registryIndex>): { same?: string; possible?: boolean } {
   if (index.ids.has(String(card.id))) return { same: String(card.id) };
+  // An advertisement the Owner joined to a card (D-IMMOGR-069) stays that card, whatever else shares its link.
+  const joined = ownUrls(card).map((url) => index.merged.get(listingKey(url))).find(Boolean);
+  if (joined) return { same: joined };
   // Only a link that names one advertisement counts: an agency or catalogue page is shared by many flats.
   const numbered = ownUrls(card).map((url) => listingKey(url)).filter((key) => key.includes(':') || /\d{5,}|[a-f0-9]{8}-[a-f0-9]{4}/.test(key));
   const linked = new Set(numbered.flatMap((key) => [...(index.links.get(key) || [])]));
