@@ -50,14 +50,18 @@ export function HelperSetup() {
   </details>;
 }
 
+// A list of results describes many flats; saving it would put another flat's data on the card.
+const isResultsPage = (url: string) => !/\d{5,}|apartmentUid|[?&]id=/i.test(url)
+  && /matching-list|trefferliste|marktplatz|\/(?:mieten|kaufen|louer|affittare|rent|buy)(?:[/?]|$)|\/(?:city|ort)-/i.test(url);
+
 /** The page to open: one numbered listing is better than a list of results; among equals the given order holds. */
 export function captureAddress(addresses: unknown[]): string {
   const web = addresses.map((value) => String(value || '')).filter((value) => /^https?:\/\//i.test(value));
-  return web.find((value) => /\d{6,}\/?(?:[?#]|$)/.test(value)) || web[0] || '';
+  return web.find((value) => /\d{6,}\/?(?:[?#]|$)/.test(value)) || web.find((value) => !isResultsPage(value)) || '';
 }
 
 /** The red banner of one card. */
-export function CaptureBanner({ cardId, url, savedAt }: { cardId: string; url: string; savedAt?: string }) {
+export function CaptureBanner({ cardId, url }: { cardId: string; url: string }) {
   const [open, setOpen] = useState(false), [text, setText] = useState(''), [status, setStatus] = useState(''), [busy, setBusy] = useState(false);
   const send = (body: Record<string, unknown>) => {
     setBusy(true);
@@ -68,7 +72,7 @@ export function CaptureBanner({ cardId, url, savedAt }: { cardId: string; url: s
   };
   return <div data-testid="immogr-capture" style={{ margin: '0 0 8px' }}>
     <a data-testid="immogr-capture-banner" data-immogr-card={cardId} href={url} target="_blank" rel="noopener noreferrer" onClick={() => setOpen(false)} style={{ display: 'block', padding: '10px 12px', borderRadius: 8, background: '#c5221f', color: '#fff', fontWeight: 800, textAlign: 'center', textDecoration: 'none' }}>
-      {savedAt ? 'SAVE THE PAGE AGAIN — saved ' + savedAt.slice(0, 10) : 'LOAD THE DATA — open the listing'}
+      LOAD THE DATA — open the listing
     </a>
     {!open && <button type="button" onClick={() => setOpen(true)} style={{ marginTop: 4 }}>Paste the page</button>}
     {open && <div style={{ marginTop: 6 }}>

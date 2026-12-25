@@ -77,12 +77,16 @@ function PropertyCard({card:stored}:{card:ArchiveCard}) {
  const sources=model.sources;
  // Something is missing and there is a page to read it from: the card asks the Owner to save that page.
  const captureUrl=captureAddress([model.propertyUrl,stored.url,...sources.map(source=>source.url)]);
- const needsCapture=Boolean(captureUrl)&&!['sale','not_listing','not_housing','inactive'].includes(stored.listingType)
+ const needsCapture=Boolean(captureUrl)&&!stored.manualCapture&&!['sale','not_listing','not_housing','inactive'].includes(stored.listingType)
   &&(model.rooms==null||!model.price||!model.address||contacts.length===0);
  const backupFields=['backupCharacteristics','backupOtherParties','backupRentalHistory','buildingContext','contactPostalAddress','originalUnitType','priceTextRaw','registryStatus','reviewStatusRaw','updatedAt','recoverySources','officialGwr','fieldEvidence','extraction'].filter(key=>{const value=(card as any)[key];return value!=null&&value!==''&&!(Array.isArray(value)&&value.length===0)&&!(typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===0)});
  return <article className="immogr-card" data-testid="immogr-property-card" style={{border:'1px solid #d9e0e7',borderRadius:10,background:'#fff',color:'#000',padding:'12px 14px',minWidth:0,width:'100%',maxWidth:760,boxShadow:'0 1px 3px rgba(0,0,0,.04)',overflowWrap:'anywhere'}}>
-  {!needsCapture&&stored.manualCapture&&<p data-testid="immogr-captured" style={{...rowStyle,color:stored.listingType==='inactive'?'#c5221f':'#188038',fontWeight:700}}>{stored.listingType==='inactive'?'The listing no longer exists — checked ':'Loaded from the listing page on '}{String(stored.manualCapture.capturedAt).slice(0,10)}</p>}
-  {needsCapture&&<CaptureBanner cardId={stored.id} url={captureUrl} savedAt={stored.manualCapture?.capturedAt}/>}
+  {stored.manualCapture&&<p data-testid="immogr-captured" style={{...rowStyle,color:stored.listingType==='inactive'?'#c5221f':'#188038',fontWeight:700}}>
+   {stored.listingType==='inactive'?'The listing no longer exists — checked '+String(stored.manualCapture.capturedAt).slice(0,10)
+    :captureUrl?<a data-immogr-card={stored.id} href={captureUrl} target="_blank" rel="noopener noreferrer" title="Open the listing and save it again" style={{color:'inherit'}}>Loaded from the listing page on {String(stored.manualCapture.capturedAt).slice(0,10)}</a>
+    :'Loaded from the listing page on '+String(stored.manualCapture.capturedAt).slice(0,10)}
+  </p>}
+  {needsCapture&&<CaptureBanner cardId={stored.id} url={captureUrl}/>}
   {!!stored.possibleDuplicates?.length&&<p data-testid="immogr-possible-duplicate" style={{...rowStyle,color:'#8a5a00',fontWeight:700}}>Possible duplicate (same address and rent): {stored.possibleDuplicates.map((item:{url:string;title:string})=><a key={item.url} href={item.url} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}> {new URL(item.url).hostname.replace(/^www\./,'')}</a>)}</p>}
   {(stored.records?.length||0)>1&&<p data-testid="immogr-same-listing" style={rowStyle}><strong>Same listing, {stored.records.length} links:</strong> {stored.records.map((item:{id:string;url:string})=><a key={item.id} href={item.url} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}> {new URL(item.url).hostname.replace(/^www\./,'')}</a>)}</p>}
   <p style={rowStyle}><strong>Address:</strong> {model.address||<Missing>Not specified</Missing>}</p>

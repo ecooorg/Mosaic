@@ -334,6 +334,8 @@ test('MANUAL PAGE CAPTURE is an Owner requirement: red banner, helper, open rout
   assert.match(helper, /a\[data-immogr-card\]/);
   assert.match(helper, /api\/immogr\/capture/);
   assert.match(helper, /@grant\s+window\.close/);
+  assert.match(screen, /needsCapture=Boolean\(captureUrl\)&&!stored\.manualCapture&&/, 'a saved card shows no red banner');
+  assert.match(capture, /!isResultsPage\(value\)/, 'a list of results is never offered for saving');
   assert.match(helper, /window\.close\(\);/, 'after saving, the Owner is back in ImmoGR without a message to dismiss');
   assert.match(helper, /if \(!pending \|\|[^\n]*\) return;/, 'the helper acts only on the page a banner opened');
   assert.match(screen, /captureAddress\(\[model\.propertyUrl,stored\.url/);
