@@ -464,3 +464,14 @@ test('the candidate rows route returns bounded pages of the whole ledger', async
   assert.equal((await read(100)).nextOffset, null);
   assert.deepEqual(bound.at(-1), ['captures', 100, 100]);
 });
+
+test('a registry page filtered by days returns only what was found in that time', async () => {
+  const day = (ago) => new Date(Date.now() - ago * 86400000).toISOString();
+  const lines = [{ propertyId: 'old', evidence: [{ retrievedAt: day(30) }] }, { propertyId: 'new', evidence: [{ retrievedAt: day(2) }] }, { propertyId: 'seen-again', evidence: [{ retrievedAt: day(30) }, { retrievedAt: day(1) }] }].map((row) => JSON.stringify({ localityId: 'chur', displayName: row.propertyId, ...row })).join('\n') + '\n';
+  const bytes = new TextEncoder().encode(lines);
+  const RESULTS = { get: async (key, options) => ({ size: bytes.length, customMetadata: { sourceRepository: 'ecooorg/Mosaic-data', syncedAt: new Date().toISOString() }, text: async () => new TextDecoder().decode(options?.range ? bytes.slice(options.range.offset, options.range.offset + options.range.length) : bytes) }), put: async () => {} };
+  const DB = { prepare: () => ({ all: async () => ({ results: [] }) }) };
+  const read = async (query) => (await worker.fetch(new Request('https://mosaic-api-staging.ecooorg.workers.dev/api/immogr/search-all?offset=0' + query, { method: 'POST', headers: { 'X-Mosaic-Guest': '1' }, body: '{}' }), { RESULTS, DB })).json();
+  assert.deepEqual((await read('&days=7')).cards.map((card) => card.id), ['new']);
+  assert.deepEqual((await read('')).cards.map((card) => card.id), ['old', 'new', 'seen-again']);
+});

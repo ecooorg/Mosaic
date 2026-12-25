@@ -1342,6 +1342,19 @@ function isImmoListingResult(source,localityName) {
 // (7.7k search-all calls a day); 2 MB keeps the response small for a Worker and needs ~4.
 // Small pages: each request has its own processor time allowance, and a large page goes over it.
 const IMMOGR_REGISTRY_PAGE_BYTES=512*1024;
+// A page filtered by date reads more of the file and parses only the recent lines, so fewer requests cover it.
+const IMMOGR_RECENT_PAGE_BYTES=1024*1024;
+// The same date the screen filters by (cardAddedAt): the first time a source was read, else the last update.
+function immogrAddedAt(record) {
+  const times=[record.discoveredAt,...(Array.isArray(record.evidence)?record.evidence.map(item=>item?.retrievedAt):[])]
+    .map(value=>Date.parse(String(value||""))).filter(Number.isFinite);
+  return times.length?Math.min(...times):Date.parse(String(record.updatedAt||""));
+}
+// A cheap look at the raw line: without any date this new it cannot be a recent record, and it is not parsed.
+function immogrMayBeRecent(line,sinceDay) {
+  for(const found of line.matchAll(/"(?:retrievedAt|updatedAt|discoveredAt)":"(\d{4}-\d\d-\d\d)/g))if(found[1]>=sinceDay)return true;
+  return false;
+}
 async function refreshImmoGRRegistry(env, requestId = "", options = {}) {
   if(!env.RESULTS?.get)return null;
   const key="immogr/properties.jsonl";
@@ -2080,7 +2093,9 @@ async function handleApi(request, env, user, url, requestId) {
     if(!object)return json({success:false,error:"The canonical ImmoGR registry could not be read from the private Mosaic-data source.",code:"IMMOGR_SOURCE_UNAVAILABLE"},503);
     const offset=Math.max(0,Math.floor(Number(url.searchParams.get("offset")||0)));
     if(offset>=object.size)return json({success:true,localityId:"all",mode:"canonical-registry",cards:[],registrySyncedAt:object.customMetadata?.syncedAt||null,page:{offset,nextOffset:null,totalBytes:object.size}});
-    let length=Math.min(IMMOGR_REGISTRY_PAGE_BYTES,object.size-offset),raw="",isLast=false,lastNewline=-1,chunk=null;
+    const days=Math.max(0,Math.floor(Number(url.searchParams.get("days"))||0));
+    const since=days?Date.now()-days*86400000:0,sinceDay=days?new Date(since).toISOString().slice(0,10):"";
+    let length=Math.min(days?IMMOGR_RECENT_PAGE_BYTES:IMMOGR_REGISTRY_PAGE_BYTES,object.size-offset),raw="",isLast=false,lastNewline=-1,chunk=null;
     while(true){
       chunk=await env.RESULTS.get("immogr/properties.jsonl",{range:{offset,length}});
       if(!chunk)return json({success:false,error:"The ImmoGR registry page could not be read from R2.",code:"IMMOGR_R2_RANGE_FAILED"},503);
@@ -2093,9 +2108,11 @@ async function handleApi(request, env, user, url, requestId) {
     const consumedBytes=isLast?length:new TextEncoder().encode(raw.slice(0,lastNewline+1)).byteLength;
     if(!Number.isSafeInteger(consumedBytes)||consumedBytes<=0)return json({success:false,error:"The ImmoGR registry contains a record that cannot be paged safely.",code:"IMMOGR_R2_RECORD_INVALID"},502);
     const nextOffset=offset+consumedBytes;
-    const captures=await listImmoGRCaptures(env);
-    const cards=completeText.split("\n").filter(Boolean).map(line=>{
-      const record=JSON.parse(line),evidence=Array.isArray(record.evidence)?record.evidence:[],firstSource=evidence.find(item=>typeof item?.url==="string")||{};
+    let records=completeText.split("\n").filter(line=>line&&(!days||immogrMayBeRecent(line,sinceDay))).map(line=>JSON.parse(line));
+    if(days)records=records.filter(record=>immogrAddedAt(record)>=since);
+    const captures=records.length?await listImmoGRCaptures(env):[];
+    const cards=records.map(record=>{
+      const evidence=Array.isArray(record.evidence)?record.evidence:[],firstSource=evidence.find(item=>typeof item?.url==="string")||{};
       let host="";try{host=firstSource.url?new URL(firstSource.url).hostname:"";}catch{}
       const card={...record,id:String(record.propertyId),propertyId:String(record.propertyId),title:String(record.displayName||record.propertyId),localityId:String(record.localityId||""),locality:String(record.localityId||""),url:String(firstSource.url||""),host,sourceId:String(firstSource.sourceId||""),excerpt:String(record.description||"")};
       // A saved listing page belongs to a registry card by its id only when it was saved from that card.

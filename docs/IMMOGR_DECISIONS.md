@@ -204,3 +204,10 @@ only "NetworkError". The catalogue has outgrown two requests, so:
 - the screen and the promotion run read candidates as pages of stored rows (`/api/immogr/candidates?view=rows`) and
   build the cards themselves with the Worker's own functions (`src/immogr/candidates.ts`).
 The request without `view=rows` still answers with built cards, but may be stopped on a large catalogue.
+
+## D-IMMOGR-066 — The registry opens with the last week (2026-12-25)
+
+Owner decision, to save Cloudflare resources. The registry loads and shows only cards found in the last week until the
+Owner chooses another period under Settings. The Worker filters by date before parsing (`search-all?days=N`), in larger
+pages, so a week takes fewer requests. “Next 20” works on the cards shown. Candidates still load the whole registry,
+because a candidate is compared with every card.

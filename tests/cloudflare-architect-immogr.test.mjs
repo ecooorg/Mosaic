@@ -440,7 +440,7 @@ test('ImmoGR local and external search actions remain isolated', () => {
   assert.match(uiSource, /data-testid="immogr-source-first-search"[^]*?runLocalSearch/);
   assert.match(uiSource, /data-testid="immogr-external-search"[^]*?runExternalSearch/);
   const localHandler = uiSource.slice(uiSource.indexOf('async function runLocalSearch'), uiSource.indexOf('async function runExternalSearch'));
-  assert.match(localHandler, /loadCanonicalArchive\(\)/);
+  assert.match(localHandler, /loadCanonicalArchive\(registryDays\)/);
   assert.doesNotMatch(localHandler, /external-search|webSearch|immogr\/process/);
   const externalHandler = uiSource.slice(uiSource.indexOf('async function runExternalSearch'), uiSource.indexOf('const allCards='));
   assert.match(externalHandler, /\/api\/immogr\/external-search/);

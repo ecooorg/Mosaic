@@ -16,7 +16,7 @@ type ArchiveCard = PropertyCardInput & {
   contacts: NonNullable<PropertyCardInput['contacts']>;
 };
 type DocumentMatch = { id: string; title: string; url: string; archiveUrl?: string | null; publisher?: string | null; sourceFamily: string; publishedAt?: string | null; retrievedAt: string; excerpt: string; score: number };
-type ArchiveReport = { success: boolean; mode: string; localityId: string; localityName: string; summary: Record<string, number>; cards: ArchiveCard[]; documentMatches: DocumentMatch[]; coverage: unknown[]; completeness: unknown; disclaimer: string; registrySyncedAt?: string|null; collection?: {status:string;lastCompletedAt?:string|null;lastError?:string|null;totalLeads?:number;cadence?:string;lastLocalities?:string[]}; };
+type ArchiveReport = { success: boolean; mode: string; localityId: string; localityName: string; summary: Record<string, number>; cards: ArchiveCard[]; documentMatches: DocumentMatch[]; coverage: unknown[]; completeness: unknown; disclaimer: string; registrySyncedAt?: string|null; days?: number; collection?: {status:string;lastCompletedAt?:string|null;lastError?:string|null;totalLeads?:number;cadence?:string;lastLocalities?:string[]}; };
 const LOCALITIES = [
  ['araschgen','Araschgen'],
  ['bonaduz','Bonaduz'],
@@ -151,10 +151,15 @@ async function withRetry(send:()=>Promise<Response>,waits=[1500,4000]):Promise<R
  await new Promise(done=>setTimeout(done,waits[0]));
  return withRetry(send,waits.slice(1));
 }
-async function loadCanonicalArchive(): Promise<ArchiveReport> {
+type FilterDraft={minRooms:string;maxRooms:string;minPrice:string;maxPrice:string;minArea:string;maxArea:string;addedWithinDays?:string;needsUpdateOnly:boolean};
+const EMPTY_DRAFT:FilterDraft={minRooms:'',maxRooms:'',minPrice:'',maxPrice:'',minArea:'',maxArea:'',needsUpdateOnly:false};
+// The registry opens with what was found in the last week: loading everything costs many times more of the Worker.
+const DEFAULT_PERIOD_DAYS=7;
+// days 0 loads the whole registry.
+async function loadCanonicalArchive(days=0): Promise<ArchiveReport> {
  let offset=0;const cards:ArchiveCard[]=[];let totalBytes=0;let first:ArchiveReport|null=null;
  for(let page=0;page<128;page++){
-  const response=await withRetry(()=>fetch('/api/immogr/search-all?offset='+offset,{method:'POST',credentials:'same-origin',headers:immogrReadHeaders({'Content-Type':'application/json'}),body:JSON.stringify({})}));
+  const response=await withRetry(()=>fetch('/api/immogr/search-all?offset='+offset+(days?'&days='+days:''),{method:'POST',credentials:'same-origin',headers:immogrReadHeaders({'Content-Type':'application/json'}),body:JSON.stringify({})}));
   const body=await response.json().catch(()=>({}));
   if(!response.ok||!body.success||body.localityId!=='all'||!Array.isArray(body.cards))throw new Error(body.error||('Registry load failed ('+response.status+')'));
   if(!first)first=body as ArchiveReport;
@@ -162,7 +167,7 @@ async function loadCanonicalArchive(): Promise<ArchiveReport> {
   cards.push(...body.cards.map((card:ArchiveCard)=>({...card,locality:names.get(card.localityId||'')||card.locality||card.localityId||''})));
   totalBytes=Number(body.page?.totalBytes||totalBytes);
   const next=body.page?.nextOffset;
-  if(next==null)return {...first,cards,summary:{...first.summary,total:cards.length},completeness:{...(first.completeness as any),totalBytes,loadedCards:cards.length}};
+  if(next==null)return {...first,days,cards,summary:{...first.summary,total:cards.length},completeness:{...(first.completeness as any),totalBytes,loadedCards:cards.length}};
   if(!Number.isSafeInteger(next)||next<=offset)throw new Error('Invalid ImmoGR registry page cursor.');
   offset=next;
  }
@@ -180,15 +185,22 @@ export default function ImmoGR() {
  const [place]=useState(readPlace);
  const [selectedLocalities,setSelectedLocalities]=useState<string[]>(()=>place.localities||LOCALITIES.map(([id])=>id)),[localityPickerOpen,setLocalityPickerOpen]=useState(false),[busy,setBusy]=useState(false),[loadingSaved,setLoadingSaved]=useState(false);
  const [filtersOpen,setFiltersOpen]=useState(false);
- const [filterDraft,setFilterDraft]=useState({minRooms:'',maxRooms:'',minPrice:'',maxPrice:'',minArea:'',maxArea:'',addedWithinDays:'',needsUpdateOnly:false,...place.draft});
- const [activeFilters,setActiveFilters]=useState<PropertyCardFilters>((place.filters||{}) as PropertyCardFilters);
+ // No period chosen (undefined) is the default: a week in the registry, everything in Candidates.
+ const [filterDraft,setFilterDraft]=useState<FilterDraft>(()=>({...EMPTY_DRAFT,...place.draft,addedWithinDays:place.filters&&'addedWithinDays' in place.filters?place.draft?.addedWithinDays:undefined}));
+ const [chosenFilters,setActiveFilters]=useState<PropertyCardFilters>((place.filters||{}) as PropertyCardFilters);
  const [report,setReport]=useState<ArchiveReport|null>(null),[error,setError]=useState('');
  const [processingReport,setProcessingReport]=useState<Record<string,any>|null>(null),[externalCandidates,setExternalCandidates]=useState<ArchiveCard[]>([]),[candidateCatalog,setCandidateCatalog]=useState<ArchiveCard[]|null>(null),[candidateCatalogLoading,setCandidateCatalogLoading]=useState(false),[catalogView,setCatalogView]=useState<'registry'|'candidates'>(place.view||'registry');
  const requestSequence=useRef(0);
  const [batchStatus,setBatchStatus]=useState('');
  useEffect(()=>setBatchStatus(''),[catalogView]);
  const [staleSince,setStaleSince]=useState<string|null>(null);
+ const registryDays=chosenFilters.addedWithinDays===undefined?DEFAULT_PERIOD_DAYS:chosenFilters.addedWithinDays||0;
+ // Candidates are compared with every registry card, so that view needs the whole registry.
+ const wantedDays=catalogView==='candidates'?0:registryDays;
+ const activeFilters:PropertyCardFilters=catalogView==='registry'?{...chosenFilters,addedWithinDays:registryDays||null}:chosenFilters;
+ const covers=(body:ArchiveReport|null)=>Boolean(body)&&(!body!.days||(wantedDays>0&&body!.days>=wantedDays));
  useEffect(()=>{
+  if(covers(report))return;
   let active=true;const sequence=++requestSequence.current;
   let cached:ArchiveReport|null=null;
   try{
@@ -196,13 +208,13 @@ export default function ImmoGR() {
    if(raw){const parsed=JSON.parse(raw) as ArchiveReport;if(parsed?.success&&parsed.localityId==='all'&&Array.isArray(parsed.cards))cached=parsed;}
   }catch{/* An invalid or unavailable browser snapshot is ignored safely. */}
   if(cached)setReport(cached);
-  setError('');setProcessingReport(null);setBusy(false);setLoadingSaved(!cached);
-  void loadCanonicalArchive()
+  setError('');setProcessingReport(null);setBusy(false);setLoadingSaved(!covers(cached));
+  void loadCanonicalArchive(wantedDays)
    .then(body=>{if(active&&sequence===requestSequence.current){setReport(body);setStaleSince(registryStaleSince(body.registrySyncedAt));try{sessionStorage.setItem(REGISTRY_SNAPSHOT_KEY,JSON.stringify(body));}catch{/* Snapshot caching is best-effort; in-memory view remains valid. */}}})
-   .catch(reason=>{if(active&&sequence===requestSequence.current&&!cached)setError(reason instanceof Error?reason.message:'Could not load saved cards');})
+   .catch(reason=>{if(active&&sequence===requestSequence.current&&!covers(cached))setError(reason instanceof Error?reason.message:'Could not load saved cards');})
    .finally(()=>{if(active&&sequence===requestSequence.current)setLoadingSaved(false);});
   return ()=>{active=false;};
- },[]);
+ },[wantedDays]);
  function saveCurrentViewAsHtml() {
   const source=document.querySelector<HTMLElement>('[data-testid="immogr-root"]');
   if(!source)return;
@@ -249,7 +261,7 @@ export default function ImmoGR() {
   setCatalogView('registry');  setBusy(true);setLoadingSaved(false);setError('');setProcessingReport(null);setExternalCandidates([]);
   try {
    // Local mode reads only the canonical private-data registry; it never calls web search or writes data.
-   const next=await loadCanonicalArchive();
+   const next=await loadCanonicalArchive(registryDays);
    if(sequence===requestSequence.current){setReport(next);try{sessionStorage.setItem(REGISTRY_SNAPSHOT_KEY,JSON.stringify(next));}catch{/* Snapshot caching is best-effort. */}setProcessingReport({mode:'local',status:'completed',cardsFound:next.cards.filter(card=>card.localityId===localityId).length});}
   } catch(e) { if(sequence===requestSequence.current)setError(e instanceof Error?e.message:'Could not search the local archive'); }
   finally { if(sequence===requestSequence.current)setBusy(false); }
@@ -277,6 +289,7 @@ export default function ImmoGR() {
  const cards=allCards.filter(card=>selectedLocalities.includes(card.localityId||String(card.id||'').split(':')[0])&&card.listingType!=='sale');
  const filteredCards=onlyToUpdate(filterPropertyCards(cards,activeFilters),activeFilters);
  const allFilteredCards=onlyToUpdate(filterPropertyCards(allCards,activeFilters),activeFilters);
+ const wholeRegistry=Boolean(report)&&!report!.days;
  const localityCounts=new Map<string,number>(SORTED_LOCALITIES.map(([id])=>[id,0]));
  for(const card of allFilteredCards){const id=card.localityId||String(card.id||'').split(':')[0];if(localityCounts.has(id))localityCounts.set(id,(localityCounts.get(id)||0)+1);}
  const sections=SORTED_LOCALITIES.filter(([id])=>selectedLocalities.includes(id)).map(([id,name])=>({
@@ -287,7 +300,7 @@ export default function ImmoGR() {
  useEffect(()=>{if(place.view==='candidates')void openCandidateCatalog();},[]);
  // A candidate that is now a registry card is no longer listed here.
  const inRegistry=registryIndex(allCards);
- const openCandidates=(candidateCatalog||[]).map(card=>({id:card.id,...matchRegistry(card,inRegistry)})).filter(card=>!card.same);
+ const openCandidates=((wholeRegistry&&candidateCatalog)||[]).map(card=>({id:card.id,...matchRegistry(card,inRegistry)})).filter(card=>!card.same);
  const openById=new Map(openCandidates.map(card=>[card.id,card]));
  const filteredCandidates=onlyToUpdate(filterPropertyCards(candidateCatalog||[],activeFilters),activeFilters).filter(card=>openById.has(card.id)).map(card=>({...card,possible:openById.get(card.id)?.possible}) as ArchiveCard).filter(card=>!HIDDEN_KINDS.some(([kind])=>kind===card.listingType)||shownKinds.includes(card.listingType));
  // A page saved in another tab: read the open view again quietly, keeping the place on screen. The last answer wins.
@@ -295,7 +308,7 @@ export default function ImmoGR() {
  useCaptureSaved(()=>{
   const sequence=++refreshSequence.current;
   if(catalogView==='candidates')void loadCandidates().then(cards=>{if(sequence===refreshSequence.current)setCandidateCatalog(cards);}).catch(()=>{});
-  void loadCanonicalArchive().then(body=>{if(sequence!==refreshSequence.current)return;setReport(body);try{sessionStorage.setItem(REGISTRY_SNAPSHOT_KEY,JSON.stringify(body));}catch{/* Snapshot caching is best-effort. */}}).catch(()=>{});
+  void loadCanonicalArchive(wantedDays).then(body=>{if(sequence!==refreshSequence.current)return;setReport(body);try{sessionStorage.setItem(REGISTRY_SNAPSHOT_KEY,JSON.stringify(body));}catch{/* Snapshot caching is best-effort. */}}).catch(()=>{});
  });
  const candidateGroups=filteredCandidates.reduce((groups,card)=>{
   const id=card.localityId||'unknown';
@@ -304,11 +317,11 @@ export default function ImmoGR() {
   group.cards.push(card);return groups;
  },[] as Array<{id:string;name:string;cards:ArchiveCard[]}>).sort((a,b)=>a.name.localeCompare(b.name,'de-CH'));
  const candidateCounts=new Map(candidateGroups.map(group=>[group.id,group.cards.length]));
- useKeepPlace({view:catalogView,kinds:shownKinds,localities:selectedLocalities,filters:activeFilters as Record<string,any>,draft:filterDraft},
-  Boolean(report)&&!loadingSaved&&(catalogView==='registry'||candidateCatalog!=null));
+ useKeepPlace({view:catalogView,kinds:shownKinds,localities:selectedLocalities,filters:chosenFilters as Record<string,any>,draft:filterDraft},
+  Boolean(report)&&!loadingSaved&&(catalogView==='registry'||(wholeRegistry&&candidateCatalog!=null)));
  function startOver(){
   setCatalogView('registry');setSelectedLocalities(LOCALITIES.map(([id])=>id));setLocalityPickerOpen(false);setFiltersOpen(false);
-  setFilterDraft({minRooms:'',maxRooms:'',minPrice:'',maxPrice:'',minArea:'',maxArea:'',addedWithinDays:'',needsUpdateOnly:false});setActiveFilters({});
+  setFilterDraft(EMPTY_DRAFT);setActiveFilters({});
   setProcessingReport(null);setExternalCandidates([]);setError('');window.scrollTo(0,0);
  }
  return <div style={{background:'#fff',minHeight:'100dvh'}}>
@@ -357,14 +370,14 @@ export default function ImmoGR() {
      <label style={{display:'grid',gap:5}}>To<input aria-label="Maximum area" data-testid="immogr-filter-max-area" type="number" min="0" step="5" inputMode="decimal" placeholder="No maximum" value={filterDraft.maxArea} onChange={event=>setFilterDraft(value=>({...value,maxArea:event.target.value}))} style={{minWidth:0,minHeight:42,padding:'8px 10px',border:'1px solid #bdc8d2',borderRadius:8}}/></label>
     </div></fieldset>
     <label style={{display:'grid',gap:5,margin:'0 0 14px',fontWeight:700}}>Show cards added
-     <select aria-label="Show cards added" data-testid="immogr-filter-added" value={filterDraft.addedWithinDays} onChange={event=>setFilterDraft(value=>({...value,addedWithinDays:event.target.value}))} style={{minHeight:42,padding:'8px 10px',border:'1px solid #bdc8d2',borderRadius:8,background:'#fff',color:'#17212b',fontWeight:400}}>
+     <select aria-label="Show cards added" data-testid="immogr-filter-added" value={filterDraft.addedWithinDays??(catalogView==='registry'?String(DEFAULT_PERIOD_DAYS):'')} onChange={event=>setFilterDraft(value=>({...value,addedWithinDays:event.target.value}))} style={{minHeight:42,padding:'8px 10px',border:'1px solid #bdc8d2',borderRadius:8,background:'#fff',color:'#17212b',fontWeight:400}}>
       <option value="">All</option><option value="365">In the last year</option><option value="31">In the last month</option><option value="7">In the last week</option><option value="1">In the last 24 hours</option>
      </select>
     </label>
     <label style={{display:'flex',alignItems:'center',gap:10,margin:'0 0 18px',fontWeight:700}}><input type="checkbox" data-testid="immogr-filter-needs-update" checked={filterDraft.needsUpdateOnly} onChange={event=>setFilterDraft(value=>({...value,needsUpdateOnly:event.target.checked}))} style={{width:20,height:20}}/>Only cards that need updating (red banner)</label>
     <div style={{display:'flex',justifyContent:'space-between',gap:10,flexWrap:'wrap'}}>
-     <button type="button" onClick={()=>{const empty={minRooms:'',maxRooms:'',minPrice:'',maxPrice:'',minArea:'',maxArea:'',addedWithinDays:'',needsUpdateOnly:false};setFilterDraft(empty);setActiveFilters({});setFiltersOpen(false);}} style={{minHeight:42,padding:'8px 14px',border:'1px solid #aebbc7',borderRadius:8,background:'#fff',color:'#263747',fontWeight:650,cursor:'pointer'}}>Reset filters</button>
-     <button type="button" data-testid="immogr-filter-apply" onClick={()=>{const numberOrNull=(value:string)=>value.trim()===''?null:Number(value);setActiveFilters({minRooms:numberOrNull(filterDraft.minRooms),maxRooms:numberOrNull(filterDraft.maxRooms),minPrice:numberOrNull(filterDraft.minPrice),maxPrice:numberOrNull(filterDraft.maxPrice),minArea:numberOrNull(filterDraft.minArea),maxArea:numberOrNull(filterDraft.maxArea),addedWithinDays:numberOrNull(filterDraft.addedWithinDays),needsUpdateOnly:filterDraft.needsUpdateOnly||null});setFiltersOpen(false);}} style={{minHeight:42,minWidth:110,padding:'8px 18px',border:0,borderRadius:8,background:'#267db8',color:'#fff',fontWeight:750,cursor:'pointer'}}>Apply filters</button>
+     <button type="button" onClick={()=>{setFilterDraft(EMPTY_DRAFT);setActiveFilters({});setFiltersOpen(false);}} style={{minHeight:42,padding:'8px 14px',border:'1px solid #aebbc7',borderRadius:8,background:'#fff',color:'#263747',fontWeight:650,cursor:'pointer'}}>Reset filters</button>
+     <button type="button" data-testid="immogr-filter-apply" onClick={()=>{const numberOrNull=(value:string)=>value.trim()===''?null:Number(value);setActiveFilters({minRooms:numberOrNull(filterDraft.minRooms),maxRooms:numberOrNull(filterDraft.maxRooms),minPrice:numberOrNull(filterDraft.minPrice),maxPrice:numberOrNull(filterDraft.maxPrice),minArea:numberOrNull(filterDraft.minArea),maxArea:numberOrNull(filterDraft.maxArea),addedWithinDays:filterDraft.addedWithinDays===undefined?undefined:numberOrNull(filterDraft.addedWithinDays),needsUpdateOnly:filterDraft.needsUpdateOnly||null});setFiltersOpen(false);}} style={{minHeight:42,minWidth:110,padding:'8px 18px',border:0,borderRadius:8,background:'#267db8',color:'#fff',fontWeight:750,cursor:'pointer'}}>Apply filters</button>
     </div>
    </section>
   </div>}
@@ -392,8 +405,10 @@ export default function ImmoGR() {
    </div>
   </nav>
   <section id="immogr-property-cards" aria-label="Property cards" aria-live="polite">
+   {!covers(report)&&!loadingSaved&&!error&&<p role="status">Loading the registry…</p>}
+   {registryDays>0&&<p data-testid="immogr-period-note" style={{margin:'0 0 12px',color:'#65717d'}}>Showing cards found in the last {registryDays===1?'24 hours':registryDays===7?'week':registryDays===31?'month':'year'}. Choose “All” under Settings to see the whole registry.</p>}
    {loadingSaved&&filteredCards.length===0&&<p role="status" data-testid="immogr-saved-cards-loading">Loading previously saved cards…</p>}
-   {!loadingSaved&&!error&&filteredCards.length===0&&<p data-testid="immogr-empty-archive">{Object.values(activeFilters).some(value=>value!=null)?'No properties match the selected filters. Open “Settings” to adjust them.':selectedLocalities.length===0?'Select at least one locality using “Show cards”.':selectedLocalities.length===45?'No saved cards are available in the 45 locality archives yet.':'No saved cards are available for the selected localities yet.'}</p>}
+   {!loadingSaved&&!error&&filteredCards.length===0&&<p data-testid="immogr-empty-archive">{registryDays>0&&allCards.length===0?'Nothing was found in this period.':Object.values(activeFilters).some(value=>value!=null)?'No properties match the selected filters. Open “Settings” to adjust them.':selectedLocalities.length===0?'Select at least one locality using “Show cards”.':selectedLocalities.length===45?'No saved cards are available in the 45 locality archives yet.':'No saved cards are available for the selected localities yet.'}</p>}
    {filteredCards.length>0&&sections.map(section=><section key={section.id} id={'locality-'+section.id} data-testid="immogr-locality-section" style={{scrollMarginTop:12,marginBottom:26}}>
     <h2 style={{fontSize:21,borderBottom:'2px solid #d8e0e7',paddingBottom:6,margin:'0 0 10px'}}>{section.name} <span style={{fontSize:14,fontWeight:400,color:'#65717d'}}>({section.cards.length})</span></h2>
     {section.cards.length>0?<div className="immogr-card-list" data-testid="immogr-candidate-cards">
@@ -405,7 +420,7 @@ export default function ImmoGR() {
    <h2 style={{fontSize:21,margin:'4px 0 8px'}}>Candidates <span style={{fontSize:14,fontWeight:400,color:'#65717d'}}>({filteredCandidates.length} of {openCandidates.length})</span></h2>
    <p style={{margin:'0 0 10px',color:'#526273'}}>Rentals and records of unknown kind. Nothing is deleted; other kinds can be shown below. Candidates remain separate from the canonical registry.</p>
    <p data-testid="immogr-candidate-kinds" style={{margin:'0 0 14px',display:'flex',flexWrap:'wrap',gap:14}}>{HIDDEN_KINDS.map(([kind,label])=><label key={kind}><input type="checkbox" checked={shownKinds.includes(kind)} onChange={()=>setShownKinds(value=>value.includes(kind)?value.filter(item=>item!==kind):[...value,kind])}/> {label} ({(candidateCatalog||[]).filter(card=>card.listingType===kind).length})</label>)}</p>
-   {candidateCatalogLoading&&<p role="status">Loading all candidates…</p>}
+   {(candidateCatalogLoading||(!wholeRegistry&&!error))&&<p role="status">Loading all candidates…</p>}
    {!candidateCatalogLoading&&candidateCatalog&&candidateCatalog.length===0&&<p data-testid="immogr-candidate-catalog-empty">No discovery candidates have been recorded.</p>}
    {candidateCatalog&&candidateCatalog.length>0&&filteredCandidates.length===0&&<p data-testid="immogr-candidate-filter-empty">No candidates match the selected filters. Open “Settings” to adjust them.</p>}
    {filteredCandidates.length>0&&<nav data-testid="immogr-candidate-locality-toc" aria-label="Locality index" style={{background:'#fff',border:'1px solid #d6dce3',borderRadius:10,padding:12,marginBottom:20}}>

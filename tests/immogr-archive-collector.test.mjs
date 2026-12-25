@@ -117,7 +117,7 @@ test('ImmoGR loads cards exclusively from the canonical registry before manual s
  assert.match(ui,/REGISTRY_SNAPSHOT_KEY/);
  assert.match(ui,/sessionStorage\.getItem/);
  assert.match(ui,/const cards=allCards\.filter\(card=>selectedLocalities\.includes/);
- assert.match(ui,/async function loadCanonicalArchive\(\)/);
+ assert.match(ui,/async function loadCanonicalArchive\(days=0\)/);
  assert.match(ui,/fetch\('\/api\/immogr\/search-all\?offset='/);
  assert.match(ui,/data-testid="immogr-locality-picker"/);
   assert.match(ui,/data-testid="immogr-locality-checkbox"/);
@@ -146,7 +146,7 @@ test('local and external search actions keep foreground archive reads separate f
  const processor=await readFile(new URL('../server/immogr/archive-collector.ts',import.meta.url),'utf8');
  const local=ui.slice(ui.indexOf('async function runLocalSearch'),ui.indexOf('async function runExternalSearch'));
  const external=ui.slice(ui.indexOf('async function runExternalSearch'),ui.indexOf('const allCards='));
- assert.match(local,/loadCanonicalArchive\(\)/);
+ assert.match(local,/loadCanonicalArchive\(registryDays\)/);
  assert.doesNotMatch(local,/external-search|webSearch|immogr\/process/);
  assert.match(external,/\/api\/immogr\/external-search/);
  assert.match(worker,/LEGACY_IMMOGR_ROUTE_DISABLED/);
