@@ -139,8 +139,10 @@ This temporary branch/PR rule is superseded by D-IMMOGR-054. Retained as histori
 
 ## D-IMMOGR-059 — “Next 20” loads the next red banners of the open view
 
-- Owner decision: the button at the top of the page replaces “Run full diagnostics”.
+- Owner decision: the button replaces “Run full diagnostics”; it sits in the top row with the other four, has no
+  Stop, and is grey while the pages load.
 - It takes the next 20 red banners of the view that is open (registry or candidates, with its filters) and loads them
-  through the installed helper, four at a time; pages the helper cannot tell apart load one after another.
+  through the installed helper, all at once (Owner decision); a page the helper cannot tell apart from one already
+  taken waits for a later press.
 - A banner already tried in this browser session is skipped until every banner of the view has been tried.
 - The diagnostics API stays; only its panel is gone from this page.

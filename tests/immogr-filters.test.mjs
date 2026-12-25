@@ -93,6 +93,7 @@ test('“Next 20” takes the next untried banners and never loads two alike tog
   const shown = Array.from({ length: 30 }, (_, i) => ({ id: 'c' + i, url: 'https://example.ch/detail/' + (4000000 + i) }));
   assert.deepEqual(pickBatch(shown, new Set(['c0'])).map((item) => item.id), shown.slice(1, 21).map((item) => item.id));
   assert.equal(pickBatch([shown[1], shown[1]], new Set()).length, 1);
+  assert.equal(pickBatch([shown[1], { id: 'twin', url: shown[1].url }], new Set()).length, 1);
   assert.equal(batchKey('https://www.fhgr.ch/wohnung/?apartmentUid=963&cHash=a'), batchKey('https://fhgr.ch/wohnung?apartmentUid=964&cHash=b'));
   assert.notEqual(batchKey(shown[1].url), batchKey(shown[2].url));
 });

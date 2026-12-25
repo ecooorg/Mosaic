@@ -1,7 +1,7 @@
 // Manual page capture (Owner requirement, docs/AGENTS_IMMOGR.md). Every card that misses something and links to a page
 // shows a red banner. The Owner presses it, the listing opens, and the installed helper (public/immogr-helper.user.js)
 // saves that page. Where no helper can be installed, the page is copied and pasted. The app never fetches the page itself.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { appPath } from '../platform/appPaths.ts';
 
 const CHANNEL = 'immogr-capture';
@@ -139,48 +139,45 @@ export function CaptureBanner({ cardId, url }: { cardId: string; url: string }) 
   </div>;
 }
 
-// “Next 20”: the next red banners of the open view are pressed for the Owner, a few at a time. The installed helper
+// “Next 20”: the next red banners of the open view are all pressed at once for the Owner. The installed helper
 // opens each in a background tab; without it a browser would block the tabs, so nothing is pressed.
 export const BATCH_SIZE = 20;
-const AT_ONCE = 4;
 const TRIED_KEY = 'immogr-batch-tried';
+// A page that failed stays with the helper this long.
+const HELPER_HOLDS_MS = 10 * 60 * 1000;
 export type BatchItem = { id: string; url: string };
 
-/** The next banners not yet tried, in the order shown. */
-export function pickBatch(shown: BatchItem[], tried: Set<string>, limit = BATCH_SIZE): BatchItem[] {
-  const seen = new Set(tried);
-  return shown.filter((item) => !seen.has(item.id) && !!seen.add(item.id)).slice(0, limit);
-}
 /** The helper tells pages apart by listing number, else by site and path: two alike must not load together. */
 export function batchKey(url: string): string {
   const number = /(\d{6,})\/?(?:[?#]|$)/.exec(url);
   if (number) return number[1];
   try { const page = new URL(url); return page.hostname.split('.').slice(-2).join('.') + page.pathname.replace(/\/+$/, ''); } catch { return url; }
 }
+/** The next banners not yet tried, in the order shown; a page like one already taken waits for a later press. */
+export function pickBatch(shown: BatchItem[], tried: Set<string>, held = new Set<string>(), limit = BATCH_SIZE): BatchItem[] {
+  const ids = new Set(tried), keys = new Set(held);
+  const picked: BatchItem[] = [];
+  for (const item of shown) {
+    const key = batchKey(item.url);
+    if (picked.length === limit) break;
+    if (ids.has(item.id) || keys.has(key)) continue;
+    ids.add(item.id);
+    keys.add(key);
+    picked.push(item);
+  }
+  return picked;
+}
 const readTried = (): Set<string> => { try { return new Set<string>(JSON.parse(sessionStorage.getItem(TRIED_KEY) || '[]')); } catch { return new Set(); } };
 const writeTried = (tried: Set<string>) => { try { sessionStorage.setItem(TRIED_KEY, JSON.stringify([...tried])); } catch { /* kept for this view only */ } };
 const bannerSelector = 'a[data-testid="immogr-capture-banner"]';
 
-/** The button above the cards. Give it the open view as its key: changing the view ends the run. */
-export function NextBatch() {
-  const [running, setRunning] = useState(false), [status, setStatus] = useState('');
-  const run = useRef({ queue: [] as BatchItem[], active: new Map<string, string>(), failedKeys: new Set<string>(), saved: 0, failed: 0, total: 0, tried: readTried() });
+/** The button in the top row. Give it the open view as its key: changing the view starts it afresh. */
+export function NextBatch({ style, onStatus: setStatus }: { style: CSSProperties; onStatus: (text: string) => void }) {
+  const [running, setRunning] = useState(false);
+  const run = useRef({ active: new Map<string, string>(), failedAt: new Map<string, number>(), saved: 0, failed: 0, total: 0, tried: readTried() });
 
-  const pump = () => {
+  const report = () => {
     const state = run.current;
-    while (state.active.size < AT_ONCE) {
-      const busy = new Set([...state.active.values(), ...state.failedKeys]);
-      const index = state.queue.findIndex((item) => !busy.has(batchKey(item.url)));
-      if (index < 0) break;
-      const [item] = state.queue.splice(index, 1);
-      // Cards are read again while the run goes on: a banner that is gone needs no loading.
-      const banner = document.querySelector<HTMLAnchorElement>(bannerSelector + '[data-immogr-card="' + CSS.escape(item.id) + '"]');
-      if (!banner) { state.total -= 1; continue; }
-      state.active.set(item.id, batchKey(item.url));
-      state.tried.add(item.id);
-      writeTried(state.tried);
-      banner.click();
-    }
     const counts = state.saved + ' saved' + (state.failed ? ', ' + state.failed + ' not loaded' : '');
     if (state.active.size) setStatus('Loading ' + state.total + ' pages: ' + counts + '.');
     else { setRunning(false); setStatus('Done: ' + counts + '.'); }
@@ -191,9 +188,8 @@ export function NextBatch() {
       const state = run.current, id = String((event as CustomEvent).detail), key = state.active.get(id);
       if (key === undefined) return;
       state.active.delete(id);
-      // A page that failed stays with the helper for a while, so no page like it is opened in this run.
-      if (saved) state.saved += 1; else { state.failed += 1; state.failedKeys.add(key); }
-      pump();
+      if (saved) state.saved += 1; else { state.failed += 1; state.failedAt.set(key, Date.now()); }
+      report();
     };
     const saved = on(true), failed = on(false);
     window.addEventListener('immogr-saved', saved);
@@ -202,27 +198,28 @@ export function NextBatch() {
   }, []);
 
   const start = () => {
+    if (running) return;
     if (helperVersion() < BACKGROUND_VERSION) { setStatus('Install or update the ImmoGR helper first (below): without it the pages cannot load in the background.'); return; }
     const state = run.current;
-    const shown = [...document.querySelectorAll<HTMLAnchorElement>(bannerSelector)].map((a) => ({ id: a.dataset.immogrCard || '', url: a.href }));
-    const next = pickBatch(shown, state.tried);
+    const banners = new Map<string, HTMLAnchorElement>();
+    for (const a of document.querySelectorAll<HTMLAnchorElement>(bannerSelector)) banners.set(a.dataset.immogrCard || '', a);
+    const shown = [...banners].map(([id, a]) => ({ id, url: a.href }));
+    const held = new Set([...state.failedAt].filter(([, at]) => Date.now() - at < HELPER_HOLDS_MS).map(([key]) => key));
+    const next = pickBatch(shown, state.tried, held);
     if (!next.length) {
       setStatus(shown.length ? 'Every red banner here has been tried. Press again to try them once more.' : 'No red banners here.');
       for (const item of shown) state.tried.delete(item.id);
       writeTried(state.tried);
       return;
     }
-    Object.assign(state, { queue: next, active: new Map(), failedKeys: new Set(), saved: 0, failed: 0, total: next.length });
+    Object.assign(state, { active: new Map(next.map((item) => [item.id, batchKey(item.url)])), saved: 0, failed: 0, total: next.length });
+    for (const item of next) state.tried.add(item.id);
+    writeTried(state.tried);
     setRunning(true);
-    pump();
+    report();
+    for (const item of next) banners.get(item.id)?.click();
   };
-  const stop = () => { run.current.queue = []; run.current.active.clear(); setRunning(false); setStatus('Stopped. The pages already opened are still being saved.'); };
 
-  return <div style={{ margin: '0 0 14px' }}>
-    <div style={{ display: 'flex', gap: 8 }}>
-      <button type="button" data-testid="immogr-next-batch" onClick={start} disabled={running} style={{ flex: '1 1 0', minHeight: 44, border: 0, borderRadius: 9, background: running ? '#71869a' : '#c5221f', color: '#fff', fontWeight: 800, fontSize: 16, cursor: running ? 'wait' : 'pointer' }}>Next {BATCH_SIZE}</button>
-      {running && <button type="button" onClick={stop} style={{ minHeight: 44, padding: '0 16px', border: '1px solid #8da2b6', borderRadius: 9, background: '#fff', color: '#17212b', fontWeight: 700 }}>Stop</button>}
-    </div>
-    {status && <p role="status" data-testid="immogr-next-batch-status" style={{ margin: '6px 0 0', fontWeight: 700 }}>{status}</p>}
-  </div>;
+  // Not “disabled”: the page styles such a button like its neighbours, and the grey must show that it is working.
+  return <button type="button" data-testid="immogr-next-batch" onClick={start} aria-busy={running} style={{ ...style, background: running ? '#9aa7b4' : '#c5221f', border: '1px solid ' + (running ? '#9aa7b4' : '#c5221f'), color: '#fff', cursor: running ? 'wait' : 'pointer' }}>Next {BATCH_SIZE}</button>;
 }
