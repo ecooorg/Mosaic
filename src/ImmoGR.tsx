@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { TopBar } from './TopBar';
 import { CaptureBanner, HelperSetup, NextBatch, captureAddress, isListLink, useCaptureSaved } from './immogr/ManualCapture';
 import { toEnglishDeep, toEnglishNotes } from './immogr/english-notes';
+import { readPlace, useKeepPlace } from './immogr/keepPlace';
 import { matchRegistry, registryIndex } from './immogr/promotion';
 import { PROPERTY_CARD_DISPLAY_LIMITS, compactDisplayText, compactPropertyCharacteristics, filterPropertyCards, registryStaleSince, toPropertyDisplayModel, type PropertyCardFilters, type PropertyCardInput } from './immogr/property-display-model';
 type ArchiveCard = PropertyCardInput & {
@@ -93,7 +94,7 @@ function PropertyCard({card:stored}:{card:ArchiveCard}) {
  const sources=model.sources;
  const {captureUrl,needsCapture}=captureStateOf(stored,model);
  const backupFields=['backupCharacteristics','backupOtherParties','backupRentalHistory','buildingContext','contactPostalAddress','originalUnitType','priceTextRaw','registryStatus','reviewStatusRaw','updatedAt','recoverySources','officialGwr','fieldEvidence','extraction'].filter(key=>{const value=(card as any)[key];return value!=null&&value!==''&&!(Array.isArray(value)&&value.length===0)&&!(typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===0)});
- return <article className="immogr-card" data-testid="immogr-property-card" style={{border:'1px solid #d9e0e7',borderRadius:10,background:'#fff',color:'#000',padding:'12px 14px',minWidth:0,width:'100%',maxWidth:760,boxShadow:'0 1px 3px rgba(0,0,0,.04)',overflowWrap:'anywhere'}}>
+ return <article className="immogr-card" data-card={stored.id} data-testid="immogr-property-card" style={{border:'1px solid #d9e0e7',borderRadius:10,background:'#fff',color:'#000',padding:'12px 14px',minWidth:0,width:'100%',maxWidth:760,boxShadow:'0 1px 3px rgba(0,0,0,.04)',overflowWrap:'anywhere'}}>
   {stored.manualCapture&&<p data-testid="immogr-captured" style={{...rowStyle,color:stored.listingType==='inactive'?'#c5221f':'#188038',fontWeight:700}}>
    {stored.listingType==='inactive'?'The listing no longer exists — checked '+String(stored.manualCapture.capturedAt).slice(0,10)
     :stored.listingType==='sale'?'For sale, not for rent — checked '+String(stored.manualCapture.capturedAt).slice(0,10)
@@ -167,12 +168,13 @@ async function loadCanonicalArchive(): Promise<ArchiveReport> {
  throw new Error('ImmoGR registry exceeded the maximum number of pages.');
 }
 export default function ImmoGR() {
- const [selectedLocalities,setSelectedLocalities]=useState<string[]>(()=>LOCALITIES.map(([id])=>id)),[localityPickerOpen,setLocalityPickerOpen]=useState(false),[busy,setBusy]=useState(false),[loadingSaved,setLoadingSaved]=useState(false);
+ const [place]=useState(readPlace);
+ const [selectedLocalities,setSelectedLocalities]=useState<string[]>(()=>place.localities||LOCALITIES.map(([id])=>id)),[localityPickerOpen,setLocalityPickerOpen]=useState(false),[busy,setBusy]=useState(false),[loadingSaved,setLoadingSaved]=useState(false);
  const [filtersOpen,setFiltersOpen]=useState(false);
- const [filterDraft,setFilterDraft]=useState({minRooms:'',maxRooms:'',minPrice:'',maxPrice:'',minArea:'',maxArea:'',addedWithinDays:'',needsUpdateOnly:false});
- const [activeFilters,setActiveFilters]=useState<PropertyCardFilters>({});
+ const [filterDraft,setFilterDraft]=useState({minRooms:'',maxRooms:'',minPrice:'',maxPrice:'',minArea:'',maxArea:'',addedWithinDays:'',needsUpdateOnly:false,...place.draft});
+ const [activeFilters,setActiveFilters]=useState<PropertyCardFilters>((place.filters||{}) as PropertyCardFilters);
  const [report,setReport]=useState<ArchiveReport|null>(null),[error,setError]=useState('');
- const [processingReport,setProcessingReport]=useState<Record<string,any>|null>(null),[externalCandidates,setExternalCandidates]=useState<ArchiveCard[]>([]),[candidateCatalog,setCandidateCatalog]=useState<ArchiveCard[]|null>(null),[candidateCatalogLoading,setCandidateCatalogLoading]=useState(false),[catalogView,setCatalogView]=useState<'registry'|'candidates'>('registry');
+ const [processingReport,setProcessingReport]=useState<Record<string,any>|null>(null),[externalCandidates,setExternalCandidates]=useState<ArchiveCard[]>([]),[candidateCatalog,setCandidateCatalog]=useState<ArchiveCard[]|null>(null),[candidateCatalogLoading,setCandidateCatalogLoading]=useState(false),[catalogView,setCatalogView]=useState<'registry'|'candidates'>(place.view||'registry');
  const requestSequence=useRef(0);
  const [batchStatus,setBatchStatus]=useState('');
  useEffect(()=>setBatchStatus(''),[catalogView]);
@@ -275,7 +277,8 @@ export default function ImmoGR() {
   id,name,cards:filteredCards.filter(card=>(card.localityId||String(card.id||'').split(':')[0])===id).sort((a,b)=>a.title.localeCompare(b.title,'de-CH'))
  }));
  const filtersActive=Object.values(activeFilters).some(value=>value!=null);
- const [shownKinds,setShownKinds]=useState<string[]>([]);
+ const [shownKinds,setShownKinds]=useState<string[]>(place.kinds||[]);
+ useEffect(()=>{if(place.view==='candidates')void openCandidateCatalog();},[]);
  // A candidate that is now a registry card is no longer listed here.
  const inRegistry=registryIndex(allCards);
  const openCandidates=(candidateCatalog||[]).map(card=>({id:card.id,...matchRegistry(card,inRegistry)})).filter(card=>!card.same);
@@ -296,6 +299,8 @@ export default function ImmoGR() {
   group.cards.push(card);return groups;
  },[] as Array<{id:string;name:string;cards:ArchiveCard[]}>).sort((a,b)=>a.name.localeCompare(b.name,'de-CH'));
  const candidateCounts=new Map(candidateGroups.map(group=>[group.id,group.cards.length]));
+ useKeepPlace({view:catalogView,kinds:shownKinds,localities:selectedLocalities,filters:activeFilters as Record<string,any>,draft:filterDraft},
+  Boolean(report)&&!loadingSaved&&(catalogView==='registry'||candidateCatalog!=null));
  function startOver(){
   setCatalogView('registry');setSelectedLocalities(LOCALITIES.map(([id])=>id));setLocalityPickerOpen(false);setFiltersOpen(false);
   setFilterDraft({minRooms:'',maxRooms:'',minPrice:'',maxPrice:'',minArea:'',maxArea:'',addedWithinDays:'',needsUpdateOnly:false});setActiveFilters({});

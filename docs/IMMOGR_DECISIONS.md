@@ -190,3 +190,8 @@ until the Owner decides, because one building can hold several equal flats. A ca
 
 The scheduled processing run does this (`scripts/immogr-promote-candidates.mjs`, rule in `src/immogr/promotion.ts`).
 A promoted candidate is no longer listed in Candidates and stays in the registry when its listing disappears.
+
+## D-IMMOGR-064 — A reload stays where the Owner was (2026-12-25)
+
+Owner decision. After a page reload ImmoGR shows the same view (registry or Candidates), the same localities, filters and
+shown kinds, and the same card at the same place on screen. It is kept for the browser tab only (`src/immogr/keepPlace.ts`).
