@@ -289,6 +289,9 @@ test('a listing is read, typed and grouped without opening its page', async () =
   assert.deepEqual(fieldsFromText('Modern 4.5-room apartment, Sennereiweg 4, CHF 1800', '- **Surface living:** 93 m2'),
     { rooms: 4.5, askingRentCHF: 1800, askingRentPeriod: 'month', areaSqm: 93, address: 'Sennereiweg 4' });
   assert.equal(fieldsFromText('House', 'Purchase price CHF 1’380’000').askingRentCHF, undefined);
+  assert.equal(fieldsFromText('Apartment for rent', 'CHF 1,890.– Premium 4.5 rooms').askingRentCHF, 1890);
+  assert.equal(fieldsFromText('Flat', 'Pricing Price: 2200 CHF. Availability: In stock.').askingRentCHF, 2200);
+  assert.equal(fieldsFromText('House', 'CHF 850,000.– Premium house').askingRentCHF, undefined);
   assert.equal(listingType({ title: 'Dorfstrasse 50 - CHF 1’300’000', url: 'https://flatfox.ch/en/flat/x/1234567/' }), 'sale');
   assert.equal(listingType({ title: 'Lager in Domat/Ems mieten' }), 'not_housing');
   assert.equal(listingType({ title: 'House with large garage', description: '**No. of rooms:** 5.5', url: 'https://homegate.ch/rent/4003683283' }), 'rent');

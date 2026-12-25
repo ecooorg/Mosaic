@@ -20,6 +20,9 @@ function rentIn(title, body) {
     [title, new RegExp(amount + '\\s*CHF\\b', 'i')],
     [body, new RegExp('(?:Miete|Mietpreis|Bruttomiete|Mietzins|Rent|Loyer|Affitto)\\b[^\\d\\n]{0,25}CHF\\s*' + amount + '(?![\\d\\u2019\',])', 'i')],
     [body, new RegExp('CHF\\s*' + amount + "(?:\\.[-\\u2013])?\\s*(?:\\*\\*)?\\s*(?:/|per |pro |par |al )\\s*(?:month|monat|mois|mese|mt\\b)", 'i')],
+    // The price line a portal puts above the text ("CHF 1,890.–"), and a "Price: 2200 CHF" field.
+    [String(body || '').slice(0, 60), new RegExp('^\\W{0,5}CHF\\s*' + amount + '\\.[-\\u2013]', 'i')],
+    [body, new RegExp('\\bPrice:\\s*' + amount + '\\s*CHF\\b', 'i')],
   ];
   for (const [text, pattern] of patterns) {
     const found = pattern.exec(String(text || ''));
