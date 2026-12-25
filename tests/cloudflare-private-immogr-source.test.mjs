@@ -294,6 +294,12 @@ test('a listing is read, typed and grouped without opening its page', async () =
   assert.equal(fieldsFromText('House', 'CHF 850,000.– Premium house').askingRentCHF, undefined);
   assert.equal(fieldsFromText('Flat', 'Miete CHF/Monat\n2\u2019050.\u2013').askingRentCHF, 2050);
   const { fieldsFromPage: read } = await import('../cloudflare/worker/immogr-fields.js');
+  const gone = 'https://www.homegate.ch/rent/apartment/city-bonaduz/matching-list?expired=4003379849';
+  assert.equal(read({ url: gone, text: '4.5 rooms\nDorfstrasse 15, 7402 Bonaduz' }).removed, true);
+  const { applyCaptures: apply } = await import('../cloudflare/worker/immogr-fields.js');
+  const stored = apply({ contacts: [], derivedFields: [] }, [{ captured_at: '2026-12-25', url: gone, fields_json: JSON.stringify({ fields: { areaSqm: 100 }, removed: false }) }]);
+  assert.equal(stored.areaSqm, undefined);
+  assert.equal(stored.listingType, 'inactive');
   assert.deepEqual(read({ title: 'newhome.ch', text: 'Inserat nicht mehr verfügbar\n3.5 Zimmer Wohnung\nHirschengasse 20, 7206 Igis\nMiete CHF/Monat\n2’050.–' }), { fields: { contacts: [] }, removed: true });
   assert.equal(listingType({ title: 'Dorfstrasse 50 - CHF 1’300’000', url: 'https://flatfox.ch/en/flat/x/1234567/' }), 'sale');
   assert.equal(listingType({ title: 'Lager in Domat/Ems mieten' }), 'not_housing');

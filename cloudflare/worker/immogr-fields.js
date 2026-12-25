@@ -106,6 +106,9 @@ const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}/g;
 const PORTAL_MAIL = /@(?:[\w-]+\.)*(?:homegate|immoscout24|flatfox|comparis|anibis|tutti|newhome|womilo|sentry|example)\./i;
 const REMOVED = /(?:nicht mehr verf\u00fcgbar|no longer (?:available|online)|n'est plus disponible|non \u00e8 pi\u00f9 disponibile|inserat wurde (?:gel\u00f6scht|deaktiviert)|this ad (?:has been|was) (?:removed|deleted))/i;
 
+// Where portals send the reader when the advertisement is gone: a list of other flats, or a "not found" page.
+const GONE_URL = /[?&]expired=|matching-list|trefferliste|nicht-gefunden|not-found/i;
+
 function structuredData(jsonLd) {
   const found = {};
   const visit = (node) => {
@@ -128,7 +131,7 @@ function structuredData(jsonLd) {
 export function fieldsFromPage({ url = '', title = '', text = '', jsonLd = '', links = [] } = {}) {
   const body = String(text).replace(/\r/g, '');
   // A removed listing's page shows other, recommended listings: nothing on it describes this card.
-  if (REMOVED.test(body.slice(0, 5000)) || /nicht-gefunden|not-found/i.test(url)) return { fields: { contacts: [] }, removed: true };
+  if (REMOVED.test(body.slice(0, 5000)) || GONE_URL.test(url)) return { fields: { contacts: [] }, removed: true };
   const head = String(title) || body.trim().split('\n')[0] || '';
   const fields = fieldsFromText(head, body.slice(0, 20000));
   const data = structuredData(jsonLd);
@@ -167,7 +170,7 @@ function applyCapture(card, capture) {
   let saved;
   try { saved = JSON.parse(capture.fields_json); } catch { return card; }
   const next = { ...card, manualCapture: { capturedAt: capture.captured_at, url: capture.url } };
-  if (saved.removed) return { ...next, listingType: 'inactive' };
+  if (saved.removed || GONE_URL.test(String(capture.url))) return { ...next, listingType: 'inactive' };
   const guessed = new Set(card.derivedFields || []);
   for (const [key, value] of Object.entries(saved.fields || {})) {
     if (key === 'contacts') next.contacts = unique([...(card.contacts || []), ...value], (item) => item.type + ':' + String(item.value).toLowerCase());
