@@ -193,8 +193,7 @@ A promoted candidate is no longer listed in Candidates and stays in the registry
 
 ## D-IMMOGR-064 — A reload stays where the Owner was (2026-12-25)
 
-Owner decision. After a page reload ImmoGR shows the same view (registry or Candidates), the same localities, filters and
-shown kinds, and the same card at the same place on screen. It is kept for the browser tab only (`src/immogr/keepPlace.ts`).
+Owner decision. After a page reload ImmoGR shows the same view (registry or Candidates), the same localities and filters, and the same card at the same place on screen. It is kept for the browser tab only (`src/immogr/keepPlace.ts`).
 
 ## D-IMMOGR-065 — A request stays within the Worker's processor time (2026-12-25)
 
@@ -211,3 +210,9 @@ Owner decision, to save Cloudflare resources. The registry loads and shows only 
 Owner chooses another period under Settings. The Worker filters by date before parsing (`search-all?days=N`), in larger
 pages, so a week takes fewer requests. “Next 20” works on the cards shown. Candidates still load the whole registry,
 because a candidate is compared with every card.
+
+## D-IMMOGR-067 — Candidates list only what can be let; a way back (2026-12-25)
+
+Owner direction. Sales, result pages, non-housing and removed listings are not what is searched for: Candidates no
+longer offers to show them. The records stay stored, so that the search does not collect the same addresses again.
+In Candidates the fourth button of the top row is “← Registry”.

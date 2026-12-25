@@ -139,8 +139,9 @@ function PropertyCard({card:stored}:{card:ArchiveCard}) {
   </details>
  </article>;
 }
-// Candidates show rentals and records whose kind is unknown; the other kinds are one tick away.
-const HIDDEN_KINDS=[['sale','Sales'],['not_listing','Not a single listing'],['not_housing','Not housing'],['inactive','Removed']] as const;
+// Candidates list rentals and records whose kind is unknown. The other kinds are not what is searched for: they stay
+// stored, so that the search does not bring them back, and are not shown (D-IMMOGR-067).
+const HIDDEN_KINDS:readonly string[]=['sale','not_listing','not_housing','inactive'];
 const SORTED_LOCALITIES=[...LOCALITIES].sort((a,b)=>a[1].localeCompare(b[1],'de-CH'));
 function immogrReadHeaders(headers:Record<string,string>={}):Record<string,string>{let guest=false;try{guest=sessionStorage.getItem('mosaic-guest-mode')==='1';}catch{}return {...headers,...(guest?{'X-Mosaic-Guest':'1'}:{})};}
 const REGISTRY_SNAPSHOT_KEY='immogr.canonical-registry-snapshot.v1';
@@ -296,13 +297,12 @@ export default function ImmoGR() {
   id,name,cards:filteredCards.filter(card=>(card.localityId||String(card.id||'').split(':')[0])===id).sort((a,b)=>a.title.localeCompare(b.title,'de-CH'))
  }));
  const filtersActive=Object.values(activeFilters).some(value=>value!=null);
- const [shownKinds,setShownKinds]=useState<string[]>(place.kinds||[]);
  useEffect(()=>{if(place.view==='candidates')void openCandidateCatalog();},[]);
  // A candidate that is now a registry card is no longer listed here.
  const inRegistry=registryIndex(allCards);
- const openCandidates=((wholeRegistry&&candidateCatalog)||[]).map(card=>({id:card.id,...matchRegistry(card,inRegistry)})).filter(card=>!card.same);
+ const openCandidates=((wholeRegistry&&candidateCatalog)||[]).filter(card=>!HIDDEN_KINDS.includes(card.listingType)).map(card=>({id:card.id,...matchRegistry(card,inRegistry)})).filter(card=>!card.same);
  const openById=new Map(openCandidates.map(card=>[card.id,card]));
- const filteredCandidates=onlyToUpdate(filterPropertyCards(candidateCatalog||[],activeFilters),activeFilters).filter(card=>openById.has(card.id)).map(card=>({...card,possible:openById.get(card.id)?.possible}) as ArchiveCard).filter(card=>!HIDDEN_KINDS.some(([kind])=>kind===card.listingType)||shownKinds.includes(card.listingType));
+ const filteredCandidates=onlyToUpdate(filterPropertyCards(candidateCatalog||[],activeFilters),activeFilters).filter(card=>openById.has(card.id)).map(card=>({...card,possible:openById.get(card.id)?.possible}) as ArchiveCard);
  // A page saved in another tab: read the open view again quietly, keeping the place on screen. The last answer wins.
  const refreshSequence=useRef(0);
  useCaptureSaved(()=>{
@@ -317,7 +317,7 @@ export default function ImmoGR() {
   group.cards.push(card);return groups;
  },[] as Array<{id:string;name:string;cards:ArchiveCard[]}>).sort((a,b)=>a.name.localeCompare(b.name,'de-CH'));
  const candidateCounts=new Map(candidateGroups.map(group=>[group.id,group.cards.length]));
- useKeepPlace({view:catalogView,kinds:shownKinds,localities:selectedLocalities,filters:chosenFilters as Record<string,any>,draft:filterDraft},
+ useKeepPlace({view:catalogView,localities:selectedLocalities,filters:chosenFilters as Record<string,any>,draft:filterDraft},
   Boolean(report)&&!loadingSaved&&(catalogView==='registry'||(wholeRegistry&&candidateCatalog!=null)));
  function startOver(){
   setCatalogView('registry');setSelectedLocalities(LOCALITIES.map(([id])=>id));setLocalityPickerOpen(false);setFiltersOpen(false);
@@ -335,7 +335,8 @@ export default function ImmoGR() {
     <button type="button" data-testid="immogr-external-search" title="Search the public web for unverified listing candidates; candidates are not imported automatically." onClick={()=>void runExternalSearch()} disabled={busy} style={{flex:'1 1 0',minWidth:0,boxSizing:'border-box',padding:'6px 5px',fontSize:'clamp(10px, 2.8vw, 14px)',whiteSpace:'normal',overflowWrap:'anywhere',border:0,borderRadius:9,background:busy?'#526b83':'#176b55',color:'white',fontWeight:750,cursor:busy?'wait':'pointer'}}>External search</button>
    </> : <button type="button" data-testid="immogr-filter-settings" aria-expanded={filtersOpen} onClick={()=>setFiltersOpen(value=>!value)} style={{flex:'1 1 0',minWidth:0,boxSizing:'border-box',padding:'0 5px',fontSize:'clamp(10px, 2.8vw, 14px)',whiteSpace:'normal',overflowWrap:'anywhere',border:'1px solid #52708e',borderRadius:9,background:'#14283e',color:'#eef4ff',fontWeight:700,cursor:'pointer'}}>⚙ Settings{Object.values(activeFilters).some(value=>value!=null)?' · active':''}</button>}
    <button type="button" data-testid="immogr-save-html" onClick={saveCurrentViewAsHtml} style={{flex:'1 1 0',minWidth:0,boxSizing:'border-box',padding:'0 5px',fontSize:'clamp(10px, 2.8vw, 14px)',whiteSpace:'normal',overflowWrap:'anywhere',border:'1px solid #52708e',borderRadius:9,background:'#14283e',color:'#eef4ff',fontWeight:700,cursor:'pointer'}}>↓ Save</button>
-   <button type="button" data-testid="immogr-candidates-catalog" onClick={()=>void openCandidateCatalog()} disabled={candidateCatalogLoading} title="Open every saved discovery candidate, including unverified and inactive records; nothing is imported into the canonical registry." style={{flex:'1 1 0',minWidth:0,boxSizing:'border-box',padding:'0 5px',fontSize:'clamp(10px, 2.8vw, 14px)',whiteSpace:'normal',overflowWrap:'anywhere',border:'1px solid #52708e',borderRadius:9,background:candidateCatalogLoading?'#526b83':'#14283e',color:'#eef4ff',fontWeight:750,cursor:candidateCatalogLoading?'wait':'pointer'}}>Candidates{candidateCatalogLoading?'…':''}</button>
+   {catalogView==='candidates'?<button type="button" data-testid="immogr-back-to-registry" onClick={()=>{setCatalogView('registry');window.scrollTo(0,0);}} title="Back to the property registry." style={{flex:'1 1 0',minWidth:0,boxSizing:'border-box',padding:'0 5px',fontSize:'clamp(10px, 2.8vw, 14px)',border:'1px solid #52708e',borderRadius:9,background:'#14283e',color:'#eef4ff',fontWeight:750,cursor:'pointer'}}>← Registry</button>:
+   <button type="button" data-testid="immogr-candidates-catalog" onClick={()=>void openCandidateCatalog()} disabled={candidateCatalogLoading} title="Open every saved discovery candidate, including unverified and inactive records; nothing is imported into the canonical registry." style={{flex:'1 1 0',minWidth:0,boxSizing:'border-box',padding:'0 5px',fontSize:'clamp(10px, 2.8vw, 14px)',whiteSpace:'normal',overflowWrap:'anywhere',border:'1px solid #52708e',borderRadius:9,background:candidateCatalogLoading?'#526b83':'#14283e',color:'#eef4ff',fontWeight:750,cursor:candidateCatalogLoading?'wait':'pointer'}}>Candidates{candidateCatalogLoading?'…':''}</button>}
    <NextBatch key={catalogView} onStatus={setBatchStatus} style={{flex:'1 1 0',minWidth:0,boxSizing:'border-box',padding:'0 5px',fontSize:'clamp(10px, 2.8vw, 14px)',whiteSpace:'normal',overflowWrap:'anywhere',borderRadius:9,fontWeight:700}}/>
   </section>
   {batchStatus&&<p role="status" data-testid="immogr-next-batch-status" style={{margin:'0 0 14px',fontWeight:700}}>{batchStatus}</p>}
@@ -418,8 +419,7 @@ export default function ImmoGR() {
   </section></>}
   {catalogView==='candidates'&&<section data-testid="immogr-candidate-catalog" aria-label="All discovery candidates">
    <h2 style={{fontSize:21,margin:'4px 0 8px'}}>Candidates <span style={{fontSize:14,fontWeight:400,color:'#65717d'}}>({filteredCandidates.length} of {openCandidates.length})</span></h2>
-   <p style={{margin:'0 0 10px',color:'#526273'}}>Rentals and records of unknown kind. Nothing is deleted; other kinds can be shown below. Candidates remain separate from the canonical registry.</p>
-   <p data-testid="immogr-candidate-kinds" style={{margin:'0 0 14px',display:'flex',flexWrap:'wrap',gap:14}}>{HIDDEN_KINDS.map(([kind,label])=><label key={kind}><input type="checkbox" checked={shownKinds.includes(kind)} onChange={()=>setShownKinds(value=>value.includes(kind)?value.filter(item=>item!==kind):[...value,kind])}/> {label} ({(candidateCatalog||[]).filter(card=>card.listingType===kind).length})</label>)}</p>
+   <p style={{margin:'0 0 10px',color:'#526273'}}>Rentals and records of unknown kind, not yet in the registry.</p>
    {(candidateCatalogLoading||(!wholeRegistry&&!error))&&<p role="status">Loading all candidates…</p>}
    {!candidateCatalogLoading&&candidateCatalog&&candidateCatalog.length===0&&<p data-testid="immogr-candidate-catalog-empty">No discovery candidates have been recorded.</p>}
    {candidateCatalog&&candidateCatalog.length>0&&filteredCandidates.length===0&&<p data-testid="immogr-candidate-filter-empty">No candidates match the selected filters. Open “Settings” to adjust them.</p>}

@@ -27,7 +27,8 @@ const card = {
   id: 'chur:test-1', localityId: 'chur', title: 'Teststrasse 1', url: 'https://example.test/1', host: 'example.test', sourceId: 'test', excerpt: 'Synthetic card.',
   address: 'Teststrasse 1, 7000 Chur', rooms: 3.5, priceText: "CHF 1'140 / month gross", description: 'Synthetic description.', status: 'needs_review',
   contacts: [{ type: 'website', value: 'https://example.test', note: 'Public agency contact' }],
-  evidence: [{ url: 'https://example.test/1', title: 'Test source', quote: 'Requires confirmation' }], rentalEpisodes: [], roles: [],
+  // Found today: the registry opens with the last week (D-IMMOGR-066).
+  evidence: [{ url: 'https://example.test/1', title: 'Test source', quote: 'Requires confirmation', retrievedAt: new Date().toISOString() }], rentalEpisodes: [], roles: [],
 };
 // A candidate is another advertisement than the registry card; the same one would not be listed (D-IMMOGR-063).
 const candidate = { ...card, id: 'chur:test-2', url: 'https://example.test/2', rooms: 2.5, evidence: [{ url: 'https://example.test/2', title: 'Test source', quote: 'Requires confirmation' }] };
@@ -51,6 +52,7 @@ const SCREENS = [
   { name: 'project-open', route: 'project', bar: ['More'], click: ['button:has-text("Advanced")', '.project-list-panel li button', 'button:text-is("Advanced")', 'button:has-text("Code package")'], text: ['Synthetic project'] },
   { name: 'immogr', route: 'immogr', bar: ['New', 'History', 'More'], text: ['Show cards', 'Locality index', 'Teststrasse 1'] },
   { name: 'immogr-candidates', route: 'immogr', bar: ['More'], click: '[data-testid="immogr-candidates-catalog"]', text: ['Candidates', 'Teststrasse 1'] },
+  { name: 'immogr-back', route: 'immogr', bar: ['More'], click: ['[data-testid="immogr-candidates-catalog"]', '[data-testid="immogr-back-to-registry"]'], text: ['Locality index', 'Teststrasse 1'] },
   { name: 'immogr-settings', route: 'immogr', bar: ['More'], click: '[data-testid="immogr-filter-settings"]' },
   { name: 'immogr-localities', route: 'immogr', bar: ['More'], click: '[data-testid="immogr-locality-select"]' },
   { name: 'immogr-details', route: 'immogr', bar: ['More'], click: '[data-testid="immogr-additional-details"] summary', text: ['Teststrasse 1'] },
