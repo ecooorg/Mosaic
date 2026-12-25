@@ -140,8 +140,8 @@ This temporary branch/PR rule is superseded by D-IMMOGR-054. Retained as histori
 ## D-IMMOGR-059 — “Next 20” loads the next red banners of the open view
 
 - Owner decision: the button replaces “Run full diagnostics”; it sits in the top row with the other four, has no
-  Stop, and is grey while the pages load: until all answered, or 30 seconds after the last answer (60 seconds if
-  none answers). A page titled “404” marks its listing as gone.
+  Stop, and is grey while the pages load: until all answered, or 10 seconds after the last saved page (60 seconds if
+  none is saved). A page titled “404” marks its listing as gone.
 - It takes the next 20 red banners of the view that is open (registry or candidates, with its filters) and loads them
   through the installed helper, all at once (Owner decision); a page the helper cannot tell apart from one already
   taken waits for a later press.

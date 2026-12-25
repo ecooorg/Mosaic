@@ -153,9 +153,10 @@ export const BATCH_SIZE = 20;
 const TRIED_KEY = 'immogr-batch-tried';
 // A page that failed stays with the helper this long.
 const HELPER_HOLDS_MS = 10 * 60 * 1000;
-// Some tabs never answer (a moved page, a tab the browser put to sleep), so the run ends once nothing more arrives.
-const FIRST_ANSWER_MS = 60 * 1000;
-const QUIET_MS = 30 * 1000;
+// Some tabs never answer (a moved page, a tab the browser put to sleep): the run ends ten seconds after the last
+// saved page, or after a minute when none is saved.
+const FIRST_SAVE_MS = 60 * 1000;
+const AFTER_SAVE_MS = 10 * 1000;
 export type BatchItem = { id: string; url: string };
 
 /** The helper tells pages apart by listing number, else by site and path: two alike must not load together. */
@@ -198,12 +199,11 @@ export function NextBatch({ style, onStatus: setStatus }: { style: CSSProperties
     setRunning(false);
     setStatus('Done: ' + counts() + (silent ? ', ' + silent + ' did not answer' : '') + '.');
   };
-  const report = (wait: number) => {
+  const wait = (time: number) => { window.clearTimeout(timer.current); timer.current = window.setTimeout(end, time); };
+  const report = () => {
     const state = run.current;
-    if (!state.active.size) { end(); return; }
-    setStatus('Loading ' + state.total + ' pages: ' + counts() + '.');
-    window.clearTimeout(timer.current);
-    timer.current = window.setTimeout(end, wait);
+    if (!state.active.size) end();
+    else setStatus('Loading ' + state.total + ' pages: ' + counts() + '.');
   };
 
   useEffect(() => {
@@ -212,7 +212,8 @@ export function NextBatch({ style, onStatus: setStatus }: { style: CSSProperties
       if (key === undefined) return;
       state.active.delete(id);
       if (saved) state.saved += 1; else { state.failed += 1; state.failedAt.set(key, Date.now()); }
-      report(QUIET_MS);
+      if (saved) wait(AFTER_SAVE_MS);
+      report();
     };
     const saved = on(true), failed = on(false);
     window.addEventListener('immogr-saved', saved);
@@ -239,7 +240,8 @@ export function NextBatch({ style, onStatus: setStatus }: { style: CSSProperties
     for (const item of next) state.tried.add(item.id);
     writeTried(state.tried);
     setRunning(true);
-    report(FIRST_ANSWER_MS);
+    wait(FIRST_SAVE_MS);
+    report();
     for (const item of next) banners.get(item.id)?.click();
   };
 
