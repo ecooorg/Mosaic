@@ -300,6 +300,8 @@ test('a listing is read, typed and grouped without opening its page', async () =
   const stored = apply({ contacts: [], derivedFields: [] }, [{ captured_at: '2026-12-25', url: gone, fields_json: JSON.stringify({ fields: { areaSqm: 100 }, removed: false }) }]);
   assert.equal(stored.areaSqm, undefined);
   assert.equal(stored.listingType, 'inactive');
+  const filled = apply({ contacts: [], derivedFields: [], description: 'Additional rental catalogue candidate' }, [{ captured_at: '2026-12-25', url: 'https://www.immoscout24.ch/mieten/4003542184', fields_json: JSON.stringify({ fields: { description: 'Parterre, ruhig' }, removed: false }) }]);
+  assert.equal(filled.description, 'Parterre, ruhig', 'a placeholder note does not keep the saved description off the card');
   const lookmove = read({ title: '95 m² | Wohnung zur Miete', text: '7402 Bonaduz - Sculmserstrasse 14\nCHF 2’290.- / Monat\nWohnfläche\n95 m²\nRäume\n4.5' }).fields;
   assert.equal(lookmove.rooms, 4.5);
   assert.equal(lookmove.address, 'Sculmserstrasse 14, 7402 Bonaduz');

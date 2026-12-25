@@ -171,6 +171,9 @@ export function applyCaptures(card, captures) {
   return [...captures].sort((a, b) => String(a.captured_at).localeCompare(String(b.captured_at))).reduce(applyCapture, card);
 }
 
+// Notes an import left where a description belongs; the screen shows them as no description.
+const PLACEHOLDER = /historical accommodation catalogue candidate|additional rental catalogue candidate|sie verwenden einen veralteten browser|exact unit identity.*require review/i;
+
 function applyCapture(card, capture) {
   let saved;
   try { saved = JSON.parse(capture.fields_json); } catch { return card; }
@@ -179,7 +182,7 @@ function applyCapture(card, capture) {
   const guessed = new Set(card.derivedFields || []);
   for (const [key, value] of Object.entries(saved.fields || {})) {
     if (key === 'contacts') next.contacts = unique([...(card.contacts || []), ...value], (item) => item.type + ':' + String(item.value).toLowerCase());
-    else if (!EMPTY(value) && (EMPTY(card[key]) || guessed.has(key))) { next[key] = value; guessed.add(key); }
+    else if (!EMPTY(value) && (EMPTY(card[key]) || guessed.has(key) || (key === 'description' && PLACEHOLDER.test(String(card[key]))))) { next[key] = value; guessed.add(key); }
   }
   next.derivedFields = [...guessed];
   return next;
