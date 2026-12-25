@@ -345,6 +345,7 @@ test('MANUAL PAGE CAPTURE is an Owner requirement: red banner, helper, open rout
   assert.match(helper, /@grant\s+window\.close/);
   assert.match(helper, /GM_openInTab\(banner\.href, \{ active: false/, 'the listing loads behind ImmoGR; the Owner stays on the list');
   assert.match(capture, /state === 'saved'/, 'the banner goes without reloading the page');
+  assert.match(capture, /api\/immogr\/capture\?cards=/, 'the view asks the server; a message between tabs may not arrive');
   assert.match(screen, /needsCapture=Boolean\(captureUrl\)&&!stored\.manualCapture&&/, 'a saved card shows no red banner');
   assert.match(capture, /!isResultsPage\(value\)/, 'a list of results is never offered for saving');
   assert.match(helper, /window\.close\(\);/, 'after saving, the Owner is back in ImmoGR without a message to dismiss');
@@ -367,4 +368,7 @@ test('MANUAL PAGE CAPTURE is an Owner requirement: red banner, helper, open rout
   const body = await response.json();
   assert.equal(body.success, true, JSON.stringify(body));
   assert.equal(stored[0][1], 'lead-1');
+  const asked = await worker.fetch(new Request('https://mosaic-api-staging.ecooorg.workers.dev/api/immogr/capture?cards=lead-1,other'),
+    { DB: { prepare: () => ({ bind() { return this; }, all: async () => ({ results: [{ card_id: 'lead-1' }] }), run: async () => ({}) }) } }, { waitUntil() {} });
+  assert.deepEqual((await asked.json()).captured, ['lead-1'], 'the open view learns which page was saved');
 });

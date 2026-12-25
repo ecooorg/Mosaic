@@ -28,7 +28,7 @@ export function createCloudflareApiAdapter(fetchImpl: FetchLike = globalThis.fet
     const token = readToken();
     // ImmoGR is the same for everyone (Owner decision 2026-12-25): reading it and saving a listing page need no
     // sign-in and no guest choice, and an expired session falls back to the same public view.
-    const openImmoGR = (route === "immogr/search-all" && method === "POST") || (route === "immogr/capture" && method === "POST")
+    const openImmoGR = (route === "immogr/search-all" && method === "POST") || (route === "immogr/capture" && (method === "POST" || method === "GET"))
       || (route === "immogr/external-search" && method === "POST") || (route === "immogr/status" && method === "GET") || (route === "immogr/candidates" && method === "GET");
     if (openImmoGR) {
       const body = method === "GET" ? undefined : (init?.body ?? (input instanceof Request ? await input.clone().arrayBuffer() : undefined));
@@ -39,7 +39,7 @@ export function createCloudflareApiAdapter(fetchImpl: FetchLike = globalThis.fet
         writeToken("");
       }
       headers.delete("Authorization");
-      return send(route === "immogr/candidates" ? {} : {"X-Mosaic-Guest":"1"});
+      return send(method === "GET" && route !== "immogr/status" ? {} : {"X-Mosaic-Guest":"1"});
     }
     let guestMode = false;
     try { guestMode = sessionStorage.getItem("mosaic-guest-mode") === "1"; } catch {}

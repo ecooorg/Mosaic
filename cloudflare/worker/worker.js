@@ -2002,6 +2002,13 @@ async function handleApi(request, env, user, url, requestId) {
       return json({success:false,error:"The complete ImmoGR candidate catalogue could not be read.",code:"IMMOGR_CANDIDATE_CATALOG_READ_FAILED"},503);
     }
   }
+  // Which of these cards have a saved page. The open view asks while a listing loads in another tab.
+  if (path === "immogr/capture" && method === "GET") {
+    const ids=String(url.searchParams.get("cards")||"").split(",").filter(Boolean).slice(0,50);
+    if(!ids.length)return json({success:true,captured:[]});
+    const rows=(await env.DB.prepare("SELECT DISTINCT card_id FROM immogr_captures WHERE card_id IN ("+ids.map(()=>"?").join(",")+")").bind(...ids).all()).results||[];
+    return json({success:true,captured:rows.map(row=>row.card_id)});
+  }
   if (path === "immogr/capture" && method === "POST") {
     const raw=await request.text();
     if(raw.length>400000)return json({success:false,error:"The page is too large to save.",code:"IMMOGR_CAPTURE_TOO_LARGE"},413);
@@ -2165,9 +2172,9 @@ export default {
         }
         const guestRoutes = new Set(["/api/agent/conversational","/api/agent/expert","/api/agent/architect","/api/immogr/external-search","/api/immogr/capture","/api/understand","/api/neutralize","/api/radar","/api/knowledge-map","/api/expand","/api/redteam-pair","/api/redteam","/api/premortem","/api/experiment-draft","/api/forecast-wording","/api/synthesis","/api/review","/api/revise-document","/api/export-document"]);
         // ImmoGR shows a guest what it shows a signed-in user (Owner decision 2026-12-25). A guest may also save a listing page, rate limited; diagnostics stay authenticated.
-        const guestImmoGRRead = request.method === "POST" && url.pathname === "/api/immogr/search-all" || request.method === "GET" && url.pathname === "/api/immogr/candidates";
+        const guestImmoGRRead = request.method === "POST" && url.pathname === "/api/immogr/search-all" || request.method === "GET" && (url.pathname === "/api/immogr/candidates" || url.pathname === "/api/immogr/capture");
         const guestChat = (request.method === "POST" && guestRoutes.has(url.pathname) || request.method === "GET" && url.pathname === "/api/immogr/status" || guestImmoGRRead) && request.headers.get("X-Mosaic-Guest") === "1";
-        if (!user && request.method === "GET" && url.pathname === "/api/immogr/candidates") {
+        if (!user && request.method === "GET" && (url.pathname === "/api/immogr/candidates" || url.pathname === "/api/immogr/capture")) {
           // The candidate catalogue is public, read-only and unthrottled; it must work even when a browser session has no guest-mode marker.
           response = await handleApi(request,env,{id:"guest",github_user_id:"guest",github_login:"Guest"},url,requestId);
         } else if (!user && guestImmoGRRead && request.headers.get("X-Mosaic-Guest") === "1") {

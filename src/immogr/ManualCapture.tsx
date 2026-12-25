@@ -16,6 +16,26 @@ async function save(body: Record<string, unknown>): Promise<Saved> {
 function announce() {
   try { const channel = new BroadcastChannel(CHANNEL); channel.postMessage('saved'); channel.close(); } catch { /* the reload button still works */ }
 }
+// The helper's message between tabs does not arrive in every browser (it did not on the Owner's Android tablet),
+// so while a listing loads, the view also asks the server whether its page has been saved.
+const awaited = new Map<string, number>();
+let poll: number | undefined;
+const stopWaiting = (cardId: string) => { awaited.delete(cardId); if (!awaited.size) { window.clearInterval(poll); poll = undefined; } };
+const tellCard = (name: 'immogr-saved' | 'immogr-failed', cardId: string) => window.dispatchEvent(new CustomEvent(name, { detail: cardId }));
+async function askServer() {
+  for (const [cardId, since] of awaited) if (Date.now() - since > 3 * 60 * 1000) { stopWaiting(cardId); tellCard('immogr-failed', cardId); }
+  if (!awaited.size) return;
+  try {
+    const response = await fetch('/api/immogr/capture?cards=' + encodeURIComponent([...awaited.keys()].slice(0, 50).join(',')));
+    const payload = await response.json();
+    for (const cardId of (payload.captured || []) as string[]) if (awaited.has(cardId)) { stopWaiting(cardId); tellCard('immogr-saved', cardId); }
+  } catch { /* asked again in a few seconds */ }
+}
+function waitFor(cardId: string) {
+  awaited.set(cardId, Date.now());
+  poll ??= window.setInterval(() => void askServer(), 3000);
+}
+
 /** Calls back when a page was saved, here or in another tab. */
 export function useCaptureSaved(onSaved: () => void) {
   // Also read again when the Owner returns after pressing a banner, in case nothing announced the save.
@@ -75,7 +95,7 @@ export function captureAddress(addresses: unknown[]): string {
 export function CaptureBanner({ cardId, url }: { cardId: string; url: string }) {
   const [state, setState] = useState<'' | 'loading' | 'saved' | 'failed'>('');
   useEffect(() => {
-    const on = (next: 'saved' | 'failed') => (event: Event) => { if ((event as CustomEvent).detail === cardId) setState(next); };
+    const on = (next: 'saved' | 'failed') => (event: Event) => { if ((event as CustomEvent).detail === cardId) { stopWaiting(cardId); setState(next); } };
     const saved = on('saved'), failed = on('failed');
     window.addEventListener('immogr-saved', saved);
     window.addEventListener('immogr-failed', failed);
@@ -93,7 +113,7 @@ export function CaptureBanner({ cardId, url }: { cardId: string; url: string }) 
   if (state === 'saved') return <p data-testid="immogr-capture-saved" role="status" style={{ margin: '0 0 8px', color: '#188038', fontWeight: 700 }}>✓ Saved — updating the card… {status}</p>;
   const label = state === 'loading' ? 'LOADING… you can press the next one' : state === 'failed' ? 'NOT LOADED — press to try again' : 'LOAD THE DATA — open the listing';
   return <div data-testid="immogr-capture" style={{ margin: '0 0 8px' }}>
-    <a data-testid="immogr-capture-banner" data-immogr-card={cardId} href={url} target="_blank" rel="noopener noreferrer" onClick={() => { setOpen(false); if (helperVersion() >= HELPER_VERSION) setState('loading'); }} style={{ display: 'block', padding: '10px 12px', borderRadius: 8, background: '#c5221f', opacity: state === 'loading' ? 0.55 : 1, color: '#fff', fontWeight: 800, textAlign: 'center', textDecoration: 'none' }}>
+    <a data-testid="immogr-capture-banner" data-immogr-card={cardId} href={url} target="_blank" rel="noopener noreferrer" onClick={() => { setOpen(false); if (helperVersion() >= HELPER_VERSION) { setState('loading'); waitFor(cardId); } }} style={{ display: 'block', padding: '10px 12px', borderRadius: 8, background: '#c5221f', opacity: state === 'loading' ? 0.55 : 1, color: '#fff', fontWeight: 800, textAlign: 'center', textDecoration: 'none' }}>
       {label}
     </a>
     {!open && <button type="button" onClick={() => setOpen(true)} style={{ marginTop: 4 }}>Paste the page</button>}
