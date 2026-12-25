@@ -45,6 +45,6 @@ test('guest mode sends the guest marker for both ImmoGR catalogues and Worker al
   assert.match(ui, /fetch\('\/api\/immogr\/search-all\?offset=/);
   assert.match(ui, /fetch\('\/api\/immogr\/candidates'/);
   assert.match(worker, /request\.method === "POST" && url\.pathname === "\/api\/immogr\/search-all"/);
-  assert.match(worker, /request\.method === "GET" && url\.pathname === "\/api\/immogr\/candidates"/);
+  assert.match(worker, /request\.method === "GET" && \(url\.pathname === "\/api\/immogr\/candidates" \|\|/);
   assert.match(worker, /guestImmoGRRead/);
 });

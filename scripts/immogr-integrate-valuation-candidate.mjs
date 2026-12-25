@@ -357,16 +357,19 @@ function readJsonl(path) {
   return parseJsonl(readFileSync(join(ROOT, path), 'utf8'), path);
 }
 
+/** The one-time integration is done when every record carries it; the Owner may have removed records since. */
+export function valuationAlreadyApplied(rows) {
+  return rows.length > 0 && rows.every(row =>
+    row.fieldEvidence?.valuationResearch?.integrationVersion === 2 &&
+    row.fieldEvidence?.valuationResearch?.sourceManifest === CANDIDATE_MANIFEST);
+}
+
 async function main() {
   const registryText = readFileSync(join(ROOT, REGISTRY), 'utf8');
   const registryManifest = JSON.parse(readFileSync(join(ROOT, REGISTRY_MANIFEST), 'utf8'));
   const candidateManifest = JSON.parse(readFileSync(join(ROOT, CANDIDATE_MANIFEST), 'utf8'));
   const existing = parseJsonl(registryText, REGISTRY);
-  const alreadyApplied = existing.length === 563 && existing.every(row =>
-    row.fieldEvidence?.valuationResearch?.integrationVersion === 2 &&
-    row.fieldEvidence?.valuationResearch?.sourceManifest === CANDIDATE_MANIFEST
-  );
-  if (alreadyApplied) {
+  if (valuationAlreadyApplied(existing)) {
     console.log(JSON.stringify({ status: 'ALREADY_APPLIED', cards: existing.length, propertyIdSetPreserved: true }, null, 2));
     return;
   }

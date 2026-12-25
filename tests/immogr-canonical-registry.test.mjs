@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { enrichCanonicalRegistry } from '../scripts/immogr-integrate-valuation-candidate.mjs';
+import { enrichCanonicalRegistry, valuationAlreadyApplied } from '../scripts/immogr-integrate-valuation-candidate.mjs';
 import { mkdtemp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
@@ -670,4 +670,11 @@ test('a card the Owner had removed is not brought back', async () => {
   const { ownerRemovedIds } = await import('../server/immogr/canonical-registry.ts');
   const rows = [{ propertyId: 'a', exclusion: { removedByOwner: true } }, { propertyId: 'b', exclusion: { reason: 'audit only' } }];
   assert.deepEqual([...ownerRemovedIds(rows.map(row => JSON.stringify(row)).join('\n'))], ['a']);
+});
+
+test('removing a card does not restart the finished valuation integration', () => {
+  const done = { fieldEvidence: { valuationResearch: { integrationVersion: 2, sourceManifest: 'data/immogr/enrichment/review/valuation-research-candidate-manifest.json' } } };
+  assert.equal(valuationAlreadyApplied([done]), true);
+  assert.equal(valuationAlreadyApplied([done, { fieldEvidence: {} }]), false);
+  assert.equal(valuationAlreadyApplied([]), false);
 });
