@@ -292,6 +292,9 @@ test('a listing is read, typed and grouped without opening its page', async () =
   assert.equal(fieldsFromText('Apartment for rent', 'CHF 1,890.– Premium 4.5 rooms').askingRentCHF, 1890);
   assert.equal(fieldsFromText('Flat', 'Pricing Price: 2200 CHF. Availability: In stock.').askingRentCHF, 2200);
   assert.equal(fieldsFromText('House', 'CHF 850,000.– Premium house').askingRentCHF, undefined);
+  assert.equal(fieldsFromText('Flat', 'Miete CHF/Monat\n2\u2019050.\u2013').askingRentCHF, 2050);
+  const { fieldsFromPage: read } = await import('../cloudflare/worker/immogr-fields.js');
+  assert.deepEqual(read({ title: 'newhome.ch', text: 'Inserat nicht mehr verfügbar\n3.5 Zimmer Wohnung\nHirschengasse 20, 7206 Igis\nMiete CHF/Monat\n2’050.–' }), { fields: { contacts: [] }, removed: true });
   assert.equal(listingType({ title: 'Dorfstrasse 50 - CHF 1’300’000', url: 'https://flatfox.ch/en/flat/x/1234567/' }), 'sale');
   assert.equal(listingType({ title: 'Lager in Domat/Ems mieten' }), 'not_housing');
   assert.equal(listingType({ title: 'House with large garage', description: '**No. of rooms:** 5.5', url: 'https://homegate.ch/rent/4003683283' }), 'rent');
@@ -330,6 +333,8 @@ test('MANUAL PAGE CAPTURE is an Owner requirement: red banner, helper, open rout
   assert.match(capture, /background: '#c5221f'/);
   assert.match(helper, /a\[data-immogr-card\]/);
   assert.match(helper, /api\/immogr\/capture/);
+  assert.match(helper, /@grant\s+window\.close/);
+  assert.match(helper, /window\.close\(\);/, 'after saving, the Owner is back in ImmoGR without a message to dismiss');
   assert.match(helper, /if \(!pending \|\|[^\n]*\) return;/, 'the helper acts only on the page a banner opened');
   assert.match(screen, /captureAddress\(\[model\.propertyUrl,stored\.url/);
   for (const path of ['docs/AGENTS_IMMOGR.md', 'docs/IMMOGR_ARCHITECTURE.md', 'docs/IMMOGR_DECISIONS.md']) assert.match(read(path), /manual page capture/i, path);

@@ -20,6 +20,7 @@ function rentIn(title, body) {
     [title, new RegExp(amount + '\\s*CHF\\b', 'i')],
     [body, new RegExp('(?:Miete|Mietpreis|Bruttomiete|Mietzins|Rent|Loyer|Affitto)\\b[^\\d\\n]{0,25}CHF\\s*' + amount + '(?![\\d\\u2019\',])', 'i')],
     [body, new RegExp('CHF\\s*' + amount + "(?:\\.[-\\u2013])?\\s*(?:\\*\\*)?\\s*(?:/|per |pro |par |al )\\s*(?:month|monat|mois|mese|mt\\b)", 'i')],
+    [body, new RegExp('(?:Miete|Mietzins|Rent)\\s*CHF\\s*\\/\\s*(?:Monat|month)\\s*' + amount + '(?![\\d\\u2019\',])', 'i')],
     // The price line a portal puts above the text ("CHF 1,890.–"), and a "Price: 2200 CHF" field.
     [String(body || '').slice(0, 60), new RegExp('^\\W{0,5}CHF\\s*' + amount + '\\.[-\\u2013]', 'i')],
     [body, new RegExp('\\bPrice:\\s*' + amount + '\\s*CHF\\b', 'i')],
@@ -126,6 +127,8 @@ function structuredData(jsonLd) {
 /** Everything a page saved by hand says about one property. */
 export function fieldsFromPage({ url = '', title = '', text = '', jsonLd = '', links = [] } = {}) {
   const body = String(text).replace(/\r/g, '');
+  // A removed listing's page shows other, recommended listings: nothing on it describes this card.
+  if (REMOVED.test(body.slice(0, 5000)) || /nicht-gefunden|not-found/i.test(url)) return { fields: { contacts: [] }, removed: true };
   const head = String(title) || body.trim().split('\n')[0] || '';
   const fields = fieldsFromText(head, body.slice(0, 20000));
   const data = structuredData(jsonLd);
@@ -137,7 +140,8 @@ export function fieldsFromPage({ url = '', title = '', text = '', jsonLd = '', l
     const street = /^\s*([A-Z\u00c4\u00d6\u00dc][^\d\n,]{2,40}\s\d{1,3}\s?[a-z]?),?\s*\n?\s*(\d{4}\s+[A-Z\u00c4\u00d6\u00dc][^\n,]{1,40})/m.exec(body);
     if (street) fields.address = street[1].trim() + ', ' + street[2].trim();
   }
-  const description = /(?:^|\n)\s*(?:Description|Beschreibung|Descrizione)\s*\n+([\s\S]{40,3000}?)(?=\n\s*\n\s*\n|$)/i.exec(body);
+  // Portals put blank lines between the paragraphs, so the text ends at what follows it on the page, not at a gap.
+  const description = /(?:^|\n)\s*(?:Description|Beschreibung|Descrizione)\s*\n+([\s\S]{40,3000}?)(?=\n\s*(?:Listing ID|Inserate?[- ]?(?:ID|Nr)|Object ref|Objektreferenz|Contact the advertiser|Anbieter kontaktieren)\b|\n\s*\n\s*\n\s*\n|$)/i.exec(body);
   if (description) fields.description = description[1].trim();
   const linked = (scheme) => links.filter((link) => String(link).startsWith(scheme)).map((link) => decodeURIComponent(String(link).slice(scheme.length).split('?')[0]).trim());
   const phones = unique([data.phone, ...linked('tel:'), ...(body.match(PHONE) || [])].filter(Boolean), (value) => value.replace(/\D/g, '').slice(-9)).slice(0, 5);
@@ -146,7 +150,7 @@ export function fieldsFromPage({ url = '', title = '', text = '', jsonLd = '', l
     ...phones.map((value) => ({ type: 'phone', value: value.trim(), role: 'listing contact route', directness: 'as published on the listing', source: { url, title: 'Saved listing page' } })),
     ...emails.map((value) => ({ type: 'email', value: value.trim(), role: 'listing contact route', directness: 'as published on the listing', source: { url, title: 'Saved listing page' } })),
   ];
-  return { fields, removed: REMOVED.test(body.slice(0, 5000)) };
+  return { fields, removed: false };
 }
 
 const EMPTY = (value) => value == null || value === '' || (Array.isArray(value) && value.length === 0);
@@ -163,13 +167,13 @@ function applyCapture(card, capture) {
   let saved;
   try { saved = JSON.parse(capture.fields_json); } catch { return card; }
   const next = { ...card, manualCapture: { capturedAt: capture.captured_at, url: capture.url } };
+  if (saved.removed) return { ...next, listingType: 'inactive' };
   const guessed = new Set(card.derivedFields || []);
   for (const [key, value] of Object.entries(saved.fields || {})) {
     if (key === 'contacts') next.contacts = unique([...(card.contacts || []), ...value], (item) => item.type + ':' + String(item.value).toLowerCase());
     else if (!EMPTY(value) && (EMPTY(card[key]) || guessed.has(key))) { next[key] = value; guessed.add(key); }
   }
   next.derivedFields = [...guessed];
-  if (saved.removed) next.listingType = 'inactive';
   return next;
 }
 

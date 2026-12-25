@@ -41,7 +41,7 @@ export function HelperSetup() {
   const [installed, setInstalled] = useState(false);
   // The helper marks the page when it runs here.
   useEffect(() => { const timer = setTimeout(() => setInstalled(document.documentElement.dataset.immogrHelper === '1'), 800); return () => clearTimeout(timer); }, []);
-  if (installed) return <p data-testid="immogr-helper-setup" style={{ margin: '0 0 14px', color: '#188038', fontWeight: 700 }}>Helper installed: press a red banner and the listing is saved by itself.</p>;
+  if (installed) return <p data-testid="immogr-helper-setup" style={{ margin: '0 0 14px', color: '#188038', fontWeight: 700 }}>Helper installed: press a red banner and the listing is saved by itself. <a href={appPath('/immogr-helper.user.js')} target="_blank" rel="noopener noreferrer">Update the helper</a></p>;
   return <details data-testid="immogr-helper-setup" style={{ margin: '0 0 14px', padding: 12, border: '2px solid #c5221f', borderRadius: 10 }}>
     <summary><strong style={{ color: '#c5221f' }}>Install the ImmoGR helper (once on each device)</strong></summary>
     <p>1. Add the <a href="https://www.tampermonkey.net/" target="_blank" rel="noopener noreferrer">Tampermonkey</a> extension to your browser. In Chrome or Edge also switch on “Allow user scripts” in the extension’s details.</p>

@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ImmoGR helper
 // @namespace    https://github.com/ecooorg/Mosaic
-// @version      2
+// @version      3
 // @description  Saves the listing you open with a red ImmoGR banner into ImmoGR. It reads no other page.
 // @match        https://ecooorg.github.io/Mosaic/*
 // @match        *://*/*
@@ -12,6 +12,7 @@
 // @grant        GM_deleteValue
 // @grant        GM_addValueChangeListener
 // @grant        GM_xmlhttpRequest
+// @grant        window.close
 // @connect      mosaic-api-staging.ecooorg.workers.dev
 // @run-at       document-idle
 // @noframes
@@ -28,7 +29,7 @@
     document.documentElement.dataset.immogrHelper = '1';
     const arm = (event) => {
       const banner = event.target.closest && event.target.closest('a[data-immogr-card]');
-      if (banner) GM_setValue('pending', { cardId: banner.dataset.immogrCard, url: banner.href, at: Date.now() });
+      if (banner) GM_setValue('pending', { cardId: banner.dataset.immogrCard, url: banner.href, back: location.href, at: Date.now() });
     };
     document.addEventListener('click', arm, true);
     document.addEventListener('auxclick', arm, true);
@@ -65,8 +66,11 @@
         if (response.status !== 200 || !payload.success) return say('ImmoGR: not saved. ' + (payload.error || response.status));
         GM_deleteValue('pending');
         GM_setValue('saved', Date.now());
-        const saved = payload.data || payload;
-        say('Saved to ImmoGR (' + (Object.keys(saved.fields || {}).length + (saved.contacts || []).length) + ' values). You can close this tab.');
+        // Nothing to read here: go back to ImmoGR, where the card shows what was saved.
+        note.remove();
+        window.close();
+        // A browser that will not close the tab is sent back instead.
+        setTimeout(() => location.assign(pending.back || 'https://ecooorg.github.io/Mosaic/immogr/'), 800);
       },
       onerror: () => say('ImmoGR: not saved, no connection. Reload this page to try again.'),
     });
@@ -76,7 +80,7 @@
   let tries = 0, last = 0;
   const timer = setInterval(() => {
     const length = document.body.innerText.length;
-    const ready = length > 600 && /CHF|Zimmer|rooms|locali|pièces/i.test(document.body.innerText) && length === last;
+    const ready = length > 600 && /CHF|Zimmer|rooms|locali|pièces|nicht mehr verfügbar|no longer available/i.test(document.body.innerText) && length === last;
     last = length;
     if (ready) { clearInterval(timer); send(); }
     else if (++tries > 120) { clearInterval(timer); say('ImmoGR: the listing did not appear. Reload the page, or use “Paste the page” on the card.'); }
