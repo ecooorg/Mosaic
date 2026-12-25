@@ -85,16 +85,20 @@ export function HelperSetup() {
 }
 
 // A list of results describes many flats: it is parsed into its entries, never saved as this card's page.
-export const isResultsPage = (url: string) => !/\d{6,}\/?(?:[?#]|$)|[0-9a-f]{32}|apartmentUid|[?&]id=/i.test(url)
-  && /matching-list|trefferliste|marktplatz\/?(?:\?|$)|\/(?:mieten|kaufen|louer|affittare|rent|buy)\/?(?:\?|$)|\/(?:city|ort)-[^/]+\/?$|\/(?:ferienwohnung|holiday-rentals|location-vacances|appartamenti-vacanza)\/[^/?#]+\/?(?:[?#]|$)|mieten-gemeinde|\/ukv\/?$/i.test(url);
-// A building register or a company's contact page describes no offer; it is the last choice.
-const isNoListing = (url: string) => /gwr\.admin\.ch|kontakt|contact|oeffnungszeiten|\.pdf(?:$|\?)|^https?:\/\/[^/]+\/?$/i.test(url);
+// Portal searches are not offered at all; the lists of holiday and municipal sites are offered for parsing.
+const isResultsPage = (url: string) => !/\d{5,}|apartmentUid|[?&]id=/i.test(url)
+  && /matching-list|trefferliste|marktplatz|\/(?:mieten|kaufen|louer|affittare|rent|buy)(?:[/?]|$)|\/(?:city|ort)-/i.test(url);
+const isSiteList = (url: string) => !/\d{5,}|[0-9a-f]{32}/i.test(url)
+  && /\/(?:ferienwohnung|holiday-rentals|location-vacances|appartamenti-vacanza)\/[^/?#]+\/?(?:[?#]|$)|mieten-gemeinde|\/ukv\/?$/i.test(url);
+export const isListLink = (url: string) => isResultsPage(url) || isSiteList(url);
+// The page of one holiday flat, which a card may hold next to the list that names it.
+const OWN_PAGE = /\/(?:beherbergung|lodging|uebersicht-unterkuenfte|ubersicht-accommodation)\/[^/?#]+|\/(?:ferienwohnung|holiday-rentals)\/[^/?#]+\/[^/?#]+-[0-9a-f]{32}/i;
 
-/** The page to open: one listing is better than a list, a list better than a page with no offer. */
+/** The page to open: one numbered listing is better than a list of results; among equals the given order holds. */
 export function captureAddress(addresses: unknown[]): string {
   const web = addresses.map((value) => String(value || '')).filter((value) => /^https?:\/\//i.test(value));
-  return web.find((value) => /\d{6,}\/?(?:[?#]|$)/.test(value)) || web.find((value) => !isResultsPage(value) && !isNoListing(value))
-    || web.find((value) => isResultsPage(value)) || web[0] || '';
+  const chosen = web.find((value) => /\d{6,}\/?(?:[?#]|$)/.test(value)) || web.find((value) => !isResultsPage(value)) || '';
+  return (isSiteList(chosen) && web.find((value) => OWN_PAGE.test(value))) || chosen;
 }
 
 /** The red banner of one card. */
@@ -117,7 +121,7 @@ export function CaptureBanner({ cardId, url }: { cardId: string; url: string }) 
   };
   // The banner goes the moment the page is saved; the card's own fields follow when it has been read again.
   if (state === 'saved') return <p data-testid="immogr-capture-saved" role="status" style={{ margin: '0 0 8px', color: '#188038', fontWeight: 700 }}>✓ Saved — updating the card… {status}</p>;
-  const label = state === 'loading' ? 'LOADING… you can press the next one' : state === 'failed' ? 'NOT LOADED — press to try again' : isResultsPage(url) ? 'PARSE THE LIST — open the list' : 'LOAD THE DATA — open the listing';
+  const label = state === 'loading' ? 'LOADING… you can press the next one' : state === 'failed' ? 'NOT LOADED — press to try again' : isListLink(url) ? 'PARSE THE LIST — open the list' : 'LOAD THE DATA — open the listing';
   return <div data-testid="immogr-capture" style={{ margin: '0 0 8px' }}>
     <a data-testid="immogr-capture-banner" data-immogr-card={cardId} href={url} target="_blank" rel="noopener noreferrer" onClick={() => { setOpen(false); if (helperVersion() >= BACKGROUND_VERSION) { setState('loading'); waitFor(cardId); } }} style={{ display: 'block', padding: '10px 12px', borderRadius: 8, background: '#c5221f', opacity: state === 'loading' ? 0.55 : 1, color: '#fff', fontWeight: 800, textAlign: 'center', textDecoration: 'none' }}>
       {label}

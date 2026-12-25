@@ -198,8 +198,8 @@ function applyCapture(card, capture) {
 }
 
 // A page that describes many objects. It is split into its entries instead of filling one card.
-const LIST_PAGE = /matching-list|trefferliste|marktplatz\/?(?:\?|$)|\/(?:mieten|kaufen|louer|affittare|rent|buy)\/?(?:\?|$)|\/(?:city|ort)-[^/]+\/?$|\/(?:ferienwohnung|holiday-rentals|location-vacances|appartamenti-vacanza)\/[^/?#]+\/?(?:[?#]|$)|mieten-gemeinde|\/ukv\/?$/i;
-export const isListPage = (url) => !/\d{6,}\/?(?:[?#]|$)|[0-9a-f]{32}/i.test(String(url)) && LIST_PAGE.test(String(url));
+const LIST_PAGE = /matching-list|trefferliste|marktplatz|\/(?:mieten|kaufen|louer|affittare|rent|buy)(?:[/?]|$)|\/(?:city|ort)-|\/(?:ferienwohnung|holiday-rentals|location-vacances|appartamenti-vacanza)\/[^/?#]+\/?(?:[?#]|$)|mieten-gemeinde|\/ukv\/?$/i;
+export const isListPage = (url) => !/\d{5,}|[0-9a-f]{32}|apartmentUid|[?&]id=/i.test(String(url)) && LIST_PAGE.test(String(url));
 
 const GENERIC_NAME = /^(?:ferienwohnung|ferienhaus|wohnung|apartment|studio|chalet|haus)$/;
 const plain = (value) => String(value || '').toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '');

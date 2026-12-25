@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import worker from '../cloudflare/worker/worker.js';
 import { createCloudflareApiAdapter } from '../src/platform/cloudflareApiAdapter.ts';
-import { applyCaptures, capturesFor } from '../cloudflare/worker/immogr-fields.js';
+import { applyCaptures, capturesFor, isListPage } from '../cloudflare/worker/immogr-fields.js';
 
 const token = 'mosaic-session-token';
 const path = '/api/immogr/search-all?offset=99999999';
@@ -384,6 +384,8 @@ test('A list of objects is split into its entries; a card takes only the entry t
     { url: list + '/', name: 'Seite 1', text: '1' },
     { url: 'https://www.facebook.com/x/123456789', name: 'Facebook', text: '' }
   ];
+  assert.equal(isListPage('https://realadvisor.ch/de/mieten/7402-bonaduz/wohnung'), true);
+  assert.equal(isListPage(object), false);
   const written = [];
   const DB = { prepare: (sql) => ({ bind(...values) { if (sql.startsWith('INSERT')) written.push([sql, values]); return this; }, all: async () => ({ results: [] }), run: async () => ({}) }) };
   const post = (body) => worker.fetch(new Request('https://mosaic-api-staging.ecooorg.workers.dev/api/immogr/capture', {
