@@ -136,3 +136,11 @@ This temporary branch/PR rule is superseded by D-IMMOGR-054. Retained as histori
 
 - The Worker reads the private registry with `ECOOORG_DATA_TOKEN`, copied to `MOSAIC_DATA_GITHUB_TOKEN` at deployment. From 2026-12-20 to 2026-12-25 the separate Worker token was rejected (HTTP 401) and the site silently served the old copy.
 - When the served copy was last read more than a day ago, ImmoGR shows a red warning with that date.
+
+## D-IMMOGR-059 — “Next 20” loads the next red banners of the open view
+
+- Owner decision: the button at the top of the page replaces “Run full diagnostics”.
+- It takes the next 20 red banners of the view that is open (registry or candidates, with its filters) and loads them
+  through the installed helper, four at a time; pages the helper cannot tell apart load one after another.
+- A banner already tried in this browser session is skipped until every banner of the view has been tried.
+- The diagnostics API stays; only its panel is gone from this page.

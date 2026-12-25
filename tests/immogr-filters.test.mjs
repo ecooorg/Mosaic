@@ -87,3 +87,12 @@ test('ImmoGR warns when the registry copy was read more than a day ago', () => {
   assert.equal(registryStaleSince('2026-12-25T11:00:00Z', now), null);
   assert.equal(registryStaleSince(null, now), null);
 });
+
+test('“Next 20” takes the next untried banners and never loads two alike together', async () => {
+  const { pickBatch, batchKey } = await import('../src/immogr/ManualCapture.tsx');
+  const shown = Array.from({ length: 30 }, (_, i) => ({ id: 'c' + i, url: 'https://example.ch/detail/' + (4000000 + i) }));
+  assert.deepEqual(pickBatch(shown, new Set(['c0'])).map((item) => item.id), shown.slice(1, 21).map((item) => item.id));
+  assert.equal(pickBatch([shown[1], shown[1]], new Set()).length, 1);
+  assert.equal(batchKey('https://www.fhgr.ch/wohnung/?apartmentUid=963&cHash=a'), batchKey('https://fhgr.ch/wohnung?apartmentUid=964&cHash=b'));
+  assert.notEqual(batchKey(shown[1].url), batchKey(shown[2].url));
+});
