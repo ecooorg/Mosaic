@@ -327,6 +327,8 @@ test('MANUAL PAGE CAPTURE is an Owner requirement: red banner, helper, open rout
   assert.match(capture, /background: '#c5221f'/);
   assert.match(helper, /a\[data-immogr-card\]/);
   assert.match(helper, /api\/immogr\/capture/);
+  assert.match(helper, /if \(!pending \|\|[^\n]*\) return;/, 'the helper acts only on the page a banner opened');
+  assert.match(screen, /captureAddress\(\[model\.propertyUrl,stored\.url/);
   for (const path of ['docs/AGENTS_IMMOGR.md', 'docs/IMMOGR_ARCHITECTURE.md', 'docs/IMMOGR_DECISIONS.md']) assert.match(read(path), /manual page capture/i, path);
 
   const calls = [];

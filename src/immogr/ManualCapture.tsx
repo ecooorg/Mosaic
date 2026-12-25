@@ -50,6 +50,12 @@ export function HelperSetup() {
   </details>;
 }
 
+/** The page to open: one numbered listing is better than a list of results; among equals the given order holds. */
+export function captureAddress(addresses: unknown[]): string {
+  const web = addresses.map((value) => String(value || '')).filter((value) => /^https?:\/\//i.test(value));
+  return web.find((value) => /\d{6,}\/?(?:[?#]|$)/.test(value)) || web[0] || '';
+}
+
 /** The red banner of one card. */
 export function CaptureBanner({ cardId, url, savedAt }: { cardId: string; url: string; savedAt?: string }) {
   const [open, setOpen] = useState(false), [text, setText] = useState(''), [status, setStatus] = useState(''), [busy, setBusy] = useState(false);

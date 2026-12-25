@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { TopBar } from './TopBar';
-import { CaptureBanner, HelperSetup, useCaptureSaved } from './immogr/ManualCapture';
+import { CaptureBanner, HelperSetup, captureAddress, useCaptureSaved } from './immogr/ManualCapture';
 import { toEnglishDeep, toEnglishNotes } from './immogr/english-notes';
 import { PROPERTY_CARD_DISPLAY_LIMITS, compactDisplayText, compactPropertyCharacteristics, filterPropertyCards, toPropertyDisplayModel, type PropertyCardFilters, type PropertyCardInput } from './immogr/property-display-model';
 type ArchiveCard = PropertyCardInput & {
@@ -76,7 +76,7 @@ function PropertyCard({card:stored}:{card:ArchiveCard}) {
  const mapUrl=model.mapUrl||('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([model.address,model.locality].filter(Boolean).join(', ')||model.title));
  const sources=model.sources;
  // Something is missing and there is a page to read it from: the card asks the Owner to save that page.
- const captureUrl=[stored.url,model.propertyUrl,...sources.map(source=>source.url)].find(value=>/^https?:\/\//i.test(String(value||'')))||'';
+ const captureUrl=captureAddress([model.propertyUrl,stored.url,...sources.map(source=>source.url)]);
  const needsCapture=Boolean(captureUrl)&&!['sale','not_listing','not_housing','inactive'].includes(stored.listingType)
   &&(model.rooms==null||!model.price||!model.address||contacts.length===0);
  const backupFields=['backupCharacteristics','backupOtherParties','backupRentalHistory','buildingContext','contactPostalAddress','originalUnitType','priceTextRaw','registryStatus','reviewStatusRaw','updatedAt','recoverySources','officialGwr','fieldEvidence','extraction'].filter(key=>{const value=(card as any)[key];return value!=null&&value!==''&&!(Array.isArray(value)&&value.length===0)&&!(typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===0)});

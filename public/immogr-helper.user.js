@@ -1,17 +1,10 @@
 // ==UserScript==
 // @name         ImmoGR helper
 // @namespace    https://github.com/ecooorg/Mosaic
-// @version      1
+// @version      2
 // @description  Saves the listing you open with a red ImmoGR banner into ImmoGR. It reads no other page.
 // @match        https://ecooorg.github.io/Mosaic/*
-// @match        *://*.homegate.ch/*
-// @match        *://*.immoscout24.ch/*
-// @match        *://*.flatfox.ch/*
-// @match        *://*.comparis.ch/*
-// @match        *://*.anibis.ch/*
-// @match        *://*.tutti.ch/*
-// @match        *://*.newhome.ch/*
-// @match        *://*.womilo.ch/*
+// @match        *://*/*
 // @downloadURL  https://ecooorg.github.io/Mosaic/immogr-helper.user.js
 // @updateURL    https://ecooorg.github.io/Mosaic/immogr-helper.user.js
 // @grant        GM_setValue
@@ -43,7 +36,7 @@
     return;
   }
 
-  // On a listing site: act only on the page the banner was pressed for.
+  // Anywhere else (a card may link to any site): do nothing unless this is the page the banner was pressed for.
   const pending = GM_getValue('pending', null);
   if (!pending || Date.now() - pending.at > WAIT_MS || site(pending.url) !== site(location.href)) return;
   const wanted = listingNumber(pending.url);
