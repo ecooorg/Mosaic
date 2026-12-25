@@ -6,6 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { buildCanonicalRegistryFromCheckout, canonicalizeResidentialProperties, canonicalizeResidentialPropertyCandidates, preserveAllPropertyCards, isAggregateCatalogueRecord, isBuildingLevelCandidate, hasNoCriticalPropertyFields, legacyCardsToResidentialProperties, propertyCardsArchiveMarkdownToResidentialProperties } from '../server/immogr/canonical-registry.ts';
 import { PROPERTY_CARD_DISPLAY_LIMITS, compactPropertyCharacteristics, googleMapsUrlFromSwissGrid, renderPropertyCardMarkdown, renderPropertyCardsHtml, swissGridToWgs84, toPropertyDisplayModel } from '../src/immogr/property-display-model.ts';
+import { promoteCandidates } from '../src/immogr/promotion.ts';
 import { IMMOGR_LOCALITIES } from '../server/immogr/localities.ts';
 
 const property = (id, overrides = {}) => ({
@@ -677,4 +678,23 @@ test('removing a card does not restart the finished valuation integration', () =
   assert.equal(valuationAlreadyApplied([done]), true);
   assert.equal(valuationAlreadyApplied([done, { fieldEvidence: {} }]), false);
   assert.equal(valuationAlreadyApplied([]), false);
+});
+
+test('a candidate with a read page, house address, rooms and rent becomes a registry card once (D-IMMOGR-063)',()=>{
+ const candidate=(id,extra={})=>({id,url:`https://flatfox.ch/en/flat/x/${id.replace(/\D/g,'')}/`,title:'3.5 Zimmer Wohnung mieten',localityId:'chur',address:'Austrasse 14, 7000 Chur',rooms:3.5,askingRentCHF:1180,askingRentPeriod:'month',listingType:'rent',manualCapture:{capturedAt:'2026-12-25'},...extra});
+ const rows=[property('known',{address:'Stationsstrasse 12, 7206 Igis'})];
+ const run=promoteCandidates([
+  candidate('lead-100001'),
+  candidate('lead-100002',{address:'Austr. 14, 7000 Chur'}),
+  candidate('lead-100003',{address:'7000 Chur'}),
+  candidate('lead-100004',{address:'Gasse 1, 7000 Chur',manualCapture:null}),
+  candidate('lead-100005',{address:'Gasse 2, 7000 Chur',listingType:'sale'}),
+  candidate('lead-100006',{address:'Gasse 3, 7000 Chur',askingRentCHF:null,listingType:'inactive',manualCapture:null}),
+  candidate('lead-100007',{address:'Gasse 4, 8000 Zürich'})
+ ],rows);
+ assert.deepEqual(run.rows.map(row=>row.propertyId),['known','lead-100001','lead-100006']);
+ assert.equal(run.held,1,'same address and rooms is left to the Owner');
+ assert.equal(run.rows[2].registryStatus,'listing_removed');
+ assert.equal(promoteCandidates([candidate('lead-100001')],run.rows).added,0,'the same advertisement never adds a second card');
+ assert.equal(promoteCandidates([candidate('lead-100001')],[],[{...run.rows[1],exclusion:{removedByOwner:true}}]).added,0,'a card the Owner removed stays removed');
 });

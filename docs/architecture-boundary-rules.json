@@ -52,6 +52,11 @@
   ],
   "allowedExceptions": [
     {
+      "from": "src/immogr/promotion.ts",
+      "to": "cloudflare/worker/immogr-fields.js",
+      "reason": "The candidate promotion rule must recognise an advertisement exactly as the Worker does; immogr-fields.js is pure and has no imports."
+    },
+    {
       "from": "server/immogr/canonical-registry.ts",
       "to": "src/immogr/property-display-model.ts",
       "reason": "This exact pure, framework-free display-model module is shared by the ImmoGR client and server-generated Markdown export; keep the dependency scoped to this file until a dedicated shared package is introduced."

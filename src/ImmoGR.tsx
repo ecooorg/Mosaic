@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { TopBar } from './TopBar';
 import { CaptureBanner, HelperSetup, NextBatch, captureAddress, isListLink, useCaptureSaved } from './immogr/ManualCapture';
 import { toEnglishDeep, toEnglishNotes } from './immogr/english-notes';
+import { matchRegistry, registryIndex } from './immogr/promotion';
 import { PROPERTY_CARD_DISPLAY_LIMITS, compactDisplayText, compactPropertyCharacteristics, filterPropertyCards, registryStaleSince, toPropertyDisplayModel, type PropertyCardFilters, type PropertyCardInput } from './immogr/property-display-model';
 type ArchiveCard = PropertyCardInput & {
   listedUrl?: string; listParsedAt?: string;
@@ -101,6 +102,8 @@ function PropertyCard({card:stored}:{card:ArchiveCard}) {
   </p>}
   {needsCapture&&<CaptureBanner key={captureUrl} cardId={stored.id} url={captureUrl}/>}
   {stored.listParsedAt&&<p data-testid="immogr-list-parsed" style={{...rowStyle,color:'#188038',fontWeight:700}}>List parsed on {String(stored.listParsedAt).slice(0,10)}{stored.listedUrl?'':' — this object is not named in it'}</p>}
+  {stored.possible&&<p data-testid="immogr-registry-duplicate" style={{...rowStyle,color:'#8a5a00',fontWeight:700}}>Possible duplicate of a registry card (same address and rooms) — the Owner decides</p>}
+  {!stored.manualCapture&&stored.listingType==='inactive'&&<p style={{...rowStyle,color:'#c5221f',fontWeight:700}}>The listing no longer exists</p>}
   {!!stored.possibleDuplicates?.length&&<p data-testid="immogr-possible-duplicate" style={{...rowStyle,color:'#8a5a00',fontWeight:700}}>Possible duplicate (same address and rent): {stored.possibleDuplicates.map((item:{url:string;title:string})=><a key={item.url} href={item.url} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}> {new URL(item.url).hostname.replace(/^www\./,'')}</a>)}</p>}
   {(stored.records?.length||0)>1&&<p data-testid="immogr-same-listing" style={rowStyle}><strong>Same listing, {stored.records.length} links:</strong> {stored.records.map((item:{id:string;url:string})=><a key={item.id} href={item.url} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}> {new URL(item.url).hostname.replace(/^www\./,'')}</a>)}</p>}
   <p style={rowStyle}><strong>Address:</strong> {model.address||<Missing>Not specified</Missing>}</p>
@@ -273,7 +276,11 @@ export default function ImmoGR() {
  }));
  const filtersActive=Object.values(activeFilters).some(value=>value!=null);
  const [shownKinds,setShownKinds]=useState<string[]>([]);
- const filteredCandidates=onlyToUpdate(filterPropertyCards(candidateCatalog||[],activeFilters),activeFilters).filter(card=>!HIDDEN_KINDS.some(([kind])=>kind===card.listingType)||shownKinds.includes(card.listingType));
+ // A candidate that is now a registry card is no longer listed here.
+ const inRegistry=registryIndex(allCards);
+ const openCandidates=(candidateCatalog||[]).map(card=>({id:card.id,...matchRegistry(card,inRegistry)})).filter(card=>!card.same);
+ const openById=new Map(openCandidates.map(card=>[card.id,card]));
+ const filteredCandidates=onlyToUpdate(filterPropertyCards(candidateCatalog||[],activeFilters),activeFilters).filter(card=>openById.has(card.id)).map(card=>({...card,possible:openById.get(card.id)?.possible}) as ArchiveCard).filter(card=>!HIDDEN_KINDS.some(([kind])=>kind===card.listingType)||shownKinds.includes(card.listingType));
  // A page saved in another tab: read the open view again quietly, keeping the place on screen. The last answer wins.
  const refreshSequence=useRef(0);
  useCaptureSaved(()=>{
@@ -385,7 +392,7 @@ export default function ImmoGR() {
    </section>)}
   </section></>}
   {catalogView==='candidates'&&<section data-testid="immogr-candidate-catalog" aria-label="All discovery candidates">
-   <h2 style={{fontSize:21,margin:'4px 0 8px'}}>Candidates <span style={{fontSize:14,fontWeight:400,color:'#65717d'}}>({filteredCandidates.length} of {candidateCatalog?.length??0})</span></h2>
+   <h2 style={{fontSize:21,margin:'4px 0 8px'}}>Candidates <span style={{fontSize:14,fontWeight:400,color:'#65717d'}}>({filteredCandidates.length} of {openCandidates.length})</span></h2>
    <p style={{margin:'0 0 10px',color:'#526273'}}>Rentals and records of unknown kind. Nothing is deleted; other kinds can be shown below. Candidates remain separate from the canonical registry.</p>
    <p data-testid="immogr-candidate-kinds" style={{margin:'0 0 14px',display:'flex',flexWrap:'wrap',gap:14}}>{HIDDEN_KINDS.map(([kind,label])=><label key={kind}><input type="checkbox" checked={shownKinds.includes(kind)} onChange={()=>setShownKinds(value=>value.includes(kind)?value.filter(item=>item!==kind):[...value,kind])}/> {label} ({(candidateCatalog||[]).filter(card=>card.listingType===kind).length})</label>)}</p>
    {candidateCatalogLoading&&<p role="status">Loading all candidates…</p>}

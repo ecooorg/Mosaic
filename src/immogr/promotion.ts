@@ -1,0 +1,114 @@
+// When a candidate becomes a registry card (D-IMMOGR-063). Used by scripts/immogr-promote-candidates.mjs, which writes
+// the registry, and by the screen, which then no longer lists the candidate.
+import { isListPage, listingKey, listingType } from '../../cloudflare/worker/immogr-fields.js';
+import { IMMOGR_LOCALITIES } from './localities';
+
+type Card = Record<string, any>;
+
+const EMPTY = (value: unknown) => value == null || value === '';
+const flat = (value: unknown) => String(value || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '');
+const places = new Map(IMMOGR_LOCALITIES.map((place) => [flat(place.name), place.id]));
+
+/** Street with house number, in one spelling. Empty when the address names no house. */
+const streetOf = (address: unknown) => {
+  const street = String(address || '').split(',')[0].replace(/\b7\d{3}\b.*$/, '').replace(/str(?:\.|asse)/i, 'str');
+  return /[a-zäöü]{3}.*\s\d+\s?[a-z]?\b/i.test(street) ? flat(street) : '';
+};
+
+/** The place the address is in: its own town when it names one, else the place the candidate was found for. */
+function localityOf(card: Card): string {
+  const address = String(card.address || '');
+  const town = /\b(\d{4})\s+([^,(]+)/.exec(address);
+  if (!town) return String(card.localityId || '');
+  return town[1].startsWith('7') ? places.get(flat(town[2])) || '' : '';
+}
+
+const addressKey = (card: Card) => (streetOf(card.address) ? localityOf(card) + '|' + streetOf(card.address) + '|' + Number(card.rooms) : '');
+const urlsOf = (card: Card): string[] => [...new Set([card.url, ...(card.records || []).map((item: Card) => item.url), ...(card.evidence || []).map((item: Card) => item?.url)]
+  .filter((url): url is string => Boolean(url) && !isListPage(url)))];
+const ownUrls = (card: Card): string[] => [...new Set([card.url, ...(card.records || []).map((item: Card) => item.url)].filter((url) => url && !isListPage(url)) as string[])];
+
+export function registryIndex(rows: Card[]) {
+  const ids = new Set<string>(), links = new Map<string, Set<string>>(), addresses = new Map<string, Card[]>();
+  const add = (row: Card) => {
+    const id = String(row.propertyId || row.id);
+    ids.add(id);
+    for (const url of urlsOf(row)) links.set(listingKey(url), (links.get(listingKey(url)) || new Set()).add(id));
+    const key = addressKey(row);
+    if (key) addresses.set(key, [...(addresses.get(key) || []), row]);
+  };
+  rows.forEach(add);
+  return { ids, links, addresses, add };
+}
+
+/** `same`: the card of this very advertisement. `possible`: one that looks like the same flat; the Owner decides. */
+export function matchRegistry(card: Card, index: ReturnType<typeof registryIndex>): { same?: string; possible?: boolean } {
+  if (index.ids.has(String(card.id))) return { same: String(card.id) };
+  // Only a link that names one advertisement counts: an agency or catalogue page is shared by many flats.
+  const numbered = ownUrls(card).map((url) => listingKey(url)).filter((key) => key.includes(':') || /\d{5,}|[a-f0-9]{8}-[a-f0-9]{4}/.test(key));
+  const linked = new Set(numbered.flatMap((key) => [...(index.links.get(key) || [])]));
+  if (linked.size === 1) return { same: [...linked][0] };
+  const alike = (index.addresses.get(addressKey(card)) || [])
+    .some((row) => EMPTY(row.areaSqm) || EMPTY(card.areaSqm) || Number(row.areaSqm) === Number(card.areaSqm));
+  return { possible: linked.size > 1 || alike };
+}
+
+/** The registry record a candidate becomes, or null when it does not yet meet the rule. */
+export function promotedRecord(card: Card): Card | null {
+  const removed = card.listingType === 'inactive';
+  const url = card.manualCapture?.url || card.url;
+  // What the advertisement itself is, leaving aside that it has been withdrawn.
+  const kind = listingType({ title: card.title, description: card.description, url: card.url });
+  if (['sale', 'not_listing', 'not_housing'].includes(removed ? kind : card.listingType) || !url || isListPage(url)) return null;
+  const locality = localityOf(card);
+  if (!locality || !streetOf(card.address) || EMPTY(card.rooms) || !(Number(card.rooms) > 0)) return null;
+  const price = Number(card.askingRentCHF) > 0 || /\d{3}/.test(String(card.priceText || ''));
+  // A running advertisement needs its page read and a rent; a withdrawn one is kept as history without them.
+  if (!removed && (!card.manualCapture || !price)) return null;
+  const links = ownUrls(card);
+  return {
+    propertyId: String(card.id), localityId: locality,
+    displayName: String(card.rooms) + ' Zimmer — ' + String(card.address),
+    unitType: /house/.test(String(card.unitType)) ? 'house' : 'apartment',
+    address: card.address, rooms: Number(card.rooms), areaSqm: card.areaSqm ?? null,
+    askingRentCHF: card.askingRentCHF ?? null, askingRentPeriod: card.askingRentPeriod ?? null, priceText: card.priceText ?? null,
+    description: String(card.description || '').replace(/\[(?:phone|contact) omitted\]/g, '').slice(0, 1200),
+    contacts: card.contacts || [], roles: card.roles || [], aliases: card.title ? [String(card.title)] : [],
+    evidence: [url, ...links.filter((other) => other !== url)].map((link) => ({ sourceId: 'immogr-candidate', url: link, title: String(card.title || ''), quote: '', retrievedAt: card.manualCapture?.capturedAt || card.lastSeenAt || null })),
+    rentalEpisodes: [], reviewStatus: 'requires_confirmation', registryStatus: removed ? 'listing_removed' : 'promoted_candidate',
+    ...(removed ? { listingType: 'inactive' } : {}),
+    ...(card.manualCapture ? { manualCapture: card.manualCapture } : {}),
+  };
+}
+
+/** One run over all candidates. Rows are only added to or filled in, never changed in what they already say. */
+export function promoteCandidates(candidates: Card[], registry: Card[], ownerRemoved: Card[] = []) {
+  const rows = registry.map((row) => ({ ...row }));
+  const index = registryIndex(rows), gone = registryIndex(ownerRemoved);
+  const byId = new Map(rows.map((row) => [String(row.propertyId), row]));
+  let added = 0, filled = 0, held = 0;
+  // Running advertisements first, so a withdrawn twin does not take the place of a running one.
+  for (const card of [...candidates].sort((a, b) => Number(a.listingType === 'inactive') - Number(b.listingType === 'inactive'))) {
+    if (matchRegistry(card, gone).same) continue;
+    const record = promotedRecord(card);
+    const match = matchRegistry(card, index);
+    if (match.same) {
+      const row = byId.get(match.same)!;
+      const have = new Set(urlsOf(row).map(listingKey));
+      const links = ownUrls(card).filter((url) => !have.has(listingKey(url)));
+      if (!record || !links.length) continue;
+      row.evidence = [...(row.evidence || []), ...record.evidence.filter((item: Card) => links.includes(item.url))];
+      for (const key of ['address', 'rooms', 'areaSqm', 'askingRentCHF', 'askingRentPeriod', 'priceText']) if (EMPTY(row[key]) && !EMPTY(record[key])) row[key] = record[key];
+      if (!row.contacts?.length) row.contacts = record.contacts;
+      index.add(row);
+      filled += 1;
+    } else if (record) {
+      if (match.possible) { held += 1; continue; }
+      rows.push(record);
+      byId.set(record.propertyId, record);
+      index.add(record);
+      added += 1;
+    }
+  }
+  return { rows, added, filled, held };
+}

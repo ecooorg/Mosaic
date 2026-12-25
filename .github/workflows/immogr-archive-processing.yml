@@ -9,6 +9,8 @@ on:
       - 'scripts/immogr-second-pass-enrichment.py'
       - 'scripts/immogr-contact-enrichment.py'
       - 'scripts/immogr-manual-zip-import.py'
+      - 'scripts/immogr-promote-candidates.mjs'
+      - 'src/immogr/promotion.ts'
       - 'server/immogr/archive-collector.ts'
       - 'server/immogr/locality-archive.ts'
       - 'server/immogr/canonical-registry.ts'
@@ -94,6 +96,7 @@ jobs:
             echo "Private canonical registry write attempt ${attempt}/4"
             rm -rf data
             cp -a private-data/data data
+            node --import tsx scripts/immogr-promote-candidates.mjs 2>> "$RUNNER_TEMP/immogr-private-enrichment.log" || echo "::warning::Candidates were not moved in this run."
             python3 scripts/immogr-second-pass-enrichment.py >> "$RUNNER_TEMP/immogr-private-enrichment.log" 2>&1
             python3 scripts/immogr-contact-enrichment.py >> "$RUNNER_TEMP/immogr-private-enrichment.log" 2>&1
             node --import tsx -e "import { buildCanonicalRegistryFromCheckout } from './server/immogr/canonical-registry.ts'; const summary = await buildCanonicalRegistryFromCheckout(); console.log('[ImmoGRCanonicalRegistry]', JSON.stringify(summary));" >> "$RUNNER_TEMP/immogr-private-enrichment.log" 2>&1

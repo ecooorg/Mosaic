@@ -170,3 +170,23 @@ This temporary branch/PR rule is superseded by D-IMMOGR-054. Retained as histori
   its data.
 - A copied brochure (expydoc.com), the 2022 Landquart list on immoyou.ch and accommodation result pages
   (`/ukv/result…`) ask for no capture. Result pages count as “Not a single listing”. Nothing stored is deleted.
+
+## D-IMMOGR-063 — A candidate that meets the rule moves to the registry by itself (2026-12-25)
+
+Owner decision. A candidate becomes a registry card when all of these hold:
+
+1. it is a housing rental (not a sale, a list, a garage or an office); holiday accommodation counts;
+2. its listing page was read (not only a search snippet);
+3. its address names a street and house number in one of the ImmoGR localities;
+4. its number of rooms is known;
+5. its rent is known, with the period when the page states one.
+
+A contact is not required: the listing link is the way to get in touch. A listing that has already been removed moves
+too when its address and rooms are known; the card is marked as removed and kept as history.
+
+Duplicates: the same advertisement never makes a second card; its new links and missing data are added to the card it
+already has. A match by address, rooms and area only keeps the candidate in Candidates, marked as a possible duplicate,
+until the Owner decides, because one building can hold several equal flats. A card the Owner had removed stays removed.
+
+The scheduled processing run does this (`scripts/immogr-promote-candidates.mjs`, rule in `src/immogr/promotion.ts`).
+A promoted candidate is no longer listed in Candidates and stays in the registry when its listing disappears.
