@@ -29,6 +29,8 @@ const card = {
   contacts: [{ type: 'website', value: 'https://example.test', note: 'Public agency contact' }],
   evidence: [{ url: 'https://example.test/1', title: 'Test source', quote: 'Requires confirmation' }], rentalEpisodes: [], roles: [],
 };
+// A candidate is another advertisement than the registry card; the same one would not be listed (D-IMMOGR-063).
+const candidate = { ...card, id: 'chur:test-2', url: 'https://example.test/2', rooms: 2.5, evidence: [{ url: 'https://example.test/2', title: 'Test source', quote: 'Requires confirmation' }] };
 const project = { id: 'p1', name: 'Synthetic project', status: 'active', state: { goal: 'Synthetic goal', passport: { status: 'confirmed', projectType: 'software project', goal: 'Synthetic goal', users: 'Owner', inputsOutputs: 'None', constraints: 'None', securityData: 'None', successCriteria: 'Reviewed', budget: { calls: 40, tokens: 200000, executorRuns: 8 }, executor: 'model_patch', humanLevel: 'supervised' } }, state_version: 1, updated_at: '2026-12-17T00:00:00Z' };
 function api(pathname) {
   if (pathname === '/api/session') return { success: true, authenticated: true, required: true, projectModeEnabled: true, capabilities: { analysis: true, plans: true, programZip: true, manualDelivery: { githubRead: true }, githubWrite: true } };
@@ -36,7 +38,7 @@ function api(pathname) {
   if (pathname === '/api/projects/p1') return { success: true, data: project };
   if (/^\/api\/projects\/p1\/code$/.test(pathname)) return { success: true, data: [] };
   if (/^\/api\/projects\/p1\/(plans|approvals|tasks|settings|artifacts|ledger|decisions)/.test(pathname)) return { success: true, data: [] };
-  if (pathname === '/api/immogr/candidates') return { success: true, candidates: [card], count: 1, source: 'synthetic-screen-check' };
+  if (pathname === '/api/immogr/candidates') return { success: true, candidates: [candidate], count: 1, source: 'synthetic-screen-check' };
   if (pathname.startsWith('/api/immogr/search-all')) return { success: true, mode: 'local', localityId: 'all', localityName: 'All', summary: {}, cards: [card], documentMatches: [], coverage: [], completeness: {}, disclaimer: '', page: { nextOffset: null, totalBytes: 1 } };
   return { success: true, data: [] };
 }
