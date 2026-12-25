@@ -97,3 +97,9 @@ test('“Next 20” takes the next untried banners and never loads two alike tog
   assert.equal(batchKey('https://www.fhgr.ch/wohnung/?apartmentUid=963&cHash=a'), batchKey('https://fhgr.ch/wohnung?apartmentUid=964&cHash=b'));
   assert.notEqual(batchKey(shown[1].url), batchKey(shown[2].url));
 });
+
+test('a “404” page marks the listing as gone and saves nothing from its footer', async () => {
+  const { fieldsFromPage } = await import('../cloudflare/worker/immogr-fields.js');
+  const read = fieldsFromPage({ url: 'https://example.ch/wohnung/963', title: '404 - Seite nicht gefunden', text: 'Die Seite gibt es nicht. Pulvermühlestrasse 57, 7000 Chur, info@example.ch' });
+  assert.deepEqual(read, { fields: { contacts: [] }, removed: true });
+});

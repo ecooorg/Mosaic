@@ -118,6 +118,7 @@ export function listingKey(url) {
 const PHONE = /(?<![\d.])(?:\+41|0041|0)[\s.]?\(?\d{2}\)?[\s./-]?\d{3}[\s./-]?\d{2}[\s./-]?\d{2}(?![\d])/g;
 const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}/g;
 const PORTAL_MAIL = /@(?:[\w-]+\.)*(?:homegate|immoscout24|flatfox|comparis|anibis|tutti|newhome|womilo|sentry|example)\./i;
+const NOT_FOUND_TITLE = /^\s*404\b|seite nicht gefunden|page not found|page introuvable|pagina non trovata/i;
 const REMOVED = /(?:nicht mehr verf\u00fcgbar|no longer (?:available|online)|n'est plus disponible|non \u00e8 pi\u00f9 disponibile|inserat wurde (?:gel\u00f6scht|deaktiviert)|this ad (?:has been|was) (?:removed|deleted))/i;
 
 // Where portals send the reader when the advertisement is gone: a list of other flats, or a "not found" page.
@@ -145,7 +146,7 @@ function structuredData(jsonLd) {
 export function fieldsFromPage({ url = '', title = '', text = '', jsonLd = '', links = [] } = {}) {
   const full = String(text).replace(/\r/g, ''), body = ownPart(full);
   // A removed listing's page shows other, recommended listings: nothing on it describes this card.
-  if (REMOVED.test(body.slice(0, 5000)) || GONE_URL.test(url)) return { fields: { contacts: [] }, removed: true };
+  if (REMOVED.test(body.slice(0, 5000)) || NOT_FOUND_TITLE.test(title) || GONE_URL.test(url)) return { fields: { contacts: [] }, removed: true };
   const head = String(title) || body.trim().split('\n')[0] || '';
   const fields = fieldsFromText(head, body.slice(0, 20000));
   const data = structuredData(jsonLd);

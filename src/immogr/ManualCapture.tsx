@@ -145,6 +145,9 @@ export const BATCH_SIZE = 20;
 const TRIED_KEY = 'immogr-batch-tried';
 // A page that failed stays with the helper this long.
 const HELPER_HOLDS_MS = 10 * 60 * 1000;
+// Some tabs never answer (a moved page, a tab the browser put to sleep), so the run ends once nothing more arrives.
+const FIRST_ANSWER_MS = 60 * 1000;
+const QUIET_MS = 30 * 1000;
 export type BatchItem = { id: string; url: string };
 
 /** The helper tells pages apart by listing number, else by site and path: two alike must not load together. */
@@ -176,11 +179,23 @@ export function NextBatch({ style, onStatus: setStatus }: { style: CSSProperties
   const [running, setRunning] = useState(false);
   const run = useRef({ active: new Map<string, string>(), failedAt: new Map<string, number>(), saved: 0, failed: 0, total: 0, tried: readTried() });
 
-  const report = () => {
+  const timer = useRef<number | undefined>(undefined);
+  const counts = () => run.current.saved + ' saved' + (run.current.failed ? ', ' + run.current.failed + ' not loaded' : '');
+  const end = () => {
+    window.clearTimeout(timer.current);
+    const state = run.current, silent = state.active.size;
+    // An unanswered page stays with the helper, so no page like it is opened for a while.
+    for (const key of state.active.values()) state.failedAt.set(key, Date.now());
+    state.active.clear();
+    setRunning(false);
+    setStatus('Done: ' + counts() + (silent ? ', ' + silent + ' did not answer' : '') + '.');
+  };
+  const report = (wait: number) => {
     const state = run.current;
-    const counts = state.saved + ' saved' + (state.failed ? ', ' + state.failed + ' not loaded' : '');
-    if (state.active.size) setStatus('Loading ' + state.total + ' pages: ' + counts + '.');
-    else { setRunning(false); setStatus('Done: ' + counts + '.'); }
+    if (!state.active.size) { end(); return; }
+    setStatus('Loading ' + state.total + ' pages: ' + counts() + '.');
+    window.clearTimeout(timer.current);
+    timer.current = window.setTimeout(end, wait);
   };
 
   useEffect(() => {
@@ -189,12 +204,12 @@ export function NextBatch({ style, onStatus: setStatus }: { style: CSSProperties
       if (key === undefined) return;
       state.active.delete(id);
       if (saved) state.saved += 1; else { state.failed += 1; state.failedAt.set(key, Date.now()); }
-      report();
+      report(QUIET_MS);
     };
     const saved = on(true), failed = on(false);
     window.addEventListener('immogr-saved', saved);
     window.addEventListener('immogr-failed', failed);
-    return () => { window.removeEventListener('immogr-saved', saved); window.removeEventListener('immogr-failed', failed); };
+    return () => { window.clearTimeout(timer.current); window.removeEventListener('immogr-saved', saved); window.removeEventListener('immogr-failed', failed); };
   }, []);
 
   const start = () => {
@@ -216,7 +231,7 @@ export function NextBatch({ style, onStatus: setStatus }: { style: CSSProperties
     for (const item of next) state.tried.add(item.id);
     writeTried(state.tried);
     setRunning(true);
-    report();
+    report(FIRST_ANSWER_MS);
     for (const item of next) banners.get(item.id)?.click();
   };
 
