@@ -1,11 +1,11 @@
 {
-  "generatedAt": "2026-12-24T22:27:19Z",
+  "generatedAt": "2026-12-25T08:09:16Z",
   "generator": "scripts/docsGenerateInventories.mjs",
   "sourceFiles": [
     "cloudflare/worker/worker.js",
     "server/expertStages.ts"
   ],
-  "count": 73,
+  "count": 74,
   "routes": [
     {
       "method": "POST",
@@ -100,6 +100,11 @@
     {
       "method": "GET",
       "path": "/api/immogr/candidates",
+      "file": "cloudflare/worker/worker.js"
+    },
+    {
+      "method": "POST",
+      "path": "/api/immogr/capture",
       "file": "cloudflare/worker/worker.js"
     },
     {

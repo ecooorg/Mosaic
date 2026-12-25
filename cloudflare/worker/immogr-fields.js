@@ -1,0 +1,210 @@
+// What a listing's own text says: rooms, rent, area, address, contacts, and what kind of page it is.
+// Pure functions, used for stored discovery leads, for pages the Owner saves by hand, and for grouping duplicates.
+
+const number = (text) => Number(String(text).replace(/[\u2019' ]/g, '').replace(/,(?=\d{3}\b)/g, '').replace(',', '.'));
+const unique = (items, key) => [...new Map(items.map((item) => [key(item), item])).values()];
+
+function roomsIn(text) {
+  const half = String(text).replace(/(\d)\s?(?:\u00bd|1\/2)/g, '$1.5').replace(/\*\*/g, '');
+  const found = /(\d{1,2}(?:[.,]5)?)[\s-]*(?:Zimmer|Zi\b|Zim\.|rooms?\b|pi\u00e8ces|locali|locale)/i.exec(half)
+    || /(?:No\. of rooms|Number of rooms|Anzahl Zimmer|Zimmer|Rooms)[\s:|]*(\d{1,2}(?:[.,]5)?)(?![\d.,])/i.exec(half);
+  const rooms = found ? number(found[1]) : null;
+  return rooms >= 1 && rooms <= 15 ? rooms : null;
+}
+
+// A monthly rent, not a sale price, a deposit or a price per square metre.
+function rentIn(title, body) {
+  const amount = "(\\d{1,2}[\\u2019',]\\d{3}|\\d{3,5})";
+  const patterns = [
+    [title, new RegExp('CHF\\s*' + amount + '(?![\\d\\u2019\',])', 'i')],
+    [title, new RegExp(amount + '\\s*CHF\\b', 'i')],
+    [body, new RegExp('(?:Miete|Mietpreis|Bruttomiete|Mietzins|Rent|Loyer|Affitto)\\b[^\\d\\n]{0,25}CHF\\s*' + amount + '(?![\\d\\u2019\',])', 'i')],
+    [body, new RegExp('CHF\\s*' + amount + "(?:\\.[-\\u2013])?\\s*(?:\\*\\*)?\\s*(?:/|per |pro |par |al )\\s*(?:month|monat|mois|mese|mt\\b)", 'i')],
+  ];
+  for (const [text, pattern] of patterns) {
+    const found = pattern.exec(String(text || ''));
+    const value = found ? number(found[1].replace(/[,']/g, '')) : null;
+    if (value >= 200 && value <= 20000) return value;
+  }
+  return null;
+}
+
+function areaIn(text) {
+  const clean = String(text).replace(/\*\*/g, '');
+  const found = /(?:Surface living|Living\s?space|Living area|Wohnfl\u00e4che|Nettowohnfl\u00e4che|Surface habitable|Fl\u00e4che)[\s:|]*(\d{2,3})\s*m/i.exec(clean)
+    || /(\d{2,3})\s*m(?:\u00b2|2)\s*(?:Living area|Wohnfl\u00e4che|living space)/i.exec(clean)
+    || /\bauf\s+(\d{2,3})\s*m(?:\u00b2|2)/i.exec(clean);
+  const area = found ? Number(found[1]) : null;
+  return area >= 10 && area <= 600 ? area : null;
+}
+
+const NOT_A_STREET = /(?:rooms?|zimmer|locali|locale|floor|etage|stock|piano|chf|\bm2\b|referenz|objekt|wohnung|apartment)\b/i;
+function addressIn(title) {
+  const parts = String(title || '').split(/\s*[,\u00b7|]\s*|\s+[-\u2013]\s+|\s+in\s+(?=[A-Z\u00c4\u00d6\u00dc])/);
+  for (let i = 0; i < parts.length; i++) {
+    const part = parts[i].trim();
+    if (!/^[A-Z\u00c4\u00d6\u00dc][^\d:!?]{2,40}\s\d{1,3}\s?[a-z]?$/.test(part) || NOT_A_STREET.test(part)) continue;
+    const town = /^\d{4}\s+\S/.test(parts[i + 1] || '') ? ', ' + parts[i + 1].trim() : '';
+    return part + town;
+  }
+  return '';
+}
+
+/** Rooms, monthly rent, living area and street address found in a title and the text that follows it. */
+export function fieldsFromText(title, body = '') {
+  const fields = {};
+  const rooms = roomsIn(title) ?? roomsIn(body);
+  if (rooms != null) fields.rooms = rooms;
+  const rent = rentIn(title, body);
+  if (rent != null) { fields.askingRentCHF = rent; fields.askingRentPeriod = 'month'; }
+  const area = areaIn(title + '\n' + body);
+  if (area != null) fields.areaSqm = area;
+  // Failing that, a street with a Graubünden post code in the text itself.
+  const address = addressIn(title) || (/([A-Z\u00c4\u00d6\u00dc][\w\u00c0-\u017e.'-]*(?:stra\u00dfe|strasse|weg|gasse|platz)\s\d{1,3}[a-z]?),\s*(7\d{3}\s[A-Z\u00c4\u00d6\u00dc][\w\u00c0-\u017e/-]*)/.exec(body) || []).slice(1).join(', ');
+  if (address) fields.address = address;
+  return fields;
+}
+
+const SALE_URL = /\/(?:buy|kaufen|acheter|comprare|acquistare|verkauf)(?:[/?-]|$)/i;
+const SALE_TITLE = /\b(?:kaufen|zu verkaufen|verkauf|for sale|to buy|[\u00e0a] vendre|in vendita)\b/i;
+const RENT_TEXT = /(?:\/(?:rent|mieten|louer|affittare|flat|wohnung)\/|\bmieten\b|zu vermieten|\bfor rent\b|\bto rent\b|\brental\b|\bmiete\b|per month|\/ ?month|\/ ?monat|pro monat|affitto|louer)/i;
+const NOT_HOUSING = /\b(?:parkplatz|einstellplatz|parking|garage|lager\w*|b\u00fcro\w*|gewerbe\w*|office|commercial|werkstatt|praxis|atelier|storage|ladenlokal|retail|hobbyraum|bastelraum)\b/i;
+const HOUSING = /(?:wohnung|wohnen|haus\b|h\u00e4usli|apartment|flat\b|house|studio|chalet|maisonette|zimmer|rooms?\b|loft)/i;
+const CATALOGUE_URL = /\/(?:matching-list|trefferliste|real-estate\/|ort-)|\/(?:mieten|kaufen)\/?$|\/immobilien\/marktplatz\//i;
+
+/** "rent", "sale", "not_listing", "not_housing", "inactive" or "unclear". */
+export function listingType({ title = '', description = '', url = '', sourceStatus = '' } = {}) {
+  const head = String(title);
+  if (sourceStatus === 'listing_inactive') return 'inactive';
+  if (sourceStatus === 'catalogue_page' || CATALOGUE_URL.test(url) || /^\s*\d+\s+(?:apartments|wohnungen|properties|immobilien)\b/i.test(head)) return 'not_listing';
+  const price = /(?:CHF|Price:)\s*(\d[\d\u2019',]{5,})/i.exec(head + ' ' + String(description).slice(0, 200));
+  if (sourceStatus === 'sale_offer' || SALE_URL.test(url) || (SALE_TITLE.test(head) && !RENT_TEXT.test(head)) || (price && number(price[1].replace(/[,']/g, '')) >= 100000)) return 'sale';
+  if (NOT_HOUSING.test(head) && !HOUSING.test(head) && roomsIn(head) == null && !(roomsIn(description) >= 2)) return 'not_housing';
+  if (RENT_TEXT.test(url + ' ' + head + ' ' + String(description).slice(0, 700)) || rentIn(head, description) != null) return 'rent';
+  return 'unclear';
+}
+
+/** The same advertisement has one key on every address it is published under. */
+export function listingKey(url) {
+  let parsed;
+  try { parsed = new URL(String(url)); } catch { return ''; }
+  const host = parsed.hostname.replace(/^www\./, '').toLowerCase();
+  const path = parsed.pathname.replace(/\/+$/, '');
+  const id = (pattern) => pattern.exec(path)?.[1];
+  if (host.endsWith('flatfox.ch') && id(/\/(\d{6,})$/)) return 'flatfox:' + id(/\/(\d{6,})$/);
+  if (/^(?:homegate|immoscout24)\.ch$/.test(host) && id(/\/(\d{9,11})$/)) return 'smg:' + id(/\/(\d{9,11})$/);
+  if (/^(?:anibis|tutti)\.ch$/.test(host) && id(/\/(\d{8,})$/)) return host + ':' + id(/\/(\d{8,})$/);
+  return host + path.toLowerCase() + (parsed.search || '');
+}
+
+const PHONE = /(?<![\d.])(?:\+41|0041|0)[\s.]?\(?\d{2}\)?[\s./-]?\d{3}[\s./-]?\d{2}[\s./-]?\d{2}(?![\d])/g;
+const EMAIL = /[\w.+-]+@[\w-]+(?:\.[\w-]+)*\.[A-Za-z]{2,}/g;
+const PORTAL_MAIL = /@(?:[\w-]+\.)*(?:homegate|immoscout24|flatfox|comparis|anibis|tutti|newhome|womilo|sentry|example)\./i;
+const REMOVED = /(?:nicht mehr verf\u00fcgbar|no longer (?:available|online)|n'est plus disponible|non \u00e8 pi\u00f9 disponibile|inserat wurde (?:gel\u00f6scht|deaktiviert)|this ad (?:has been|was) (?:removed|deleted))/i;
+
+function structuredData(jsonLd) {
+  const found = {};
+  const visit = (node) => {
+    if (Array.isArray(node)) return node.forEach(visit);
+    if (!node || typeof node !== 'object') return;
+    const set = (key, value) => { if (value && found[key] == null) found[key] = value; };
+    set('rooms', Number(node.numberOfRooms?.value ?? node.numberOfRooms) || null);
+    set('areaSqm', Number(node.floorSize?.value) || null);
+    set('price', Number(node.offers?.price ?? node.offers?.priceSpecification?.price) || null);
+    set('phone', typeof node.telephone === 'string' ? node.telephone : null);
+    set('email', typeof node.email === 'string' ? node.email : null);
+    if (node.address?.streetAddress) set('address', [node.address.streetAddress, [node.address.postalCode, node.address.addressLocality].filter(Boolean).join(' ')].filter(Boolean).join(', '));
+    Object.values(node).forEach(visit);
+  };
+  for (const block of String(jsonLd || '').split('\n\u0000\n')) { try { visit(JSON.parse(block)); } catch { /* a portal's own broken block says nothing */ } }
+  return found;
+}
+
+/** Everything a page saved by hand says about one property. */
+export function fieldsFromPage({ url = '', title = '', text = '', jsonLd = '', links = [] } = {}) {
+  const body = String(text).replace(/\r/g, '');
+  const head = String(title) || body.trim().split('\n')[0] || '';
+  const fields = fieldsFromText(head, body.slice(0, 20000));
+  const data = structuredData(jsonLd);
+  if (data.rooms >= 1 && data.rooms <= 15) fields.rooms = data.rooms;
+  if (data.areaSqm >= 10 && data.areaSqm <= 600) fields.areaSqm = data.areaSqm;
+  if (data.price >= 200 && data.price <= 20000) { fields.askingRentCHF = data.price; fields.askingRentPeriod = 'month'; }
+  if (data.address) fields.address = data.address;
+  if (!fields.address) {
+    const street = /^\s*([A-Z\u00c4\u00d6\u00dc][^\d\n,]{2,40}\s\d{1,3}\s?[a-z]?),?\s*\n?\s*(\d{4}\s+[A-Z\u00c4\u00d6\u00dc][^\n,]{1,40})/m.exec(body);
+    if (street) fields.address = street[1].trim() + ', ' + street[2].trim();
+  }
+  const description = /(?:^|\n)\s*(?:Description|Beschreibung|Descrizione)\s*\n+([\s\S]{40,3000}?)(?=\n\s*\n\s*\n|$)/i.exec(body);
+  if (description) fields.description = description[1].trim();
+  const linked = (scheme) => links.filter((link) => String(link).startsWith(scheme)).map((link) => decodeURIComponent(String(link).slice(scheme.length).split('?')[0]).trim());
+  const phones = unique([data.phone, ...linked('tel:'), ...(body.match(PHONE) || [])].filter(Boolean), (value) => value.replace(/\D/g, '').slice(-9)).slice(0, 5);
+  const emails = unique([data.email, ...linked('mailto:'), ...(body.match(EMAIL) || [])].filter((value) => value && !PORTAL_MAIL.test(value)), (value) => value.toLowerCase()).slice(0, 5);
+  fields.contacts = [
+    ...phones.map((value) => ({ type: 'phone', value: value.trim(), role: 'listing contact route', directness: 'as published on the listing', source: { url, title: 'Saved listing page' } })),
+    ...emails.map((value) => ({ type: 'email', value: value.trim(), role: 'listing contact route', directness: 'as published on the listing', source: { url, title: 'Saved listing page' } })),
+  ];
+  return { fields, removed: REMOVED.test(body.slice(0, 5000)) };
+}
+
+const EMPTY = (value) => value == null || value === '' || (Array.isArray(value) && value.length === 0);
+
+/**
+ * Fills empty card fields from the saved pages, oldest first. A guess made from a search snippet gives way to what a
+ * page says, and what one saved page said gives way to a newer one; contacts add up.
+ */
+export function applyCaptures(card, captures) {
+  return [...captures].sort((a, b) => String(a.captured_at).localeCompare(String(b.captured_at))).reduce(applyCapture, card);
+}
+
+function applyCapture(card, capture) {
+  let saved;
+  try { saved = JSON.parse(capture.fields_json); } catch { return card; }
+  const next = { ...card, manualCapture: { capturedAt: capture.captured_at, url: capture.url } };
+  const guessed = new Set(card.derivedFields || []);
+  for (const [key, value] of Object.entries(saved.fields || {})) {
+    if (key === 'contacts') next.contacts = unique([...(card.contacts || []), ...value], (item) => item.type + ':' + String(item.value).toLowerCase());
+    else if (!EMPTY(value) && (EMPTY(card[key]) || guessed.has(key))) { next[key] = value; guessed.add(key); }
+  }
+  next.derivedFields = [...guessed];
+  if (saved.removed) next.listingType = 'inactive';
+  return next;
+}
+
+/** The saved pages of a card, found by the card itself or by the advertisement's number. */
+export function capturesFor(card, captures) {
+  // A numbered advertisement is recognised by its number. An address shared by many cards (an archive document) is not.
+  const key = listingKey(card.url).includes(':') ? listingKey(card.url) : '';
+  return captures.filter((item) => item.card_id === card.id || (key && item.listing_key === key));
+}
+
+const FILLABLE = ['rooms', 'askingRentCHF', 'askingRentPeriod', 'areaSqm', 'address', 'priceText', 'description'];
+const richness = (card) => (card.sourceStatus === 'page_accessible' ? 100 : 0) + FILLABLE.filter((key) => !EMPTY(card[key])).length;
+const RANK = ['inactive', 'sale', 'not_listing', 'not_housing', 'rent', 'unclear'];
+
+/**
+ * One card per advertisement. Records that share a listing number are one card that keeps every link; a matching
+ * address and rent only marks a possible duplicate. Nothing is removed from storage.
+ */
+export function groupCandidateCards(cards, captures = []) {
+  const groups = new Map();
+  for (const card of cards) {
+    const key = listingKey(card.url) || card.id;
+    groups.set(key, [...(groups.get(key) || []), card]);
+  }
+  const merged = [...groups.values()].map((members) => {
+    const [first, ...rest] = [...members].sort((a, b) => richness(b) - richness(a));
+    const card = { ...first };
+    for (const other of rest) for (const key of FILLABLE) if (EMPTY(card[key]) && !EMPTY(other[key])) card[key] = other[key];
+    card.listingType = RANK.find((type) => members.some((item) => item.listingType === type)) || 'unclear';
+    card.records = members.map((item) => ({ id: item.id, url: item.url, title: item.title }));
+    return applyCaptures(card, captures.filter((item) => members.some((member) => member.id === item.card_id) || item.listing_key === listingKey(first.url)));
+  });
+  const place = (card) => (card.address && card.askingRentCHF ? [card.localityId, String(card.address).split(',')[0].toLowerCase().replace(/str\./, 'strasse').replace(/\s+/g, ''), card.askingRentCHF].join('|') : '');
+  const places = new Map();
+  for (const card of merged) if (place(card)) places.set(place(card), [...(places.get(place(card)) || []), card]);
+  for (const same of places.values()) {
+    if (same.length < 2) continue;
+    for (const card of same) card.possibleDuplicates = same.filter((other) => other !== card).map((other) => ({ id: other.id, url: other.url, title: other.title }));
+  }
+  return merged;
+}

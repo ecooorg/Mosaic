@@ -119,3 +119,9 @@ This temporary branch/PR rule is superseded by D-IMMOGR-054. Retained as histori
 3. Preserve all other GWR dwelling candidates, including EWID, rooms, area and floor code, in review metadata without assigning them to the apartment.
 4. Surface quoted amenity leads as possible characteristics with their original source links/quotes and `requires_confirmation`, not as confirmed features.
 5. Preserve every original `propertyId` and canonical ordering. Distinct IDs remain distinct cards.
+
+## D-IMMOGR-056 — Open view, manual page capture and candidate grouping (2026-12-25)
+
+- Guest and signed-in ImmoGR show the same information, contacts included. Phone numbers and e-mail addresses are no longer masked in stored listing text (the mask also destroyed prices such as "CHF 1800 / 93 m²"). Consequence: anyone who knows the address of the application can read the same information.
+- Manual page capture is required (red banner, helper, paste fallback). It may be used without sign-in, is rate limited, only fills empty fields or replaces guesses made from a search snippet, and keeps every saved page.
+- Candidates are shown as one card per listing number with all its links; a matching address and rent is only marked "possible duplicate". Sales, result pages, non-housing and removed listings are hidden until ticked. Nothing is deleted. This display grouping applies to discovery candidates only; canonical registry identity (D-IMMOGR-052) is unchanged.

@@ -1,7 +1,7 @@
 {
-  "generatedAt": "2026-12-24T22:27:19Z",
+  "generatedAt": "2026-12-25T08:09:16Z",
   "generator": "scripts/docsGenerateInventories.mjs",
-  "count": 9,
+  "count": 10,
   "migrations": [
     {
       "file": "cloudflare/worker/migrations/0001_initial.sql",
@@ -47,6 +47,11 @@
       "file": "cloudflare/worker/migrations/0009_provider_benchmark.sql",
       "bytes": 548,
       "lines": 15
+    },
+    {
+      "file": "cloudflare/worker/migrations/0010_immogr_captures.sql",
+      "bytes": 522,
+      "lines": 13
     }
   ]
 }

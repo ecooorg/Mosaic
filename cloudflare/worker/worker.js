@@ -3,6 +3,7 @@ import { isExcludedSource } from "../../server/sourcePolicy.ts";
 import { handleDelivery, repositoryCapabilities } from "./delivery.js";
 import { queueHealth, replayFailed, runMaintenance } from "./maintenance.js";
 import { nonRentalReason, leadRowToCard } from "./immogr-leads.js";
+import { applyCaptures, capturesFor, fieldsFromPage, groupCandidateCards, listingKey } from "./immogr-fields.js";
 import { handleDiagnostics, purgeOldEvents, recordEvent } from "./diagnostics-api.js";
 import { EXPERT_STAGE_ROUTES, chatAttachments, handleAttach, handleExpertStage, handleExportDocument, purgeExpiredAttachments } from "./expert-files.js";
 const ALLOWED_ORIGINS = new Set([
@@ -1311,7 +1312,7 @@ function isImmoListingUrl(value) {
 }
 const IMMOGR_ALLOWED_HOSTS = ["homegate.ch","immoscout24.ch","newhome.ch","flatfox.ch","comparis.ch","realadvisor.ch","immobilier.ch","properstar.com","tutti.ch","anibis.ch","ronorp.ch","womilo.ch","rentola.ch"];
 function cleanImmoText(value,max=420) {
-  return String(value||"").replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").replace(/\s+/g," ").replace(/[\w.+-]+@[\w.-]+\.[A-Za-z]{2,}/g,"[contact omitted]").replace(/(?:\+?\d[\d\s()./-]{7,}\d)/g,"[phone omitted]").trim().slice(0,max);
+  return String(value||"").replace(/<[^>]*>/g," ").replace(/&nbsp;|&#160;/gi," ").replace(/&amp;/gi,"&").replace(/\s+/g," ").trim().slice(0,max);
 }
 function allowedImmoHost(host) {
   const value=String(host||"").toLowerCase();
@@ -1891,18 +1892,53 @@ async function listImmoGRLeadCards(env,limit=100,localityId="") {
   const locality=String(localityId||"").slice(0,80);
   const result=await env.DB.prepare("SELECT * FROM immogr_discovery_leads WHERE (?='' OR locality_id=?) ORDER BY last_seen_at DESC LIMIT ?").bind(locality,locality,limit).all();
   // Older rows may hold result-list pages; they stay stored but are not shown as candidates.
-  return (result.results||[]).filter(row=>isImmoListingUrl(row.canonical_url)&&row.source_status!=="listing_inactive"
+  const rows=(result.results||[]).filter(row=>isImmoListingUrl(row.canonical_url)&&row.source_status!=="listing_inactive"
     // A flatfox lead that was never confirmed through its API may be long gone.
-    &&!(flatfoxListingId(row.canonical_url)&&row.source_status!=="page_accessible")).map(row=>{
-    const evidence=parseJson(row.evidence_json,{}),extracted=parseJson(row.extracted_json,{});
-    return {...extracted,propertyId:row.id,id:row.id,displayName:row.title,title:row.title,localityId:row.locality_id,locality:row.locality_id,address:extracted.address||"",unitType:extracted.unitType||"residential_candidate",description:extracted.description||row.description,url:row.canonical_url,host:row.source_host,sourceId:row.source_provider,excerpt:row.description,supportingDocuments:[],contacts:[],roles:[],aliases:[],rentalEpisodes:[],evidence:[{sourceId:"immogr-auto-discovery",url:row.canonical_url,title:row.title,quote:row.description,retrievedAt:row.discovered_at,confidence:"unverified"}],reviewStatus:"requires_confirmation",marketingStatus:"discovery_lead",sourceStatus:row.source_status,verificationStatus:row.verification_status,publishedAt:row.published_at,sourceProvider:row.source_provider,discoveryEvidence:evidence};
-  });
+    &&!(flatfoxListingId(row.canonical_url)&&row.source_status!=="page_accessible"));
+  return groupCandidateCards(rows.map(leadRowToCard),await listImmoGRCaptures(env));
+}
+// Pages the Owner saved by hand. The newest come last, so they win.
+async function listImmoGRCaptures(env) {
+  try {
+    return (await env.DB.prepare("SELECT card_id,url,listing_key,fields_json,captured_at FROM immogr_captures ORDER BY captured_at").all()).results||[];
+  } catch(error) {
+    logEvent("immogr_captures_read_failed",{code:String(error?.message||error).slice(0,120)});
+    return [];
+  }
+}
+/** Stores one page the Owner opened and saved, and returns what it filled. Nothing stored earlier is overwritten. */
+async function saveImmoGRCapture(env,body) {
+  const cardId=String(body.cardId||"").slice(0,200),removed=body.removed===true;
+  const url=String(body.url||"").slice(0,2000),text=String(body.text||"").slice(0,120000),title=String(body.title||"").slice(0,300);
+  let parsed=null;try{parsed=url?new URL(url):null;}catch{}
+  if(url&&(!parsed||!/^https?:$/.test(parsed.protocol)))return {error:"The page address is not a web address.",code:"IMMOGR_CAPTURE_URL_INVALID",status:400};
+  if(!removed&&text.trim().length<80)return {error:"The page text is too short. Select the whole listing page, copy it and paste it again.",code:"IMMOGR_CAPTURE_EMPTY",status:400};
+  const key=listingKey(url);
+  const read=removed?{fields:{},removed:true}:fieldsFromPage({url,title,text,jsonLd:String(body.jsonLd||"").slice(0,60000),links:(Array.isArray(body.links)?body.links:[]).slice(0,40).map(value=>String(value).slice(0,300))});
+  const rows=(await env.DB.prepare("SELECT id,canonical_url,title FROM immogr_discovery_leads").all()).results||[];
+  let matched=rows.filter(row=>row.id===cardId||(key&&listingKey(row.canonical_url)===key)).map(row=>row.id);
+  const stamp=now();
+  // A listing that is not in the catalogue yet becomes a candidate, if it is on a known listing site.
+  if(!matched.length&&!cardId&&!removed) {
+    const canonicalUrl=normalizeImmoUrl(url);
+    if(!canonicalUrl||!isImmoListingUrl(canonicalUrl))return {error:"This address is not a single listing on a known listing site. Use the red button on the card instead.",code:"IMMOGR_CAPTURE_UNMATCHED",status:422};
+    const place=(title+" "+(read.fields.address||"")+" "+canonicalUrl).toLowerCase();
+    const locality=IMMOGR_LOCALITIES.find(item=>place.includes(item[1].toLowerCase())||place.includes(item[0]))?.[0]||"";
+    const id="lead-"+(await hash(canonicalUrl)).slice(0,24);
+    await env.DB.prepare("INSERT OR IGNORE INTO immogr_discovery_leads(id,canonical_url,title,description,locality_id,source_host,source_provider,published_at,discovered_at,last_seen_at,source_status,verification_status,extracted_json,evidence_json) VALUES(?,?,?,?,?,?,'manual',NULL,?,?,'page_accessible','unverified','{}','{}')")
+      .bind(id,canonicalUrl,title.slice(0,180)||"Residential property listing",String(read.fields.description||"").slice(0,420),locality,new URL(canonicalUrl).hostname,stamp,stamp).run();
+    matched=[id];
+  }
+  await env.DB.prepare("INSERT INTO immogr_captures(id,card_id,url,listing_key,title,page_text,fields_json,captured_at) VALUES(?,?,?,?,?,?,?,?)")
+    .bind("capture-"+crypto.randomUUID(),cardId||matched[0]||"",url,key,title,text,JSON.stringify(read),stamp).run();
+  const {contacts=[],description,...fields}=read.fields;
+  return {cardId:cardId||matched[0],fields,contacts:contacts.map(item=>item.value),hasDescription:Boolean(description),removed:read.removed,capturedAt:stamp};
 }
 async function listAllImmoGRCandidateCards(env) {
   if(!env.DB?.prepare)throw new Error("D1 binding unavailable");
   // Deliberately no WHERE, status filter or LIMIT: this catalogue is the complete discovery ledger.
   const result=await env.DB.prepare("SELECT * FROM immogr_discovery_leads ORDER BY discovered_at DESC,last_seen_at DESC,id ASC").all();
-  return (result.results||[]).map(leadRowToCard);
+  return groupCandidateCards((result.results||[]).map(leadRowToCard),await listImmoGRCaptures(env));
 }
 // Dialogues live in the browser; these routes keep a server copy so the nightly backup can put them in GitHub.
 async function handleConversations(request, env, user, path) {
@@ -1966,6 +2002,20 @@ async function handleApi(request, env, user, url, requestId) {
       return json({success:false,error:"The complete ImmoGR candidate catalogue could not be read.",code:"IMMOGR_CANDIDATE_CATALOG_READ_FAILED"},503);
     }
   }
+  if (path === "immogr/capture" && method === "POST") {
+    const raw=await request.text();
+    if(raw.length>400000)return json({success:false,error:"The page is too large to save.",code:"IMMOGR_CAPTURE_TOO_LARGE"},413);
+    let body;try{body=JSON.parse(raw);}catch{return json({success:false,error:"The saved page could not be read.",code:"IMMOGR_CAPTURE_INVALID"},400);}
+    try {
+      const saved=await saveImmoGRCapture(env,body||{});
+      if(saved.error)return json({success:false,error:saved.error,code:saved.code},saved.status);
+      logEvent("immogr_capture_saved",{requestId,removed:saved.removed,fields:Object.keys(saved.fields).length,contacts:saved.contacts.length});
+      return json(apiOk(saved));
+    } catch(error) {
+      logEvent("immogr_capture_failed",{requestId,code:String(error?.message||error).slice(0,160)});
+      return json({success:false,error:"The page could not be saved.",code:"IMMOGR_CAPTURE_FAILED"},503);
+    }
+  }
   if (path === "immogr/status" && method === "GET") {
     return json(apiOk(await getImmoGRStatus(env)));
   }
@@ -2000,10 +2050,13 @@ async function handleApi(request, env, user, url, requestId) {
     const consumedBytes=isLast?length:new TextEncoder().encode(raw.slice(0,lastNewline+1)).byteLength;
     if(!Number.isSafeInteger(consumedBytes)||consumedBytes<=0)return json({success:false,error:"The ImmoGR registry contains a record that cannot be paged safely.",code:"IMMOGR_R2_RECORD_INVALID"},502);
     const nextOffset=offset+consumedBytes;
+    const captures=await listImmoGRCaptures(env);
     const cards=completeText.split("\n").filter(Boolean).map(line=>{
       const record=JSON.parse(line),evidence=Array.isArray(record.evidence)?record.evidence:[],firstSource=evidence.find(item=>typeof item?.url==="string")||{};
       let host="";try{host=firstSource.url?new URL(firstSource.url).hostname:"";}catch{}
-      return {...record,id:String(record.propertyId),propertyId:String(record.propertyId),title:String(record.displayName||record.propertyId),localityId:String(record.localityId||""),locality:String(record.localityId||""),url:String(firstSource.url||""),host,sourceId:String(firstSource.sourceId||""),excerpt:String(record.description||"")};
+      const card={...record,id:String(record.propertyId),propertyId:String(record.propertyId),title:String(record.displayName||record.propertyId),localityId:String(record.localityId||""),locality:String(record.localityId||""),url:String(firstSource.url||""),host,sourceId:String(firstSource.sourceId||""),excerpt:String(record.description||"")};
+      // A saved listing page belongs to a registry card by its id only when it was saved from that card.
+      return applyCaptures(card,capturesFor(card,captures));
     });
     return json({success:true,mode:"canonical-registry",localityId:"all",localityName:"All localities",cards,summary:{pageCards:cards.length,canonicalCards:cards.length,discoveryLeads:0,totalDiscoveryLeads:0},documentMatches:[],coverage:[],completeness:{source:"Mosaic-data canonical property registry only; external discovery candidates are held separately",totalBytes:object.size},disclaimer:"This response contains only saved canonical property records. External discovery candidates are stored and displayed separately and are not included in local archive search results.",page:{offset,nextOffset:nextOffset>=object.size?null:nextOffset,totalBytes:object.size}});
   }
@@ -2110,8 +2163,8 @@ export default {
           user = { id: serviceUserId, github_user_id: "product-lab", github_login: "ProductLab" };
           logEvent("product_lab_oidc_authenticated", { requestId, path: url.pathname, method: request.method, runId: String(productLabClaims.run_id || "").slice(0,80) });
         }
-        const guestRoutes = new Set(["/api/agent/conversational","/api/agent/expert","/api/agent/architect","/api/immogr/external-search","/api/understand","/api/neutralize","/api/radar","/api/knowledge-map","/api/expand","/api/redteam-pair","/api/redteam","/api/premortem","/api/experiment-draft","/api/forecast-wording","/api/synthesis","/api/review","/api/revise-document","/api/export-document"]);
-        // Guest ImmoGR access is strictly read-only: canonical pages and the full discovery ledger only; write and diagnostics routes remain authenticated.
+        const guestRoutes = new Set(["/api/agent/conversational","/api/agent/expert","/api/agent/architect","/api/immogr/external-search","/api/immogr/capture","/api/understand","/api/neutralize","/api/radar","/api/knowledge-map","/api/expand","/api/redteam-pair","/api/redteam","/api/premortem","/api/experiment-draft","/api/forecast-wording","/api/synthesis","/api/review","/api/revise-document","/api/export-document"]);
+        // ImmoGR shows a guest what it shows a signed-in user (Owner decision 2026-12-25). A guest may also save a listing page, rate limited; diagnostics stay authenticated.
         const guestImmoGRRead = request.method === "POST" && url.pathname === "/api/immogr/search-all" || request.method === "GET" && url.pathname === "/api/immogr/candidates";
         const guestChat = (request.method === "POST" && guestRoutes.has(url.pathname) || request.method === "GET" && url.pathname === "/api/immogr/status" || guestImmoGRRead) && request.headers.get("X-Mosaic-Guest") === "1";
         if (!user && request.method === "GET" && url.pathname === "/api/immogr/candidates") {

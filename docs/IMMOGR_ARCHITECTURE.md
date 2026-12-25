@@ -142,3 +142,9 @@ Do not conflate staged records and canonical residential units. Preserve every p
 Recent code changes tightened Homegate/ImmoScout result filtering: agency pages, category/search/list pages and pagination-style URLs are rejected as property-detail candidates; direct property URLs and portal-specific identifiers are retained. Regression tests cover these filters. This does not prove all portal records are correct or fully enriched.
 
 The 2026-12-17 contact-enrichment report covers 270 staged cards and reports zero new addresses, phones or emails in that pass. It is a pass-specific counter, not evidence that all canonical properties have complete contact details.
+
+## 11. Candidate reading, grouping and manual page capture (2026-12-25)
+
+- `cloudflare/worker/immogr-fields.js` reads rooms, monthly rent, living area and street address from a listing's title and snippet when a card is built, names its kind (rent, sale, not a listing, not housing, removed, unclear) and groups records by listing number. Stored rows are not rewritten, so the same rules apply to records found later.
+- Manual page capture: the red banner opens the listing; the helper `public/immogr-helper.user.js` (Tampermonkey or another userscript manager) posts its title, text, structured data and contact links to `POST /api/immogr/capture`; the pasted-text fallback uses the same route. Saved pages are kept in the D1 table `immogr_captures` (in the daily backup with every other table) and are applied to candidate and registry cards when they are read. A registry card matches by its id, or by a listing number. The canonical registry file is not changed by a capture.
+- Not verified on the real listing sites: the helper was checked in a browser against a simulated listing page. A site that changes its layout can leave fields empty; the saved page text is kept for a later reading.

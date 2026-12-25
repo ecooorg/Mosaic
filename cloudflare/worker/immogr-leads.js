@@ -1,12 +1,14 @@
 // Tells apart a single rental listing from the pages a portal also returns: sale offers, search-result and price-statistics pages.
 // Used before a discovery lead is stored, and once over leads that were stored earlier.
+import { fieldsFromText, listingKey, listingType } from './immogr-fields.js';
+
 const SALE_WORDS = /(?:\b(?:kaufen|zu verkaufen|verkauf|for sale|to buy|buy|vendita|in vendita|[àa] vendre|acheter|zum kauf)\b)/i;
 const RENT_WORDS = /(?:\b(?:mieten|zu vermieten|vermiet\w*|for rent|to rent|rent|per month|pro monat|par mois|al mese|affitto|[àa] louer|louer)\b)/i;
 const CATALOGUE = [
   /^\s*\d+\s+(?:apartments?|properties|property|houses?|wohnung(?:en)?|h\u00e4user|immobilien|inserate|angebote|annunci|biens)\b/i,
   /\b\d+\s+(?:immobilien|inserate|properties|listings|angebote|annunci|biens)\b/i,
   /\bcompare\s+\d+\s+listings\b/i,
-  /\b(?:immobilienpreise|prix immobiliers|prezzi immobiliari|price per square|prix au m[e\u00e8]tre|property prices)\b/i,
+  /\b(?:immobilienpreise|prix immobiliers|prezzi immobiliari|prezzi degli immobili|price per square|prix au m[e\u00e8]tre|property prices)\b/i,
   /\b(?:wohnungen|h\u00e4user|immobilien)\s+(?:zum\s+)?(?:mieten|kaufen)\s*:/i,
   /\b(?:apartment|property|properties|house|wohnung|haus)\s+(?:to rent|for rent|for sale)\s+(?:canton|kanton)\b/i,
 ];
@@ -33,7 +35,10 @@ export function leadRowToCard(row) {
 
     const evidence=parseJson(row.evidence_json,{}),extracted=parseJson(row.extracted_json,{});
     const fallbackEvidence={sourceId:"immogr-auto-discovery",url:row.canonical_url,title:row.title,quote:row.description,retrievedAt:row.discovered_at,confidence:"unverified"};
-    return {
+    // What the title and snippet already say fills the fields that nothing stored fills. The stored row is not changed.
+    const read=fieldsFromText(row.title,row.description),derivedFields=Object.keys(read).filter(key=>extracted[key]==null||extracted[key]==="");
+    const derived=Object.fromEntries(derivedFields.map(key=>[key,read[key]]));
+    const card={
       ...extracted,
       propertyId:row.id,id:row.id,displayName:row.title,title:row.title,
       localityId:row.locality_id,locality:extracted.locality||row.locality_id,
@@ -54,4 +59,9 @@ export function leadRowToCard(row) {
       // Keep every persisted column and both parsed JSON payloads available in the card and HTML export.
       discoveryRecord:{...row,extracted,evidence}
     };
+    return {...card,...derived,derivedFields,
+      listingKey:listingKey(row.canonical_url),
+      // The same rules that keep sale offers and result pages out at intake also name the kind of an older record.
+      listingType:listingType({title:row.title,description:row.description,url:row.canonical_url,
+        sourceStatus:row.source_status==="listing_inactive"?row.source_status:nonRentalReason(row.title,row.description,row.canonical_url)||row.source_status})};
 }

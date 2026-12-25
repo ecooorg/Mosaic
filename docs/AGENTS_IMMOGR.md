@@ -31,6 +31,13 @@ Use `docs/DOCUMENTATION_HIERARCHY.md` for the broader subject map and conflict r
 
 If the task does not clearly identify a network mode, default to the least network-capable mode that can complete it. Do not let the manual-enrichment permission leak into the application button or scheduled collector.
 
+## Binding Owner requirements: open view and manual page capture (2026-12-25)
+
+These two requirements were stated by the Owner repeatedly and were lost from the documentation before. Do not remove, weaken or replace them without a new explicit Owner instruction. A test in `tests/cloudflare-private-immogr-source.test.mjs` guards them.
+
+1. **One view for everyone.** ImmoGR is the Owner's private notebook, used from many devices, some without his GitHub account. A guest and a signed-in user see the same information, including published phone numbers and e-mail addresses. No sign-in and no guest choice is needed to read ImmoGR, and stored listing text is not masked. This overrides older ImmoGR privacy and guest restrictions.
+2. **Manual page capture.** Every card, in the registry and in Candidates, that misses information and links to a page shows a clear red banner. The Owner presses it, the page opens on his device, and what it says is saved into ImmoGR and fills the empty fields without further steps. The Owner opening the page himself is the method for pages that automation cannot read; the application never circumvents a site's block. A browser does not let ImmoGR read another site's tab, so the installed helper `public/immogr-helper.user.js` reads the page the banner opened, and only that page. Pasting the page text is the fallback where no helper can be installed.
+
 ## 3. Canonical archive and card flow
 
 - **Local search** reads the saved canonical registry for the selected locality only; it does not call external providers or write data. Empty results mean “no saved canonical cards”, not “no properties exist”.

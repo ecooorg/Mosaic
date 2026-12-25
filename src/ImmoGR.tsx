@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { TopBar } from './TopBar';
+import { CaptureBanner, HelperSetup, useCaptureSaved } from './immogr/ManualCapture';
 import { toEnglishDeep, toEnglishNotes } from './immogr/english-notes';
 import { PROPERTY_CARD_DISPLAY_LIMITS, compactDisplayText, compactPropertyCharacteristics, filterPropertyCards, toPropertyDisplayModel, type PropertyCardFilters, type PropertyCardInput } from './immogr/property-display-model';
 type ArchiveCard = PropertyCardInput & {
@@ -74,8 +75,16 @@ function PropertyCard({card:stored}:{card:ArchiveCard}) {
  };
  const mapUrl=model.mapUrl||('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([model.address,model.locality].filter(Boolean).join(', ')||model.title));
  const sources=model.sources;
+ // Something is missing and there is a page to read it from: the card asks the Owner to save that page.
+ const captureUrl=[stored.url,model.propertyUrl,...sources.map(source=>source.url)].find(value=>/^https?:\/\//i.test(String(value||'')))||'';
+ const needsCapture=Boolean(captureUrl)&&!['sale','not_listing','not_housing','inactive'].includes(stored.listingType)
+  &&(model.rooms==null||!model.price||!model.address||contacts.length===0);
  const backupFields=['backupCharacteristics','backupOtherParties','backupRentalHistory','buildingContext','contactPostalAddress','originalUnitType','priceTextRaw','registryStatus','reviewStatusRaw','updatedAt','recoverySources','officialGwr','fieldEvidence','extraction'].filter(key=>{const value=(card as any)[key];return value!=null&&value!==''&&!(Array.isArray(value)&&value.length===0)&&!(typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===0)});
  return <article className="immogr-card" data-testid="immogr-property-card" style={{border:'1px solid #d9e0e7',borderRadius:10,background:'#fff',color:'#000',padding:'12px 14px',minWidth:0,width:'100%',maxWidth:760,boxShadow:'0 1px 3px rgba(0,0,0,.04)',overflowWrap:'anywhere'}}>
+  {!needsCapture&&stored.manualCapture&&<p data-testid="immogr-captured" style={{...rowStyle,color:'#188038',fontWeight:700}}>Loaded from the listing page on {String(stored.manualCapture.capturedAt).slice(0,10)}</p>}
+  {needsCapture&&<CaptureBanner cardId={stored.id} url={captureUrl} savedAt={stored.manualCapture?.capturedAt}/>}
+  {!!stored.possibleDuplicates?.length&&<p data-testid="immogr-possible-duplicate" style={{...rowStyle,color:'#8a5a00',fontWeight:700}}>Possible duplicate (same address and rent): {stored.possibleDuplicates.map((item:{url:string;title:string})=><a key={item.url} href={item.url} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}> {new URL(item.url).hostname.replace(/^www\./,'')}</a>)}</p>}
+  {(stored.records?.length||0)>1&&<p data-testid="immogr-same-listing" style={rowStyle}><strong>Same listing, {stored.records.length} links:</strong> {stored.records.map((item:{id:string;url:string})=><a key={item.id} href={item.url} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}> {new URL(item.url).hostname.replace(/^www\./,'')}</a>)}</p>}
   <p style={rowStyle}><strong>Address:</strong> {model.address||<Missing>Not specified</Missing>}</p>
   <p style={rowStyle}><strong>Type and characteristics:</strong> {compactPropertyCharacteristics(model)||<Missing>Not specified</Missing>}</p>
   {model.provisionalCharacteristics.length>0&&<div data-testid="immogr-provisional-characteristics" style={{margin:'7px 0',padding:'8px 10px',borderLeft:'3px solid #c58b25',background:'#fff8e6',borderRadius:4}}><strong>Provisional characteristics — confirmation required:</strong><ul style={{margin:'4px 0',paddingLeft:20}}>{model.provisionalCharacteristics.map((item,index)=><li key={item.label+index} style={{margin:'4px 0'}}><strong>{item.label}:</strong> {item.value} · confidence: {item.confidence}{item.sourceUrl?<span> · <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}>Source</a></span>:null}{item.note?<div style={{fontSize:12,color:'#4d5660'}}>{compactDisplayText(item.note,180)}</div>:null}</li>)}</ul></div>}
@@ -107,6 +116,8 @@ function PropertyCard({card:stored}:{card:ArchiveCard}) {
   </details>
  </article>;
 }
+// Candidates show rentals and records whose kind is unknown; the other kinds are one tick away.
+const HIDDEN_KINDS=[['sale','Sales'],['not_listing','Not a single listing'],['not_housing','Not housing'],['inactive','Removed']] as const;
 const SORTED_LOCALITIES=[...LOCALITIES].sort((a,b)=>a[1].localeCompare(b[1],'de-CH'));
 function immogrReadHeaders(headers:Record<string,string>={}):Record<string,string>{let guest=false;try{guest=sessionStorage.getItem('mosaic-guest-mode')==='1';}catch{}return {...headers,...(guest?{'X-Mosaic-Guest':'1'}:{})};}
 const REGISTRY_SNAPSHOT_KEY='immogr.canonical-registry-snapshot.v1';
@@ -186,6 +197,7 @@ export default function ImmoGR() {
   });
   clone.querySelector<HTMLElement>('[data-testid="immogr-search"]')?.style.setProperty('top','0px'); // no top bar in the saved file
   clone.querySelectorAll('[data-testid="immogr-save-html"]').forEach(button=>button.remove());
+  clone.querySelectorAll('[data-testid="immogr-helper-setup"],[data-testid="immogr-capture"] button,[data-testid="immogr-capture"] textarea').forEach(node=>node.remove()); // they work only in the app
   const styles:string[]=[];
   for(const sheet of Array.from(document.styleSheets)){try{styles.push(Array.from(sheet.cssRules).map(rule=>rule.cssText).join('\n'));}catch{/* Computed styles are embedded inline below. */}}
   if(catalogView==='candidates'){
@@ -250,7 +262,13 @@ export default function ImmoGR() {
   id,name,cards:filteredCards.filter(card=>(card.localityId||String(card.id||'').split(':')[0])===id).sort((a,b)=>a.title.localeCompare(b.title,'de-CH'))
  }));
  const filtersActive=Object.values(activeFilters).some(value=>value!=null);
- const filteredCandidates=filterPropertyCards(candidateCatalog||[],activeFilters);
+ const [shownKinds,setShownKinds]=useState<string[]>([]);
+ const filteredCandidates=filterPropertyCards(candidateCatalog||[],activeFilters).filter(card=>!HIDDEN_KINDS.some(([kind])=>kind===card.listingType)||shownKinds.includes(card.listingType));
+ // A page saved in another tab: read the open view again, keeping the place on screen.
+ useCaptureSaved(()=>{
+  if(catalogView==='candidates')void openCandidateCatalog();
+  void loadCanonicalArchive().then(body=>{setReport(body);try{sessionStorage.setItem(REGISTRY_SNAPSHOT_KEY,JSON.stringify(body));}catch{/* Snapshot caching is best-effort. */}}).catch(()=>{});
+ });
  const candidateGroups=filteredCandidates.reduce((groups,card)=>{
   const id=card.localityId||'unknown';
   let group=groups.find(item=>item.id===id);
@@ -347,6 +365,7 @@ export default function ImmoGR() {
    <span> · Discovery candidates are unverified until their original listing pages are checked.</span>
   </p>}
   {error&&<div role="alert" style={{padding:10,marginBottom:12,borderRadius:8,background:'#38271f',border:'1px solid #79523c',color:'#ffd0bd'}}>{error}</div>}
+  <HelperSetup/>
   {catalogView==='registry'&&externalCandidates.length>0&&<section data-testid="immogr-external-candidates" style={{margin:'0 0 18px',padding:12,border:'1px solid #d2b47a',borderRadius:10,background:'#fff9eb'}}>
     <h2 style={{fontSize:18,margin:'0 0 6px'}}>External search candidates · {externalCandidates.length}</h2>
     <p style={{margin:'0 0 12px',fontSize:13,color:'#654d22'}}>Unverified public-web leads. Check the original listing, property identity, address, availability and terms manually. These candidates are not part of the canonical archive.</p>
@@ -370,8 +389,9 @@ export default function ImmoGR() {
    </section>)}
   </section></>}
   {catalogView==='candidates'&&<section data-testid="immogr-candidate-catalog" aria-label="All discovery candidates">
-   <h2 style={{fontSize:21,margin:'4px 0 8px'}}>Candidates <span style={{fontSize:14,fontWeight:400,color:'#65717d'}}>({filteredCandidates.length}{filtersActive?' of '+(candidateCatalog?.length??0):''})</span></h2>
-   <p style={{margin:'0 0 14px',color:'#526273'}}>Complete discovery catalogue. Includes every record regardless of verification status, page availability or confirmation. Candidates remain separate from the canonical registry.</p>
+   <h2 style={{fontSize:21,margin:'4px 0 8px'}}>Candidates <span style={{fontSize:14,fontWeight:400,color:'#65717d'}}>({filteredCandidates.length} of {candidateCatalog?.length??0})</span></h2>
+   <p style={{margin:'0 0 10px',color:'#526273'}}>Rentals and records of unknown kind. Nothing is deleted; other kinds can be shown below. Candidates remain separate from the canonical registry.</p>
+   <p data-testid="immogr-candidate-kinds" style={{margin:'0 0 14px',display:'flex',flexWrap:'wrap',gap:14}}>{HIDDEN_KINDS.map(([kind,label])=><label key={kind}><input type="checkbox" checked={shownKinds.includes(kind)} onChange={()=>setShownKinds(value=>value.includes(kind)?value.filter(item=>item!==kind):[...value,kind])}/> {label} ({(candidateCatalog||[]).filter(card=>card.listingType===kind).length})</label>)}</p>
    {candidateCatalogLoading&&<p role="status">Loading all candidates…</p>}
    {!candidateCatalogLoading&&candidateCatalog&&candidateCatalog.length===0&&<p data-testid="immogr-candidate-catalog-empty">No discovery candidates have been recorded.</p>}
    {candidateCatalog&&candidateCatalog.length>0&&filteredCandidates.length===0&&<p data-testid="immogr-candidate-filter-empty">No candidates match the selected filters. Open “Settings” to adjust them.</p>}

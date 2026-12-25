@@ -26,10 +26,20 @@ export function createCloudflareApiAdapter(fetchImpl: FetchLike = globalThis.fet
       return json({...result,token:undefined,requestId:result.requestId||response.headers.get("x-request-id")||undefined},response.status);
     }
     const token = readToken();
-    // Public candidate catalogue is a read-only GET. Forward it directly to the Worker even
-    // when there is no Mosaic token and the tab has not set the optional guest-mode flag.
-    if (!token && route === "immogr/candidates" && method === "GET") {
-      return fetchImpl(API_BASE + url.pathname + url.search, { method, headers, signal: init?.signal, redirect: init?.redirect, cache: "no-store" });
+    // ImmoGR is the same for everyone (Owner decision 2026-12-25): reading it and saving a listing page need no
+    // sign-in and no guest choice, and an expired session falls back to the same public view.
+    const openImmoGR = (route === "immogr/search-all" && method === "POST") || (route === "immogr/capture" && method === "POST")
+      || (route === "immogr/external-search" && method === "POST") || (route === "immogr/status" && method === "GET") || (route === "immogr/candidates" && method === "GET");
+    if (openImmoGR) {
+      const body = method === "GET" ? undefined : (init?.body ?? (input instanceof Request ? await input.clone().arrayBuffer() : undefined));
+      const send = (extra: Record<string,string>) => fetchImpl(API_BASE + url.pathname + url.search,{method,headers:new Headers([...headers,...Object.entries(extra)]),body,signal:init?.signal,redirect:init?.redirect,cache:"no-store"});
+      if (token) {
+        const response = await send({Authorization:"Bearer "+token});
+        if (response.status !== 401) return response;
+        writeToken("");
+      }
+      headers.delete("Authorization");
+      return send(route === "immogr/candidates" ? {} : {"X-Mosaic-Guest":"1"});
     }
     let guestMode = false;
     try { guestMode = sessionStorage.getItem("mosaic-guest-mode") === "1"; } catch {}

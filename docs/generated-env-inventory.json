@@ -1,5 +1,5 @@
 {
-  "generatedAt": "2026-12-24T22:27:19Z",
+  "generatedAt": "2026-12-25T08:09:16Z",
   "generator": "scripts/docsGenerateInventories.mjs",
   "note": "Names discovered via static scan of process.env in application sources (excludes tests/ and scripts/). Not a claim that every name is required at runtime.",
   "count": 15,

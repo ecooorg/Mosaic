@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import worker from '../cloudflare/worker/worker.js';
 import { createCloudflareApiAdapter } from '../src/platform/cloudflareApiAdapter.ts';
 
@@ -274,4 +275,73 @@ test('ImmoGR candidate catalogue returns every D1 lead regardless of status or U
   assert.equal(body.candidates[0].discoveryRecord.extracted.rawFoundField, 'retained');
   assert.equal(body.candidates[0].discoveryRecord.evidence.note, 'all persisted evidence retained');
   assert.equal(body.candidates[1].sourceStatus, 'http_403');
+});
+
+test('stored listing text keeps phone numbers, e-mail addresses and prices (Owner decision 2026-12-25)', () => {
+  const source = readFileSync(new URL('../cloudflare/worker/worker.js', import.meta.url), 'utf8');
+  const line = source.match(/function cleanImmoText\(value,max=420\) \{\n(.*)\n\}/)?.[1];
+  const clean = new Function('value', 'max', line);
+  assert.equal(clean('CHF 1’800 / 93 m², 081 252 33 44, a@b.ch', 420), 'CHF 1’800 / 93 m², 081 252 33 44, a@b.ch');
+});
+
+test('a listing is read, typed and grouped without opening its page', async () => {
+  const { fieldsFromText, listingType, groupCandidateCards, listingKey } = await import('../cloudflare/worker/immogr-fields.js');
+  assert.deepEqual(fieldsFromText('Modern 4.5-room apartment, Sennereiweg 4, CHF 1800', '- **Surface living:** 93 m2'),
+    { rooms: 4.5, askingRentCHF: 1800, askingRentPeriod: 'month', areaSqm: 93, address: 'Sennereiweg 4' });
+  assert.equal(fieldsFromText('House', 'Purchase price CHF 1’380’000').askingRentCHF, undefined);
+  assert.equal(listingType({ title: 'Dorfstrasse 50 - CHF 1’300’000', url: 'https://flatfox.ch/en/flat/x/1234567/' }), 'sale');
+  assert.equal(listingType({ title: 'Lager in Domat/Ems mieten' }), 'not_housing');
+  assert.equal(listingType({ title: 'House with large garage', description: '**No. of rooms:** 5.5', url: 'https://homegate.ch/rent/4003683283' }), 'rent');
+  assert.equal(listingType({ title: 'Helle Wohnung' }), 'unclear');
+  assert.equal(listingKey('https://www.homegate.ch/mieten/4003695726'), listingKey('https://homegate.ch/rent/4003695726'));
+  const card = (id, url, extra = {}) => ({ id, url, title: id, localityId: 'chur', listingType: 'rent', contacts: [], ...extra });
+  const grouped = groupCandidateCards([
+    card('a', 'https://www.homegate.ch/mieten/4003695726', { rooms: 3.5 }),
+    card('b', 'https://homegate.ch/rent/4003695726', { address: 'Testweg 1', askingRentCHF: 1500 }),
+    card('c', 'https://flatfox.ch/en/flat/x/7654321/', { address: 'Testweg 1', askingRentCHF: 1500 }),
+  ]);
+  assert.equal(grouped.length, 2);
+  assert.equal(grouped[0].records.length, 2, 'the same listing number is one card that keeps both links');
+  assert.equal(grouped[0].rooms, 3.5);
+  assert.equal(grouped[0].possibleDuplicates.length, 1, 'a matching address and rent is only marked');
+});
+
+test('a saved page fills empty fields, keeps stored ones and adds contacts from every saved page', async () => {
+  const { applyCaptures, fieldsFromPage } = await import('../cloudflare/worker/immogr-fields.js');
+  const page = (text, at) => ({ captured_at: at, url: 'https://homegate.ch/rent/4003695726', fields_json: JSON.stringify(fieldsFromPage({ title: 'Flat', text })) });
+  const card = applyCaptures({ rooms: 2, derivedFields: [], contacts: [] }, [
+    page('Rent CHF 2,150.- per month. No. of rooms: 3.5 Tel. 081 252 33 44', '2026-01-01'),
+    page('Living space 82 m2, info@verwaltung.ch', '2026-01-02'),
+  ]);
+  assert.equal(card.rooms, 2);
+  assert.equal(card.askingRentCHF, 2150);
+  assert.equal(card.areaSqm, 82);
+  assert.deepEqual(card.contacts.map((item) => item.value), ['081 252 33 44', 'info@verwaltung.ch']);
+});
+
+test('MANUAL PAGE CAPTURE is an Owner requirement: red banner, helper, open route and documentation stay', async () => {
+  const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+  const screen = read('src/ImmoGR.tsx'), capture = read('src/immogr/ManualCapture.tsx'), helper = read('public/immogr-helper.user.js');
+  assert.match(screen, /needsCapture&&<CaptureBanner/);
+  assert.match(capture, /data-testid="immogr-capture-banner" data-immogr-card=/);
+  assert.match(capture, /background: '#c5221f'/);
+  assert.match(helper, /a\[data-immogr-card\]/);
+  assert.match(helper, /api\/immogr\/capture/);
+  for (const path of ['docs/AGENTS_IMMOGR.md', 'docs/IMMOGR_ARCHITECTURE.md', 'docs/IMMOGR_DECISIONS.md']) assert.match(read(path), /manual page capture/i, path);
+
+  const calls = [];
+  const adapter = createCloudflareApiAdapter(async (url, init = {}) => { calls.push(new Headers(init.headers).get('x-mosaic-guest')); return new Response('{"success":true}'); });
+  await adapter.fetch('/api/immogr/search-all', { method: 'POST', body: '{}' });
+  await adapter.fetch('/api/immogr/capture', { method: 'POST', body: '{}' });
+  assert.deepEqual(calls, ['1', '1'], 'reading and saving need no sign-in and no guest choice');
+
+  const stored = [];
+  const DB = { prepare: (sql) => ({ bind(...values) { if (sql.startsWith('INSERT INTO immogr_captures')) stored.push(values); return this; }, all: async () => ({ results: [{ id: 'lead-1', canonical_url: 'https://www.homegate.ch/mieten/4003695726', title: 'x' }] }), run: async () => ({}) }) };
+  const response = await worker.fetch(new Request('https://mosaic-api-staging.ecooorg.workers.dev/api/immogr/capture', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Mosaic-Guest': '1' },
+    body: JSON.stringify({ url: 'https://homegate.ch/rent/4003695726', title: 'Flat, CHF 1800', text: 'Rent CHF 1,800 per month. 3.5 rooms. '.repeat(4) })
+  }), { DB, GUEST_CHAT_LIMITER: { limit: async () => ({ success: true }) } }, { waitUntil() {} });
+  const body = await response.json();
+  assert.equal(body.success, true, JSON.stringify(body));
+  assert.equal(stored[0][1], 'lead-1');
 });
