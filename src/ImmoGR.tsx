@@ -63,6 +63,20 @@ const LOCALITIES = [
 ] as const;
 const rowStyle = { margin: '5px 0', lineHeight: 1.5, fontSize: 14, overflowWrap: 'anywhere' as const } as const;
 function Missing({children}:{children:string}) { return <span className="immogr-missing">{children}</span>; }
+// Something is missing and there is a page to read it from: the card asks the Owner to save that page.
+function captureStateOf(stored:ArchiveCard,model:ReturnType<typeof toPropertyDisplayModel>){
+ const contacts=model.contacts,sources=model.sources;
+ const captureUrl=stored.listedUrl||captureAddress([model.propertyUrl,stored.url,...sources.map(source=>source.url)]);
+ // A list is parsed once; the card then keeps what the list said about it.
+ const listDone=Boolean(stored.listParsedAt)&&isListLink(captureUrl);
+ const needsCapture=Boolean(captureUrl)&&!stored.manualCapture&&!listDone&&!['sale','not_listing','not_housing','inactive'].includes(stored.listingType)
+  &&(model.rooms==null||!model.price||!model.address||contacts.length===0);
+ return {captureUrl,needsCapture};
+}
+// “Only cards that need updating” keeps the cards that show a red banner.
+function onlyToUpdate(shown:ArchiveCard[],filters:PropertyCardFilters){
+ return filters.needsUpdateOnly?shown.filter(card=>captureStateOf(card,toEnglishDeep(toPropertyDisplayModel(card))).needsCapture):shown;
+}
 function PropertyCard({card:stored}:{card:ArchiveCard}) {
  // The model is built from the stored values; only what is shown is translated.
  const model=toEnglishDeep(toPropertyDisplayModel(stored)),card=toEnglishDeep(stored);
@@ -76,12 +90,7 @@ function PropertyCard({card:stored}:{card:ArchiveCard}) {
  };
  const mapUrl=model.mapUrl||('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([model.address,model.locality].filter(Boolean).join(', ')||model.title));
  const sources=model.sources;
- // Something is missing and there is a page to read it from: the card asks the Owner to save that page.
- const captureUrl=stored.listedUrl||captureAddress([model.propertyUrl,stored.url,...sources.map(source=>source.url)]);
- // A list is parsed once; the card then keeps what the list said about it.
- const listDone=Boolean(stored.listParsedAt)&&isListLink(captureUrl);
- const needsCapture=Boolean(captureUrl)&&!stored.manualCapture&&!listDone&&!['sale','not_listing','not_housing','inactive'].includes(stored.listingType)
-  &&(model.rooms==null||!model.price||!model.address||contacts.length===0);
+ const {captureUrl,needsCapture}=captureStateOf(stored,model);
  const backupFields=['backupCharacteristics','backupOtherParties','backupRentalHistory','buildingContext','contactPostalAddress','originalUnitType','priceTextRaw','registryStatus','reviewStatusRaw','updatedAt','recoverySources','officialGwr','fieldEvidence','extraction'].filter(key=>{const value=(card as any)[key];return value!=null&&value!==''&&!(Array.isArray(value)&&value.length===0)&&!(typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length===0)});
  return <article className="immogr-card" data-testid="immogr-property-card" style={{border:'1px solid #d9e0e7',borderRadius:10,background:'#fff',color:'#000',padding:'12px 14px',minWidth:0,width:'100%',maxWidth:760,boxShadow:'0 1px 3px rgba(0,0,0,.04)',overflowWrap:'anywhere'}}>
   {stored.manualCapture&&<p data-testid="immogr-captured" style={{...rowStyle,color:stored.listingType==='inactive'?'#c5221f':'#188038',fontWeight:700}}>
@@ -149,7 +158,7 @@ async function loadCanonicalArchive(): Promise<ArchiveReport> {
 export default function ImmoGR() {
  const [selectedLocalities,setSelectedLocalities]=useState<string[]>(()=>LOCALITIES.map(([id])=>id)),[localityPickerOpen,setLocalityPickerOpen]=useState(false),[busy,setBusy]=useState(false),[loadingSaved,setLoadingSaved]=useState(false);
  const [filtersOpen,setFiltersOpen]=useState(false);
- const [filterDraft,setFilterDraft]=useState({minRooms:'',maxRooms:'',minPrice:'',maxPrice:'',minArea:'',maxArea:''});
+ const [filterDraft,setFilterDraft]=useState({minRooms:'',maxRooms:'',minPrice:'',maxPrice:'',minArea:'',maxArea:'',addedWithinDays:'',needsUpdateOnly:false});
  const [activeFilters,setActiveFilters]=useState<PropertyCardFilters>({});
  const [report,setReport]=useState<ArchiveReport|null>(null),[error,setError]=useState('');
  const [processingReport,setProcessingReport]=useState<Record<string,any>|null>(null),[externalCandidates,setExternalCandidates]=useState<ArchiveCard[]>([]),[candidateCatalog,setCandidateCatalog]=useState<ArchiveCard[]|null>(null),[candidateCatalogLoading,setCandidateCatalogLoading]=useState(false),[catalogView,setCatalogView]=useState<'registry'|'candidates'>('registry');
@@ -262,8 +271,8 @@ export default function ImmoGR() {
  const allCards=report?.localityId==='all'?report.cards||[]:[];
  const selectedLocalityId=selectedLocalities.length===1?selectedLocalities[0]:null;
  const cards=allCards.filter(card=>selectedLocalities.includes(card.localityId||String(card.id||'').split(':')[0]));
- const filteredCards=filterPropertyCards(cards,activeFilters);
- const allFilteredCards=filterPropertyCards(allCards,activeFilters);
+ const filteredCards=onlyToUpdate(filterPropertyCards(cards,activeFilters),activeFilters);
+ const allFilteredCards=onlyToUpdate(filterPropertyCards(allCards,activeFilters),activeFilters);
  const localityCounts=new Map<string,number>(SORTED_LOCALITIES.map(([id])=>[id,0]));
  for(const card of allFilteredCards){const id=card.localityId||String(card.id||'').split(':')[0];if(localityCounts.has(id))localityCounts.set(id,(localityCounts.get(id)||0)+1);}
  const sections=SORTED_LOCALITIES.filter(([id])=>selectedLocalities.includes(id)).map(([id,name])=>({
@@ -271,7 +280,7 @@ export default function ImmoGR() {
  }));
  const filtersActive=Object.values(activeFilters).some(value=>value!=null);
  const [shownKinds,setShownKinds]=useState<string[]>([]);
- const filteredCandidates=filterPropertyCards(candidateCatalog||[],activeFilters).filter(card=>!HIDDEN_KINDS.some(([kind])=>kind===card.listingType)||shownKinds.includes(card.listingType));
+ const filteredCandidates=onlyToUpdate(filterPropertyCards(candidateCatalog||[],activeFilters),activeFilters).filter(card=>!HIDDEN_KINDS.some(([kind])=>kind===card.listingType)||shownKinds.includes(card.listingType));
  // A page saved in another tab: read the open view again quietly, keeping the place on screen. The last answer wins.
  const refreshSequence=useRef(0);
  useCaptureSaved(()=>{
@@ -289,7 +298,7 @@ export default function ImmoGR() {
  const candidateCounts=new Map(candidateGroups.map(group=>[group.id,group.cards.length]));
  function startOver(){
   setCatalogView('registry');setSelectedLocalities(LOCALITIES.map(([id])=>id));setLocalityPickerOpen(false);setFiltersOpen(false);
-  setFilterDraft({minRooms:'',maxRooms:'',minPrice:'',maxPrice:'',minArea:'',maxArea:''});setActiveFilters({});
+  setFilterDraft({minRooms:'',maxRooms:'',minPrice:'',maxPrice:'',minArea:'',maxArea:'',addedWithinDays:'',needsUpdateOnly:false});setActiveFilters({});
   setProcessingReport(null);setExternalCandidates([]);setError('');window.scrollTo(0,0);
  }
  return <div style={{background:'#fff',minHeight:'100dvh'}}>
@@ -360,9 +369,15 @@ export default function ImmoGR() {
      <label style={{display:'grid',gap:5}}>From<input aria-label="Minimum area" data-testid="immogr-filter-min-area" type="number" min="0" step="5" inputMode="decimal" placeholder="No minimum" value={filterDraft.minArea} onChange={event=>setFilterDraft(value=>({...value,minArea:event.target.value}))} style={{minWidth:0,minHeight:42,padding:'8px 10px',border:'1px solid #bdc8d2',borderRadius:8}}/></label>
      <label style={{display:'grid',gap:5}}>To<input aria-label="Maximum area" data-testid="immogr-filter-max-area" type="number" min="0" step="5" inputMode="decimal" placeholder="No maximum" value={filterDraft.maxArea} onChange={event=>setFilterDraft(value=>({...value,maxArea:event.target.value}))} style={{minWidth:0,minHeight:42,padding:'8px 10px',border:'1px solid #bdc8d2',borderRadius:8}}/></label>
     </div></fieldset>
+    <label style={{display:'grid',gap:5,margin:'0 0 14px',fontWeight:700}}>Show cards added
+     <select aria-label="Show cards added" data-testid="immogr-filter-added" value={filterDraft.addedWithinDays} onChange={event=>setFilterDraft(value=>({...value,addedWithinDays:event.target.value}))} style={{minHeight:42,padding:'8px 10px',border:'1px solid #bdc8d2',borderRadius:8,background:'#fff',color:'#17212b',fontWeight:400}}>
+      <option value="">All</option><option value="365">In the last year</option><option value="31">In the last month</option><option value="7">In the last week</option><option value="1">In the last 24 hours</option>
+     </select>
+    </label>
+    <label style={{display:'flex',alignItems:'center',gap:10,margin:'0 0 18px',fontWeight:700}}><input type="checkbox" data-testid="immogr-filter-needs-update" checked={filterDraft.needsUpdateOnly} onChange={event=>setFilterDraft(value=>({...value,needsUpdateOnly:event.target.checked}))} style={{width:20,height:20}}/>Only cards that need updating (red banner)</label>
     <div style={{display:'flex',justifyContent:'space-between',gap:10,flexWrap:'wrap'}}>
-     <button type="button" onClick={()=>{const empty={minRooms:'',maxRooms:'',minPrice:'',maxPrice:'',minArea:'',maxArea:''};setFilterDraft(empty);setActiveFilters({});setFiltersOpen(false);}} style={{minHeight:42,padding:'8px 14px',border:'1px solid #aebbc7',borderRadius:8,background:'#fff',color:'#263747',fontWeight:650,cursor:'pointer'}}>Reset filters</button>
-     <button type="button" data-testid="immogr-filter-apply" onClick={()=>{const numberOrNull=(value:string)=>value.trim()===''?null:Number(value);setActiveFilters({minRooms:numberOrNull(filterDraft.minRooms),maxRooms:numberOrNull(filterDraft.maxRooms),minPrice:numberOrNull(filterDraft.minPrice),maxPrice:numberOrNull(filterDraft.maxPrice),minArea:numberOrNull(filterDraft.minArea),maxArea:numberOrNull(filterDraft.maxArea)});setFiltersOpen(false);}} style={{minHeight:42,minWidth:110,padding:'8px 18px',border:0,borderRadius:8,background:'#267db8',color:'#fff',fontWeight:750,cursor:'pointer'}}>Apply filters</button>
+     <button type="button" onClick={()=>{const empty={minRooms:'',maxRooms:'',minPrice:'',maxPrice:'',minArea:'',maxArea:'',addedWithinDays:'',needsUpdateOnly:false};setFilterDraft(empty);setActiveFilters({});setFiltersOpen(false);}} style={{minHeight:42,padding:'8px 14px',border:'1px solid #aebbc7',borderRadius:8,background:'#fff',color:'#263747',fontWeight:650,cursor:'pointer'}}>Reset filters</button>
+     <button type="button" data-testid="immogr-filter-apply" onClick={()=>{const numberOrNull=(value:string)=>value.trim()===''?null:Number(value);setActiveFilters({minRooms:numberOrNull(filterDraft.minRooms),maxRooms:numberOrNull(filterDraft.maxRooms),minPrice:numberOrNull(filterDraft.minPrice),maxPrice:numberOrNull(filterDraft.maxPrice),minArea:numberOrNull(filterDraft.minArea),maxArea:numberOrNull(filterDraft.maxArea),addedWithinDays:numberOrNull(filterDraft.addedWithinDays),needsUpdateOnly:filterDraft.needsUpdateOnly||null});setFiltersOpen(false);}} style={{minHeight:42,minWidth:110,padding:'8px 18px',border:0,borderRadius:8,background:'#267db8',color:'#fff',fontWeight:750,cursor:'pointer'}}>Apply filters</button>
     </div>
    </section>
   </div>}

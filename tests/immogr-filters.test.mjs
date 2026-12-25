@@ -67,3 +67,15 @@ test('ImmoGR all-locality screen exposes settings, apply and reset controls', ()
   assert.match(ui, /for\(const card of allFilteredCards\)/);
   assert.doesNotMatch(ui, /Select a locality to start a new search/);
 });
+
+test('cards can be limited to those first seen within a period', () => {
+  const ago = (days) => new Date(Date.now() - days * 86_400_000).toISOString();
+  const dated = [
+    { id: 'today', title: 'T', discoveredAt: ago(0.2) },
+    { id: 'month', title: 'M', evidence: [{ retrievedAt: ago(20) }, { retrievedAt: ago(1) }] },
+    { id: 'old', title: 'O', updatedAt: ago(400) },
+  ];
+  assert.deepEqual(filterPropertyCards(dated, { addedWithinDays: 1 }).map(card => card.id), ['today']);
+  assert.deepEqual(filterPropertyCards(dated, { addedWithinDays: 31 }).map(card => card.id), ['today', 'month']);
+  assert.equal(filterPropertyCards(dated, {}).length, 3);
+});

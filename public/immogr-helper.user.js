@@ -1,7 +1,7 @@
 // ==UserScript==
 // @name         ImmoGR helper
 // @namespace    https://github.com/ecooorg/Mosaic
-// @version      5
+// @version      6
 // @description  Loads the listing or list of a red ImmoGR banner in a background tab and saves it into ImmoGR. It reads no other page.
 // @match        https://ecooorg.github.io/Mosaic/*
 // @match        *://*/*
@@ -31,7 +31,7 @@
 
   // In ImmoGR: a banner opens its listing behind this tab, so the Owner stays on the list and presses the next one.
   if (location.pathname.startsWith('/Mosaic')) {
-    document.documentElement.dataset.immogrHelper = '5';
+    document.documentElement.dataset.immogrHelper = '6';
     const arm = (event) => {
       const banner = event.target.closest && event.target.closest('a[data-immogr-card]');
       if (!banner) return;
@@ -64,8 +64,8 @@
   note.style.cssText = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:2147483647;padding:12px;border-radius:10px;background:#c5221f;color:#fff;font:700 15px system-ui,sans-serif;text-align:center';
   const say = (text) => { note.textContent = text; if (!note.isConnected) document.body.appendChild(note); };
 
-  // Something needs you (a check, a page that will not load, no connection): the tab comes forward and says what.
-  const fail = (text) => { say(text); GM_setValue('failed', { cardId: pending.cardId, at: Date.now() }); window.focus(); };
+  // A page that cannot be saved stays in the background; its card says “NOT LOADED” and the tab says why.
+  const fail = (text) => { say(text); GM_setValue('failed', { cardId: pending.cardId, at: Date.now() }); };
 
   function send() {
     note.remove();
@@ -101,15 +101,17 @@
     });
   }
 
-  // Listing pages fill themselves after loading, and may first show a check that only you can pass. Wait for the text.
-  // A tab in the background that stays empty is brought forward: some sites draw only on screen.
+  // Listing pages fill themselves after loading. Wait for the text to stop growing. The tab comes forward only for what
+  // needs you: a “are you human” check, or a page that stays empty because it draws only on screen.
   let tries = 0, last = 0, shown = false;
+  const forward = (text) => { if (document.hidden && !shown) { shown = true; say(text); window.focus(); } };
   const timer = setInterval(() => {
-    const length = document.body.innerText.length;
-    const ready = length > 600 && /CHF|Zimmer|rooms|locali|pièces|nicht mehr verfügbar|no longer available/i.test(document.body.innerText) && length === last;
-    last = length;
-    if (ready) { clearInterval(timer); send(); }
-    else if (++tries === 14 && document.hidden && !shown) { shown = true; window.focus(); }
-    else if (tries > 120) { clearInterval(timer); fail('ImmoGR: the listing did not appear. Reload the page, or use “Paste the page” on the card.'); }
+    const text = document.body.innerText, length = text.length, stable = length === last;
+    last = length; tries += 1;
+    const check = length < 2000 && /just a moment|verify (that )?you are (a )?human|are you a robot|sind sie ein mensch|captcha|checking your browser/i.test(text);
+    if (check) { if (tries === 4) forward('ImmoGR: this site asks you to confirm you are human.'); }
+    else if (stable && length > 600 && (/CHF|Zimmer|rooms|locali|pièces|nicht mehr verfügbar|no longer available|gelöscht/i.test(text) || tries > 20)) { clearInterval(timer); note.remove(); send(); return; }
+    else if (tries === 14 && length < 200) forward('ImmoGR: this page draws only on screen.');
+    if (tries > 120) { clearInterval(timer); fail('ImmoGR: the listing did not appear. Reload the page, or use “Paste the page” on the card.'); }
   }, 1500);
 })();

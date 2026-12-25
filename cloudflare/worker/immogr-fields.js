@@ -7,7 +7,7 @@ const unique = (items, key) => [...new Map(items.map((item) => [key(item), item]
 function roomsIn(text) {
   const half = String(text).replace(/(\d)\s?(?:\u00bd|1\/2)/g, '$1.5').replace(/\*\*/g, '');
   const found = /(\d{1,2}(?:[.,]5)?)[\s-]*(?:Zimmer|Zi\b|Zim\.|rooms?\b|pi\u00e8ces|locali|locale)/i.exec(half)
-    || /(?:No\. of rooms|Number of rooms|Anzahl Zimmer|Zimmer|Rooms|R\u00e4ume)[\s:|]*(\d{1,2}(?:[.,]5)?)(?![\d.,])/i.exec(half);
+    || /(?<![A-Za-z\u00c4\u00d6\u00dc\u00e4\u00f6\u00fc])(?:No\. of rooms|Number of rooms|Anzahl Zimmer|Zimmer|Rooms|R\u00e4ume)[\s:|]*(\d{1,2}(?:[.,]5)?)(?![\d.,])/i.exec(half);
   const rooms = found ? number(found[1]) : null;
   return rooms >= 1 && rooms <= 15 ? rooms : null;
 }
@@ -69,6 +69,20 @@ export function fieldsFromText(title, body = '') {
   return fields;
 }
 
+// Pages that describe no single object: the building register, a contact or team page, a directory, a document, a homepage.
+const NO_LISTING = /gwr\.admin\.ch|\/(?:kontakt|contact|ueber-uns|about-us|oeffnungszeiten|team)(?:[\/?#.-]|$)|kontaktinformationen|\/\/(?:www\.)?(?:search\.ch\/tel|local\.ch|opendi|swissyp|moneyhouse)|\.opendi\.|\.pdf(?:[?#]|$)|^https?:\/\/[^\/?#]+\/?$/i;
+export const isNoListing = (url) => NO_LISTING.test(String(url));
+
+// Addresses of a portal or a tourism office that stand on every one of its pages: they are not the landlord's.
+const SITE_EMAIL = /^(?:null|undefined|info@lenzerheide\.swiss|contact@graubuenden\.ch)(?:@|$)/i;
+const siteContact = (value) => SITE_EMAIL.test(String(value).trim()) || String(value).replace(/\D/g, '').endsWith('812542424');
+
+// What follows these headings describes other objects, not this one.
+const OTHERS = /\n[ \t]*(?:Similar objects|Similar listings|\u00c4hnliche (?:Objekte|Inserate)|Weitere Angebote|Empfehlungen|Objets similaires|Annunci simili)\b/i;
+const ownPart = (body) => { const at = body.slice(300).search(OTHERS); return at < 0 ? body : body.slice(0, at + 300); };
+// Tab names a tourism page prints above its description.
+const tidy = (text) => String(text).replace(/^(?:\s*(?:Prices|Preise|Directions|Wegbeschreibung|Contact|Kontakt|Description|Beschreibung)[ \t]*\n)+/i, '').trim();
+
 const SALE_URL = /\/(?:buy|kaufen|acheter|comprare|acquistare|verkauf)(?:[/?-]|$)/i;
 const SALE_TITLE = /\b(?:kaufen|zu verkaufen|verkauf|for sale|to buy|[\u00e0a] vendre|in vendita)\b/i;
 const RENT_TEXT = /(?:\/(?:rent|mieten|louer|affittare|flat|wohnung)\/|\bmieten\b|zu vermieten|\bfor rent\b|\bto rent\b|\brental\b|\bmiete\b|per month|\/ ?month|\/ ?monat|pro monat|affitto|louer)/i;
@@ -129,7 +143,7 @@ function structuredData(jsonLd) {
 
 /** Everything a page saved by hand says about one property. */
 export function fieldsFromPage({ url = '', title = '', text = '', jsonLd = '', links = [] } = {}) {
-  const body = String(text).replace(/\r/g, '');
+  const full = String(text).replace(/\r/g, ''), body = ownPart(full);
   // A removed listing's page shows other, recommended listings: nothing on it describes this card.
   if (REMOVED.test(body.slice(0, 5000)) || GONE_URL.test(url)) return { fields: { contacts: [] }, removed: true };
   const head = String(title) || body.trim().split('\n')[0] || '';
@@ -137,6 +151,8 @@ export function fieldsFromPage({ url = '', title = '', text = '', jsonLd = '', l
   const data = structuredData(jsonLd);
   if (data.rooms >= 1 && data.rooms <= 15) fields.rooms = data.rooms;
   if (data.areaSqm >= 10 && data.areaSqm <= 600) fields.areaSqm = data.areaSqm;
+  // The size of the plot is not the size of the flat.
+  if (fields.areaSqm && new RegExp('Grundst\\u00fcck\\w*[\\s:|]*' + fields.areaSqm + '\\s*m', 'i').test(body)) delete fields.areaSqm;
   if (data.price >= 200 && data.price <= 20000) { fields.askingRentCHF = data.price; fields.askingRentPeriod = 'month'; }
   if (data.address) fields.address = data.address;
   if (!fields.address) {
@@ -145,15 +161,17 @@ export function fieldsFromPage({ url = '', title = '', text = '', jsonLd = '', l
     if (townFirst) fields.address = townFirst[2].trim() + ', ' + townFirst[1].trim();
   }
   if (!fields.address) {
-    const street = /^\s*([A-Z\u00c4\u00d6\u00dc][^\d\n,]{2,40}\s\d{1,3}\s?[a-z]?),?\s*\n?\s*(\d{4}\s+[A-Z\u00c4\u00d6\u00dc][^\n,]{1,40})/m.exec(body);
+    const street = /^[ \t]*([A-Z\u00c4\u00d6\u00dc][^\d\n,]{2,40}[ \t]\d{1,3}[ \t]?[a-z]?),?[ \t]*(?:\n[ \t]*)?(?:CH,[ \t]*)?(7\d{3}[ \t]+[A-Z\u00c4\u00d6\u00dc](?:(?![ \t][-\u2013][ \t])[^\n,|]){1,40})/m.exec(body)
+      // A street without a house number, when its name says it is one.
+      || /^[ \t]*((?:(?:Via|Voa) [^\d\n,]{2,30}|[A-Z\u00c4\u00d6\u00dc][^\d\n,]{2,30}(?:strasse|weg|gasse))),[ \t]*(7\d{3}[ \t]+[A-Z\u00c4\u00d6\u00dc][^\n,|]{1,30})$/m.exec(body);
     if (street) fields.address = street[1].trim() + ', ' + street[2].trim();
   }
   // Portals put blank lines between the paragraphs, so the text ends at what follows it on the page, not at a gap.
   const description = /(?:^|\n)\s*(?:Description|Beschreibung|Descrizione)\s*\n+([\s\S]{40,3000}?)(?=\n\s*(?:Listing ID|Inserate?[- ]?(?:ID|Nr)|Object ref|Objektreferenz|Contact the advertiser|Anbieter kontaktieren)\b|\n\s*\n\s*\n\s*\n|$)/i.exec(body);
-  if (description) fields.description = description[1].trim();
+  if (description) fields.description = tidy(description[1]);
   const linked = (scheme) => links.filter((link) => String(link).startsWith(scheme)).map((link) => decodeURIComponent(String(link).slice(scheme.length).split('?')[0]).trim());
-  const phones = unique([data.phone, ...linked('tel:'), ...(body.match(PHONE) || [])].filter(Boolean), (value) => value.replace(/\D/g, '').slice(-9)).slice(0, 5);
-  const emails = unique([data.email, ...linked('mailto:'), ...(body.match(EMAIL) || [])].filter((value) => value && !PORTAL_MAIL.test(value)), (value) => value.toLowerCase()).slice(0, 5);
+  const phones = unique([data.phone, ...linked('tel:'), ...(body.match(PHONE) || [])].filter((value) => value && !siteContact(value)), (value) => value.replace(/\D/g, '').slice(-9)).slice(0, 5);
+  const emails = unique([data.email, ...linked('mailto:'), ...(body.match(EMAIL) || [])].filter((value) => value && !PORTAL_MAIL.test(value) && !siteContact(value)), (value) => value.toLowerCase()).slice(0, 5);
   fields.contacts = [
     ...phones.map((value) => ({ type: 'phone', value: value.trim(), role: 'listing contact route', directness: 'as published on the listing', source: { url, title: 'Saved listing page' } })),
     ...emails.map((value) => ({ type: 'email', value: value.trim(), role: 'listing contact route', directness: 'as published on the listing', source: { url, title: 'Saved listing page' } })),
@@ -177,6 +195,8 @@ const PLACEHOLDER = /historical accommodation catalogue candidate|additional ren
 function applyCapture(card, capture) {
   let saved;
   try { saved = JSON.parse(capture.fields_json); } catch { return card; }
+  // Saved from the register or a contact page: nothing on it describes the object.
+  if (isNoListing(capture.url)) return card;
   // A saved list fills nothing by guess: the card gets its own link and price only if the list names it.
   if (saved.list) {
     const entry = listEntryFor(card, saved.list);
@@ -189,8 +209,10 @@ function applyCapture(card, capture) {
   const next = { ...card, manualCapture: { capturedAt: capture.captured_at, url: capture.url } };
   if (saved.removed || GONE_URL.test(String(capture.url))) return { ...next, listingType: 'inactive' };
   const guessed = new Set(card.derivedFields || []);
-  for (const [key, value] of Object.entries(saved.fields || {})) {
-    if (key === 'contacts') next.contacts = unique([...(card.contacts || []), ...value], (item) => item.type + ':' + String(item.value).toLowerCase());
+  for (let [key, value] of Object.entries(saved.fields || {})) {
+    if (key === 'description') value = tidy(value);
+    if (key === 'address' && String(value).includes('\n')) continue;
+    if (key === 'contacts') next.contacts = unique([...(card.contacts || []), ...value.filter((item) => !siteContact(item.value))], (item) => item.type + ':' + String(item.value).toLowerCase());
     else if (!EMPTY(value) && (EMPTY(card[key]) || guessed.has(key) || (key === 'description' && PLACEHOLDER.test(String(card[key]))))) { next[key] = value; guessed.add(key); }
   }
   next.derivedFields = [...guessed];

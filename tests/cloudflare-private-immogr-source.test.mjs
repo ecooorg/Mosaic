@@ -4,7 +4,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import worker from '../cloudflare/worker/worker.js';
 import { createCloudflareApiAdapter } from '../src/platform/cloudflareApiAdapter.ts';
-import { applyCaptures, capturesFor, isListPage } from '../cloudflare/worker/immogr-fields.js';
+import { applyCaptures, capturesFor, fieldsFromPage, isListPage } from '../cloudflare/worker/immogr-fields.js';
 
 const token = 'mosaic-session-token';
 const path = '/api/immogr/search-all?offset=99999999';
@@ -407,4 +407,24 @@ test('A list of objects is split into its entries; a card takes only the entry t
   assert.ok(stranger.listParsedAt, 'the list is not asked for again');
   const empty = await post({ cardId: 'card-1', url: list, pressed: list, text: 'Liste '.repeat(30), items: [] });
   assert.equal(empty.status, 422);
+});
+
+test('a saved page is read for this object only, and a register or contact page fills nothing', () => {
+  const page = fieldsFromPage({ url: 'https://flatfox.ch/en/flat/x/86439819/', title: 'Rent a 2 rooms apartment in Zizers',
+    text: 'Rent a 2 rooms apartment in Zizers\nKantonsstrasse 31, CH, 7205 Zizers - CHF 980 per month\n' + 'A furnished flat near the station. '.repeat(12)
+      + '\nSimilar objects around Zizers\nBildgasse 2\n7205 Zizers\nother@example-agency.ch',
+    links: ['mailto:info@lenzerheide.swiss', 'mailto:null', 'tel:0041812542424', 'mailto:host@bluewin.ch'] });
+  assert.equal(page.fields.address, 'Kantonsstrasse 31, 7205 Zizers');
+  assert.deepEqual(page.fields.contacts.map(item => item.value), ['host@bluewin.ch']);
+  assert.equal(fieldsFromPage({ title: 'Chalet', text: 'Haus - Grundst\u00fcck 500m\u00b2 - Anzahl Schlafzimmer: 3 - Ferien in den Bergen '.repeat(3) }).fields.rooms, undefined);
+  const card = { contacts: [], derivedFields: [] };
+  const register = { captured_at: '2026-12-25', url: 'https://www.gwr.admin.ch/de/data/supply/public_content.html', fields_json: JSON.stringify({ fields: { contacts: [] }, removed: false }) };
+  assert.equal(applyCaptures(card, [register]).manualCapture, undefined);
+});
+
+test('the Owner can show only the cards that show a red banner, and no banner leads to a page without an object', () => {
+  const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
+  assert.match(read('src/ImmoGR.tsx'), /data-testid="immogr-filter-needs-update"/);
+  assert.match(read('src/ImmoGR.tsx'), /data-testid="immogr-filter-added"/);
+  assert.match(read('src/immogr/ManualCapture.tsx'), /!isNoListing\(value\)/);
 });

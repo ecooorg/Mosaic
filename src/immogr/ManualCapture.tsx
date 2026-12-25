@@ -63,8 +63,8 @@ export function summary(saved: Saved): string {
   return found.length ? 'Saved: ' + found.join(' · ') : 'Page saved. No new fields were recognised in it.';
 }
 
-// Version 4 loads in the background; version 5 also reads the single links of a list.
-const HELPER_VERSION = 5;
+// Version 4 loads in the background; 5 also reads the single links of a list; 6 keeps a page it cannot read there.
+const HELPER_VERSION = 6;
 const BACKGROUND_VERSION = 4;
 const helperVersion = () => Number(document.documentElement.dataset.immogrHelper || 0);
 
@@ -75,7 +75,7 @@ export function HelperSetup() {
   useEffect(() => { const timer = setTimeout(() => setVersion(helperVersion()), 800); return () => clearTimeout(timer); }, []);
   const update = <a href={appPath('/immogr-helper.user.js')} target="_blank" rel="noopener noreferrer">Update the helper</a>;
   if (version >= HELPER_VERSION) return <p data-testid="immogr-helper-setup" style={{ margin: '0 0 14px', color: '#188038', fontWeight: 700 }}>Helper installed: press red banners one after another. Each listing loads in the background and its card updates here. {update}</p>;
-  if (version) return <p data-testid="immogr-helper-setup" style={{ margin: '0 0 14px', padding: 12, border: '2px solid #c5221f', borderRadius: 10, color: '#c5221f', fontWeight: 700 }}>Your helper is old: it cannot parse lists. {update}, press “Update” and reload this page.</p>;
+  if (version) return <p data-testid="immogr-helper-setup" style={{ margin: '0 0 14px', padding: 12, border: '2px solid #c5221f', borderRadius: 10, color: '#c5221f', fontWeight: 700 }}>Your helper is old. {update}, press “Update” and reload this page.</p>;
   return <details data-testid="immogr-helper-setup" style={{ margin: '0 0 14px', padding: 12, border: '2px solid #c5221f', borderRadius: 10 }}>
     <summary><strong style={{ color: '#c5221f' }}>Install the ImmoGR helper (once on each device)</strong></summary>
     <p>1. Add the <a href="https://www.tampermonkey.net/" target="_blank" rel="noopener noreferrer">Tampermonkey</a> extension to your browser. In Chrome or Edge also switch on “Allow user scripts” in the extension’s details.</p>
@@ -94,9 +94,12 @@ export const isListLink = (url: string) => isResultsPage(url) || isSiteList(url)
 // The page of one holiday flat, which a card may hold next to the list that names it.
 const OWN_PAGE = /\/(?:beherbergung|lodging|uebersicht-unterkuenfte|ubersicht-accommodation)\/[^/?#]+|\/(?:ferienwohnung|holiday-rentals)\/[^/?#]+\/[^/?#]+-[0-9a-f]{32}/i;
 
+// The building register, contact pages, directories, documents and homepages describe no object: no banner for them.
+const isNoListing = (url: string) => /gwr\.admin\.ch|\/(?:kontakt|contact|ueber-uns|about-us|oeffnungszeiten|team)(?:[\/?#.-]|$)|kontaktinformationen|\/\/(?:www\.)?(?:search\.ch\/tel|local\.ch|opendi|swissyp|moneyhouse)|\.opendi\.|\.pdf(?:[?#]|$)|^https?:\/\/[^\/?#]+\/?$/i.test(url);
+
 /** The page to open: one numbered listing is better than a list of results; among equals the given order holds. */
 export function captureAddress(addresses: unknown[]): string {
-  const web = addresses.map((value) => String(value || '')).filter((value) => /^https?:\/\//i.test(value));
+  const web = addresses.map((value) => String(value || '')).filter((value) => /^https?:\/\//i.test(value) && !isNoListing(value));
   const chosen = web.find((value) => /\d{6,}\/?(?:[?#]|$)/.test(value)) || web.find((value) => !isResultsPage(value)) || '';
   return (isSiteList(chosen) && web.find((value) => OWN_PAGE.test(value))) || chosen;
 }

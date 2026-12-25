@@ -598,6 +598,8 @@ export function renderPropertyCardsHtml(
 
 
 export type PropertyCardFilters = {
+  addedWithinDays?: number | null;
+  needsUpdateOnly?: boolean | null;
   minRooms?: number | null;
   maxRooms?: number | null;
   minPrice?: number | null;
@@ -630,13 +632,24 @@ function filterNumber(value: unknown): number | null {
 }
 
 /** Apply explicit, presentation-only filters without changing or merging canonical property records. */
+/** When a card first appeared: the candidate's discovery, or the earliest time one of its sources was read. */
+export function cardAddedAt(card: PropertyCardInput): number | null {
+  const known = card as { discoveredAt?: unknown; evidence?: Array<{ retrievedAt?: unknown }>; updatedAt?: unknown };
+  const times = [known.discoveredAt, ...(Array.isArray(known.evidence) ? known.evidence.map(item => item?.retrievedAt) : [])]
+    .map(value => Date.parse(String(value || ''))).filter(Number.isFinite);
+  const added = times.length ? Math.min(...times) : Date.parse(String(known.updatedAt || ''));
+  return Number.isFinite(added) ? added : null;
+}
+
 export function filterPropertyCards<T extends PropertyCardInput>(
   cards: T[],
   filters: PropertyCardFilters
 ): T[] {
   const has = (value: number | null | undefined): value is number =>
     value != null && Number.isFinite(value);
+  const since = has(filters.addedWithinDays) ? Date.now() - filters.addedWithinDays * 86_400_000 : null;
   return cards.filter(card => {
+    if (since != null && !((cardAddedAt(card) ?? 0) >= since)) return false;
     if (has(filters.minRooms) || has(filters.maxRooms)) {
       const rooms = filterNumber(card.rooms);
       if (rooms == null || (has(filters.minRooms) && rooms < filters.minRooms) ||

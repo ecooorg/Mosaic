@@ -5,7 +5,7 @@ import { getDocumentProxy, extractText, extractLinks } from 'unpdf';
 import { extractPrintedDocument, discoverLocalWebGraph, discoverCommonCrawlCaptures, fetchCommonCrawlWarcRecord, discoverSwissArchiveRecords, runSixStageSourcePipeline } from './source-intelligence.ts';
 import { readManualUploadDocuments } from './manual-upload-index.ts';
 import { IMMOGR_LOCALITIES } from './localities.ts';
-import { preserveAllPropertyCards, isAggregateCatalogueRecord, hasNonResidentialBuildingContext, isBuildingLevelCandidate, normalizeReviewStrings, renderCanonicalPropertyCardsHtml } from './canonical-registry.ts';
+import { preserveAllPropertyCards, isAggregateCatalogueRecord, hasNonResidentialBuildingContext, isBuildingLevelCandidate, normalizeReviewStrings, renderCanonicalPropertyCardsHtml, ownerRemovedIds } from './canonical-registry.ts';
 import { ARCHIVE_LOCALITIES, ARCHIVE_LOCALITY_IDS, archivePeriodForLocality, hasLocalitySignal, inferLocalityFromText } from './archive-locality-config.ts';
 export { hasLocalitySignal } from './archive-locality-config.ts';
 
@@ -1541,7 +1541,8 @@ async function refreshCanonicalRegistry(entries:any[],updates:Record<string,any>
  const existingCanonical=parseJsonl(existingText);
  const previousManifestText=Object.prototype.hasOwnProperty.call(updates,manifestPath)?String(updates[manifestPath]||''):await readExistingBlobFromTree(entries,manifestPath);
  let previousManifest:any=null;try{previousManifest=JSON.parse(previousManifestText||'{}');}catch{}
- const allRows=[...existingCanonical,...staged];
+ const removed=ownerRemovedIds(await readExistingBlobFromTree(entries,'data/immogr/registry/excluded-properties.jsonl'));
+ const allRows=[...existingCanonical,...staged].filter((row:any)=>!removed.has(String(row.propertyId)));
  const uniqueRows=(rows:any[])=>[...new Map(rows.map(row=>[String(row.propertyId||row.displayName),row])).values()];
  const isRejected=(row:any)=>String(row.propertyId||'')==='legacy-3bf89cc2633e2fcd92' ||
   (row.localityId==='grusch' && /7215 Fanas/i.test([row.displayName,row.address].join(' '))) ||
@@ -1561,7 +1562,7 @@ async function refreshCanonicalRegistry(entries:any[],updates:Record<string,any>
  // Absolute card preservation: exclusion classifications are audit annotations only; never remove a card from the runtime registry.
  const canonical=preserveAllPropertyCards(allRows);
  const existingCanonicalIds=new Set(canonical.map((row:any)=>String(row.propertyId)));
- const missingCanonicalIds=existingCanonical.filter((row:any)=>!existingCanonicalIds.has(String(row.propertyId))).map((row:any)=>String(row.propertyId));
+ const missingCanonicalIds=existingCanonical.filter((row:any)=>!removed.has(String(row.propertyId))&&!existingCanonicalIds.has(String(row.propertyId))).map((row:any)=>String(row.propertyId));
  if(missingCanonicalIds.length)throw new Error('IMMOGR_CARD_PRESERVATION_INVARIANT_VIOLATION: '+missingCanonicalIds.join(','));
  updates[registryPath]=jsonl(canonical);
  updates[excludedPath]=jsonl([...excludedMap.values()].map(normalizeReviewStrings));

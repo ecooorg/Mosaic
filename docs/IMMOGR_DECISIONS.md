@@ -125,3 +125,9 @@ This temporary branch/PR rule is superseded by D-IMMOGR-054. Retained as histori
 - Guest and signed-in ImmoGR show the same information, contacts included. Phone numbers and e-mail addresses are no longer masked in stored listing text (the mask also destroyed prices such as "CHF 1800 / 93 m²"). Consequence: anyone who knows the address of the application can read the same information.
 - Manual page capture is required (red banner, helper, paste fallback). It may be used without sign-in, is rate limited, only fills empty fields or replaces guesses made from a search snippet, and keeps every saved page.
 - Candidates are shown as one card per listing number with all its links; a matching address and rent is only marked "possible duplicate". Sales, result pages, non-housing and removed listings are hidden until ticked. Nothing is deleted. This display grouping applies to discovery candidates only; canonical registry identity (D-IMMOGR-052) is unchanged.
+
+## D-IMMOGR-057 — Owner-directed removal of empty cards and view filters (2026-12-25)
+
+- The Owner may have a card removed. The record moves to `excluded-properties.jsonl` with `exclusion.removedByOwner`; registry rebuilds do not bring it back. Automation still never removes or hides a card by itself.
+- A card that links only to the building register, a contact page, a directory, a document or a homepage shows no red banner; a page saved from such an address fills nothing and does not mark the card as loaded.
+- The filter settings of the registry and of Candidates add “Show cards added” (all, year, month, week, 24 hours) and “Only cards that need updating” (those with a red banner).

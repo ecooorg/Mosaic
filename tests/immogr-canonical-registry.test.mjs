@@ -665,3 +665,9 @@ test('P133.123 stored Russian research notes are shown in English without changi
  assert.doesNotMatch(html,/[\u0400-\u04FF]/);
  assert.match(card.priceText,/\u043c\u0435\u0441\u044f\u0446/);
 });
+
+test('a card the Owner had removed is not brought back', async () => {
+  const { ownerRemovedIds } = await import('../server/immogr/canonical-registry.ts');
+  const rows = [{ propertyId: 'a', exclusion: { removedByOwner: true } }, { propertyId: 'b', exclusion: { reason: 'audit only' } }];
+  assert.deepEqual([...ownerRemovedIds(rows.map(row => JSON.stringify(row)).join('\n'))], ['a']);
+});
