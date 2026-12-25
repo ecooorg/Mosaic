@@ -103,3 +103,18 @@ test('a “404” page marks the listing as gone and saves nothing from its foot
   const read = fieldsFromPage({ url: 'https://example.ch/wohnung/963', title: '404 - Seite nicht gefunden', text: 'Die Seite gibt es nicht. Pulvermühlestrasse 57, 7000 Chur, info@example.ch' });
   assert.deepEqual(read, { fields: { contacts: [] }, removed: true });
 });
+
+test('a saved page that is gone, for sale or priced by the week says so', async () => {
+  const { fieldsFromPage } = await import('../cloudflare/worker/immogr-fields.js');
+  const read = (url, text) => fieldsFromPage({ url, text });
+  assert.equal(read('https://flatfox.ch/en/flat/x/86647207/', 'Rent a flat in Chur - CHF 2’160 per month\nUnfortunately, this listing is currently not available.').removed, true);
+  assert.equal(read('https://www.immoscout24.ch/mieten/4003566044', 'Ups, Sie sind hier wohl an der falschen Adresse\nDiese Web-Adresse führt zu keiner Seite.').removed, true);
+  assert.equal(read('https://flatfox.ch/de/wohnung/x/86261599/', '1 Zimmer-Wohnung in Chur mieten\nDieses Objekt ist leider gerade nicht verfügbar.').removed, true);
+  const sale = read('https://immomax.ch/de/listing/whg-1', '4.5 Zimmer Wohnung in Trimmis\nCHF 970’000.– Kaufpreis CHF 7’638.– pro m²');
+  assert.equal(sale.sale, true);
+  assert.equal(sale.fields.askingRentCHF, undefined);
+  assert.equal(read('https://flatfox.ch/en/flat/y/86542396/', 'Buy a 5 ½ rooms single house in Flims').sale, true);
+  const week = read('https://www.tutti.ch/de/vi/74435636', "Ferienwohnung in Falera\n1'600.- pro Woche Immobilien 4410, Liestal");
+  assert.deepEqual([week.fields.askingRentCHF, week.fields.askingRentPeriod, week.sale], [1600, 'week', undefined]);
+  assert.equal(read('https://www.tutti.ch/de/vi/1', 'Wohnung\nMiete CHF 1500 pro Monat').sale, undefined);
+});

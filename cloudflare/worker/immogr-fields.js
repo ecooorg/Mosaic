@@ -121,6 +121,14 @@ const PORTAL_MAIL = /@(?:[\w-]+\.)*(?:homegate|immoscout24|flatfox|comparis|anib
 const NOT_FOUND_TITLE = /^\s*404\b|seite nicht gefunden|page not found|page introuvable|pagina non trovata/i;
 const REMOVED = /(?:nicht mehr verf\u00fcgbar|no longer (?:available|online)|n'est plus disponible|non \u00e8 pi\u00f9 disponibile|inserat wurde (?:gel\u00f6scht|deaktiviert)|this ad (?:has been|was) (?:removed|deleted))/i;
 
+// Said by a portal at the top of a page whose advertisement is gone. Further down the same words may be about a lift.
+const GONE_HEAD = /this listing is currently not available|dieses objekt ist (?:leider )?(?:gerade |zurzeit |derzeit )?nicht verf\u00fcgbar|cet (?:objet|bien) n'est (?:malheureusement )?(?:actuellement )?pas disponible|quest'oggetto (?:purtroppo )?(?:al momento )?non \u00e8 (?:al momento )?disponibile|dieses inserat ist (?:zurzeit|derzeit|momentan|aktuell) nicht verf\u00fcgbar|cette annonce (?:n'est actuellement pas|est actuellement in)disponible|quest[oa] (?:annuncio|inserzione) (?:al momento )?non (?:\u00e8|\u00e8 attualmente) disponibile|diese web-adresse f\u00fchrt zu keiner seite|this web ?address (?:does not|doesn't) lead|cette adresse web ne m\u00e8ne|questo indirizzo web non porta/i;
+// A page that offers the object for sale: its address, its first lines, or a price named as a purchase price.
+const SALE_PAGE = /\/verkaufsobjekt\//i;
+const SALE_HEAD = /(?:^|\n)[ \t]*(?:Priority\s+)?(?:Buy an? [\d\u00bd]|Kaufen \u203a)/;
+const SALE_PRICE = /(?:Purchase price|Selling price|Kaufpreis)[\s:]*(?:CHF\s*\d{1,3}(?:[\u2019',]\d{3}){1,2}|By request)|CHF\s*\d{1,3}(?:[\u2019',]\d{3}){1,2}(?:\.[\u2013-])?\s*Kaufpreis/i;
+const PER_WEEK = /(\d[\d\u2019',]{2,6})(?:\.[\u2013-])?\s*(?:CHF\s*)?(?:pro Woche|per week|par semaine|alla settimana|\/\s?(?:Woche|week))/i;
+
 // Where portals send the reader when the advertisement is gone: a list of other flats, or a "not found" page.
 const GONE_URL = /[?&]expired=|matching-list|trefferliste|nicht-gefunden|not-found/i;
 
@@ -146,7 +154,7 @@ function structuredData(jsonLd) {
 export function fieldsFromPage({ url = '', title = '', text = '', jsonLd = '', links = [] } = {}) {
   const full = String(text).replace(/\r/g, ''), body = ownPart(full);
   // A removed listing's page shows other, recommended listings: nothing on it describes this card.
-  if (REMOVED.test(body.slice(0, 5000)) || NOT_FOUND_TITLE.test(title) || GONE_URL.test(url)) return { fields: { contacts: [] }, removed: true };
+  if (GONE_HEAD.test(body.slice(0, 700)) || REMOVED.test(body.slice(0, 5000)) || NOT_FOUND_TITLE.test(title) || GONE_URL.test(url)) return { fields: { contacts: [] }, removed: true };
   const head = String(title) || body.trim().split('\n')[0] || '';
   const fields = fieldsFromText(head, body.slice(0, 20000));
   const data = structuredData(jsonLd);
@@ -170,6 +178,15 @@ export function fieldsFromPage({ url = '', title = '', text = '', jsonLd = '', l
   // Portals put blank lines between the paragraphs, so the text ends at what follows it on the page, not at a gap.
   const description = /(?:^|\n)\s*(?:Description|Beschreibung|Descrizione)\s*\n+([\s\S]{40,3000}?)(?=\n\s*(?:Listing ID|Inserate?[- ]?(?:ID|Nr)|Object ref|Objektreferenz|Contact the advertiser|Anbieter kontaktieren)\b|\n\s*\n\s*\n\s*\n|$)/i.exec(body);
   if (description) fields.description = tidy(description[1]);
+  // The registry is about Graub\u00fcnden: an address with another post code is the seller's or the portal's.
+  if (/\b\d{4,5}\s+[A-Z\u00c4\u00d6\u00dc]/.test(fields.address || '') && !/\b7\d{3}\s/.test(fields.address)) delete fields.address;
+  const sale = SALE_URL.test(url) || SALE_PAGE.test(url) || SALE_HEAD.test(body.slice(0, 400)) || SALE_PRICE.test(body.slice(0, 1500));
+  const weekly = PER_WEEK.exec(body.slice(0, 1500));
+  if (sale) { delete fields.askingRentCHF; delete fields.askingRentPeriod; }
+  else if (weekly) {
+    const amount = number(weekly[1].replace(/[,']/g, ''));
+    if (amount >= 200 && amount <= 20000) { fields.askingRentCHF = amount; fields.askingRentPeriod = 'week'; }
+  }
   const linked = (scheme) => links.filter((link) => String(link).startsWith(scheme)).map((link) => decodeURIComponent(String(link).slice(scheme.length).split('?')[0]).trim());
   const phones = unique([data.phone, ...linked('tel:'), ...(body.match(PHONE) || [])].filter((value) => value && !siteContact(value)), (value) => value.replace(/\D/g, '').slice(-9)).slice(0, 5);
   const emails = unique([data.email, ...linked('mailto:'), ...(body.match(EMAIL) || [])].filter((value) => value && !PORTAL_MAIL.test(value) && !siteContact(value)), (value) => value.toLowerCase()).slice(0, 5);
@@ -177,7 +194,7 @@ export function fieldsFromPage({ url = '', title = '', text = '', jsonLd = '', l
     ...phones.map((value) => ({ type: 'phone', value: value.trim(), role: 'listing contact route', directness: 'as published on the listing', source: { url, title: 'Saved listing page' } })),
     ...emails.map((value) => ({ type: 'email', value: value.trim(), role: 'listing contact route', directness: 'as published on the listing', source: { url, title: 'Saved listing page' } })),
   ];
-  return { fields, removed: false };
+  return { fields, removed: false, ...(sale ? { sale: true } : {}) };
 }
 
 const EMPTY = (value) => value == null || value === '' || (Array.isArray(value) && value.length === 0);
@@ -209,6 +226,7 @@ function applyCapture(card, capture) {
   }
   const next = { ...card, manualCapture: { capturedAt: capture.captured_at, url: capture.url } };
   if (saved.removed || GONE_URL.test(String(capture.url))) return { ...next, listingType: 'inactive' };
+  if (saved.sale) next.listingType = 'sale';
   const guessed = new Set(card.derivedFields || []);
   for (let [key, value] of Object.entries(saved.fields || {})) {
     if (key === 'description') value = tidy(value);

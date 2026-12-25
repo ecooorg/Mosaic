@@ -154,3 +154,11 @@ This temporary branch/PR rule is superseded by D-IMMOGR-054. Retained as histori
 - The list is read again once after a group of saves, not after each one, in smaller pages, and a refused read is
   repeated: repeated full reads exceeded the Worker's processor time and left the page empty.
 
+## D-IMMOGR-061 — Gone, sale and weekly pages are read as such (2026-12-25)
+
+- A page that says at its top that the advertisement is not available, or that the address leads nowhere, marks the
+  listing as gone.
+- A sale page sets no rent; its card is labelled “For sale” and leaves the registry and the default candidate list.
+  The stored record stays.
+- A price per week is recorded as per week, never as per month. An address outside post codes 7xxx is not the object's.
+

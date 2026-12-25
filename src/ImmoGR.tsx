@@ -95,6 +95,7 @@ function PropertyCard({card:stored}:{card:ArchiveCard}) {
  return <article className="immogr-card" data-testid="immogr-property-card" style={{border:'1px solid #d9e0e7',borderRadius:10,background:'#fff',color:'#000',padding:'12px 14px',minWidth:0,width:'100%',maxWidth:760,boxShadow:'0 1px 3px rgba(0,0,0,.04)',overflowWrap:'anywhere'}}>
   {stored.manualCapture&&<p data-testid="immogr-captured" style={{...rowStyle,color:stored.listingType==='inactive'?'#c5221f':'#188038',fontWeight:700}}>
    {stored.listingType==='inactive'?'The listing no longer exists — checked '+String(stored.manualCapture.capturedAt).slice(0,10)
+    :stored.listingType==='sale'?'For sale, not for rent — checked '+String(stored.manualCapture.capturedAt).slice(0,10)
     :captureUrl?<a data-immogr-card={stored.id} href={captureUrl} target="_blank" rel="noopener noreferrer" title="Open the listing and save it again" style={{color:'inherit'}}>Loaded from the listing page on {String(stored.manualCapture.capturedAt).slice(0,10)}</a>
     :'Loaded from the listing page on '+String(stored.manualCapture.capturedAt).slice(0,10)}
   </p>}
@@ -261,7 +262,8 @@ export default function ImmoGR() {
  }
  const allCards=report?.localityId==='all'?report.cards||[]:[];
  const selectedLocalityId=selectedLocalities.length===1?selectedLocalities[0]:null;
- const cards=allCards.filter(card=>selectedLocalities.includes(card.localityId||String(card.id||'').split(':')[0]));
+ // A flat for sale is not a letting: the card stays in the data, the registry does not list it.
+ const cards=allCards.filter(card=>selectedLocalities.includes(card.localityId||String(card.id||'').split(':')[0])&&card.listingType!=='sale');
  const filteredCards=onlyToUpdate(filterPropertyCards(cards,activeFilters),activeFilters);
  const allFilteredCards=onlyToUpdate(filterPropertyCards(allCards,activeFilters),activeFilters);
  const localityCounts=new Map<string,number>(SORTED_LOCALITIES.map(([id])=>[id,0]));
