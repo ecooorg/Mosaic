@@ -93,6 +93,7 @@ function PropertyCard({card:stored}:{card:ArchiveCard}) {
   if(item.type==='website'&&/^https?:\/\//i.test(item.value))return <a href={item.value} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}>{value}</a>;
   return <span>{value}</span>;
  };
+ const localityName=LOCALITIES.find(([id])=>id===card.localityId)?.[1]||(model.locality==='Unknown locality'?'':model.locality);
  const mapUrl=model.mapUrl||('https://www.google.com/maps/search/?api=1&query='+encodeURIComponent([model.address,model.locality].filter(Boolean).join(', ')||model.title));
  const sources=model.sources;
  const {captureUrl,needsCapture}=captureStateOf(stored,model);
@@ -111,6 +112,7 @@ function PropertyCard({card:stored}:{card:ArchiveCard}) {
   {!stored.manualCapture&&stored.listingType==='inactive'&&<p style={{...rowStyle,color:'#c5221f',fontWeight:700}}>The listing no longer exists</p>}
   {!!stored.possibleDuplicates?.length&&<p data-testid="immogr-possible-duplicate" style={{...rowStyle,color:'#8a5a00',fontWeight:700}}>Possible duplicate (same address and rent): {stored.possibleDuplicates.map((item:{url:string;title:string})=><a key={item.url} href={item.url} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}> {new URL(item.url).hostname.replace(/^www\./,'')}</a>)}</p>}
   {(stored.records?.length||0)>1&&<p data-testid="immogr-same-listing" style={rowStyle}><strong>Same listing, {stored.records.length} links:</strong> {stored.records.map((item:{id:string;url:string})=><a key={item.id} href={item.url} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}> {new URL(item.url).hostname.replace(/^www\./,'')}</a>)}</p>}
+  <p data-testid="immogr-locality" style={rowStyle}><strong>Locality:</strong> {localityName||<Missing>Not specified</Missing>}</p>
   <p style={rowStyle}><strong>Address:</strong> {model.address||<Missing>Not specified</Missing>}</p>
   <p style={rowStyle}><strong>Type and characteristics:</strong> {compactPropertyCharacteristics(model)||<Missing>Not specified</Missing>}</p>
   {model.provisionalCharacteristics.length>0&&<div data-testid="immogr-provisional-characteristics" style={{margin:'7px 0',padding:'8px 10px',borderLeft:'3px solid #c58b25',background:'#fff8e6',borderRadius:4}}><strong>Provisional characteristics — confirmation required:</strong><ul style={{margin:'4px 0',paddingLeft:20}}>{model.provisionalCharacteristics.map((item,index)=><li key={item.label+index} style={{margin:'4px 0'}}><strong>{item.label}:</strong> {item.value} · confidence: {item.confidence}{item.sourceUrl?<span> · <a href={item.sourceUrl} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}>Source</a></span>:null}{item.note?<div style={{fontSize:13,color:'#4d5660'}}>{compactDisplayText(item.note,180)}</div>:null}</li>)}</ul></div>}

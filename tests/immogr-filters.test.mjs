@@ -202,3 +202,7 @@ test('D-IMMOGR-076: a shrunken desktop layout on a tablet is enlarged, a normal 
   assert.equal(automaticTextScale(1900, 1280, false), 1);
   assert.match(readFileSync(new URL('../src/ImmoGR.tsx', import.meta.url), 'utf8'), /data-testid="immogr-text-size"/);
 });
+
+test('D-IMMOGR-076: every card names its locality', () => {
+  assert.match(readFileSync(new URL('../src/ImmoGR.tsx', import.meta.url), 'utf8'), /data-testid="immogr-locality"[^\n]*<strong>Locality:<\/strong>/);
+});

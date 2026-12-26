@@ -295,7 +295,7 @@ controls still apply.
 Owner decision: the text of the registry and the candidates is about 13–14 px and can be made larger. No text of the
 cards is below 13 px. When a touch browser lays the page out wider than its screen ("desktop site"), the page is
 enlarged by the same ratio, at most 150 %. Filter settings has "Text size": Automatic, 100, 115, 130 or 150 %, kept on
-the device.
+the device. Every card names its locality in its own line, above the address.
 
 ## D-IMMOGR-077 — A weekly session fills the new cards (2026-12-26)
 
