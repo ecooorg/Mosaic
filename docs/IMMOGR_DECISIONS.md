@@ -247,4 +247,4 @@ Owner report: a minimum of three rooms was set and the registry still showed eve
 - Apply, the keyboard's Enter and the × button all apply what was typed. Only “Reset filters” clears it.
 - While a rooms, price, area or red-banner filter is on, a line above the cards names it, shows how many cards
   match and offers “Show all”.
-
+- Each From/To field names its unit (rooms, CHF, m²): a room count typed into the price field changes nothing.
