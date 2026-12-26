@@ -36,21 +36,28 @@ function waitFor(cardId: string) {
   poll ??= window.setInterval(() => void askServer(), 3000);
 }
 
+// Every read fetches the whole list, so a queue of saves is read once, at its end (D-IMMOGR-074): when no page is
+// still loading, or ten seconds after the last save, because some tabs never answer.
 const READ_AFTER_MS = 4000;
-const READ_AT_LEAST_MS = 30_000;
+const QUIET_MS = 10_000;
+const CHECK_MS = 1000;
+export const queueEnded = (stillLoading: number, sinceLastSave: number) => !stillLoading || sinceLastSave >= QUIET_MS;
+
 /** Calls back when a page was saved, here or in another tab. */
 export function useCaptureSaved(onSaved: () => void) {
   // Also read again when the Owner returns after pressing a banner, in case nothing announced the save.
   const latest = useRef(onSaved);
   latest.current = onSaved;
   useEffect(() => {
-    let pressed = false, soon: number | undefined, since = 0;
-    // Every read fetches the whole list, so saves that arrive together are read once: a few seconds after the last
-    // one, and at least every half minute while they keep coming.
+    let pressed = false, soon: number | undefined;
     const run = () => {
-      since ||= Date.now();
+      const last = Date.now();
+      const read = () => {
+        if (queueEnded(awaited.size, Date.now() - last)) latest.current();
+        else soon = window.setTimeout(read, CHECK_MS);
+      };
       window.clearTimeout(soon);
-      soon = window.setTimeout(() => { since = 0; latest.current(); }, Math.min(READ_AFTER_MS, Math.max(0, since + READ_AT_LEAST_MS - Date.now())));
+      soon = window.setTimeout(read, READ_AFTER_MS);
     };
     const press = (event: Event) => { if ((event.target as Element | null)?.closest?.('a[data-immogr-card]')) pressed = true; };
     const back = () => { if (pressed && !document.hidden) { pressed = false; run(); } };

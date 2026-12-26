@@ -265,3 +265,9 @@ there. A saved page, a saved list and a finished search run change a stamp, so t
 a saved page shows at once. A copy older than one hour is rebuilt, which covers writes made outside the Worker. A read
 from a ready copy costs no database rows; building a page costs what reading it cost before. The copies are never
 public.
+
+## D-IMMOGR-074 — The list is read once after a queue of saves (2026-12-26)
+
+Owner decision: no update after every page. The app reads the list once, when no pressed page is still loading, or ten
+seconds after the last saved page, because some tabs never answer. A saved banner still goes at once; the card's own
+fields follow with that one read.

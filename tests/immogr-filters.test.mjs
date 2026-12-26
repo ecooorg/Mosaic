@@ -157,3 +157,10 @@ test('a price line reads in English with the currency first', () => {
   assert.equal(price('ab CHF 180 / Nacht je nach Saison und Personenzahl; Endreinigung CHF 150'), 'from CHF 180 / night depending on season and number of guests; final cleaning CHF 150');
   assert.equal(price('Preis auf Anfrage'), 'Price on request');
 });
+
+test('a queue of saved pages is read once, at its end (D-IMMOGR-074)', async () => {
+  const { queueEnded } = await import('../src/immogr/ManualCapture.tsx');
+  assert.equal(queueEnded(0, 4000), true);
+  assert.equal(queueEnded(3, 4000), false);
+  assert.equal(queueEnded(3, 10_000), true);
+});
