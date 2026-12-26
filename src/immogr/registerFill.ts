@@ -30,7 +30,7 @@ const range = (values: number[], unit: string) => {
   const known = values.filter((value) => value > 0);
   if (!known.length) return null;
   const low = Math.min(...known), high = Math.max(...known);
-  return (low === high ? String(low) : low + '–' + high) + ' ' + unit;
+  return (low === high ? String(low) : low + '–' + high) + ' ' + (unit === 'rooms' && low === 1 && high === 1 ? 'room' : unit);
 };
 const floorOf = (code: unknown) => {
   const floor = Number(code) - 3100;
