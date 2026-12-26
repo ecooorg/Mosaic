@@ -193,3 +193,12 @@ test('other sources fill a card only when they name the same object (D-IMMOGR-07
   assert.deepEqual(readFound({}, named, [{ url: 'https://x.example/d', title: 'Tgesa La Roiva 23', snippet: 'Lenzerheide, info@roiva.ch' }]).sources, []);
   assert.equal(identityOf({ title: 'Ferienwohnung' }, 'Churwalden'), null);
 });
+
+test('D-IMMOGR-076: a shrunken desktop layout on a tablet is enlarged, a normal one is left alone', async () => {
+  const { automaticTextScale } = await import('../src/immogr/textSize.ts');
+  assert.equal(automaticTextScale(980, 800, true), 1.25);
+  assert.equal(automaticTextScale(980, 400, true), 1.5);
+  assert.equal(automaticTextScale(800, 800, true), 1);
+  assert.equal(automaticTextScale(1900, 1280, false), 1);
+  assert.match(readFileSync(new URL('../src/ImmoGR.tsx', import.meta.url), 'utf8'), /data-testid="immogr-text-size"/);
+});

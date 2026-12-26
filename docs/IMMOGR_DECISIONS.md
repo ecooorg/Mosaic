@@ -289,3 +289,18 @@ Owner decision (2026-12-26): where the Worker cannot find a missing value quickl
 periodic sessions, over all incomplete cards at once, and writes what passes the same rules to the database. The Owner
 allows the Assistant to open any site connected with these listings; robots rules, CAPTCHA, sign-in and other access
 controls still apply.
+
+## D-IMMOGR-076 — The page is readable on every browser (2026-12-26)
+
+Owner decision: the text of the registry and the candidates is about 13–14 px and can be made larger. No text of the
+cards is below 13 px. When a touch browser lays the page out wider than its screen ("desktop site"), the page is
+enlarged by the same ratio, at most 150 %. Filter settings has "Text size": Automatic, 100, 115, 130 or 150 %, kept on
+the device.
+
+## D-IMMOGR-077 — A weekly session fills the new cards (2026-12-26)
+
+Owner decision: once a week the Assistant takes the cards added in the last 8 days that still miss values, searches
+wider sources and writes what passes D-IMMOGR-075. How: search by identityOf/searchQuery, read the found object pages,
+drop unavailable pages, "similar objects" blocks and contacts printed on four or more pages of one site, take values
+with readFound, look at them, insert a found capture only where the card has none with values, then change the R2
+object immogr/ready/stamp.
