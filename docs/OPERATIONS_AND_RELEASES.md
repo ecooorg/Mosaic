@@ -48,6 +48,11 @@ Several jobs push to `Mosaic-data`. Every writer pulls with rebase and retries, 
 
 The `alerts` job of the same workflow opens one issue `Workflow failing: <name>` when the latest completed run of a workflow on `main` failed, and closes it after the next successful run. It runs every 3 hours, so an alert can be up to 3 hours late; cancelled runs are ignored.
 
+### Database daily limit
+
+`.github/workflows/d1-usage.yml` (every 3 hours) reads today's database use and fails from 50% of a free daily limit
+(5 million rows read, 100,000 written), which opens the failure issue above. A warning can be up to about 4 hours late.
+
 ### Dependency updates
 
 Dependabot proposes updates as pull requests. They are applied directly on `main` with the full check chain, and the proposal then closes itself. Actions are pinned to a full commit SHA with the release in a comment; `tests/governance-workflow-pins.test.mjs` enforces it. A new major version is a separate delivery.

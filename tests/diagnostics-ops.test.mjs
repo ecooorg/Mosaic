@@ -209,6 +209,12 @@ test('Provider-free CI and independently scheduled ImmoGR writers are configured
       assert.deepEqual(events, ['push', 'workflow_dispatch']);
       assert.ok(source.includes('branches: [main]'));
       assert.doesNotMatch(source, /\*\*\.md/);
+    } else if (name === 'd1-usage.yml') {
+      // D-IMMOGR-070: warns at half of the free daily database limit.
+      assert.deepEqual(events, ['push', 'schedule', 'workflow_dispatch']);
+      assert.match(source, /cron: '20 \*\/3 \* \* \*'/);
+      assert.match(source, /contents: read/);
+      assert.ok(source.includes('node scripts/d1-usage-check.mjs'));
     } else if (name === 'archive-workflow-logs.yml') {
       // Core C2: run logs are copied to the private data repository a few times a day.
       assert.deepEqual(events, ['push', 'schedule', 'workflow_dispatch']);

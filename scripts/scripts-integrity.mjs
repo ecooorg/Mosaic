@@ -17,7 +17,7 @@ const ALLOW = new Set([
   'baseline-eval.mjs', 'capabilityGenerateGraph.mjs', 'capabilityGraphLib.mjs',
   'check-bundle-budget.mjs', 'check-version.mjs', 'ci-evidence-gate.mjs', 'ci-run-history.mjs', 'ci-summary.mjs',
   'contextSelect.mjs', 'contextSelectLib.mjs', 
-  'agents-publish.mjs', 'workflow-alerts.mjs', 'archive-workflow-logs.py', 'dagLib.mjs', 'diagnostics-report.mjs', 'diagnostics-summary.mjs', 'docs-env-example-check.mjs',
+  'agents-publish.mjs', 'd1-usage-check.mjs', 'workflow-alerts.mjs', 'archive-workflow-logs.py', 'dagLib.mjs', 'diagnostics-report.mjs', 'diagnostics-summary.mjs', 'docs-env-example-check.mjs',
   'docs-integrity.mjs', 'docs-reference-integrity.mjs', 'openai-live-smoke.mjs', 'docsCheckInventories.mjs', 'docsGenerateInventories.mjs',
   'evidence-collect.mjs', 'evidence-to-markdown.mjs', 'evidenceLib.mjs',
   'gate-eval.mjs', 

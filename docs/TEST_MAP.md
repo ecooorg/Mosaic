@@ -19,7 +19,7 @@
 | `immogr-drive-export.test.mjs` | Registry export to the owner's Google Sheet and Doc | Existing files only, no formula execution, clear setup errors |
 | `immogr-canonical-registry.test.mjs`, `cloudflare-architect-immogr.test.mjs` | Canonical property identity, recovery, contact attribution, Cloudflare ImmoGR discovery, and local/external route separation | Registry aggregation/deduplication, card field budgets, provider fallback and explicit search-mode boundaries |
 | `immogr-archive-collector.test.mjs`, `immogr-source-first.test.mjs`, `immogr-page-fetcher.test.mjs`, `immogr-local-page-fetch.test.mjs`, `immogr-probe-batch.test.mjs`, `immogr-probe-validation.test.mjs` | ImmoGR collection, archive queue, page fetching, manual probes and PDFs | Collector, archive relevance, fetch or probe rules |
-| `workflow-alerts.test.mjs`, `data-backup-retry.test.mjs` | Failure issues, backup and restore retries | Operations scripts |
+| `workflow-alerts.test.mjs`, `data-backup-retry.test.mjs` | Failure issues, backup and restore retries, database limit warning | Operations scripts |
 | `governance-repo.test.mjs` | Version, TEST_MAP, AGENTS, script layout | Repo process |
 | `governance-workflow-pins.test.mjs` | GitHub Actions SHA pins | Workflow pin changes |
 | `eval-harness.test.mjs` | Baseline evaluation and Mosaic Product Lab scenario contracts | Evaluation schemas, workspace coverage, mutation gates and scoring harness |
