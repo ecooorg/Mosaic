@@ -31,7 +31,7 @@
     // POST /api/immogr/capture by a guest: room for three “Next 20” runs a minute
     { "name": "IMMOGR_CAPTURE_LIMITER", "namespace_id": "8732194505", "simple": { "limit": 60, "period": 60 } }
   ],
-  "triggers": { "crons": ["0 * * * *", "10 */3 * * *", "30 */3 * * *"] },
+  "triggers": { "crons": ["0 * * * *", "10 */3 * * *", "30 */3 * * *", "*/10 * * * *"] },
   "observability": {
     "enabled": true,
     "head_sampling_rate": 1,

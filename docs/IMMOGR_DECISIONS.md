@@ -271,3 +271,12 @@ public.
 Owner decision: no update after every page. The app reads the list once, when no pressed page is still loading, or ten
 seconds after the last saved page, because some tabs never answer. A saved banner still goes at once; the card's own
 fields follow with that one read.
+
+## D-IMMOGR-075 — What a listing does not say is looked for in other sources (2026-12-26)
+
+Owner decision: a card is not limited to its own listing; search wider and fill as many fields as possible, in the
+registry and among the candidates. The Worker searches a few incomplete cards every ten minutes, each card once. A
+found page counts only when it names the same street, house number and place, or the same full name and place.
+Telephone directories, registers, social sites, list pages and sale offers are not sources. Rooms, rent and size are
+taken only from the same object. Found values fill empty fields only, are marked "to be confirmed" with a link to the
+source, and never count as the listing page having been saved.

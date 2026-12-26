@@ -3,7 +3,8 @@ import { isExcludedSource } from "../../server/sourcePolicy.ts";
 import { handleDelivery, repositoryCapabilities } from "./delivery.js";
 import { queueHealth, replayFailed, runMaintenance } from "./maintenance.js";
 import { nonRentalReason, leadRowToCard } from "./immogr-leads.js";
-import { applyCaptures, capturesFor, fieldsFromPage, groupCandidateCards, isListPage, listEntries, listEntryFor, listingKey } from "./immogr-fields.js";
+import { applyCaptures, capturesFor, fieldsFromPage, groupCandidateCards, isListPage, isNoListing, listEntries, listEntryFor, listingKey, listingType } from "./immogr-fields.js";
+import { identityOf, missingFields, readFound, searchQuery } from "./immogr-find.js";
 import { handleDiagnostics, purgeOldEvents, recordEvent } from "./diagnostics-api.js";
 import { EXPERT_STAGE_ROUTES, chatAttachments, handleAttach, handleExpertStage, handleExportDocument, purgeExpiredAttachments } from "./expert-files.js";
 const ALLOWED_ORIGINS = new Set([
@@ -433,7 +434,7 @@ async function webSearchEvidence(env, prompt, requestId = "", options = {}) {
     const newsIntent = /(?:\b(?:news|headlines|breaking|latest updates)\b|\u{43f}\u{43e}\u{441}\u{43b}\u{435}\u{434}\u{43d}\p{L}*\s+\u{43d}\u{43e}\u{432}\u{43e}\u{441}\u{442}\p{L}*|\u{43d}\u{43e}\u{432}\u{43e}\u{441}\u{442}\p{L}*\s+\u{437}\u{430}\s+\u{441}\u{435}\u{433}\u{43e}\u{434}\u{43d}\u{44f}|\u{441}\u{435}\u{433}\u{43e}\u{434}\u{43d}\u{44f}\u{448}\u{43d}\p{L}*\s+\u{43d}\u{43e}\u{432}\u{43e}\u{441}\u{442}\p{L}*)/iu.test(prompt);
     const siteFilter = options.includeDomains?.length ? " (" + options.includeDomains.map(domain => "site:" + domain).join(" OR ") + ")" : "";
     const response = selected === "exa"
-      ? await fetch("https://api.exa.ai/search", { method: "POST", headers: { "content-type": "application/json", "x-api-key": key }, body: JSON.stringify({ query, type: "auto", numResults: Math.min(options.maxResults || 5, 25), ...(options.includeDomains ? { includeDomains: options.includeDomains } : {}), ...(options.timeRange === "week" ? { startPublishedDate: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString() } : {}), contents: { text: { maxCharacters: 400 } } }), signal: controller.signal })
+      ? await fetch("https://api.exa.ai/search", { method: "POST", headers: { "content-type": "application/json", "x-api-key": key }, body: JSON.stringify({ query, type: "auto", numResults: Math.min(options.maxResults || 5, 25), ...(options.includeDomains ? { includeDomains: options.includeDomains } : {}), ...(options.timeRange === "week" ? { startPublishedDate: new Date(Date.now() - 7 * 24 * 60 * 60 * 1000).toISOString() } : {}), contents: { text: { maxCharacters: options.textLength || 400 } } }), signal: controller.signal })
       : selected === "brightdata"
       ? await (async () => {
           // Google through Bright Data's SERP API; the zone is BRIGHTDATA_SERP_ZONE or the first active zone of type serp.
@@ -481,7 +482,7 @@ async function webSearchEvidence(env, prompt, requestId = "", options = {}) {
       const paginatedListing = Boolean(parsedUrl && ["page","offset","cursor"].some(key => parsedUrl.searchParams.has(key)));
       const socialHost = Boolean(parsedUrl && (/(?:^|\.)(?:instagram|facebook|x|twitter|tiktok|linkedin|youtube)\.com$/i.test(parsedUrl.hostname) || /(?:^|\.)google\.[a-z.]+$/i.test(parsedUrl.hostname)));
       if (!pathSegments.length || categoryPath || paginatedListing || socialHost) url = "";
-      return { title: String(item.title || item.name || "").slice(0, 180), url, snippet: String(item.description || (Array.isArray(item.snippets) ? item.snippets.join(" ") : "") || item.content || item.text || item.snippet || (Array.isArray(item.excerpts) ? item.excerpts.join(" ") : "") || item.summary || "").replace(/<[^>]*>/g, " ").slice(0, 420), publishedDate: String(item.published_date || item.publishedDate || item.publish_date || item.datePublished || item.age || "").slice(0, 40) };
+      return { title: String(item.title || item.name || "").slice(0, 180), url, snippet: String(item.description || (Array.isArray(item.snippets) ? item.snippets.join(" ") : "") || item.content || item.text || item.snippet || (Array.isArray(item.excerpts) ? item.excerpts.join(" ") : "") || item.summary || "").replace(/<[^>]*>/g, " ").slice(0, options.textLength || 420), publishedDate: String(item.published_date || item.publishedDate || item.publish_date || item.datePublished || item.age || "").slice(0, 40) };
     }).filter(item => item.url && item.title);
     if (!results.length) throw new Error("SEARCH_NO_USABLE_RESULTS");
     const durationMs = Date.now() - startedAt;
@@ -1837,7 +1838,7 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
       for(const source of item.result.sources||[]) {
         if(localityCount>=5)break;
         const canonicalUrl=normalizeImmoUrl(source.url);
-        if(!canonicalUrl||!isImmoListingResult({...source,url:canonicalUrl},item.localityName))continue;
+        if(!canonicalUrl||isNoListing(canonicalUrl)||!isImmoListingResult({...source,url:canonicalUrl},item.localityName))continue;
         const flatfoxId=flatfoxListingId(canonicalUrl);
         if(flatfoxId&&known.has(flatfoxId))continue;
         candidates.push({item,source,canonicalUrl});
@@ -1986,6 +1987,77 @@ async function saveImmoGRList(env,{cardId,url,title,text,items}) {
   await immogrCandidatesChanged(env);
   return {cardId,fields:{},contacts:[],removed:false,listed:entries.length,added,capturedAt:stamp};
 }
+// A few incomplete cards per run get a search in other sources (D-IMMOGR-075): first the registry, read in small
+// pieces, then the candidates. Each searched card keeps a record, so it is searched once.
+const IMMOGR_FIND_STATE="immogr/find/state.json",IMMOGR_FIND_CARDS=4,IMMOGR_FIND_CHUNK=48*1024;
+const IMMOGR_FIND_PROVIDERS=["parallel","exa","tavily","keenable"];
+async function searchOtherSources(env,query,health,id) {
+  for(const provider of IMMOGR_FIND_PROVIDERS){
+    if(!env[IMMOGR_PROVIDER_KEYS[provider]]||health.get(provider)>now())continue;
+    const result=await webSearchEvidence({...env,WEB_SEARCH_PROVIDER:provider},query,id+"-"+provider,{maxResults:8,textLength:3000});
+    if(result.status==="used")return result.sources;
+    if(result.failureCode==="SEARCH_NO_USABLE_RESULTS")return [];
+    const httpStatus=Number(String(result.failureCode||"").match(/^SEARCH_HTTP_(\d+)/)?.[1]||0);
+    providerHealthEvents.push({provider,ok:false,status:httpStatus,error:result.failureCode});
+  }
+  return null;
+}
+async function runImmoGRFindSources(env) {
+  if(!env.DB?.prepare||!env.RESULTS?.get||!env.RESULTS?.put)return {status:"unavailable"};
+  const stored=await env.RESULTS.get(IMMOGR_FIND_STATE);
+  const state=stored?JSON.parse(await stored.text()):{offset:0,after:""};
+  const captures=await listImmoGRCaptures(env);
+  if(captures.unavailable)return {status:"captures_unavailable"};
+  const searched=new Set(captures.filter(item=>String(item.fields_json).startsWith('{"found":true')).map(item=>item.card_id));
+  const cards=[];
+  let next={...state},part="registry";
+  const head=await env.RESULTS.head("immogr/properties.jsonl");
+  if(head&&state.offset<head.size){
+    // A record longer than the piece is read with a longer one; a piece always ends on a whole line.
+    let bytes,end,length=IMMOGR_FIND_CHUNK;
+    for(;;){
+      const chunk=await env.RESULTS.get("immogr/properties.jsonl",{range:{offset:state.offset,length:Math.min(length,head.size-state.offset)}});
+      bytes=new Uint8Array(await chunk.arrayBuffer());
+      const last=state.offset+bytes.length>=head.size;
+      end=last?bytes.length:bytes.lastIndexOf(10)+1;
+      if(end)break;
+      length*=2;
+    }
+    for(const line of new TextDecoder().decode(bytes.subarray(0,end)).split("\n").filter(Boolean)){
+      const record=JSON.parse(line),id=String(record.propertyId);
+      cards.push(applyCaptures({...record,id},capturesFor({...record,id},captures)));
+    }
+    next.offset=state.offset+end;
+  }else{
+    part="candidates";
+    const rows=(await env.DB.prepare("SELECT * FROM immogr_discovery_leads WHERE id>? ORDER BY id LIMIT 25").bind(state.after||"").all()).results||[];
+    for(const row of rows){const card=leadRowToCard(row);cards.push(applyCaptures(card,capturesFor(card,captures)));}
+    // After the last one the walk starts again: new cards of either kind are picked up, searched ones are passed over.
+    next=rows.length?{...state,after:String(rows[rows.length-1].id)}:{offset:0,after:""};
+  }
+  const hidden=["sale","not_listing","not_housing","inactive"];
+  const open=cards.filter(card=>!searched.has(card.id)&&!hidden.includes(card.listingType||listingType(card))&&missingFields(card).length);
+  const health=await loadProviderHealth(env);
+  let looked=0,filled=0,left=0;
+  for(const card of open){
+    const town=IMMOGR_LOCALITIES.find(item=>item[0]===card.localityId)?.[1]||"";
+    const identity=identityOf(card,town);
+    if(!identity)continue;
+    if(looked>=IMMOGR_FIND_CARDS){left++;continue;}
+    const sources=await searchOtherSources(env,searchQuery(identity),health,"find-"+String(card.id).slice(-8));
+    if(!sources){left++;continue;}
+    looked++;
+    const read=readFound(card,identity,sources);
+    if(read.sources.length)filled++;
+    await env.DB.prepare("INSERT INTO immogr_captures(id,card_id,url,listing_key,title,page_text,fields_json,captured_at) VALUES(?,?,?,?,?,?,?,?)")
+      .bind("found-"+crypto.randomUUID(),card.id,read.sources[0]||"","",identity.label.slice(0,300),"",JSON.stringify(read),now()).run();
+  }
+  // The walk moves on only when every card of this piece has had its search.
+  if(!left)await env.RESULTS.put(IMMOGR_FIND_STATE,JSON.stringify(next));
+  if(filled)await immogrCandidatesChanged(env);
+  await flushProviderHealth(env);
+  return {status:"done",part,looked,filled,waiting:left};
+}
 async function listAllImmoGRCandidateCards(env) {
   if(!env.DB?.prepare)throw new Error("D1 binding unavailable");
   // Deliberately no WHERE, status filter or LIMIT: this catalogue is the complete discovery ledger.
@@ -2090,7 +2162,7 @@ async function handleApi(request, env, user, url, requestId) {
   if (path === "immogr/capture" && method === "GET") {
     const ids=String(url.searchParams.get("cards")||"").split(",").filter(Boolean).slice(0,50);
     if(!ids.length)return json({success:true,captured:[]});
-    const rows=(await env.DB.prepare("SELECT DISTINCT card_id FROM immogr_captures WHERE card_id IN ("+ids.map(()=>"?").join(",")+")").bind(...ids).all()).results||[];
+    const rows=(await env.DB.prepare("SELECT DISTINCT card_id FROM immogr_captures WHERE id NOT LIKE 'found-%' AND card_id IN ("+ids.map(()=>"?").join(",")+")").bind(...ids).all()).results||[];
     return json({success:true,captured:rows.map(row=>row.card_id)});
   }
   if (path === "immogr/capture" && method === "POST") {
@@ -2397,6 +2469,10 @@ export default {
     }
   },
   async scheduled(controller, env, ctx) {
+    if(controller.cron==="*/10 * * * *"){
+      ctx.waitUntil(runImmoGRFindSources(env).then(result=>logEvent("immogr_find_sources",result)).catch(error=>logEvent("immogr_find_sources_failed",{code:String(error?.message||error).slice(0,120)})));
+      return;
+    }
     ctx.waitUntil(purgeOldEvents(env).catch(error => logEvent("diagnostic_purge_failed", { code: diagnosticSafeText(error?.message, 120) })));
     ctx.waitUntil(runMaintenance(env, logEvent));
     ctx.waitUntil(purgeExpiredAttachments(env).catch(error => logEvent("attachment_purge_failed", { code: diagnosticSafeText(error?.message, 120) })));

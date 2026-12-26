@@ -472,7 +472,7 @@ test('ImmoGR external discovery queries providers in productivity order until en
   assert.match(workerSource, /weak \? 1440/);
   assert.match(workerSource, /covered_24h/);
   assert.doesNotMatch(workerSource, /runProviderBenchmark/);
-  assert.match(readFileSync(new URL('../cloudflare/worker/wrangler.jsonc', import.meta.url), 'utf8'), /"crons": \["0 \* \* \* \*", "10 \*\/3 \* \* \*", "30 \*\/3 \* \* \*"\]/);
+  assert.match(readFileSync(new URL('../cloudflare/worker/wrangler.jsonc', import.meta.url), 'utf8'), /"crons": \["0 \* \* \* \*", "10 \*\/3 \* \* \*", "30 \*\/3 \* \* \*", "\*\/10 \* \* \* \*"\]/); // the last one: D-IMMOGR-075
   assert.match(workerSource, /google\\\.\[a-z\.\]\+\$/);
   assert.match(workerSource, /immoGRExternalSearchEvidence\(env,query/);
   assert.match(helper, /includeDomains: IMMOGR_DISCOVERY_DOMAINS/);

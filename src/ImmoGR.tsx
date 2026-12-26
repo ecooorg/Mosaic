@@ -7,7 +7,7 @@ import { matchRegistry, registryIndex } from './immogr/promotion';
 import { collectCandidates } from './immogr/candidates';
 import { PROPERTY_CARD_DISPLAY_LIMITS, compactDisplayText, compactPropertyCharacteristics, describeFilters,filterPropertyCards, registryStaleSince, toPropertyDisplayModel, type PropertyCardFilters, type PropertyCardInput } from './immogr/property-display-model';
 type ArchiveCard = PropertyCardInput & {
-  listedUrl?: string; listParsedAt?: string;
+  listedUrl?: string; listParsedAt?: string; foundSources?: string[]; foundAt?: string;
   supportingDocuments?: Array<{ id: string; title: string; url: string; excerpt?: string; sourceFamily?: string; pageCount?: number; sha256?: string }>;
   id: string; localityId?: string; url: string; host: string; sourceId: string; excerpt: string;
   evidence: NonNullable<PropertyCardInput['evidence']>;
@@ -65,6 +65,7 @@ const LOCALITIES = [
  ['zizers','Zizers']
 ] as const;
 const rowStyle = { margin: '5px 0', lineHeight: 1.5, fontSize: 14, overflowWrap: 'anywhere' as const } as const;
+const sourceHost=(url:string)=>{try{return new URL(url).hostname.replace(/^www\./,'');}catch{return url;}};
 function Missing({children}:{children:string}) { return <span className="immogr-missing">{children}</span>; }
 // Something is missing and there is a page to read it from: the card asks the Owner to save that page.
 function captureStateOf(stored:ArchiveCard,model:ReturnType<typeof toPropertyDisplayModel>){
@@ -103,6 +104,7 @@ function PropertyCard({card:stored}:{card:ArchiveCard}) {
     :'Loaded from the listing page on '+String(stored.manualCapture.capturedAt).slice(0,10)}
   </p>}
   {needsCapture&&<CaptureBanner key={captureUrl} cardId={stored.id} url={captureUrl}/>}
+  {stored.foundSources?.length?<p data-testid="immogr-found-sources" style={{...rowStyle,color:'#8a5a00',fontWeight:700}}>Found on other sources on {String(stored.foundAt).slice(0,10)}, to be confirmed: {stored.foundSources.map((url,index)=><span key={url}>{index?', ':''}<a href={url} target="_blank" rel="noopener noreferrer">{sourceHost(url)}</a></span>)}</p>:null}
   {stored.listParsedAt&&<p data-testid="immogr-list-parsed" style={{...rowStyle,color:'#188038',fontWeight:700}}>List parsed on {String(stored.listParsedAt).slice(0,10)}{stored.listedUrl?'':' — this object is not named in it'}</p>}
   {stored.possible&&<p data-testid="immogr-registry-duplicate" style={{...rowStyle,color:'#8a5a00',fontWeight:700}}>Possible duplicate of a registry card (same address and rooms) — the Owner decides</p>}
   {!stored.manualCapture&&stored.listingType==='inactive'&&<p style={{...rowStyle,color:'#c5221f',fontWeight:700}}>The listing no longer exists</p>}

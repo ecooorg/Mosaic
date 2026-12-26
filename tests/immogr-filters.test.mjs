@@ -164,3 +164,28 @@ test('a queue of saved pages is read once, at its end (D-IMMOGR-074)', async () 
   assert.equal(queueEnded(3, 4000), false);
   assert.equal(queueEnded(3, 10_000), true);
 });
+
+test('other sources fill a card only when they name the same object (D-IMMOGR-075)', async () => {
+  const { identityOf, readFound } = await import('../cloudflare/worker/immogr-find.js');
+  const { applyCaptures } = await import('../cloudflare/worker/immogr-fields.js');
+  const card = { id: 'a', address: 'Voa Sartons 5, 7077 Valbella', rooms: 2.5, contacts: [], priceText: 'Not recorded' };
+  const house = identityOf(card, 'Valbella');
+  assert.equal(house.kind, 'address');
+  const page = (url, text) => ({ url, title: 'Chesa Crest', snippet: text });
+  const other = page('https://agency.example/a', 'Voa Sartons 50, 7077 Valbella. 2.5 Zimmer, Miete CHF 1500. Telefon 081 111 11 11');
+  const book = page('https://tel.search.ch/valbella', 'Voa Sartons 5, 7077 Valbella. Telefon 081 222 22 22');
+  assert.deepEqual(readFound(card, house, [other, book]).sources, []);
+  const bigger = page('https://agency.example/b', 'Voa Sartons 5, 7077 Valbella. 4.5 Zimmer, Miete CHF 2900. Telefon 081 333 33 33');
+  const read = readFound(card, house, [bigger]);
+  assert.equal(read.fields.askingRentCHF, undefined);
+  assert.equal(read.fields.contacts[0].value, '081 333 33 33');
+  const same = page('https://agency.example/c', 'Voa Sartons 5, 7077 Valbella. 2.5 Zimmer, Miete CHF 1500.');
+  const found = readFound(card, house, [bigger, same]);
+  const filled = applyCaptures(card, [{ card_id: 'a', url: found.sources[0], captured_at: '2026-12-26T00:00:00Z', fields_json: JSON.stringify(found) }]);
+  assert.equal(filled.priceText, "CHF 1'500 / month (found on another source, requires confirmation)");
+  assert.equal(filled.manualCapture, undefined);
+  assert.equal(filled.foundSources.length, 2);
+  const named = identityOf({ displayName: 'Tgesa La Roiva 2' }, 'Lenzerheide');
+  assert.deepEqual(readFound({}, named, [{ url: 'https://x.example/d', title: 'Tgesa La Roiva 23', snippet: 'Lenzerheide, info@roiva.ch' }]).sources, []);
+  assert.equal(identityOf({ title: 'Ferienwohnung' }, 'Churwalden'), null);
+});

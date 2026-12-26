@@ -227,9 +227,27 @@ export function applyCaptures(card, captures) {
 // Notes an import left where a description belongs; the screen shows them as no description.
 const PLACEHOLDER = /historical accommodation catalogue candidate|additional rental catalogue candidate|sie verwenden einen veralteten browser|exact unit identity.*require review/i;
 
+// What was found in other sources fills empty fields only and never counts as the listing page having been saved.
+function applyFound(card, saved, capture) {
+  if (!saved.sources?.length) return card;
+  const next = { ...card, foundSources: unique([...(card.foundSources || []), ...saved.sources], (url) => url), foundAt: capture.captured_at };
+  const blankPrice = EMPTY(card.priceText) || /^not (?:recorded|specified)$/i.test(card.priceText);
+  for (const [key, value] of Object.entries(saved.fields || {})) {
+    if (key === 'contacts') next.contacts = unique([...(card.contacts || []), ...value.filter((item) => !siteContact(item.value))], (item) => item.type + ':' + String(item.value).toLowerCase());
+    else if (key === 'askingRentCHF') {
+      if (!EMPTY(card.askingRentCHF) || !blankPrice) continue;
+      next.askingRentCHF = value;
+      next.askingRentPeriod = saved.fields.askingRentPeriod;
+      next.priceText = 'CHF ' + String(value).replace(/\B(?=(\d{3})+(?!\d))/g, "'") + ' / ' + (saved.fields.askingRentPeriod || 'month') + ' (found on another source, requires confirmation)';
+    } else if (key !== 'askingRentPeriod' && EMPTY(card[key])) next[key] = value;
+  }
+  return next;
+}
+
 function applyCapture(card, capture) {
   let saved;
   try { saved = JSON.parse(capture.fields_json); } catch { return card; }
+  if (saved.found) return applyFound(card, saved, capture);
   // Saved from the register or a contact page: nothing on it describes the object.
   if (isNoListing(capture.url)) return card;
   // A saved list fills nothing by guess: the card gets its own link and price only if the list names it.
