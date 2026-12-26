@@ -1989,7 +1989,7 @@ async function saveImmoGRList(env,{cardId,url,title,text,items}) {
 }
 // A few incomplete cards per run get a search in other sources (D-IMMOGR-075): first the registry, read in small
 // pieces, then the candidates. Each searched card keeps a record, so it is searched once.
-const IMMOGR_FIND_STATE="immogr/find/state.json",IMMOGR_FIND_CARDS=4,IMMOGR_FIND_CHUNK=48*1024;
+const IMMOGR_FIND_STATE="immogr/find/state.json",IMMOGR_FIND_CARDS=6,IMMOGR_FIND_CHUNK=192*1024;
 const IMMOGR_FIND_PROVIDERS=["parallel","exa","tavily","keenable"];
 async function searchOtherSources(env,query,health,id) {
   for(const provider of IMMOGR_FIND_PROVIDERS){
