@@ -1884,12 +1884,14 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
     if(flatfoxOnly)await env.DB.prepare("UPDATE immogr_discovery_state SET lease_until=NULL,last_status=?,updated_at=? WHERE id=1").bind(status,completedAt).run();
     else await env.DB.prepare("UPDATE immogr_discovery_state SET cursor=?,lease_until=NULL,last_completed_at=?,last_status=?,last_error=?,last_localities_json=?,last_found_count=?,total_leads=?,updated_at=? WHERE id=1")
       .bind(nextCursor,completedAt,status,failedQueries?"SEARCH_PROVIDER_FAILED":null,JSON.stringify(selected.map(x=>x[0])),newLeads+updatedLeads,Number(total?.n||0),completedAt).run();
+    await immogrCandidatesChanged(env);
     logEvent("immogr_discovery_cycle_completed",{runId,status,localities:selected.map(x=>x[0]),queries,resultsCount,newLeads,updatedLeads,failedQueries,skippedNonRental,totalLeads:Number(total?.n||0)});
     return {status,runId,localities:selected.map(x=>x[0]),queries,resultsCount,newLeads,updatedLeads,totalLeads:Number(total?.n||0)};
   } catch(error) {
     const completedAt=now(),code=String(error?.message||"DISCOVERY_FAILED").slice(0,100);
     await env.DB.prepare("UPDATE immogr_discovery_runs SET completed_at=?,status='failed',error_code=? WHERE id=?").bind(completedAt,code,runId).run();
     await env.DB.prepare("UPDATE immogr_discovery_state SET lease_until=NULL,last_status='failed',last_error=?,last_localities_json=?,updated_at=? WHERE id=1").bind(code,JSON.stringify(selected.map(x=>x[0])),completedAt).run();
+    await immogrCandidatesChanged(env);
     logEvent("immogr_discovery_cycle_failed",{runId,code,localities:selected.map(x=>x[0])});
     return {status:"failed",runId,error:code};
   }
@@ -1958,6 +1960,7 @@ async function saveImmoGRCapture(env,body) {
   }
   await env.DB.prepare("INSERT INTO immogr_captures(id,card_id,url,listing_key,title,page_text,fields_json,captured_at) VALUES(?,?,?,?,?,?,?,?)")
     .bind("capture-"+crypto.randomUUID(),cardId||matched[0]||"",url,key,title,text,JSON.stringify(read),stamp).run();
+  await immogrCandidatesChanged(env);
   const {contacts=[],description,...fields}=read.fields;
   return {cardId:cardId||matched[0],fields,contacts:contacts.map(item=>item.value),hasDescription:Boolean(description),removed:read.removed,capturedAt:stamp};
 }
@@ -1980,6 +1983,7 @@ async function saveImmoGRList(env,{cardId,url,title,text,items}) {
   }
   await env.DB.prepare("INSERT INTO immogr_captures(id,card_id,url,listing_key,title,page_text,fields_json,captured_at) VALUES(?,?,?,?,?,?,?,?)")
     .bind("capture-"+crypto.randomUUID(),cardId,url,listingKey(url),title,text,JSON.stringify({list:entries,fields:{}}),stamp).run();
+  await immogrCandidatesChanged(env);
   return {cardId,fields:{},contacts:[],removed:false,listed:entries.length,added,capturedAt:stamp};
 }
 async function listAllImmoGRCandidateCards(env) {
@@ -1991,13 +1995,32 @@ async function listAllImmoGRCandidateCards(env) {
 // The same complete ledger in pages of stored rows, for a browser that builds the cards itself: building hundreds of
 // cards takes far more processor time than one request has.
 const IMMOGR_CANDIDATE_PAGE_ROWS=100;
+// Each page is kept ready in private storage, so looking at the list does not read the database (D-IMMOGR-073).
+// Every write of a candidate or a saved page changes the stamp, and a copy made under another stamp is not used.
+const IMMOGR_READY_STAMP="immogr/ready/stamp",IMMOGR_READY_MAX_AGE_MS=60*60*1000;
+async function immogrCandidatesChanged(env) {
+  try { await env.RESULTS?.put?.(IMMOGR_READY_STAMP,crypto.randomUUID()); }
+  catch(error) { logEvent("immogr_ready_copy_failed",{step:"stamp",code:String(error?.message||error).slice(0,120)}); }
+}
 async function readImmoGRCandidateRows(env,from) {
   if(!env.DB?.prepare)throw new Error("D1 binding unavailable");
   const offset=Math.max(0,Math.floor(Number(from)||0)),size=IMMOGR_CANDIDATE_PAGE_ROWS;
+  const key="immogr/ready/candidates-"+offset+".json";
+  let stamp=null;
+  if(env.RESULTS?.get&&env.RESULTS?.put) try {
+    const mark=await env.RESULTS.get(IMMOGR_READY_STAMP);
+    stamp=mark?await mark.text():"";
+    const copy=await env.RESULTS.get(key);
+    if(copy&&copy.customMetadata?.stamp===stamp&&Date.now()-Number(copy.customMetadata.builtAt)<IMMOGR_READY_MAX_AGE_MS)return JSON.parse(await copy.text());
+  } catch(error) { logEvent("immogr_ready_copy_failed",{step:"read",code:String(error?.message||error).slice(0,120)}); }
   const rows=async sql=>(await env.DB.prepare(sql).bind(size,offset).all()).results||[];
   const leads=await rows("SELECT * FROM immogr_discovery_leads ORDER BY id LIMIT ? OFFSET ?");
   const captures=(await loadImmoGRCaptures(env)).slice(offset,offset+size);
-  return {success:true,leads,captures,nextOffset:leads.length<size&&captures.length<size?null:offset+size};
+  const page={success:true,leads,captures,nextOffset:leads.length<size&&captures.length<size?null:offset+size};
+  // The stamp was taken before the database was read: a write in between leaves this copy outdated, never current.
+  if(stamp!==null&&(leads.length||captures.length)) try { await env.RESULTS.put(key,JSON.stringify(page),{customMetadata:{stamp,builtAt:String(Date.now())}}); }
+  catch(error) { logEvent("immogr_ready_copy_failed",{step:"write",code:String(error?.message||error).slice(0,120)}); }
+  return page;
 }
 // Dialogues live in the browser; these routes keep a server copy so the nightly backup can put them in GitHub.
 async function handleConversations(request, env, user, path) {

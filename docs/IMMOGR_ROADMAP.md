@@ -79,11 +79,8 @@ Do not mark a phase complete without code inspection, regression tests and a run
 - **NOT_IMPLEMENTED:** OCR for image-only PDFs, complete page/entry coverage ledger, verified unit/address resolution, owner/landlord attribution, and confirmation of all four locality catalogues.
 - **Acceptance:** green Core CI and a live Render deployment of the exact main HEAD are required before declaring the collector release complete.
 
-## Planned — lists served from a ready file, not from the database (Owner, 2026-12-25)
+## Lists served from a ready copy (Owner, 2026-12-25; done 2026-12-26)
 
 - **Why:** viewing the registry and the candidates must not spend the database's daily read limit (D-IMMOGR-070).
-- **Scope:** the scheduled collection writes a ready copy (registry with saved pages applied, and open candidates) to
-  private storage; the screens read that copy; the database is used to save. Contacts never go to a public place. A
-  page just saved must still show on its card at once.
-- **When:** after one full day of measured reads with 1.18.1 (measure on 2026-12-27).
-- **Status:** NOT_IMPLEMENTED.
+- **Done:** the registry is served from its private copy, candidate pages from ready copies (D-IMMOGR-073).
+- **Status:** IMPLEMENTED.

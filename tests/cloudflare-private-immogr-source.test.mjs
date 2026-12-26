@@ -498,3 +498,33 @@ test('an advertisement the Owner joined to a card stays that card', async () => 
   assert.deepEqual(matchRegistry(card, registryIndex([row('a'), row('b')])), { possible: true });
   assert.deepEqual(matchRegistry(card, registryIndex([row('a'), row('b', { mergedListings: [listingKey(url)] })])), { same: 'b' });
 });
+
+test('the candidate list is served from a ready copy until something is written (D-IMMOGR-073)', async () => {
+  const objects = new Map();
+  const RESULTS = {
+    get: async (key) => { const item = objects.get(key); return item ? { text: async () => item.body, customMetadata: item.options?.customMetadata } : null; },
+    put: async (key, body, options) => { objects.set(key, { body, options }); },
+  };
+  let title = 'first', reads = 0;
+  const DB = { prepare: (sql) => ({ bind() { return this; }, run: async () => ({}), all: async () => {
+    if (sql.startsWith('SELECT * FROM immogr_discovery_leads')) { reads += 1; return { results: [{ id: 'lead-1', title }] }; }
+    return { results: sql.includes('immogr_captures') ? [] : [{ id: 'lead-1', canonical_url: 'https://www.homegate.ch/mieten/4003695726', title }] };
+  } }) };
+  const env = { DB, RESULTS, GUEST_CHAT_LIMITER: { limit: async () => ({ success: true }) } };
+  const read = async () => (await worker.fetch(new Request('https://mosaic-api-staging.ecooorg.workers.dev/api/immogr/candidates?view=rows&offset=0'), env)).json();
+  assert.equal((await read()).leads[0].title, 'first');
+  title = 'second';
+  assert.equal((await read()).leads[0].title, 'first');
+  assert.equal(reads, 1, 'looking again does not read the database');
+  const saved = await worker.fetch(new Request('https://mosaic-api-staging.ecooorg.workers.dev/api/immogr/capture', {
+    method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Mosaic-Guest': '1' },
+    body: JSON.stringify({ url: 'https://homegate.ch/rent/4003695726', title: 'Flat', text: 'Rent CHF 1,800 per month. 3.5 rooms. '.repeat(4) }),
+  }), env, { waitUntil() {} });
+  assert.equal(saved.status, 200);
+  assert.equal((await read()).leads[0].title, 'second', 'a saved page shows at once');
+  assert.equal(reads, 2);
+  const stale = objects.get('immogr/ready/candidates-0.json');
+  stale.options.customMetadata.builtAt = '0';
+  await read();
+  assert.equal(reads, 3, 'an old copy is rebuilt even without a write');
+});

@@ -257,3 +257,11 @@ source wrote it. Only the display changes; the stored source text is kept.
 
 Amended 2026-12-26 (Owner approved): the price line is also shown in English with the currency first
 (CHF 2'370 / month (requires confirmation)). Titles and descriptions keep the words of their source.
+
+## D-IMMOGR-073 — Candidate pages are served from a ready copy (2026-12-26)
+
+Owner decision: build it now. The Worker keeps each page of the candidate list in private storage and serves it from
+there. A saved page, a saved list and a finished search run change a stamp, so the next read builds the page again and
+a saved page shows at once. A copy older than one hour is rebuilt, which covers writes made outside the Worker. A read
+from a ready copy costs no database rows; building a page costs what reading it cost before. The copies are never
+public.
