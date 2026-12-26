@@ -74,7 +74,7 @@ function captureStateOf(stored:ArchiveCard,model:ReturnType<typeof toPropertyDis
  const captureUrl=stored.listedUrl||captureAddress([model.propertyUrl,stored.url,...sources.map(source=>source.url)]);
  // A list is parsed once; the card then keeps what the list said about it.
  const listDone=Boolean(stored.listParsedAt)&&isListLink(captureUrl);
- const needsCapture=Boolean(captureUrl)&&!stored.manualCapture&&!listDone&&!['sale','not_listing','not_housing','inactive'].includes(stored.listingType)
+ const needsCapture=Boolean(captureUrl)&&!stored.manualCapture&&!listDone&&!['sale','not_listing','not_housing','inactive','removed'].includes(stored.listingType)
   &&(model.rooms==null||!model.price||!model.address||contacts.length===0);
  return {captureUrl,needsCapture};
 }
@@ -146,7 +146,7 @@ function PropertyCard({card:stored}:{card:ArchiveCard}) {
 }
 // Candidates list rentals and records whose kind is unknown. The other kinds are not what is searched for: they stay
 // stored, so that the search does not bring them back, and are not shown (D-IMMOGR-067).
-const HIDDEN_KINDS:readonly string[]=['sale','not_listing','not_housing','inactive'];
+const HIDDEN_KINDS:readonly string[]=['sale','not_listing','not_housing','inactive','removed'];
 const SORTED_LOCALITIES=[...LOCALITIES].sort((a,b)=>a[1].localeCompare(b[1],'de-CH'));
 const isGuest=()=>{try{return sessionStorage.getItem('mosaic-guest-mode')==='1';}catch{return false;}};
 function immogrReadHeaders(headers:Record<string,string>={}):Record<string,string>{return {...headers,...(isGuest()?{'X-Mosaic-Guest':'1'}:{})};}

@@ -1856,7 +1856,7 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
       const ex=candidate.inspection.extracted||{};
       if(nonRentalReason(cleanImmoText(ex.title||candidate.source?.title,180),cleanImmoText(ex.description||candidate.source?.snippet,420),candidate.canonicalUrl)){skippedNonRental++;continue;}
       if(candidate.inspection.sourceStatus!=="listing_inactive"){inspected.push(candidate);continue;}
-      await env.DB.prepare("UPDATE immogr_discovery_leads SET source_status='listing_inactive' WHERE canonical_url=?").bind(candidate.canonicalUrl).run();
+      await env.DB.prepare("UPDATE immogr_discovery_leads SET source_status='listing_inactive' WHERE canonical_url=? AND source_status!='owner_removed'").bind(candidate.canonicalUrl).run();
     }
     resultsCount=inspected.length;
     const seenUrls=[...knownFlatfox.seen];
@@ -1870,12 +1870,12 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
       const existing=await env.DB.prepare("SELECT id FROM immogr_discovery_leads WHERE canonical_url=?").bind(canonicalUrl).first();
       const leadId=existing?.id||("lead-"+(await hash(canonicalUrl)).slice(0,24));
       const evidence={url:canonicalUrl,finalUrl:inspection.finalUrl||canonicalUrl,title,quote:description,provider:item.result.provider,publishedDate:source.publishedDate||null,retrievedAt:stamp,sourceStatus:inspection.sourceStatus,verification:"public page inspection only; property identity, availability and terms still require human confirmation"};
-      await env.DB.prepare("INSERT INTO immogr_discovery_leads(id,canonical_url,title,description,locality_id,source_host,source_provider,published_at,discovered_at,last_seen_at,source_status,verification_status,extracted_json,evidence_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,'unverified',?,?) ON CONFLICT(canonical_url) DO UPDATE SET title=excluded.title,description=excluded.description,last_seen_at=excluded.last_seen_at,published_at=COALESCE(excluded.published_at,immogr_discovery_leads.published_at),source_status=excluded.source_status,extracted_json=excluded.extracted_json,evidence_json=excluded.evidence_json")
+      await env.DB.prepare("INSERT INTO immogr_discovery_leads(id,canonical_url,title,description,locality_id,source_host,source_provider,published_at,discovered_at,last_seen_at,source_status,verification_status,extracted_json,evidence_json) VALUES(?,?,?,?,?,?,?,?,?,?,?,'unverified',?,?) ON CONFLICT(canonical_url) DO UPDATE SET title=excluded.title,description=excluded.description,last_seen_at=excluded.last_seen_at,published_at=COALESCE(excluded.published_at,immogr_discovery_leads.published_at),source_status=CASE WHEN immogr_discovery_leads.source_status='owner_removed' THEN 'owner_removed' ELSE excluded.source_status END,extracted_json=excluded.extracted_json,evidence_json=excluded.evidence_json")
         .bind(leadId,canonicalUrl,title,description,item.localityId,new URL(canonicalUrl).hostname,item.result.provider,source.publishedDate||null,stamp,stamp,inspection.sourceStatus,JSON.stringify(extracted),JSON.stringify(evidence)).run();
       if(existing)updatedLeads++;else newLeads++;
     }
     // Leads stored before this check existed: mark sale offers and catalogue pages instead of deleting them.
-    const stored=await env.DB.prepare("SELECT id,title,description,canonical_url,source_status FROM immogr_discovery_leads WHERE source_status NOT IN ('sale_offer','catalogue_page') LIMIT 400").all();
+    const stored=await env.DB.prepare("SELECT id,title,description,canonical_url,source_status FROM immogr_discovery_leads WHERE source_status NOT IN ('sale_offer','catalogue_page','owner_removed') LIMIT 400").all();
     for(const row of stored.results||[]){const reason=nonRentalReason(row.title,row.description,row.canonical_url);if(reason)await env.DB.prepare("UPDATE immogr_discovery_leads SET source_status=? WHERE id=?").bind(reason,row.id).run();}
     const completedAt=now(),status=queries&&failedQueries===queries?"failed":failedQueries?"partial":"completed";
     const total=await env.DB.prepare("SELECT COUNT(*) AS n FROM immogr_discovery_leads").first();
@@ -2035,7 +2035,7 @@ async function runImmoGRFindSources(env) {
     // After the last one the walk starts again: new cards of either kind are picked up, searched ones are passed over.
     next=rows.length?{...state,after:String(rows[rows.length-1].id)}:{offset:0,after:""};
   }
-  const hidden=["sale","not_listing","not_housing","inactive"];
+  const hidden=["sale","not_listing","not_housing","inactive","removed"];
   const open=cards.filter(card=>!searched.has(card.id)&&!hidden.includes(card.listingType||listingType(card))&&missingFields(card).length);
   const health=await loadProviderHealth(env);
   let looked=0,filled=0,left=0;

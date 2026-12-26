@@ -63,5 +63,5 @@ export function leadRowToCard(row) {
       listingKey:listingKey(row.canonical_url),
       // The same rules that keep sale offers and result pages out at intake also name the kind of an older record.
       listingType:listingType({title:row.title,description:row.description,url:row.canonical_url,
-        sourceStatus:row.source_status==="listing_inactive"?row.source_status:nonRentalReason(row.title,row.description,row.canonical_url)||row.source_status})};
+        sourceStatus:row.source_status==="listing_inactive"||row.source_status==="owner_removed"?row.source_status:nonRentalReason(row.title,row.description,row.canonical_url)||row.source_status})};
 }

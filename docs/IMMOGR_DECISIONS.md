@@ -304,3 +304,13 @@ wider sources and writes what passes D-IMMOGR-075. How: search by identityOf/sea
 drop unavailable pages, "similar objects" blocks and contacts printed on four or more pages of one site, take values
 with readFound, look at them, insert a found capture only where the card has none with values, then change the R2
 object immogr/ready/stamp.
+
+## D-IMMOGR-078 — No house number and holiday lets move too; the Owner's removals stay removed (2026-12-26)
+
+Owner decision, changing D-IMMOGR-063 points 3 to 5 for running advertisements: a rental whose page was read moves to
+the registry when its locality, rooms and rent are known, even without a house number (the card then shows no
+address). A holiday let (chalet.myswitzerland, churtourismus and like shops) moves once its page was read: its owner is
+a possible landlord. A withdrawn listing still needs its house and rooms.
+
+A candidate the Owner removes gets the source status `owner_removed`: its row stays, so the search does not bring it
+back, and it is shown nowhere and never moved.

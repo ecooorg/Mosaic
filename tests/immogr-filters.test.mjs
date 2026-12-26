@@ -206,3 +206,16 @@ test('D-IMMOGR-076: a shrunken desktop layout on a tablet is enlarged, a normal 
 test('D-IMMOGR-076: every card names its locality', () => {
   assert.match(readFileSync(new URL('../src/ImmoGR.tsx', import.meta.url), 'utf8'), /data-testid="immogr-locality"[^\n]*<strong>Locality:<\/strong>/);
 });
+
+test('D-IMMOGR-078: read rentals without a house number and holiday lets move, removed candidates do not', async () => {
+  const { promotedRecord } = await import('../src/immogr/promotion.ts');
+  const { listingType } = await import('../cloudflare/worker/immogr-fields.js');
+  const card = { id: 'lead-1', localityId: 'chur', address: '7000 Chur', rooms: 2.5, askingRentCHF: 1500, listingType: 'rent', url: 'https://flatfox.ch/en/flat/7000-chur/86641604/', manualCapture: { capturedAt: '2026-12-26', url: 'https://flatfox.ch/en/flat/7000-chur/86641604/' } };
+  assert.equal(promotedRecord(card).address, '7000 Chur');
+  assert.equal(promotedRecord({ ...card, rooms: null }), null);
+  assert.equal(promotedRecord({ ...card, manualCapture: undefined }), null);
+  assert.equal(promotedRecord({ ...card, sourceStatus: 'owner_removed' }), null);
+  const holiday = 'https://chalet.myswitzerland.com/ferienwohnung/laax/rancho-121-d7700c6fd1e34e938fbc231391234567';
+  assert.equal(promotedRecord({ ...card, rooms: null, askingRentCHF: null, url: holiday, manualCapture: { capturedAt: '2026-12-26', url: holiday } }).rooms, null);
+  assert.equal(listingType({ title: '2 Zimmer mieten', sourceStatus: 'owner_removed' }), 'removed');
+});

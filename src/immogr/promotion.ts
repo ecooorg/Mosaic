@@ -5,6 +5,9 @@ import { IMMOGR_LOCALITIES } from './localities';
 
 type Card = Record<string, any>;
 
+/** Holiday lets have no monthly rent: their owners are possible landlords (D-IMMOGR-078). */
+const HOLIDAY = /chalet\.myswitzerland\.com|shop\.churtourismus\.ch|shop\.flimslaax\.com|graubuenden\.ch\/[a-z]{2}\/(?:lodging|beherbergung)\//i;
+
 const EMPTY = (value: unknown) => value == null || value === '';
 const flat = (value: unknown) => String(value || '').toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '');
 const places = new Map(IMMOGR_LOCALITIES.map((place) => [flat(place.name), place.id]));
@@ -77,22 +80,30 @@ export function promotedRecord(card: Card): Card | null {
   const url = card.manualCapture?.url || card.url;
   // What the advertisement itself is, leaving aside that it has been withdrawn.
   const kind = listingType({ title: card.title, description: card.description, url: card.url });
-  if (['sale', 'not_listing', 'not_housing'].includes(removed ? kind : card.listingType) || !url || isListPage(url)) return null;
-  const locality = localityOf(card);
-  if (!locality || !streetOf(card.address) || EMPTY(card.rooms) || !(Number(card.rooms) > 0)) return null;
+  if (card.sourceStatus === 'owner_removed' || ['sale', 'not_listing', 'not_housing'].includes(removed ? kind : card.listingType) || !url || isListPage(url)) return null;
+  const locality = localityOf(card), rooms = Number(card.rooms) > 0 ? Number(card.rooms) : null;
+  if (!locality) return null;
   const price = Number(card.askingRentCHF) > 0 || /\d{3}/.test(String(card.priceText || ''));
-  // A running advertisement needs its page read and a rent; a withdrawn one is kept as history without them.
-  if (!removed && (!card.manualCapture || !price)) return null;
+  // A running advertisement needs its page read, with rooms and rent unless it is a holiday let; the house number
+  // may be missing. A withdrawn one is kept as history only when its house and rooms are known.
+  if (removed ? !streetOf(card.address) || !rooms : !card.manualCapture || (!HOLIDAY.test(url) && (!rooms || !price))) return null;
+  return recordOf(card, url, locality, rooms);
+}
+
+/** The record itself; also used when the Owner moves a named candidate that misses a value. */
+export function recordOf(card: Card, url: string, locality: string, rooms: number | null): Card {
+  const removed = card.listingType === 'inactive';
   const links = ownUrls(card);
+  const place = card.address || IMMOGR_LOCALITIES.find((item) => item.id === locality)?.name || locality;
   return {
     propertyId: String(card.id), localityId: locality,
-    displayName: String(card.rooms) + ' Zimmer — ' + String(card.address),
+    displayName: (rooms ? String(rooms) + ' Zimmer — ' : '') + (rooms || card.address ? String(place) : String(card.title || place).replace(/\s+/g, ' ').trim() + ' — ' + String(place)),
     unitType: /house/.test(String(card.unitType)) ? 'house' : 'apartment',
-    address: card.address, rooms: Number(card.rooms), areaSqm: card.areaSqm ?? null,
+    address: card.address || null, rooms, areaSqm: card.areaSqm ?? null,
     askingRentCHF: card.askingRentCHF ?? null, askingRentPeriod: card.askingRentPeriod ?? null, priceText: card.priceText ?? null,
     description: String(card.description || '').replace(/\[(?:phone|contact) omitted\]/g, '').slice(0, 1200),
     contacts: card.contacts || [], roles: card.roles || [], aliases: card.title ? [String(card.title)] : [],
-    evidence: [url, ...links.filter((other) => other !== url)].map((link) => ({ sourceId: 'immogr-candidate', url: link, title: String(card.title || ''), quote: String(card.address), retrievedAt: card.manualCapture?.capturedAt || card.lastSeenAt || null })),
+    evidence: [url, ...links.filter((other) => other !== url)].map((link) => ({ sourceId: 'immogr-candidate', url: link, title: String(card.title || ''), quote: String(card.address || card.title || ''), retrievedAt: card.manualCapture?.capturedAt || card.lastSeenAt || null })),
     rentalEpisodes: [], reviewStatus: 'requires_confirmation', registryStatus: removed ? 'listing_removed' : 'promoted_candidate',
     ...(removed ? { listingType: 'inactive' } : {}),
     ...(card.manualCapture ? { manualCapture: card.manualCapture } : {}),

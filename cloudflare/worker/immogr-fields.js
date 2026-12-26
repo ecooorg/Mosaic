@@ -44,10 +44,10 @@ function areaIn(text) {
 
 const NOT_A_STREET = /(?:rooms?|zimmer|locali|locale|floor|etage|stock|piano|chf|\bm2\b|referenz|objekt|wohnung|apartment)\b/i;
 function addressIn(title) {
-  const parts = String(title || '').split(/\s*[,\u00b7|]\s*|\s+[-\u2013]\s+|\s+in\s+(?=[A-Z\u00c4\u00d6\u00dc])/);
+  const parts = String(title || '').replace(/(strasse|stra\u00dfe|weg|gasse|platz),\s+(?=\d{1,3}\b)/gi, '$1 ').split(/\s*[,\u00b7|]\s*|\s+[-\u2013]\s+|\s+in\s+(?=[A-Z\u00c4\u00d6\u00dc])/);
   for (let i = 0; i < parts.length; i++) {
     const part = parts[i].trim();
-    if (!/^[A-Z\u00c4\u00d6\u00dc][^\d:!?]{2,40}\s\d{1,3}\s?[a-z]?$/.test(part) || NOT_A_STREET.test(part)) continue;
+    if (!/^(?:[A-Z\u00c4\u00d6\u00dc]|v(?:ia|oa)\s)[^\d:!?]{2,40}\s\d{1,3}\s?[a-z]?$/.test(part) || NOT_A_STREET.test(part)) continue;
     const town = /^\d{4}\s+\S/.test(parts[i + 1] || '') ? ', ' + parts[i + 1].trim() : '';
     return part + town;
   }
@@ -90,9 +90,11 @@ const NOT_HOUSING = /\b(?:parkplatz|einstellplatz|parking|garage|lager\w*|b\u00f
 const HOUSING = /(?:wohnung|wohnen|haus\b|h\u00e4usli|apartment|flat\b|house|studio|chalet|maisonette|zimmer|rooms?\b|loft)/i;
 const CATALOGUE_URL = /\/(?:matching-list|trefferliste|real-estate\/|ort-)|\/(?:mieten|kaufen)\/?$|\/immobilien\/marktplatz\/|\/ukv\/(?:result|ukv_result_order)(?:[\/?#]|$)/i;
 
-/** "rent", "sale", "not_listing", "not_housing", "inactive" or "unclear". */
+/** "rent", "sale", "not_listing", "not_housing", "inactive", "removed" or "unclear". */
 export function listingType({ title = '', description = '', url = '', sourceStatus = '' } = {}) {
   const head = String(title);
+  // The Owner removed it: kept in storage so the search does not bring it back, shown nowhere.
+  if (sourceStatus === 'owner_removed') return 'removed';
   if (sourceStatus === 'listing_inactive') return 'inactive';
   if (sourceStatus === 'catalogue_page' || CATALOGUE_URL.test(url) || /^\s*\d+\s+(?:apartments|wohnungen|properties|immobilien)\b/i.test(head)) return 'not_listing';
   const price = /(?:CHF|Price:)\s*(\d[\d\u2019',]{5,})/i.exec(head + ' ' + String(description).slice(0, 200));
@@ -344,7 +346,7 @@ export function capturesFor(card, captures) {
 
 const FILLABLE = ['rooms', 'askingRentCHF', 'askingRentPeriod', 'areaSqm', 'address', 'priceText', 'description'];
 const richness = (card) => (card.sourceStatus === 'page_accessible' ? 100 : 0) + FILLABLE.filter((key) => !EMPTY(card[key])).length;
-const RANK = ['inactive', 'sale', 'not_listing', 'not_housing', 'rent', 'unclear'];
+const RANK = ['removed', 'inactive', 'sale', 'not_listing', 'not_housing', 'rent', 'unclear'];
 
 /**
  * One card per advertisement. Records that share a listing number are one card that keeps every link; a matching
