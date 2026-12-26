@@ -251,3 +251,12 @@ test('D-IMMOGR-080: a find with no street and not both rooms and rent is only a 
   assert.equal(isBare({ rooms: 3.5, priceText: "CHF 1'500 / month" }), false);
   assert.equal(isBare({ address: '7000 Chur', manualCapture: { capturedAt: '2026-12-26' } }), false);
 });
+
+test('D-IMMOGR-081: a floor is read where a line names it, not from another listing', async () => {
+  const { fieldsFromPage } = await import('../cloudflare/worker/immogr-fields.js');
+  const read = (text) => fieldsFromPage({ url: 'https://flatfox.ch/de/wohnung/x/1/', title: '3.5 Zimmer', text }).fields.dwellingFloorText;
+  assert.equal(read('Wohnfläche 92 m2\nStockwerk Dachgeschoss\nEtagen im Haus 3'), 'Dachgeschoss');
+  assert.equal(read('Etage\n3. OG\nBaujahr 1900'), '3. OG');
+  assert.equal(read('CHF 1280 · 2.5 Zi. · 41 m² · 2. OG 7015 Tamins'), undefined);
+  assert.equal(read('Etagen im Haus 3'), undefined);
+});

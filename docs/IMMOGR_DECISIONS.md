@@ -329,3 +329,14 @@ Owner decision. A candidate that names no street and not both rooms and rent is 
 “To open by hand” with its red banner, and becomes a card once its page is saved. comparis.ch is no longer taken from
 web search. A find of the last three days whose page the portal refused is searched in other sources before the walk
 through the older cards; up to two providers are asked per card and the first one rotates over all eight.
+
+## D-IMMOGR-081 — Manager sites and AI extraction checked; a named floor is read (2026-12-26)
+
+Deflorin, Berger, Pensionskasse Graubünden (newhome partner page) and wohnungenheute.ch do not forbid reading. On that
+day the first three showed no flat the search does not already see (Deflorin embeds Flatfox; the other two listed only
+commercial space and parking), so none is connected. wohnungenheute.ch gives street, rooms, area and rent free of charge
+but sells the full address and the link; it waits for the Owner's decision.
+
+AI field extraction was not built. On 50 saved pages with empty fields, most matches the rules passed over belonged to
+other listings on the same page, weekly prices or deposits; only a handful of values were the page's own. A floor named
+by a label is now read by rule.

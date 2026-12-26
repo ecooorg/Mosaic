@@ -179,6 +179,9 @@ export function fieldsFromPage({ url = '', title = '', text = '', jsonLd = '', l
   const data = structuredData(jsonLd);
   if (data.rooms >= 1 && data.rooms <= 15) fields.rooms = data.rooms;
   if (data.areaSqm >= 10 && data.areaSqm <= 600) fields.areaSqm = data.areaSqm;
+  // A floor is taken only where a line of the page's own part names it as such.
+  const floor = /(?:^|\n)[ \t]*(?:Stockwerk|Etage|Floor|Geschoss)[ \t]*:?[ \t]*\n?[ \t]*(Dachgeschoss|Erdgeschoss|Untergeschoss|\d{1,2}\.[ \t]?(?:OG|Obergeschoss|Stock)|(?:Floor )?\d{1,2}(?![\d.]))/i.exec(body.slice(0, 20000));
+  if (floor) fields.dwellingFloorText = floor[1].trim();
   // The size of the plot is not the size of the flat.
   if (fields.areaSqm && new RegExp('Grundst\\u00fcck\\w*[\\s:|]*' + fields.areaSqm + '\\s*m', 'i').test(body)) delete fields.areaSqm;
   if (data.price >= 200 && data.price <= 20000) { fields.askingRentCHF = data.price; fields.askingRentPeriod = 'month'; }
