@@ -322,3 +322,10 @@ every processing run adds to a registry card with a house address the building y
 that address fits the card's rooms or area, the empty rooms, area and floor, marked as requiring confirmation. Where
 several flats fit, the card only states their number and the range of rooms and area. The register has no rents and no
 owners; advertised half rooms are compared with the whole rooms on file.
+
+## D-IMMOGR-080 — Bare finds are only links; unread finds get a second source at once (2026-12-26)
+
+Owner decision. A candidate that names no street and not both rooms and rent is not shown as a card: it is listed under
+“To open by hand” with its red banner, and becomes a card once its page is saved. comparis.ch is no longer taken from
+web search. A find of the last three days whose page the portal refused is searched in other sources before the walk
+through the older cards; up to two providers are asked per card and the first one rotates over all eight.

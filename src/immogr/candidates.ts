@@ -26,3 +26,12 @@ export async function collectCandidates(readPage: (offset: number) => Promise<Ca
   }
   throw new Error('The candidate catalogue exceeded the maximum number of pages.');
 }
+
+/** A find that says too little to be a card (D-IMMOGR-080): no street, and not both rooms and rent. It is listed only
+ * as a link to open and save by hand. */
+export function isBare(card: Record<string, any>): boolean {
+  if (card.manualCapture) return false;
+  const street = String(card.address || '').split(',')[0].trim();
+  if (/[a-zäöü]{3}[^0-9]*\s\d{1,4}\s?[a-z]?$|strasse|str\.|weg\b|wäg\b|gasse|platz|^(?:via|voa)\s/i.test(street)) return false;
+  return !(Number(card.rooms) > 0 && (Number(card.askingRentCHF) > 0 || /\d{3}/.test(String(card.priceText || ''))));
+}

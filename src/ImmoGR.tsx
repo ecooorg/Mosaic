@@ -5,7 +5,7 @@ import { toEnglishDeep, toEnglishNotes } from './immogr/english-notes';
 import { readPlace, useKeepPlace } from './immogr/keepPlace';
 import { TEXT_SIZES, useTextSize } from './immogr/textSize';
 import { matchRegistry, registryIndex } from './immogr/promotion';
-import { collectCandidates } from './immogr/candidates';
+import { collectCandidates, isBare } from './immogr/candidates';
 import { PROPERTY_CARD_DISPLAY_LIMITS, compactDisplayText, compactPropertyCharacteristics, describeFilters,filterPropertyCards, registryStaleSince, toPropertyDisplayModel, type PropertyCardFilters, type PropertyCardInput } from './immogr/property-display-model';
 type ArchiveCard = PropertyCardInput & {
   listedUrl?: string; listParsedAt?: string; foundSources?: string[]; foundAt?: string;
@@ -312,7 +312,7 @@ export default function ImmoGR() {
  const inRegistry=registryIndex(allCards);
  const openCandidates=((wholeRegistry&&candidateCatalog)||[]).filter(card=>!HIDDEN_KINDS.includes(card.listingType)).map(card=>({id:card.id,...matchRegistry(card,inRegistry)})).filter(card=>!card.same);
  const openById=new Map(openCandidates.map(card=>[card.id,card]));
- const filteredCandidates=onlyToUpdate(filterPropertyCards(candidateCatalog||[],activeFilters),activeFilters).filter(card=>openById.has(card.id)).map(card=>({...card,possible:openById.get(card.id)?.possible}) as ArchiveCard);
+ const matchedCandidates=onlyToUpdate(filterPropertyCards(candidateCatalog||[],activeFilters),activeFilters).filter(card=>openById.has(card.id)).map(card=>({...card,possible:openById.get(card.id)?.possible}) as ArchiveCard);
  // A page saved in another tab: read the open view again quietly, keeping the place on screen. The last answer wins.
  const refreshSequence=useRef(0);
  useCaptureSaved(()=>{
@@ -320,6 +320,10 @@ export default function ImmoGR() {
   if(catalogView==='candidates')void loadCandidates().then(cards=>{if(sequence===refreshSequence.current)setCandidateCatalog(cards);}).catch(()=>{});
   void loadCanonicalArchive(wantedDays).then(body=>{if(sequence!==refreshSequence.current)return;setReport(body);try{sessionStorage.setItem(REGISTRY_SNAPSHOT_KEY,JSON.stringify(body));}catch{/* Snapshot caching is best-effort. */}}).catch(()=>{});
  });
+ // A find that says next to nothing is not shown as a card, only as a page to open (D-IMMOGR-080).
+ const bareCandidates=matchedCandidates.filter(card=>isBare(card)&&captureStateOf(card,toEnglishDeep(toPropertyDisplayModel(card))).needsCapture);
+ const bareIds=new Set(bareCandidates.map(card=>card.id));
+ const filteredCandidates=matchedCandidates.filter(card=>!bareIds.has(card.id));
  const candidateGroups=filteredCandidates.reduce((groups,card)=>{
   const id=card.localityId||'unknown';
   let group=groups.find(item=>item.id===id);
@@ -435,11 +439,11 @@ export default function ImmoGR() {
    </section>)}
   </section></>}
   {catalogView==='candidates'&&<section data-testid="immogr-candidate-catalog" aria-label="All discovery candidates">
-   <h2 style={{fontSize:21,margin:'4px 0 8px'}}>Candidates <span style={{fontSize:14,fontWeight:400,color:'#65717d'}}>({filteredCandidates.length} of {openCandidates.length})</span></h2>
+   <h2 style={{fontSize:21,margin:'4px 0 8px'}}>Candidates <span style={{fontSize:14,fontWeight:400,color:'#65717d'}}>({filteredCandidates.length} of {openCandidates.length}{bareCandidates.length?', '+bareCandidates.length+' more to open by hand':''})</span></h2>
    <p style={{margin:'0 0 10px',color:'#526273'}}>Rentals and records of unknown kind, not yet in the registry.</p>
    {(candidateCatalogLoading||(!wholeRegistry&&!error))&&<p role="status">Loading all candidates…</p>}
    {!candidateCatalogLoading&&candidateCatalog&&candidateCatalog.length===0&&<p data-testid="immogr-candidate-catalog-empty">No discovery candidates have been recorded.</p>}
-   {candidateCatalog&&candidateCatalog.length>0&&filteredCandidates.length===0&&<p data-testid="immogr-candidate-filter-empty">No candidates match the selected filters. Open “Settings” to adjust them.</p>}
+   {candidateCatalog&&candidateCatalog.length>0&&matchedCandidates.length===0&&<p data-testid="immogr-candidate-filter-empty">No candidates match the selected filters. Open “Settings” to adjust them.</p>}
    {filteredCandidates.length>0&&<nav data-testid="immogr-candidate-locality-toc" aria-label="Locality index" style={{background:'#fff',border:'1px solid #d6dce3',borderRadius:10,padding:12,marginBottom:20}}>
     <h2 style={{fontSize:18,margin:'0 0 10px'}}>Locality index</h2>
     <div className="immogr-toc-list">
@@ -454,6 +458,14 @@ export default function ImmoGR() {
     <div className="immogr-card-list" data-testid="immogr-candidate-cards">{group.cards.map(card=><PropertyCard key={card.id} card={card}/>)}</div>
    </section>)}
    </div>
+   {bareCandidates.length>0&&<section data-testid="immogr-to-open" style={{marginBottom:26}}>
+    <h3 style={{fontSize:19,borderBottom:'2px solid #d8e0e7',paddingBottom:6,margin:'0 0 6px'}}>To open by hand <span style={{fontSize:13,fontWeight:400,color:'#65717d'}}>({bareCandidates.length})</span></h3>
+    <p style={{margin:'0 0 10px',color:'#526273'}}>Too little is known to show a card. Open the page and it is saved and becomes one.</p>
+    {bareCandidates.map(card=><div key={card.id} data-testid="immogr-to-open-item" style={{maxWidth:760,padding:'6px 0',borderBottom:'1px solid #e0e6ec',overflowWrap:'anywhere'}}>
+     <p style={{margin:'0 0 4px'}}>{LOCALITIES.find(item=>item[0]===card.localityId)?.[1]||card.locality} · {toEnglishDeep(toPropertyDisplayModel(card)).title}</p>
+     <CaptureBanner cardId={card.id} url={captureStateOf(card,toEnglishDeep(toPropertyDisplayModel(card))).captureUrl}/>
+    </div>)}
+   </section>}
   </section>}
  </main>
  </div>;

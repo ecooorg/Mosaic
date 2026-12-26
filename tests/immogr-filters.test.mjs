@@ -241,3 +241,13 @@ test('D-IMMOGR-079: the building register fills only empty fields and only from 
   assert.equal(fillRegistryFromRegister([one], [unit(4, 96), unit(2, 50)]).changed, 0);
   assert.equal(fillRegistryFromRegister([{ ...card, address: '7000 Chur' }], [unit(4, 96)]).changed, 0);
 });
+
+test('D-IMMOGR-080: a find with no street and not both rooms and rent is only a link to open', async () => {
+  const { isBare } = await import('../src/immogr/candidates.ts');
+  assert.equal(isBare({ address: '7000 Chur', rooms: 3.5 }), true);
+  assert.equal(isBare({ address: '', askingRentCHF: 1500 }), true);
+  assert.equal(isBare({ address: 'Gartenstrasse 7, 7000 Chur' }), false);
+  assert.equal(isBare({ address: 'Via Nova, 7031 Laax' }), false);
+  assert.equal(isBare({ rooms: 3.5, priceText: "CHF 1'500 / month" }), false);
+  assert.equal(isBare({ address: '7000 Chur', manualCapture: { capturedAt: '2026-12-26' } }), false);
+});

@@ -1838,7 +1838,7 @@ async function runImmoGRDiscoveryCycle(env, options={}) {
       for(const source of item.result.sources||[]) {
         if(localityCount>=5)break;
         const canonicalUrl=normalizeImmoUrl(source.url);
-        if(!canonicalUrl||isNoListing(canonicalUrl)||!isImmoListingResult({...source,url:canonicalUrl},item.localityName))continue;
+        if(!canonicalUrl||isNoListing(canonicalUrl)||/(?:^|\/\/|\.)comparis\.ch\//i.test(canonicalUrl)||!isImmoListingResult({...source,url:canonicalUrl},item.localityName))continue;
         const flatfoxId=flatfoxListingId(canonicalUrl);
         if(flatfoxId&&known.has(flatfoxId))continue;
         candidates.push({item,source,canonicalUrl});
@@ -1990,17 +1990,26 @@ async function saveImmoGRList(env,{cardId,url,title,text,items}) {
 // A few incomplete cards per run get a search in other sources (D-IMMOGR-075): first the registry, read in small
 // pieces, then the candidates. Each searched card keeps a record, so it is searched once.
 const IMMOGR_FIND_STATE="immogr/find/state.json",IMMOGR_FIND_CARDS=6,IMMOGR_FIND_CHUNK=96*1024;
-const IMMOGR_FIND_PROVIDERS=["parallel","exa","tavily","keenable"];
-async function searchOtherSources(env,query,health,id) {
-  for(const provider of IMMOGR_FIND_PROVIDERS){
-    if(!env[IMMOGR_PROVIDER_KEYS[provider]]||health.get(provider)>now())continue;
-    const result=await webSearchEvidence({...env,WEB_SEARCH_PROVIDER:provider},query,id+"-"+provider,{maxResults:8,textLength:3000});
-    if(result.status==="used")return result.sources;
-    if(result.failureCode==="SEARCH_NO_USABLE_RESULTS")return [];
+const IMMOGR_FIND_PROVIDERS=["parallel","exa","tavily","keenable","tinysearch","langsearch","youcom","linkup"];
+const IMMOGR_FRESH_MS=72*60*60*1000;
+// One provider's answer; a second one is asked when the first names nothing the card can use. The starting provider
+// moves from card to card, so the credits of all of them are used (D-IMMOGR-080).
+async function searchOtherSources(env,card,identity,health,id,turn) {
+  const ready=IMMOGR_FIND_PROVIDERS.filter(provider=>env[IMMOGR_PROVIDER_KEYS[provider]]&&!(health.get(provider)>now()));
+  let answered=null,asked=0;
+  for(let i=0;i<ready.length&&asked<2;i++){
+    const provider=ready[(turn+i)%ready.length];
+    const result=await webSearchEvidence({...env,WEB_SEARCH_PROVIDER:provider},searchQuery(identity),id+"-"+provider,{maxResults:8,textLength:3000});
+    if(result.status==="used"||result.failureCode==="SEARCH_NO_USABLE_RESULTS"){
+      asked++;
+      answered=readFound(card,identity,result.status==="used"?result.sources:[]);
+      if(answered.sources.length)return answered;
+      continue;
+    }
     const httpStatus=Number(String(result.failureCode||"").match(/^SEARCH_HTTP_(\d+)/)?.[1]||0);
     providerHealthEvents.push({provider,ok:false,status:httpStatus,error:result.failureCode});
   }
-  return null;
+  return answered;
 }
 async function runImmoGRFindSources(env) {
   if(!env.DB?.prepare||!env.RESULTS?.get||!env.RESULTS?.put)return {status:"unavailable"};
@@ -2035,19 +2044,23 @@ async function runImmoGRFindSources(env) {
     // After the last one the walk starts again: new cards of either kind are picked up, searched ones are passed over.
     next=rows.length?{...state,after:String(rows[rows.length-1].id)}:{offset:0,after:""};
   }
+  // A new find whose page could not be read is searched for a second source at once, before the walk.
+  const walked=new Set(cards.map(card=>card.id));
+  const freshRows=(await env.DB.prepare("SELECT * FROM immogr_discovery_leads WHERE discovered_at>=? AND source_status IN ('fetch_failed','http_403') ORDER BY discovered_at DESC LIMIT 40").bind(new Date(Date.now()-IMMOGR_FRESH_MS).toISOString()).all()).results||[];
+  const fresh=freshRows.map(row=>{const card=leadRowToCard(row);return applyCaptures(card,capturesFor(card,captures));});
   const hidden=["sale","not_listing","not_housing","inactive","removed"];
-  const open=cards.filter(card=>!searched.has(card.id)&&!hidden.includes(card.listingType||listingType(card))&&missingFields(card).length);
+  const open=[...fresh,...cards.filter(card=>!fresh.some(item=>item.id===card.id))].filter(card=>!searched.has(card.id)&&!hidden.includes(card.listingType||listingType(card))&&missingFields(card).length);
   const health=await loadProviderHealth(env);
   let looked=0,filled=0,left=0;
   for(const card of open){
     const town=IMMOGR_LOCALITIES.find(item=>item[0]===card.localityId)?.[1]||"";
     const identity=identityOf(card,town);
     if(!identity)continue;
-    if(looked>=IMMOGR_FIND_CARDS){left++;continue;}
-    const sources=await searchOtherSources(env,searchQuery(identity),health,"find-"+String(card.id).slice(-8));
-    if(!sources){left++;continue;}
+    // Only a card of the walk holds the walk back.
+    if(looked>=IMMOGR_FIND_CARDS){if(walked.has(card.id))left++;continue;}
+    const read=await searchOtherSources(env,card,identity,health,"find-"+String(card.id).slice(-8),Math.floor(Date.now()/600000)+looked);
+    if(!read){if(walked.has(card.id))left++;continue;}
     looked++;
-    const read=readFound(card,identity,sources);
     if(read.sources.length)filled++;
     await env.DB.prepare("INSERT INTO immogr_captures(id,card_id,url,listing_key,title,page_text,fields_json,captured_at) VALUES(?,?,?,?,?,?,?,?)")
       .bind("found-"+crypto.randomUUID(),card.id,read.sources[0]||"","",identity.label.slice(0,300),"",JSON.stringify(read),now()).run();
