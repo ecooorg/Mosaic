@@ -55,6 +55,40 @@ export function toEnglishNotes(value: string): string {
   return ORDERED.reduce((text, [from, to]) => text.split(from).join(to), value);
 }
 
+// Price lines only: listing text such as titles and descriptions keeps the words of its source.
+const PRICE_PHRASES: Array<[RegExp, string]> = ([
+  ['\\(период оплаты не указан; цена требует подтверждения\\)', '(period unknown; requires confirmation)'],
+  ['\\((?:цена требует подтверждения|не подтверждена; требует подтверждения)\\)', '(requires confirmation)'],
+  ['месяц', 'month'],
+  ['неделю', 'week'],
+  ['Preis nicht öffentlich auf der geöffneten Seite angezeigt', 'Price not shown on the opened page'],
+  ['Preis auf Anfrage', 'Price on request'],
+  ['je nach Saison und Personenzahl', 'depending on season and number of guests'],
+  ['Nebenkosten nicht eindeutig angegeben', 'ancillary costs not clearly stated'],
+  ['verfügbar nach Vereinbarung', 'available by arrangement'],
+  ['(?:sofort verfügbar|verfügbar sofort)', 'available immediately'],
+  ['verfügbar ab', 'available from'],
+  ['Mindestaufenthalt (\\d+) Nächte', 'minimum stay $1 nights'],
+  ['Endreinigung inkl\\. Wäsche', 'final cleaning incl. linen'],
+  ['Endreinigung', 'final cleaning'],
+  ['exkl\\. Nebenkosten', 'excl. ancillary costs'],
+  ['Nebenkosten', 'ancillary costs'],
+  ['Wäsche', 'linen'],
+  ['Monat', 'month'],
+  ['Wochen', 'weeks'],
+  ['Woche', 'week'],
+  ['Nacht', 'night'],
+  ['Personen', 'persons'],
+  ['brutto', 'gross'],
+  ['netto', 'net'],
+  ['ca\\.', 'approx.'],
+  ['ab(?= (?:CHF|\\d))', 'from'],
+] as Array<[string, string]>).map(([from, to]) => [new RegExp(String.raw`(?<!\p{L})${from}(?!\p{L})`, 'gu'), to]);
+
+export function toEnglishPrice(value: string): string {
+  return PRICE_PHRASES.reduce((text, [from, to]) => text.replace(from, to), value);
+}
+
 /** Same translation applied to every string of a card or display model; the input object is not modified. */
 export function toEnglishDeep<T>(value: T): T {
   if (typeof value === 'string') return toEnglishNotes(value) as T;

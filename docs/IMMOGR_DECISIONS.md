@@ -254,3 +254,6 @@ Owner report: a minimum of three rooms was set and the registry still showed eve
 
 Owner decision. Every card shows an amount in francs with the Swiss thousands separator (CHF 2'350), however the
 source wrote it. Only the display changes; the stored source text is kept.
+
+Amended 2026-12-26 (Owner approved): the price line is also shown in English with the currency first
+(CHF 2'370 / month (requires confirmation)). Titles and descriptions keep the words of their source.

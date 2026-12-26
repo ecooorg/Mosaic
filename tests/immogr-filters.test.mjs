@@ -140,11 +140,20 @@ test('the filters that are on are named above the cards, and leaving the dialog 
 
 test('amounts in francs are written one way, dates and areas stay', () => {
   for (const [from, to] of [
-    ['2160 CHF (month)', "2'160 CHF (month)"], ['CHF 2,600 / month (CHF 2350 net)', "CHF 2'600 / month (CHF 2'350 net)"],
+    ['2160 CHF (month)', "CHF 2'160 (month)"], // D-IMMOGR-072: currency first
+    ['CHF 2,600 / month (CHF 2350 net)', "CHF 2'600 / month (CHF 2'350 net)"],
     ["CHF 1’830 / month", "CHF 1'830 / month"], ['CHF 500–1200 / week', "CHF 500–1'200 / week"],
     ['CHF 975; from 01.01.2027, 1200 m²', 'CHF 975; from 01.01.2027, 1200 m²'], ['Not recorded', 'Not recorded'],
   ]) assert.equal(formatPriceText(from), to);
   assert.equal(toPropertyDisplayModel({ id: 'x', askingRentCHF: 2160, askingRentPeriod: 'month' }).price, "CHF 2'160 / month (requires confirmation)");
   const written = ['2500', "2'500", '2’500', '2,500', '2 500'].map((amount, i) => ({ id: String(i), priceText: 'CHF ' + amount }));
   assert.equal(filterPropertyCards(written, { minPrice: 2500, maxPrice: 2500 }).length, written.length);
+});
+
+test('a price line reads in English with the currency first', () => {
+  const price = (priceText) => toPropertyDisplayModel({ title: 't', locality: 'Chur', priceText }).price;
+  assert.equal(price('2370 CHF / месяц (цена требует подтверждения)'), "CHF 2'370 / month (requires confirmation)");
+  assert.equal(price('CHF 2150 / Monat brutto (CHF 1900 netto + CHF 250 Nebenkosten); sofort verfügbar'), "CHF 2'150 / month gross (CHF 1'900 net + CHF 250 ancillary costs); available immediately");
+  assert.equal(price('ab CHF 180 / Nacht je nach Saison und Personenzahl; Endreinigung CHF 150'), 'from CHF 180 / night depending on season and number of guests; final cleaning CHF 150');
+  assert.equal(price('Preis auf Anfrage'), 'Price on request');
 });
