@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { filterPropertyCards, registryStaleSince } from '../src/immogr/property-display-model.ts';
+import { describeFilters, filterPropertyCards, registryStaleSince } from '../src/immogr/property-display-model.ts';
 
 const cards = [
   { id: 'a', title: 'Small', locality: 'A', rooms: 2, askingRentCHF: 1200, areaSqm: 48 },
@@ -126,4 +126,14 @@ test('an accommodation result page, a copied brochure and the 2022 Landquart lis
   assert.equal(listingType({ title: 'The Alpina Mountain Resort', url: 'https://shop.churtourismus.ch/Tschiertschen/ukv/ukv_result_order/2desc' }), 'not_listing');
   assert.equal(captureAddress(['https://expydoc.com/doc/5573966/unterkunftsbrosch%C3%BCre']), '');
   assert.equal(captureAddress(['https://www.immoyou.ch/mieten-gemeinde-landquart']), '');
+});
+
+test('the filters that are on are named above the cards, and leaving the dialog applies them', () => {
+  assert.deepEqual(describeFilters({ addedWithinDays: 7 }), []);
+  assert.deepEqual(describeFilters({ minRooms: 3, maxPrice: 2500, minArea: null }), ['rooms from 3', 'price CHF to 2500']);
+  assert.deepEqual(describeFilters({ minArea: 50, maxArea: 90, needsUpdateOnly: true }), ['area m² from 50 to 90', 'only cards that need updating']);
+  const ui = readFileSync(new URL('../src/ImmoGR.tsx', import.meta.url), 'utf8');
+  assert.match(ui, /data-testid="immogr-active-filters"/);
+  assert.match(ui, /<form onSubmit=\{event=>\{event\.preventDefault\(\);applyDraft\(\);\}\}/);
+  assert.match(ui, /aria-label="Close filters" onClick=\{applyDraft\}/);
 });

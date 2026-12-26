@@ -610,6 +610,21 @@ export type PropertyCardFilters = {
   maxArea?: number | null;
 };
 
+/** The number and banner filters that are on, in words, for the line shown above the cards. */
+export function describeFilters(filters: PropertyCardFilters): string[] {
+  const range = (name: string, min?: number | null, max?: number | null) => {
+    const from = min != null && Number.isFinite(min) ? 'from ' + min : '';
+    const to = max != null && Number.isFinite(max) ? 'to ' + max : '';
+    return from || to ? [name, from, to].filter(Boolean).join(' ') : '';
+  };
+  return [
+    range('rooms', filters.minRooms, filters.maxRooms),
+    range('price CHF', filters.minPrice, filters.maxPrice),
+    range('area m²', filters.minArea, filters.maxArea),
+    filters.needsUpdateOnly ? 'only cards that need updating' : '',
+  ].filter(Boolean);
+}
+
 function filterNumber(value: unknown): number | null {
   if (typeof value === 'number') return Number.isFinite(value) ? value : null;
   if (typeof value !== 'string' || !value.trim()) return null;

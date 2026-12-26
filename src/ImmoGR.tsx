@@ -5,7 +5,7 @@ import { toEnglishDeep, toEnglishNotes } from './immogr/english-notes';
 import { readPlace, useKeepPlace } from './immogr/keepPlace';
 import { matchRegistry, registryIndex } from './immogr/promotion';
 import { collectCandidates } from './immogr/candidates';
-import { PROPERTY_CARD_DISPLAY_LIMITS, compactDisplayText, compactPropertyCharacteristics, filterPropertyCards, registryStaleSince, toPropertyDisplayModel, type PropertyCardFilters, type PropertyCardInput } from './immogr/property-display-model';
+import { PROPERTY_CARD_DISPLAY_LIMITS, compactDisplayText, compactPropertyCharacteristics, describeFilters,filterPropertyCards, registryStaleSince, toPropertyDisplayModel, type PropertyCardFilters, type PropertyCardInput } from './immogr/property-display-model';
 type ArchiveCard = PropertyCardInput & {
   listedUrl?: string; listParsedAt?: string;
   supportingDocuments?: Array<{ id: string; title: string; url: string; excerpt?: string; sourceFamily?: string; pageCount?: number; sha256?: string }>;
@@ -200,6 +200,9 @@ export default function ImmoGR() {
  // Candidates are compared with every registry card, so that view needs the whole registry.
  const wantedDays=catalogView==='candidates'?0:registryDays;
  const activeFilters:PropertyCardFilters=catalogView==='registry'?{...chosenFilters,addedWithinDays:registryDays||null}:chosenFilters;
+ // Every way of leaving the dialog except Reset applies what was typed: Apply, the keyboard's Enter and ×.
+ const applyDraft=()=>{const numberOrNull=(value:string)=>value.trim()===''?null:Number(value);setActiveFilters({minRooms:numberOrNull(filterDraft.minRooms),maxRooms:numberOrNull(filterDraft.maxRooms),minPrice:numberOrNull(filterDraft.minPrice),maxPrice:numberOrNull(filterDraft.maxPrice),minArea:numberOrNull(filterDraft.minArea),maxArea:numberOrNull(filterDraft.maxArea),addedWithinDays:filterDraft.addedWithinDays===undefined?undefined:numberOrNull(filterDraft.addedWithinDays),needsUpdateOnly:filterDraft.needsUpdateOnly||null});setFiltersOpen(false);};
+ const filterNotes=describeFilters(activeFilters);
  const covers=(body:ArchiveReport|null)=>Boolean(body)&&(!body!.days||(wantedDays>0&&body!.days>=wantedDays));
  useEffect(()=>{
   if(covers(report))return;
@@ -358,8 +361,8 @@ export default function ImmoGR() {
    </section>
   </div>}
   {filtersOpen&&<div role="dialog" aria-modal="true" aria-label="Filter settings" data-testid="immogr-filter-dialog" style={{position:'fixed',inset:0,zIndex:1000,background:'rgba(8,20,34,.58)',display:'flex',alignItems:'center',justifyContent:'center',padding:16}}>
-   <section style={{width:'min(100%,460px)',maxHeight:'90vh',overflowY:'auto',background:'#fff',color:'#17212b',borderRadius:14,padding:20,boxShadow:'0 18px 60px rgba(0,0,0,.28)'}}>
-    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,marginBottom:14}}><h2 style={{fontSize:20,margin:0}}>Filter settings</h2><button type="button" aria-label="Close filters" onClick={()=>setFiltersOpen(false)} style={{border:0,background:'transparent',fontSize:24,cursor:'pointer',color:'#405264'}}>×</button></div>
+   <form onSubmit={event=>{event.preventDefault();applyDraft();}} noValidate style={{width:'min(100%,460px)',maxHeight:'90vh',overflowY:'auto',background:'#fff',color:'#17212b',borderRadius:14,padding:20,boxShadow:'0 18px 60px rgba(0,0,0,.28)'}}>
+    <div style={{display:'flex',justifyContent:'space-between',alignItems:'center',gap:12,marginBottom:14}}><h2 style={{fontSize:20,margin:0}}>Filter settings</h2><button type="button" aria-label="Close filters" onClick={applyDraft} style={{border:0,background:'transparent',fontSize:24,cursor:'pointer',color:'#405264'}}>×</button></div>
     <fieldset style={{border:0,padding:0,margin:'0 0 16px'}}><legend style={{fontWeight:700,marginBottom:8}}>Number of rooms</legend><div style={{display:'grid',gridTemplateColumns:'1fr 1fr',gap:10}}>
      <label style={{display:'grid',gap:5}}>From<input aria-label="Minimum number of rooms" data-testid="immogr-filter-min-rooms" type="number" min="0" step="0.5" inputMode="decimal" placeholder="No minimum" value={filterDraft.minRooms} onChange={event=>setFilterDraft(value=>({...value,minRooms:event.target.value}))} style={{minWidth:0,minHeight:42,padding:'8px 10px',border:'1px solid #bdc8d2',borderRadius:8}}/></label>
      <label style={{display:'grid',gap:5}}>To<input aria-label="Maximum number of rooms" data-testid="immogr-filter-max-rooms" type="number" min="0" step="0.5" inputMode="decimal" placeholder="No maximum" value={filterDraft.maxRooms} onChange={event=>setFilterDraft(value=>({...value,maxRooms:event.target.value}))} style={{minWidth:0,minHeight:42,padding:'8px 10px',border:'1px solid #bdc8d2',borderRadius:8}}/></label>
@@ -380,9 +383,9 @@ export default function ImmoGR() {
     <label style={{display:'flex',alignItems:'center',gap:10,margin:'0 0 18px',fontWeight:700}}><input type="checkbox" data-testid="immogr-filter-needs-update" checked={filterDraft.needsUpdateOnly} onChange={event=>setFilterDraft(value=>({...value,needsUpdateOnly:event.target.checked}))} style={{width:20,height:20}}/>Only cards that need updating (red banner)</label>
     <div style={{display:'flex',justifyContent:'space-between',gap:10,flexWrap:'wrap'}}>
      <button type="button" onClick={()=>{setFilterDraft(EMPTY_DRAFT);setActiveFilters({});setFiltersOpen(false);}} style={{minHeight:42,padding:'8px 14px',border:'1px solid #aebbc7',borderRadius:8,background:'#fff',color:'#263747',fontWeight:650,cursor:'pointer'}}>Reset filters</button>
-     <button type="button" data-testid="immogr-filter-apply" onClick={()=>{const numberOrNull=(value:string)=>value.trim()===''?null:Number(value);setActiveFilters({minRooms:numberOrNull(filterDraft.minRooms),maxRooms:numberOrNull(filterDraft.maxRooms),minPrice:numberOrNull(filterDraft.minPrice),maxPrice:numberOrNull(filterDraft.maxPrice),minArea:numberOrNull(filterDraft.minArea),maxArea:numberOrNull(filterDraft.maxArea),addedWithinDays:filterDraft.addedWithinDays===undefined?undefined:numberOrNull(filterDraft.addedWithinDays),needsUpdateOnly:filterDraft.needsUpdateOnly||null});setFiltersOpen(false);}} style={{minHeight:42,minWidth:110,padding:'8px 18px',border:0,borderRadius:8,background:'#267db8',color:'#fff',fontWeight:750,cursor:'pointer'}}>Apply filters</button>
+     <button type="submit" data-testid="immogr-filter-apply" style={{minHeight:42,minWidth:110,padding:'8px 18px',border:0,borderRadius:8,background:'#267db8',color:'#fff',fontWeight:750,cursor:'pointer'}}>Apply filters</button>
     </div>
-   </section>
+   </form>
   </div>}
   {processingReport&&<p role="status" data-testid="immogr-processing-result" style={{padding:10,marginBottom:12,borderRadius:8,background:'#17334a',color:'#d9edff'}}>
    {processingReport.mode==='local'?'Local archive refreshed. '+Number(processingReport.cardsFound||0)+' saved canonical cards found for the selected locality. This mode does not process source documents or access the public web.':processingReport.status==='waiting'?'External search is busy; waiting for the current run…':processingReport.newLeads!=null?'External discovery checked '+Number(processingReport.queries||0)+' locality search(es), found '+Number(processingReport.resultsCount||0)+' listing candidates, staged '+Number(processingReport.newLeads||0)+' new and refreshed '+Number(processingReport.updatedLeads||0)+' existing leads. Candidates remain unverified and are not imported into the canonical registry.':'External source collection: discovered '+Number(processingReport.sourceCollection?.discovery?.leadsAdded||0)+', captured documents '+Number(processingReport.sourceCollection?.captured||0)+', processed documents '+Number(processingReport.byLocality?.[selectedLocalityId||'']?.documents||0)+', candidates '+Number(processingReport.byLocality?.[selectedLocalityId||'']?.candidates||0)+', new cards '+Number(processingReport.byLocality?.[selectedLocalityId||'']?.newCards||0)+', enriched cards '+Number(processingReport.byLocality?.[selectedLocalityId||'']?.updatedCards||0)+'.'}{processingReport.status==='idle'?' No new cards found.':''}
@@ -400,6 +403,7 @@ export default function ImmoGR() {
     <p style={{margin:'0 0 12px',fontSize:13,color:'#654d22'}}>Unverified public-web leads. Check the original listing, property identity, address, availability and terms manually. These candidates are not part of the canonical archive.</p>
     <div className="immogr-card-list">{externalCandidates.map(card=><PropertyCard key={card.id} card={card}/>)}</div>
    </section>}
+  {filterNotes.length>0&&<p data-testid="immogr-active-filters" role="status" style={{display:'flex',flexWrap:'wrap',alignItems:'center',gap:10,margin:'0 0 12px',padding:'8px 12px',border:'1px solid #c98a12',borderRadius:8,background:'#fff6dd',color:'#17212b',fontWeight:700}}>Filter on: {filterNotes.join(' · ')} — {catalogView==='candidates'?filteredCandidates.length:allFilteredCards.length} cards<button type="button" onClick={()=>{setFilterDraft(value=>({...EMPTY_DRAFT,addedWithinDays:value.addedWithinDays}));setActiveFilters(value=>({addedWithinDays:value.addedWithinDays}));}} style={{minHeight:34,padding:'4px 12px',border:'1px solid #aebbc7',borderRadius:8,background:'#fff',color:'#263747',fontWeight:650,cursor:'pointer'}}>Show all</button></p>}
   {catalogView==='registry'&&<><nav data-testid="immogr-locality-toc" aria-label="Locality index" style={{background:'#fff',border:'1px solid #d6dce3',borderRadius:10,padding:12,marginBottom:20}}>
    <h2 style={{fontSize:18,margin:'0 0 10px'}}>Locality index</h2>
    <div className="immogr-toc-list">

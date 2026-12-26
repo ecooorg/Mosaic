@@ -239,3 +239,12 @@ thirds were spent reading every saved page again for every page of a list.
 - Scheduled work asks for many items in one query, never one query per item on a column without an index.
 - A new screen or job that reads the database states how many rows one use reads.
 - When the limit is used up, the Owner is told so and when it ends.
+
+## D-IMMOGR-071 — A filter that was typed is applied and stays visible (2026-12-26)
+
+Owner report: a minimum of three rooms was set and the registry still showed everything.
+
+- Apply, the keyboard's Enter and the × button all apply what was typed. Only “Reset filters” clears it.
+- While a rooms, price, area or red-banner filter is on, a line above the cards names it, shows how many cards
+  match and offers “Show all”.
+
