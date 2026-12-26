@@ -225,3 +225,19 @@ test('D-IMMOGR-078: a search result page of a holiday shop is not a property', a
   assert.equal(isListPage('https://shop.churtourismus.ch/Tschiertschen/ukv/search?reset=1'), true);
   assert.equal(isListPage('https://shop.churtourismus.ch/Tschiertschen/ukv/house/TDS00020012537935329'), false);
 });
+
+test('D-IMMOGR-079: the building register fills only empty fields and only from the one flat that fits', async () => {
+  const { fillRegistryFromRegister } = await import('../src/immogr/registerFill.ts');
+  const unit = (rooms, areaM2, floorCode = '3101') => ({ recordType: 'gwr_dwelling', localityId: 'chur', address: { street: 'Gartenstr.', houseNumber: '7', postcode: '7000' }, building: { yearOfConstruction: '1970-01' }, dwelling: { rooms: String(rooms), areaM2: String(areaM2), floorCode, dwellingStatus: '3004' } });
+  const card = { propertyId: 'a', localityId: 'chur', address: 'Gartenstrasse 7, 7000 Chur', rooms: 4.5, areaSqm: null };
+  const one = fillRegistryFromRegister([card], [unit(4, 96), unit(2, 50)]).rows[0];
+  assert.deepEqual([one.rooms, one.areaSqm, one.dwellingFloorText, one.buildingYear], [4.5, 96, 'floor 1', 1970]);
+  assert.equal(one.fieldEvidence.areaSqm.reviewStatus, 'requires_confirmation');
+  const several = fillRegistryFromRegister([card], [unit(4, 88), unit(4, 115), unit(2, 50)]).rows[0];
+  assert.equal(several.areaSqm, null);
+  assert.equal(several.registerSummary, 'fitting: 2 flats, 4 rooms, 88–115 m²');
+  const unknown = fillRegistryFromRegister([{ ...card, rooms: null }], [unit(1, 27), unit(2, 52)]).rows[0];
+  assert.deepEqual([unknown.rooms, unknown.registerSummary], [null, 'building: 2 flats, 1–2 rooms, 27–52 m²']);
+  assert.equal(fillRegistryFromRegister([one], [unit(4, 96), unit(2, 50)]).changed, 0);
+  assert.equal(fillRegistryFromRegister([{ ...card, address: '7000 Chur' }], [unit(4, 96)]).changed, 0);
+});

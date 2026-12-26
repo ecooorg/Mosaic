@@ -10,6 +10,8 @@ on:
       - 'scripts/immogr-contact-enrichment.py'
       - 'scripts/immogr-manual-zip-import.py'
       - 'scripts/immogr-promote-candidates.mjs'
+      - 'scripts/immogr-register-fill.mjs'
+      - 'src/immogr/registerFill.ts'
       - 'src/immogr/candidates.ts'
       - 'src/immogr/promotion.ts'
       - 'server/immogr/archive-collector.ts'
@@ -101,6 +103,7 @@ jobs:
             python3 scripts/immogr-second-pass-enrichment.py >> "$RUNNER_TEMP/immogr-private-enrichment.log" 2>&1
             python3 scripts/immogr-contact-enrichment.py >> "$RUNNER_TEMP/immogr-private-enrichment.log" 2>&1
             node --import tsx -e "import { buildCanonicalRegistryFromCheckout } from './server/immogr/canonical-registry.ts'; const summary = await buildCanonicalRegistryFromCheckout(); console.log('[ImmoGRCanonicalRegistry]', JSON.stringify(summary));" >> "$RUNNER_TEMP/immogr-private-enrichment.log" 2>&1
+            node --import tsx scripts/immogr-register-fill.mjs >> "$RUNNER_TEMP/immogr-private-enrichment.log" 2>&1 || echo "::warning::Register values were not added in this run."
             node --import tsx scripts/immogr-property-card-export.mjs >> "$RUNNER_TEMP/immogr-private-enrichment.log" 2>&1
             rsync -a --delete data/ private-data/data/
             git -C private-data add -f data

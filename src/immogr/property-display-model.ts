@@ -351,6 +351,7 @@ export function toPropertyDisplayModel(card: PropertyCardInput): PropertyDisplay
     card.rooms != null && !isProvisional('rooms') ? String(card.rooms) + ' rooms' : null,
     card.areaSqm != null && !isProvisional('areaSqm') ? String(card.areaSqm) + ' m²' : null,
     card.areaSqmReported != null ? 'Reported area: ' + String(card.areaSqmReported) + ' m² (not confirmed as dwelling area)' : null,
+    clean((card as any).registerSummary) ? 'Register, ' + clean((card as any).registerSummary) : null,
     clean(card.bedsText),
     card.buildingYear != null && !isProvisional('buildingYear') ? 'Building year: ' + String(card.buildingYear) : null,
     card.buildingAreaSqm != null && !isProvisional('buildingAreaSqm') ? 'Building area: ' + String(card.buildingAreaSqm) + ' m² (not dwelling area)' : null,

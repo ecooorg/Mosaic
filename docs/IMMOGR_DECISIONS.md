@@ -314,3 +314,11 @@ a possible landlord. A withdrawn listing still needs its house and rooms.
 
 A candidate the Owner removes gets the source status `owner_removed`: its row stays, so the search does not bring it
 back, and it is shown nowhere and never moved.
+
+## D-IMMOGR-079 — The building register fills the cards (2026-12-26)
+
+Owner decision. The monthly download of the Federal Register of Buildings and Dwellings (public level A) is now used:
+every processing run adds to a registry card with a house address the building year, and, when exactly one flat at
+that address fits the card's rooms or area, the empty rooms, area and floor, marked as requiring confirmation. Where
+several flats fit, the card only states their number and the range of rooms and area. The register has no rents and no
+owners; advertised half rooms are compared with the whole rooms on file.
