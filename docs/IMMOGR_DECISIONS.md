@@ -284,3 +284,8 @@ source, and never count as the listing page having been saved.
 By address alone, a telephone or e-mail is taken only from a page that offers a home there (rooms or rent): a shop
 or office at the same number is not the landlord. A postcode with a town is not a name. Business directories such as
 Yelp are not sources.
+
+Owner decision (2026-12-26): where the Worker cannot find a missing value quickly, the Assistant looks for it in
+periodic sessions, over all incomplete cards at once, and writes what passes the same rules to the database. The Owner
+allows the Assistant to open any site connected with these listings; robots rules, CAPTCHA, sign-in and other access
+controls still apply.
