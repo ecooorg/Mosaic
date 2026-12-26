@@ -280,3 +280,7 @@ found page counts only when it names the same street, house number and place, or
 Telephone directories, registers, social sites, list pages and sale offers are not sources. Rooms, rent and size are
 taken only from the same object. Found values fill empty fields only, are marked "to be confirmed" with a link to the
 source, and never count as the listing page having been saved.
+
+By address alone, a telephone or e-mail is taken only from a page that offers a home there (rooms or rent): a shop
+or office at the same number is not the landlord. A postcode with a town is not a name. Business directories such as
+Yelp are not sources.

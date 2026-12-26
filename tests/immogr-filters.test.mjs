@@ -185,6 +185,10 @@ test('other sources fill a card only when they name the same object (D-IMMOGR-07
   assert.equal(filled.priceText, "CHF 1'500 / month (found on another source, requires confirmation)");
   assert.equal(filled.manualCapture, undefined);
   assert.equal(filled.foundSources.length, 2);
+  // A painter's or a town office's page names the address but offers no home: its telephone is not the landlord's.
+  const business = page('https://painter.example/', 'Voa Sartons 5, 7077 Valbella. Telefon 081 444 44 44');
+  assert.deepEqual(readFound(card, house, [business]).sources, []);
+  assert.equal(identityOf({ displayName: '7013 Domat/Ems' }, 'Domat/Ems'), null);
   const named = identityOf({ displayName: 'Tgesa La Roiva 2' }, 'Lenzerheide');
   assert.deepEqual(readFound({}, named, [{ url: 'https://x.example/d', title: 'Tgesa La Roiva 23', snippet: 'Lenzerheide, info@roiva.ch' }]).sources, []);
   assert.equal(identityOf({ title: 'Ferienwohnung' }, 'Churwalden'), null);
