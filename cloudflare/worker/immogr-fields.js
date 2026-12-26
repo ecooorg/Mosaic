@@ -88,7 +88,7 @@ const SALE_TITLE = /\b(?:kaufen|zu verkaufen|verkauf|for sale|to buy|[\u00e0a] v
 const RENT_TEXT = /(?:\/(?:rent|mieten|louer|affittare|flat|wohnung)\/|\bmieten\b|zu vermieten|\bfor rent\b|\bto rent\b|\brental\b|\bmiete\b|per month|\/ ?month|\/ ?monat|pro monat|affitto|louer)/i;
 const NOT_HOUSING = /\b(?:parkplatz|einstellplatz|parking|garage|lager\w*|b\u00fcro\w*|gewerbe\w*|office|commercial|werkstatt|praxis|atelier|storage|ladenlokal|retail|hobbyraum|bastelraum)\b/i;
 const HOUSING = /(?:wohnung|wohnen|haus\b|h\u00e4usli|apartment|flat\b|house|studio|chalet|maisonette|zimmer|rooms?\b|loft)/i;
-const CATALOGUE_URL = /\/(?:matching-list|trefferliste|real-estate\/|ort-)|\/(?:mieten|kaufen)\/?$|\/immobilien\/marktplatz\/|\/ukv\/(?:result|ukv_result_order)(?:[\/?#]|$)/i;
+const CATALOGUE_URL = /\/(?:matching-list|trefferliste|real-estate\/|ort-)|\/(?:mieten|kaufen)\/?$|\/immobilien\/marktplatz\/|\/ukv\/(?:result|ukv_result_order|search)(?:[\/?#]|$)/i;
 
 /** "rent", "sale", "not_listing", "not_housing", "inactive", "removed" or "unclear". */
 export function listingType({ title = '', description = '', url = '', sourceStatus = '' } = {}) {
@@ -276,7 +276,7 @@ function applyCapture(card, capture) {
 }
 
 // A page that describes many objects. It is split into its entries instead of filling one card.
-const LIST_PAGE = /matching-list|trefferliste|marktplatz|\/(?:mieten|kaufen|louer|affittare|rent|buy)(?:[/?]|$)|\/(?:city|ort)-|\/(?:ferienwohnung|holiday-rentals|location-vacances|appartamenti-vacanza)\/[^/?#]+\/?(?:[?#]|$)|mieten-gemeinde|\/ukv\/?$/i;
+const LIST_PAGE = /matching-list|trefferliste|marktplatz|\/(?:mieten|kaufen|louer|affittare|rent|buy)(?:[/?]|$)|\/(?:city|ort)-|\/(?:ferienwohnung|holiday-rentals|location-vacances|appartamenti-vacanza)\/[^/?#]+\/?(?:[?#]|$)|mieten-gemeinde|\/ukv\/?$|\/ukv\/search(?:[/?#]|$)/i;
 export const isListPage = once((url) => !/\d{5,}|[0-9a-f]{32}|apartmentUid|[?&]id=/i.test(String(url)) && LIST_PAGE.test(String(url)));
 
 const GENERIC_NAME = /^(?:ferienwohnung|ferienhaus|wohnung|apartment|studio|chalet|haus)$/;

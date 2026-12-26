@@ -219,3 +219,9 @@ test('D-IMMOGR-078: read rentals without a house number and holiday lets move, r
   assert.equal(promotedRecord({ ...card, rooms: null, askingRentCHF: null, url: holiday, manualCapture: { capturedAt: '2026-12-26', url: holiday } }).rooms, null);
   assert.equal(listingType({ title: '2 Zimmer mieten', sourceStatus: 'owner_removed' }), 'removed');
 });
+
+test('D-IMMOGR-078: a search result page of a holiday shop is not a property', async () => {
+  const { isListPage } = await import('../cloudflare/worker/immogr-fields.js');
+  assert.equal(isListPage('https://shop.churtourismus.ch/Tschiertschen/ukv/search?reset=1'), true);
+  assert.equal(isListPage('https://shop.churtourismus.ch/Tschiertschen/ukv/house/TDS00020012537935329'), false);
+});

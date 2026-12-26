@@ -692,9 +692,9 @@ test('a candidate with a read page, house address, rooms and rent becomes a regi
   candidate('lead-100006',{address:'Gasse 3, 7000 Chur',askingRentCHF:null,listingType:'inactive',manualCapture:null}),
   candidate('lead-100007',{address:'Gasse 4, 8000 Zürich'})
  ],rows);
- assert.deepEqual(run.rows.map(row=>row.propertyId),['known','lead-100001','lead-100006']);
+ assert.deepEqual(run.rows.map(row=>row.propertyId),['known','lead-100001','lead-100003','lead-100006'],'D-IMMOGR-078: a read rental without a house number moves too');
  assert.equal(run.held,1,'same address and rooms is left to the Owner');
- assert.equal(run.rows[2].registryStatus,'listing_removed');
+ assert.equal(run.rows[3].registryStatus,'listing_removed');
  assert.equal(promoteCandidates([candidate('lead-100001')],run.rows).added,0,'the same advertisement never adds a second card');
  assert.equal(promoteCandidates([candidate('lead-100001')],[],[{...run.rows[1],exclusion:{removedByOwner:true}}]).added,0,'a card the Owner removed stays removed');
 });
@@ -703,7 +703,7 @@ test('promotion reads a place with a suffix and a street with the place in front
  const candidate=(id,address)=>({id,url:`https://flatfox.ch/en/flat/x/${id.replace(/\D/g,'')}/`,localityId:'chur',address,rooms:2,askingRentCHF:1400,listingType:'rent',manualCapture:{capturedAt:'2026-12-25'}});
  const known=property('known',{localityId:'bonaduz',address:'Dorfstrasse 15, 7402 Bonaduz',rooms:2,areaSqm:null});
  const run=promoteCandidates([candidate('lead-200001','Bonaduz Dorfstrasse 15, 7402 Bonaduz'),candidate('lead-200002','Via Marcau 8, 7031 Laax GR'),candidate('lead-200003','Schöne 3')],[known]);
- assert.deepEqual(run.rows.map(row=>[row.propertyId,row.localityId]),[['known','bonaduz'],['lead-200002','laax']]);
+ assert.deepEqual(run.rows.map(row=>[row.propertyId,row.localityId]),[['known','bonaduz'],['lead-200002','laax'],['lead-200003','chur']]);
  assert.equal(run.held,1);
  assert.equal(toPropertyDisplayModel(run.rows[1]).propertyUrl,'https://flatfox.ch/en/flat/x/200002');
 });
