@@ -443,7 +443,7 @@ export default function ImmoGR() {
    <p style={{margin:'0 0 10px',color:'#526273'}}>Rentals and records of unknown kind, not yet in the registry.</p>
    {(candidateCatalogLoading||(!wholeRegistry&&!error))&&<p role="status">Loading all candidates…</p>}
    {!candidateCatalogLoading&&candidateCatalog&&candidateCatalog.length===0&&<p data-testid="immogr-candidate-catalog-empty">No discovery candidates have been recorded.</p>}
-   {candidateCatalog&&candidateCatalog.length>0&&matchedCandidates.length===0&&<p data-testid="immogr-candidate-filter-empty">No candidates match the selected filters. Open “Settings” to adjust them.</p>}
+   {wholeRegistry&&candidateCatalog&&candidateCatalog.length>0&&matchedCandidates.length===0&&<p data-testid="immogr-candidate-filter-empty">No candidates match the selected filters. Open “Settings” to adjust them.</p>}
    {filteredCandidates.length>0&&<nav data-testid="immogr-candidate-locality-toc" aria-label="Locality index" style={{background:'#fff',border:'1px solid #d6dce3',borderRadius:10,padding:12,marginBottom:20}}>
     <h2 style={{fontSize:18,margin:'0 0 10px'}}>Locality index</h2>
     <div className="immogr-toc-list">
