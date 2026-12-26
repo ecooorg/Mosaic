@@ -4,6 +4,9 @@ type FetchLike = typeof fetch;
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), {status,headers:{"content-type":"application/json","cache-control":"no-store"}});
 function readToken(): string { try { return sessionStorage.getItem(SESSION_KEY) || ""; } catch { return ""; } }
 function writeToken(value: string) { try { if (value) sessionStorage.setItem(SESSION_KEY,value); else sessionStorage.removeItem(SESSION_KEY); } catch {} }
+// A note, not a credential: the Owner has signed in on this device (D-IMMOGR-082). An expired session keeps it.
+const OWNER_DEVICE = "mosaic-owner-device";
+function markOwnerDevice(value: boolean) { try { if (value) localStorage.setItem(OWNER_DEVICE,"1"); else localStorage.removeItem(OWNER_DEVICE); } catch {} }
 export function createCloudflareApiAdapter(fetchImpl: FetchLike = globalThis.fetch.bind(globalThis)) {
   async function fetchApi(url: URL, init: RequestInit | undefined, input?: RequestInfo | URL): Promise<Response> {
     const route = url.pathname.replace(/^\/api\//,"");
@@ -22,7 +25,7 @@ export function createCloudflareApiAdapter(fetchImpl: FetchLike = globalThis.fet
       if (!githubToken) return json({success:false,error:"Continue with GitHub to create a Mosaic session.",code:"GITHUB_OAUTH_REQUIRED"},401);
       const response = await fetchImpl(API_BASE + "/api/login",{method:"POST",headers:{"content-type":"application/json","authorization":"Bearer "+githubToken,"x-request-id":headers.get("x-request-id")||""},body:"{}"});
       const result:any = await response.clone().json().catch(()=>({}));
-      if (response.ok && result.success && typeof result.token === "string") writeToken(result.token);
+      if (response.ok && result.success && typeof result.token === "string") { writeToken(result.token); markOwnerDevice(true); }
       return json({...result,token:undefined,requestId:result.requestId||response.headers.get("x-request-id")||undefined},response.status);
     }
     const token = readToken();
@@ -54,6 +57,7 @@ export function createCloudflareApiAdapter(fetchImpl: FetchLike = globalThis.fet
     if (route === "logout") {
       const response = await fetchImpl(API_BASE + "/api/logout",{method:"POST",headers:{Authorization:"Bearer "+token,"content-type":"application/json"},body:"{}"});
       writeToken("");
+      markOwnerDevice(false);
       return response;
     }
     if (!token) return json({success:false,error:"Sign in with GitHub to continue.",code:"UNAUTHORIZED"},401);

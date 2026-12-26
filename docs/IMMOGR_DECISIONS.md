@@ -340,3 +340,10 @@ but sells the full address and the link; it waits for the Owner's decision.
 AI field extraction was not built. On 50 saved pages with empty fields, most matches the rules passed over belonged to
 other listings on the same page, weekly prices or deposits; only a handful of values were the page's own. A floor named
 by a label is now read by rule.
+
+## D-IMMOGR-082 — The Owner's tools only on the Owner's screen (2026-12-26)
+
+Owner decision. The helper notice and “Next 20” are hidden from anyone who is not the Owner, also when ImmoGR is opened
+by a direct link. They show with a session in the tab, after an earlier sign-in on the device, or where the helper is
+installed; signing out removes the device note. They stay hidden after the guest button. The data stays the same for
+everyone.

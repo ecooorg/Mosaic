@@ -260,3 +260,10 @@ test('D-IMMOGR-081: a floor is read where a line names it, not from another list
   assert.equal(read('CHF 1280 · 2.5 Zi. · 41 m² · 2. OG 7015 Tamins'), undefined);
   assert.equal(read('Etagen im Haus 3'), undefined);
 });
+
+test('D-IMMOGR-082: the Owner tools are shown only on the Owner screen', async () => {
+  const ui = readFileSync(new URL('../src/ImmoGR.tsx', import.meta.url), 'utf8');
+  assert.ok(ui.includes('{owner&&<NextBatch'));
+  assert.ok(ui.includes('{owner&&<HelperSetup/>}'));
+  assert.ok(ui.includes('dataset.immogrHelper'));
+});

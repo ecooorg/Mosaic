@@ -149,6 +149,18 @@ function PropertyCard({card:stored}:{card:ArchiveCard}) {
 const HIDDEN_KINDS:readonly string[]=['sale','not_listing','not_housing','inactive','removed'];
 const SORTED_LOCALITIES=[...LOCALITIES].sort((a,b)=>a[1].localeCompare(b[1],'de-CH'));
 const isGuest=()=>{try{return sessionStorage.getItem('mosaic-guest-mode')==='1';}catch{return false;}};
+// The helper notice and “Next 20” are the Owner's tools (D-IMMOGR-082). This screen needs no sign-in, so the Owner is
+// known by a session in this tab, by an earlier sign-in on this device, or by the installed helper.
+function useOwnerScreen(){
+ const known=()=>{try{return !isGuest()&&(Boolean(sessionStorage.getItem('mosaic_cloudflare_session_v1'))||localStorage.getItem('mosaic-owner-device')==='1');}catch{return false;}};
+ const [owner,setOwner]=useState(known);
+ useEffect(()=>{
+  if(isGuest())return;
+  const timer=setTimeout(()=>{if(document.documentElement.dataset.immogrHelper)setOwner(true);},800);
+  return()=>clearTimeout(timer);
+ },[]);
+ return owner;
+}
 function immogrReadHeaders(headers:Record<string,string>={}):Record<string,string>{return {...headers,...(isGuest()?{'X-Mosaic-Guest':'1'}:{})};}
 const REGISTRY_SNAPSHOT_KEY='immogr.canonical-registry-snapshot.v1';
 // The server sometimes refuses a request for lack of processor time; the same request passes a moment later.
@@ -197,6 +209,7 @@ export default function ImmoGR() {
  const [filterDraft,setFilterDraft]=useState<FilterDraft>(()=>({...EMPTY_DRAFT,...place.draft,addedWithinDays:place.filters&&'addedWithinDays' in place.filters?place.draft?.addedWithinDays:undefined}));
  const [chosenFilters,setActiveFilters]=useState<PropertyCardFilters>((place.filters||{}) as PropertyCardFilters);
  const [report,setReport]=useState<ArchiveReport|null>(null),[error,setError]=useState('');
+ const owner=useOwnerScreen();
  const [processingReport,setProcessingReport]=useState<Record<string,any>|null>(null),[externalCandidates,setExternalCandidates]=useState<ArchiveCard[]>([]),[candidateCatalog,setCandidateCatalog]=useState<ArchiveCard[]|null>(null),[candidateCatalogLoading,setCandidateCatalogLoading]=useState(false),[catalogView,setCatalogView]=useState<'registry'|'candidates'>(place.view||'registry');
  const requestSequence=useRef(0);
  const [batchStatus,setBatchStatus]=useState('');
@@ -351,7 +364,7 @@ export default function ImmoGR() {
    <button type="button" data-testid="immogr-save-html" onClick={saveCurrentViewAsHtml} style={{flex:'1 1 0',minWidth:0,boxSizing:'border-box',padding:'0 5px',fontSize:'clamp(10px, 2.8vw, 14px)',whiteSpace:'normal',overflowWrap:'anywhere',border:'1px solid #52708e',borderRadius:9,background:'#14283e',color:'#eef4ff',fontWeight:700,cursor:'pointer'}}>↓ Save</button>
    {catalogView==='candidates'?<button type="button" data-testid="immogr-back-to-registry" onClick={()=>{setCatalogView('registry');window.scrollTo(0,0);}} title="Back to the property registry." style={{flex:'1 1 0',minWidth:0,boxSizing:'border-box',padding:'0 5px',fontSize:'clamp(10px, 2.8vw, 14px)',border:'1px solid #52708e',borderRadius:9,background:'#14283e',color:'#eef4ff',fontWeight:750,cursor:'pointer'}}>← Registry</button>:
    <button type="button" data-testid="immogr-candidates-catalog" onClick={()=>void openCandidateCatalog()} disabled={candidateCatalogLoading} title="Open every saved discovery candidate, including unverified and inactive records; nothing is imported into the canonical registry." style={{flex:'1 1 0',minWidth:0,boxSizing:'border-box',padding:'0 5px',fontSize:'clamp(10px, 2.8vw, 14px)',whiteSpace:'normal',overflowWrap:'anywhere',border:'1px solid #52708e',borderRadius:9,background:candidateCatalogLoading?'#526b83':'#14283e',color:'#eef4ff',fontWeight:750,cursor:candidateCatalogLoading?'wait':'pointer'}}>Candidates{candidateCatalogLoading?'…':''}</button>}
-   {!isGuest()&&<NextBatch key={catalogView} onStatus={setBatchStatus} style={{flex:'1 1 0',minWidth:0,boxSizing:'border-box',padding:'0 5px',fontSize:'clamp(10px, 2.8vw, 14px)',whiteSpace:'normal',overflowWrap:'anywhere',borderRadius:9,fontWeight:700}}/>}
+   {owner&&<NextBatch key={catalogView} onStatus={setBatchStatus} style={{flex:'1 1 0',minWidth:0,boxSizing:'border-box',padding:'0 5px',fontSize:'clamp(10px, 2.8vw, 14px)',whiteSpace:'normal',overflowWrap:'anywhere',borderRadius:9,fontWeight:700}}/>}
   </section>
   {batchStatus&&<p role="status" data-testid="immogr-next-batch-status" style={{margin:'0 0 14px',fontWeight:700}}>{batchStatus}</p>}
   {report?.savedPagesUnavailable&&<p role="alert" data-testid="immogr-saved-pages-unavailable" style={{margin:'0 0 14px',padding:14,border:'2px solid #c5221f',borderRadius:10,background:'#fdecea',color:'#8c1d18'}}>Saved pages could not be read just now, so some cards look unfilled and show a red banner again. Nothing is lost; there is no need to save them again.</p>}
@@ -412,7 +425,7 @@ export default function ImmoGR() {
    <span> · Discovery candidates are unverified until their original listing pages are checked.</span>
   </p>}
   {error&&<div role="alert" style={{padding:10,marginBottom:12,borderRadius:8,background:'#38271f',border:'1px solid #79523c',color:'#ffd0bd'}}>{error}</div>}
-  {!isGuest()&&<HelperSetup/>}
+  {owner&&<HelperSetup/>}
   {catalogView==='registry'&&externalCandidates.length>0&&<section data-testid="immogr-external-candidates" style={{margin:'0 0 18px',padding:12,border:'1px solid #d2b47a',borderRadius:10,background:'#fff9eb'}}>
     <h2 style={{fontSize:18,margin:'0 0 6px'}}>External search candidates · {externalCandidates.length}</h2>
     <p style={{margin:'0 0 12px',fontSize:13,color:'#654d22'}}>Unverified public-web leads. Check the original listing, property identity, address, availability and terms manually. These candidates are not part of the canonical archive.</p>
