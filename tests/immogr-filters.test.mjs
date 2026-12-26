@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
-import { describeFilters, filterPropertyCards, registryStaleSince } from '../src/immogr/property-display-model.ts';
+import { describeFilters, formatPriceText, toPropertyDisplayModel, filterPropertyCards, registryStaleSince } from '../src/immogr/property-display-model.ts';
 
 const cards = [
   { id: 'a', title: 'Small', locality: 'A', rooms: 2, askingRentCHF: 1200, areaSqm: 48 },
@@ -136,4 +136,15 @@ test('the filters that are on are named above the cards, and leaving the dialog 
   assert.match(ui, /data-testid="immogr-active-filters"/);
   assert.match(ui, /<form onSubmit=\{event=>\{event\.preventDefault\(\);applyDraft\(\);\}\}/);
   assert.match(ui, /aria-label="Close filters" onClick=\{applyDraft\}/);
+});
+
+test('amounts in francs are written one way, dates and areas stay', () => {
+  for (const [from, to] of [
+    ['2160 CHF (month)', "2'160 CHF (month)"], ['CHF 2,600 / month (CHF 2350 net)', "CHF 2'600 / month (CHF 2'350 net)"],
+    ["CHF 1’830 / month", "CHF 1'830 / month"], ['CHF 500–1200 / week', "CHF 500–1'200 / week"],
+    ['CHF 975; from 01.01.2027, 1200 m²', 'CHF 975; from 01.01.2027, 1200 m²'], ['Not recorded', 'Not recorded'],
+  ]) assert.equal(formatPriceText(from), to);
+  assert.equal(toPropertyDisplayModel({ id: 'x', askingRentCHF: 2160, askingRentPeriod: 'month' }).price, "CHF 2'160 / month (requires confirmation)");
+  const written = ['2500', "2'500", '2’500', '2,500', '2 500'].map((amount, i) => ({ id: String(i), priceText: 'CHF ' + amount }));
+  assert.equal(filterPropertyCards(written, { minPrice: 2500, maxPrice: 2500 }).length, written.length);
 });

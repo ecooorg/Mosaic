@@ -186,7 +186,8 @@ too when its address and rooms are known; the card is marked as removed and kept
 
 Duplicates: the same advertisement never makes a second card; its new links and missing data are added to the card it
 already has. A match by address, rooms and area only keeps the candidate in Candidates, marked as a possible duplicate,
-until the Owner decides, because one building can hold several equal flats. A card the Owner had removed stays removed.
+until the Owner decides, because one building can hold several equal flats. The same postcode, street, house
+number and rooms counts as such a match even when two village names are written (7430 Rongellen and 7430 Thusis). A card the Owner had removed stays removed.
 
 The scheduled processing run does this (`scripts/immogr-promote-candidates.mjs`, rule in `src/immogr/promotion.ts`).
 A promoted candidate is no longer listed in Candidates and stays in the registry when its listing disappears.
@@ -248,3 +249,8 @@ Owner report: a minimum of three rooms was set and the registry still showed eve
 - While a rooms, price, area or red-banner filter is on, a line above the cards names it, shows how many cards
   match and offers “Show all”.
 - Each From/To field names its unit (rooms, CHF, m²): a room count typed into the price field changes nothing.
+
+## D-IMMOGR-072 — Amounts in francs are written one way (2026-12-26)
+
+Owner decision. Every card shows an amount in francs with the Swiss thousands separator (CHF 2'350), however the
+source wrote it. Only the display changes; the stored source text is kept.

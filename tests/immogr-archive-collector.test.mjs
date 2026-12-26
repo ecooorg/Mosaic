@@ -1161,7 +1161,7 @@ test('P133.1 screen and Markdown exports share one display model and never infer
  assert.deepEqual(model.ownerPostalAddresses,[{name:'Confirmed Landlord',address:'Bahnhofstrasse 2'}]);
  assert.equal(model.otherParties.find(item=>item.name==='Unverified owner label').role,'unverified owner / landlord');
  assert.equal(model.contacts[0].directness,'intermediary');
- assert.equal(model.price,'CHF 1,800 / month');
+ assert.equal(model.price,"CHF 1'800 / month"); // D-IMMOGR-072
  assert.equal(model.marketingStatus,'Not assessed in the available source set');
  assert.equal(model.reviewStatus,'needs_review');
  assert.match(model.rentalHistory[0],/2018–2020/);

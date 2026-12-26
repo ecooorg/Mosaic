@@ -6,7 +6,7 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { buildCanonicalRegistryFromCheckout, canonicalizeResidentialProperties, canonicalizeResidentialPropertyCandidates, preserveAllPropertyCards, isAggregateCatalogueRecord, isBuildingLevelCandidate, hasNoCriticalPropertyFields, legacyCardsToResidentialProperties, propertyCardsArchiveMarkdownToResidentialProperties } from '../server/immogr/canonical-registry.ts';
 import { PROPERTY_CARD_DISPLAY_LIMITS, compactPropertyCharacteristics, googleMapsUrlFromSwissGrid, renderPropertyCardMarkdown, renderPropertyCardsHtml, swissGridToWgs84, toPropertyDisplayModel } from '../src/immogr/property-display-model.ts';
-import { promoteCandidates } from '../src/immogr/promotion.ts';
+import { promoteCandidates, registryIndex, matchRegistry } from '../src/immogr/promotion.ts';
 import { IMMOGR_LOCALITIES } from '../server/immogr/localities.ts';
 
 const property = (id, overrides = {}) => ({
@@ -712,4 +712,11 @@ test('records promoted from candidates do not reopen the one-time valuation inte
  const done={fieldEvidence:{valuationResearch:{integrationVersion:2,sourceManifest:'data/immogr/enrichment/review/valuation-research-candidate-manifest.json'}}};
  assert.equal(valuationAlreadyApplied([done,{registryStatus:'promoted_candidate'},{registryStatus:'listing_removed'}]),true);
  assert.equal(valuationAlreadyApplied([done,{}]),false);
+});
+
+test('the same street, house and rooms behind one postcode is a possible duplicate under either village name', () => {
+  const row = { propertyId: 'r', address: 'Silserweg 12, 7430 Thusis', rooms: 2.5, areaSqm: 52, evidence: [] };
+  const card = { id: 'lead-300001', localityId: 'thusis', address: 'Silserweg 12, 7430 Rongellen', rooms: 2.5, areaSqm: 52, url: 'https://www.homegate.ch/rent/4003720541' };
+  assert.deepEqual(matchRegistry(card, registryIndex([row])), { possible: true });
+  assert.deepEqual(matchRegistry({ ...card, rooms: 3.5 }, registryIndex([row])), { possible: false });
 });

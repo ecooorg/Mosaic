@@ -376,9 +376,10 @@ export function toPropertyDisplayModel(card: PropertyCardInput): PropertyDisplay
   const lastCheckedValues = (card.evidence || []).map(item => clean(item.retrievedAt)).filter((value): value is string => Boolean(value)).sort();
   const baseReviewStatus = clean(card.status) || 'unknown';
   const reviewStatus = (card.reviewFlags || []).includes('\u0442\u0440\u0435\u0431\u0443\u0435\u0442 \u043f\u043e\u0434\u0442\u0432\u0435\u0440\u0436\u0434\u0435\u043d\u0438\u0435') ? baseReviewStatus + ' · confirmation required' : baseReviewStatus;
-  const price = clean(card.priceText) || (card.askingRentCHF != null
-    ? String(card.askingRentCHF) + ' CHF (' + (clean(card.askingRentPeriod) || 'period unknown') + '; requires confirmation)'
-    : null);
+  const period = clean(card.askingRentPeriod);
+  const price = formatPriceText(clean(card.priceText) || (card.askingRentCHF != null
+    ? 'CHF ' + card.askingRentCHF + (period ? ' / ' + period + ' (requires confirmation)' : ' (period unknown; requires confirmation)')
+    : null));
   const knownMarketingStatuses = new Set(['CURRENT_PUBLIC_OFFER_FOUND', 'HISTORICAL_ONLY_IN_SEARCHED_SOURCES', 'CURRENT_STATUS_UNKNOWN']);
   const marketingStatus = knownMarketingStatuses.has(reviewStatus) ? reviewStatus : 'Not assessed in the available source set';
   return {
@@ -623,6 +624,17 @@ export function describeFilters(filters: PropertyCardFilters): string[] {
     range('area m²', filters.minArea, filters.maxArea),
     filters.needsUpdateOnly ? 'only cards that need updating' : '',
   ].filter(Boolean);
+}
+
+const AMOUNT = String.raw`(?:\d{1,3}(?:[’', \u00a0]\d{3})+|\d{4,})(?!\d)`;
+const group = (amount: string) => amount.replace(/\D/g, '').replace(/\B(?=(\d{3})+$)/g, "'");
+
+/** Every amount in francs is written one way, 2'350, whatever the source wrote. Dates and areas are left alone. */
+export function formatPriceText(text: string | null): string | null {
+  if (!text) return text;
+  return text
+    .replace(new RegExp(String.raw`(CHF\s?(?:[\d’']+\s?[–-]\s?)?)(${AMOUNT})`, 'g'), (_, lead, amount) => lead + group(amount))
+    .replace(new RegExp(String.raw`(?<![\d.,’'-])(${AMOUNT})(\s?CHF)`, 'g'), (_, amount, tail) => group(amount) + tail);
 }
 
 function filterNumber(value: unknown): number | null {

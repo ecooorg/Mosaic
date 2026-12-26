@@ -34,6 +34,11 @@ function localityOf(card: Card): string {
 }
 
 const addressKey = (card: Card) => (streetOf(card.address) ? localityOf(card) + '|' + streetOf(card.address) + '|' + Number(card.rooms) : '');
+/** One postcode serves neighbouring villages, so "7430 Rongellen" and "7430 Thusis" may be one and the same house. */
+const postcodeKey = (card: Card) => {
+  const code = /\b(7\d{3})\b/.exec(String(card.address || ''))?.[1];
+  return code && streetOf(card.address) ? code + '|' + streetOf(card.address) + '|' + Number(card.rooms) : '';
+};
 const urlsOf = (card: Card): string[] => [...new Set([card.url, ...(card.records || []).map((item: Card) => item.url), ...(card.evidence || []).map((item: Card) => item?.url)]
   .filter((url): url is string => Boolean(url) && !isListPage(url)))];
 const ownUrls = (card: Card): string[] => [...new Set([card.url, ...(card.records || []).map((item: Card) => item.url)].filter((url) => url && !isListPage(url)) as string[])];
@@ -45,8 +50,7 @@ export function registryIndex(rows: Card[]) {
     ids.add(id);
     for (const key of row.mergedListings || []) merged.set(String(key), id);
     for (const url of urlsOf(row)) links.set(listingKey(url), (links.get(listingKey(url)) || new Set()).add(id));
-    const key = addressKey(row);
-    if (key) addresses.set(key, [...(addresses.get(key) || []), row]);
+    for (const key of [addressKey(row), postcodeKey(row)]) if (key) addresses.set(key, [...(addresses.get(key) || []), row]);
   };
   rows.forEach(add);
   return { ids, links, addresses, merged, add };
@@ -62,7 +66,7 @@ export function matchRegistry(card: Card, index: ReturnType<typeof registryIndex
   const numbered = ownUrls(card).map((url) => listingKey(url)).filter((key) => key.includes(':') || /\d{5,}|[a-f0-9]{8}-[a-f0-9]{4}/.test(key));
   const linked = new Set(numbered.flatMap((key) => [...(index.links.get(key) || [])]));
   if (linked.size === 1) return { same: [...linked][0] };
-  const alike = (index.addresses.get(addressKey(card)) || [])
+  const alike = [addressKey(card), postcodeKey(card)].flatMap((key) => index.addresses.get(key) || [])
     .some((row) => EMPTY(row.areaSqm) || EMPTY(card.areaSqm) || Number(row.areaSqm) === Number(card.areaSqm));
   return { possible: linked.size > 1 || alike };
 }
