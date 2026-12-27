@@ -379,3 +379,7 @@ Owner approval (2026-12-27). The screen follows the saved HTML: the locality cho
 ## D-IMMOGR-090 — Unconfirmed values are marked “(?)”
 
 Owner instruction (2026-12-27). The yellow “Provisional characteristics” block is shown only inside “Additional details”. In the main card an unconfirmed value stands in its normal line with “(?)”, including rooms and price. Replaces the price wording of D-IMMOGR-072 on the card.
+
+## D-IMMOGR-091 — The guest screen is the registry only
+
+Owner instruction (2026-12-27). On a device where the Owner is not signed in (guest), ImmoGR shows no top menu (agent switcher, New, History, More) and no Candidates button. The registry and its information are unchanged.
