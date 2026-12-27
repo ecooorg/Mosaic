@@ -375,3 +375,7 @@ Owner approval (2026-12-27). Phone-book entries of residents, pages listing many
 ## D-IMMOGR-089 — Localities are chosen in Settings; no “Show cards” button
 
 Owner approval (2026-12-27). The screen follows the saved HTML: the locality choice sits in Settings, lists localities that have cards in the open view, and nothing ticked means all. “Local search” is removed (the registry loads by itself). “External search” stays in Settings with its own locality field.
+
+## D-IMMOGR-090 — Unconfirmed values are marked “(?)”
+
+Owner instruction (2026-12-27). The yellow “Provisional characteristics” block is shown only inside “Additional details”. In the main card an unconfirmed value stands in its normal line with “(?)”, including rooms and price. Replaces the price wording of D-IMMOGR-072 on the card.

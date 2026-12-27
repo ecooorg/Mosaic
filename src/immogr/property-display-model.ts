@@ -229,11 +229,36 @@ function directPropertyPage(card: PropertyCardInput): { url: string; title: stri
   return oneListing ? { url: best[0].url, title: best[0].title } : null;
 }
 
+/** How an unconfirmed value reads in the characteristics line. Register identifiers stay in Additional details only. */
+const DOUBTFUL_TEXT: Record<string, (value: string) => string> = {
+  'Apartment area': value => value + ' m²',
+  'Building construction year': value => 'Building year: ' + value,
+  'Building area (not apartment area)': value => 'Building area: ' + value + ' m² (not dwelling area)',
+  'Building floors': value => 'Building floors: ' + value,
+  'Possible apartment floor': value => 'Dwelling floor: ' + value,
+  'Building category': value => 'Building category: ' + value,
+  'Building class': value => 'Building class: ' + value,
+  'Last renovation year': value => 'Renovated: ' + value,
+  'Possible amenities': value => value
+};
+
+/** The card shows “(?)” where the stored price text says “requires confirmation”. */
+export function doubtMark(text: string): string {
+  return text.replace(/\(period unknown; requires confirmation\)/, '(period unknown) (?)')
+    .replace(/\(([^()]+), requires confirmation\)/, '($1) (?)')
+    .replace(/\(requires confirmation\)/, '(?)');
+}
+
 /** Keep the visible type/characteristics line concise and avoid repeating the separate room-count field. */
 export function compactPropertyCharacteristics(
-  model: Pick<PropertyDisplayModel, 'propertyType' | 'characteristics'>
+  model: Pick<PropertyDisplayModel, 'propertyType' | 'characteristics'> & Partial<Pick<PropertyDisplayModel, 'provisionalCharacteristics'>>
 ): string {
-  const items = [model.propertyType, ...model.characteristics.filter(item => !/^\d+(?:[.,]\d+)? rooms$/i.test(item))]
+  // Unconfirmed values sit in the same line with “(?)”; their sources are in Additional details (D-IMMOGR-090).
+  const doubtful = (model.provisionalCharacteristics || []).flatMap(item => {
+    const write = DOUBTFUL_TEXT[item.label];
+    return write ? [write(item.value) + ' (?)'] : [];
+  });
+  const items = [model.propertyType, ...model.characteristics.filter(item => !/^\d+(?:[.,]\d+)? rooms$/i.test(item)), ...doubtful]
     .filter((item): item is string => Boolean(item));
   const visible = items.slice(0, PROPERTY_CARD_DISPLAY_LIMITS.characteristicItems)
     .map(item => compactDisplayText(item, PROPERTY_CARD_DISPLAY_LIMITS.characteristicText));
@@ -414,7 +439,7 @@ export function toPropertyDisplayModel(card: PropertyCardInput): PropertyDisplay
     marketingStatus,
     reviewStatus: compactDisplayText(reviewStatus, PROPERTY_CARD_DISPLAY_LIMITS.status),
     lastChecked: lastCheckedValues.at(-1) || null,
-    description: [clean(card.description), clean(card.excerpt)].find(value => Boolean(value) && !/historical accommodation catalogue candidate|additional rental catalogue candidate|sie verwenden einen veralteten browser|exact unit identity.*require review/i.test(String(value))) || null,
+    description: [clean(card.description), clean(card.excerpt)].find(value => Boolean(value) && !/historical accommodation catalogue candidate|additional rental catalogue candidate|sie verwenden einen veralteten browser|exact unit identity.*require review/i.test(String(value)))?.replace(/(?:\s*#{2,})+\s*$/, '') || null,
     propertyUrl: directPropertyPage(card)?.url || null,
     propertyUrlTitle: directPropertyPage(card)?.title || null,
     sources: [...sourceMap.values()],
@@ -638,8 +663,8 @@ export function renderPropertyCardsHtml(
       title +
       '<p><strong>Address:</strong> ' + (model.address ? htmlEscape(model.address) : missing('Not specified')) + '</p>' +
       characteristics + propertyPage +
-      '<p><strong>Number of rooms:</strong> ' + (model.rooms == null ? missing('Not specified') : htmlEscape(model.rooms) + (model.roomsRequiresConfirmation ? ' (provisional)' : '')) + '</p>' +
-      '<p><strong>Price:</strong> ' + (model.price ? htmlEscape(model.price) : missing('Not specified')) + '</p>' +
+      '<p><strong>Number of rooms:</strong> ' + (model.rooms == null ? missing('Not specified') : htmlEscape(model.rooms) + (model.roomsRequiresConfirmation ? ' (?)' : '')) + '</p>' +
+      '<p><strong>Price:</strong> ' + (model.price ? htmlEscape(doubtMark(model.price)) : missing('Not specified')) + '</p>' +
       (foundDateText(card) ? '<p><strong>Found by agent:</strong> ' + foundDateText(card) + '</p>' : '') +
       '<p><strong>Google Maps:</strong> ' + htmlLink(mapUrl, 'Open map') + '</p>' +
       '<div class="contact-section"><strong>Contact information:</strong> ' + contacts + '</div>' +
