@@ -301,3 +301,14 @@ test('the screen lists only localities that have cards to show', () => {
   assert.ok(ui.includes('SORTED_LOCALITIES.filter(([id])=>localityCounts.get(id))'));
   assert.ok(ui.includes('SORTED_LOCALITIES.filter(([id])=>candidateCounts.get(id))'));
 });
+
+test('period buttons sit under the index and the registry opens with the last 24 hours', async () => {
+  const { renderPropertyCardsHtml } = await import('../src/immogr/property-display-model.ts');
+  const ui = readFileSync(new URL('../src/ImmoGR.tsx', import.meta.url), 'utf8');
+  assert.ok(ui.includes('const DEFAULT_PERIOD_DAYS=1;'));
+  assert.ok(ui.indexOf('data-testid="immogr-locality-toc"') < ui.indexOf('data-testid="immogr-period-buttons"'));
+  const html = renderPropertyCardsHtml([], [{ id: 'chur', name: 'Chur' }]);
+  for (const days of ['', '31', '7', '1']) assert.ok(html.includes('data-days="' + days + '"'), days);
+  assert.ok(html.indexOf('class="toc"') < html.indexOf('id="periods"'));
+  new Function(html.split('<script>')[1].split('</script>')[0]);
+});

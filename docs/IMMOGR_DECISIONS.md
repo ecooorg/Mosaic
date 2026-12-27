@@ -363,3 +363,7 @@ Owner instruction (2026-12-27). Many sites give no publication date, so cards ar
 ## D-IMMOGR-086 — Empty localities are not listed
 
 Owner request (2026-12-27). The registry and candidates screens list, in the index and below, only localities with cards under the current filters.
+
+## D-IMMOGR-087 — Period buttons; the registry opens with the last 24 hours
+
+Owner request (2026-12-27), replacing the week of D-IMMOGR-066. Four buttons under the locality index (All, Month, Week, 24 hours) filter the registry and its HTML copy. The HTML copy still opens with all cards.

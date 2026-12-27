@@ -489,13 +489,17 @@ function htmlContact(contact: DisplayContact): string {
 const FILTER_PANEL_CSS = '.filters{background:#fff;border:1px solid #d9e0e7;border-radius:10px;padding:10px 12px;margin-bottom:12px}' +
   '.filters summary{cursor:pointer;font-weight:700}.filters .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.filters label{display:flex;flex-direction:column}' +
   '.filters input[type=number],.filters select,.filters button{font:inherit;min-height:36px;padding:4px 8px}.filters input[type=number]{width:130px}' +
-  '.filters .localities label{flex-direction:row;gap:4px}[hidden]{display:none!important}';
+  '.filters .localities label{flex-direction:row;gap:4px}.periods{display:flex;gap:6px;max-width:760px;margin:-12px 0 12px}' +
+  '.periods button{flex:1 1 0;min-width:0;height:30px;padding:0 4px;border:1px solid #14283e;border-radius:6px;background:#fff;color:#14283e;font:700 13px system-ui,sans-serif;white-space:nowrap;cursor:pointer}' +
+  '.periods button[aria-pressed=true]{background:#14283e;color:#eef4ff}[hidden]{display:none!important}';
 
 // Shown by the script, so a viewer without scripts sees the full list and no dead controls.
 function filterPanelHtml(groups: Array<{ id: string; name: string; cards: unknown[] }>): string {
   const range = (name: string, label: string) => ['min', 'max'].map(side =>
     '<label>' + label + (side === 'min' ? ' from' : ' to') + '<input type="number" min="0" step="any" inputmode="decimal" name="' + side + '-' + name + '"></label>').join('');
-  return '<details class="filters" id="filters" hidden><summary>Filters <span id="filter-count"></span></summary><form id="filter-form">' +
+  const periods = '<div class="periods" id="periods" role="group" aria-label="Period" hidden>' + [['', 'All'], ['31', 'Month'], ['7', 'Week'], ['1', '24 hours']]
+    .map(([days, label]) => '<button type="button" data-days="' + days + '">' + label + '</button>').join('') + '</div>';
+  return periods + '<details class="filters" id="filters" hidden><summary>Filters <span id="filter-count"></span></summary><form id="filter-form">' +
     '<div class="row">' + range('rooms', 'Rooms') + '</div><div class="row">' + range('price', 'CHF') + '</div><div class="row">' + range('area', 'm²') + '</div>' +
     '<div class="row"><label>Show cards added<select name="added"><option value="">All</option><option value="365">In the last year</option>' +
     '<option value="31">In the last month</option><option value="7">In the last week</option><option value="1">In the last 24 hours</option></select></label></div>' +
@@ -508,6 +512,8 @@ function filterPanelHtml(groups: Array<{ id: string; name: string; cards: unknow
 const FILTER_PANEL_SCRIPT = `(function(){
 var panel=document.getElementById('filters'),form=document.getElementById('filter-form'),count=document.getElementById('filter-count');
 var cards=Array.prototype.slice.call(document.querySelectorAll('article.card')),sections=Array.prototype.slice.call(document.querySelectorAll('section.locality'));
+var links=Array.prototype.slice.call(document.querySelectorAll('.toc-list a')),periods=document.getElementById('periods'),buttons=Array.prototype.slice.call(periods.querySelectorAll('button'));
+buttons.forEach(function(button){button.addEventListener('click',function(){form.elements.added.value=button.getAttribute('data-days');apply();});});
 function number(name){var value=form.elements[name].value.trim();return value===''?null:Number(value);}
 function apply(){
  var ranges=['rooms','price','area'].map(function(name){return {name:name,min:number('min-'+name),max:number('max-'+name)};});
@@ -522,13 +528,18 @@ function apply(){
   });
   card.hidden=!keep;if(keep)shown++;
  });
- var filtered=shown!==cards.length;
- sections.forEach(function(section){section.hidden=filtered&&!section.querySelector('article.card:not([hidden])');});
+ sections.forEach(function(section){section.hidden=!section.querySelector('article.card:not([hidden])');});
+ links.forEach(function(link){
+  var id=link.getAttribute('href').slice(1),section=id==='property-cards'?null:document.getElementById(id);
+  var n=section?section.querySelectorAll('article.card:not([hidden])').length:shown;
+  link.textContent=link.textContent.replace(/\\d+$/,'')+n;link.hidden=!!section&&!n;
+ });
+ buttons.forEach(function(button){button.setAttribute('aria-pressed',String(button.getAttribute('data-days')===form.elements.added.value));});
  count.textContent='· '+shown+' of '+cards.length+' cards';
 }
 form.addEventListener('submit',function(event){event.preventDefault();apply();});
 form.addEventListener('reset',function(){setTimeout(apply,0);});
-panel.hidden=false;apply();
+panel.hidden=false;periods.hidden=false;apply();
 })();`;
 
 /** Render one uniform compact HTML catalogue from the canonical property cards. */

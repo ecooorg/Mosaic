@@ -174,7 +174,8 @@ async function withRetry(send:()=>Promise<Response>,waits=[1500,4000]):Promise<R
 type FilterDraft={minRooms:string;maxRooms:string;minPrice:string;maxPrice:string;minArea:string;maxArea:string;addedWithinDays?:string;needsUpdateOnly:boolean};
 const EMPTY_DRAFT:FilterDraft={minRooms:'',maxRooms:'',minPrice:'',maxPrice:'',minArea:'',maxArea:'',needsUpdateOnly:false};
 // The registry opens with what was found in the last week: loading everything costs many times more of the Worker.
-const DEFAULT_PERIOD_DAYS=7;
+const DEFAULT_PERIOD_DAYS=1;
+const PERIOD_BUTTONS:Array<[string,number|null]>=[['All',null],['Month',31],['Week',7],['24 hours',1]];
 // days 0 loads the whole registry.
 async function loadCanonicalArchive(days=0): Promise<ArchiveReport> {
  let offset=0;const cards:ArchiveCard[]=[];let totalBytes=0;let first:ArchiveReport|null=null;
@@ -222,6 +223,7 @@ export default function ImmoGR() {
  const activeFilters:PropertyCardFilters=catalogView==='registry'?{...chosenFilters,addedWithinDays:registryDays||null}:chosenFilters;
  // Every way of leaving the dialog except Reset applies what was typed: Apply, the keyboard's Enter and ×.
  const applyDraft=()=>{const numberOrNull=(value:string)=>value.trim()===''?null:Number(value);setActiveFilters({minRooms:numberOrNull(filterDraft.minRooms),maxRooms:numberOrNull(filterDraft.maxRooms),minPrice:numberOrNull(filterDraft.minPrice),maxPrice:numberOrNull(filterDraft.maxPrice),minArea:numberOrNull(filterDraft.minArea),maxArea:numberOrNull(filterDraft.maxArea),addedWithinDays:filterDraft.addedWithinDays===undefined?undefined:numberOrNull(filterDraft.addedWithinDays),needsUpdateOnly:filterDraft.needsUpdateOnly||null});setFiltersOpen(false);};
+ const choosePeriod=(days:number|null)=>{setActiveFilters(value=>({...value,addedWithinDays:days}));setFilterDraft(value=>({...value,addedWithinDays:days==null?'':String(days)}));};
  const filterNotes=describeFilters(activeFilters);
  const covers=(body:ArchiveReport|null)=>Boolean(body)&&(!body!.days||(wantedDays>0&&body!.days>=wantedDays));
  useEffect(()=>{
@@ -440,9 +442,12 @@ export default function ImmoGR() {
     {SORTED_LOCALITIES.filter(([id])=>localityCounts.get(id)).map(([id,name])=><a key={id} href={'#locality-'+id} onClick={event=>{if(!selectedLocalities.includes(id)){event.preventDefault();setSelectedLocalities([id]);}}}>{name}-{localityCounts.get(id)||0}</a>)}
    </div>
   </nav>
+  <div role="group" aria-label="Period" data-testid="immogr-period-buttons" style={{display:'flex',gap:6,maxWidth:760,margin:'-12px 0 14px'}}>
+   {PERIOD_BUTTONS.map(([label,days])=>{const on=(registryDays||null)===days;return <button key={label} type="button" aria-pressed={on} onClick={()=>choosePeriod(days)} style={{flex:'1 1 0',minWidth:0,height:30,padding:'0 4px',border:'1px solid #14283e',borderRadius:6,background:on?'#14283e':'#fff',color:on?'#eef4ff':'#14283e',fontSize:13,fontWeight:700,whiteSpace:'nowrap',cursor:'pointer'}}>{label}</button>;})}
+  </div>
   <section id="immogr-property-cards" aria-label="Property cards" aria-live="polite">
    {!covers(report)&&!loadingSaved&&!error&&<p role="status">Loading the registry…</p>}
-   {registryDays>0&&<p data-testid="immogr-period-note" style={{margin:'0 0 12px',color:'#65717d'}}>Showing cards found in the last {registryDays===1?'24 hours':registryDays===7?'week':registryDays===31?'month':'year'}. Choose “All” under Settings to see the whole registry.</p>}
+   {registryDays>0&&<p data-testid="immogr-period-note" style={{margin:'0 0 12px',color:'#65717d'}}>Showing cards found in the last {registryDays===1?'24 hours':registryDays===7?'week':registryDays===31?'month':'year'}. Press “All” above to see the whole registry.</p>}
    {loadingSaved&&filteredCards.length===0&&<p role="status" data-testid="immogr-saved-cards-loading">Loading previously saved cards…</p>}
    {!loadingSaved&&!error&&filteredCards.length===0&&<p data-testid="immogr-empty-archive">{registryDays>0&&allCards.length===0?'Nothing was found in this period.':Object.values(activeFilters).some(value=>value!=null)?'No properties match the selected filters. Open “Settings” to adjust them.':selectedLocalities.length===0?'Select at least one locality using “Show cards”.':selectedLocalities.length===45?'No saved cards are available in the 45 locality archives yet.':'No saved cards are available for the selected localities yet.'}</p>}
    {filteredCards.length>0&&sections.map(section=><section key={section.id} id={'locality-'+section.id} data-testid="immogr-locality-section" style={{scrollMarginTop:12,marginBottom:26}}>
