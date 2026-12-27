@@ -359,3 +359,7 @@ Owner approval (2026-12-27). The date a card was added is the day the agent firs
 ## D-IMMOGR-085 — Only the agent's find date filters and sorts
 
 Owner instruction (2026-12-27). Many sites give no publication date, so cards are filtered and sorted only by the date the agent found the advertisement, newest first within a locality. Each card shows it and the registry keeps it. A publication date from a source may stay in the card but takes no part.
+
+## D-IMMOGR-086 — Empty localities are not listed
+
+Owner request (2026-12-27). The registry and candidates screens list, in the index and below, only localities with cards under the current filters.

@@ -319,7 +319,7 @@ export default function ImmoGR() {
  for(const card of allFilteredCards){const id=card.localityId||String(card.id||'').split(':')[0];if(localityCounts.has(id))localityCounts.set(id,(localityCounts.get(id)||0)+1);}
  const sections=SORTED_LOCALITIES.filter(([id])=>selectedLocalities.includes(id)).map(([id,name])=>({
   id,name,cards:filteredCards.filter(card=>(card.localityId||String(card.id||'').split(':')[0])===id).sort(byFoundDate)
- }));
+ })).filter(section=>section.cards.length>0);
  const filtersActive=Object.values(activeFilters).some(value=>value!=null);
  useEffect(()=>{if(place.view==='candidates')void openCandidateCatalog();},[]);
  // A candidate that is now a registry card is no longer listed here.
@@ -437,7 +437,7 @@ export default function ImmoGR() {
    <h2 style={{fontSize:18,margin:'0 0 10px'}}>Locality index</h2>
    <div className="immogr-toc-list">
     <a href="#immogr-property-cards" onClick={event=>{if(selectedLocalities.length!==45){event.preventDefault();setSelectedLocalities(LOCALITIES.map(([id])=>id));}}}>All-{allFilteredCards.length}</a>
-    {SORTED_LOCALITIES.map(([id,name])=><a key={id} href={'#locality-'+id} onClick={event=>{if(!selectedLocalities.includes(id)){event.preventDefault();setSelectedLocalities([id]);}}}>{name}-{localityCounts.get(id)||0}</a>)}
+    {SORTED_LOCALITIES.filter(([id])=>localityCounts.get(id)).map(([id,name])=><a key={id} href={'#locality-'+id} onClick={event=>{if(!selectedLocalities.includes(id)){event.preventDefault();setSelectedLocalities([id]);}}}>{name}-{localityCounts.get(id)||0}</a>)}
    </div>
   </nav>
   <section id="immogr-property-cards" aria-label="Property cards" aria-live="polite">
@@ -447,9 +447,9 @@ export default function ImmoGR() {
    {!loadingSaved&&!error&&filteredCards.length===0&&<p data-testid="immogr-empty-archive">{registryDays>0&&allCards.length===0?'Nothing was found in this period.':Object.values(activeFilters).some(value=>value!=null)?'No properties match the selected filters. Open “Settings” to adjust them.':selectedLocalities.length===0?'Select at least one locality using “Show cards”.':selectedLocalities.length===45?'No saved cards are available in the 45 locality archives yet.':'No saved cards are available for the selected localities yet.'}</p>}
    {filteredCards.length>0&&sections.map(section=><section key={section.id} id={'locality-'+section.id} data-testid="immogr-locality-section" style={{scrollMarginTop:12,marginBottom:26}}>
     <h2 style={{fontSize:21,borderBottom:'2px solid #d8e0e7',paddingBottom:6,margin:'0 0 10px'}}>{section.name} <span style={{fontSize:14,fontWeight:400,color:'#65717d'}}>({section.cards.length})</span></h2>
-    {section.cards.length>0?<div className="immogr-card-list" data-testid="immogr-candidate-cards">
+    <div className="immogr-card-list" data-testid="immogr-candidate-cards">
      {section.cards.map(card=><PropertyCard key={card.id} card={card}/>)}
-    </div>:<p style={{color:'#000'}}>No properties yet.</p>}
+    </div>
    </section>)}
   </section></>}
   {catalogView==='candidates'&&<section data-testid="immogr-candidate-catalog" aria-label="All discovery candidates">
@@ -462,7 +462,7 @@ export default function ImmoGR() {
     <h2 style={{fontSize:18,margin:'0 0 10px'}}>Locality index</h2>
     <div className="immogr-toc-list">
      <a href="#immogr-candidate-groups">All-{filteredCandidates.length}</a>
-     {SORTED_LOCALITIES.map(([id,name])=><a key={id} href={'#candidate-locality-'+id}>{name}-{candidateCounts.get(id)||0}</a>)}
+     {SORTED_LOCALITIES.filter(([id])=>candidateCounts.get(id)).map(([id,name])=><a key={id} href={'#candidate-locality-'+id}>{name}-{candidateCounts.get(id)||0}</a>)}
      {candidateCounts.has('unknown')&&<a href="#candidate-locality-unknown">Unknown-{candidateCounts.get('unknown')}</a>}
     </div>
    </nav>}

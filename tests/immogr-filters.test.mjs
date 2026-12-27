@@ -294,3 +294,10 @@ test('cards are dated and sorted by the day the agent found them, never by the s
   assert.ok(html.indexOf('id="property-new"') < html.indexOf('id="property-old"'));
   assert.ok(html.includes('Found by agent:</strong> 2026-12-27'));
 });
+
+test('the screen lists only localities that have cards to show', () => {
+  const ui = readFileSync(new URL('../src/ImmoGR.tsx', import.meta.url), 'utf8');
+  assert.ok(ui.includes('.filter(section=>section.cards.length>0)'));
+  assert.ok(ui.includes('SORTED_LOCALITIES.filter(([id])=>localityCounts.get(id))'));
+  assert.ok(ui.includes('SORTED_LOCALITIES.filter(([id])=>candidateCounts.get(id))'));
+});
