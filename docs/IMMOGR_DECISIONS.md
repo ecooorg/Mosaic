@@ -382,4 +382,4 @@ Owner instruction (2026-12-27). The yellow “Provisional characteristics” blo
 
 ## D-IMMOGR-091 — The guest screen is the registry only
 
-Owner instruction (2026-12-27). On a device where the Owner is not signed in (guest), ImmoGR shows no top menu (agent switcher, New, History, More) and no Candidates button. The registry and its information are unchanged.
+Owner instruction (2026-12-27). On a device where the Owner is not signed in (guest), ImmoGR shows no top menu (agent switcher, New, History, More) and no Candidates button. The registry and its information are unchanged. Its six controls (Settings, Save, All, Month, Week, 24 hours) stand in one sticky row.

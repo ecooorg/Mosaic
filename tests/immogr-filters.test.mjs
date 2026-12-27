@@ -43,6 +43,7 @@ test('ImmoGR all-locality screen exposes settings, apply and reset controls', ()
   assert.doesNotMatch(ui, /data-testid="immogr-locality-dropdown"/);
   assert.match(ui, /data-testid="immogr-save-html"/);
   assert.match(ui, /⚙ Settings/);
+  assert.match(ui, /!owner&&<div role="group" aria-label="Period"/);
   assert.match(ui, /\{owner&&<TopBar /);
   assert.match(ui, /owner&&<button type="button" data-testid="immogr-candidates-catalog"/);
   assert.match(ui, /↓ Save/);
