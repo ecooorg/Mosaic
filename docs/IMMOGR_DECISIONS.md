@@ -355,3 +355,7 @@ Owner request (2026-12-27). The exported page (registry and candidates) filters 
 ## D-IMMOGR-084 — A card is dated by its advertisement
 
 Owner approval (2026-12-27). The date a card was added is the day the agent first found the advertisement. A page that only supplied a contact does not date the card. A postcode and town alone never match an archived contact: it put a commune's phone on a flat.
+
+## D-IMMOGR-085 — Only the agent's find date filters and sorts
+
+Owner instruction (2026-12-27). Many sites give no publication date, so cards are filtered and sorted only by the date the agent found the advertisement, newest first within a locality. Each card shows it and the registry keeps it. A publication date from a source may stay in the card but takes no part.

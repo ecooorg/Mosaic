@@ -282,3 +282,15 @@ test('a card is dated by its advertisement, not by a page that only supplied a c
   assert.equal(cardAddedAt(card), Date.parse('2026-12-26T16:00:00Z'));
   assert.equal(cardAddedAt({ ...card, discoveredAt: '2026-12-26T15:00:00Z' }), Date.parse('2026-12-26T15:00:00Z'));
 });
+
+test('cards are dated and sorted by the day the agent found them, never by the source publication date', async () => {
+  const { byFoundDate, cardAddedAt, foundDateText, renderPropertyCardsHtml } = await import('../src/immogr/property-display-model.ts');
+  const old = { id: 'old', title: 'A', locality: 'Chur', discoveredAt: '2026-12-01T10:00:00Z', publishedAt: '2026-12-26T00:00:00Z' };
+  const fresh = { id: 'new', title: 'B', locality: 'Chur', discoveredAt: '2026-12-26T23:30:00Z', evidence: [{ retrievedAt: '2026-11-01T00:00:00Z' }] };
+  assert.equal(cardAddedAt(fresh), Date.parse(fresh.discoveredAt));
+  assert.deepEqual([old, fresh].sort(byFoundDate).map(card => card.id), ['new', 'old']);
+  assert.equal(foundDateText(fresh), '2026-12-27');
+  const html = renderPropertyCardsHtml([old, fresh], [{ id: 'chur', name: 'Chur' }]);
+  assert.ok(html.indexOf('id="property-new"') < html.indexOf('id="property-old"'));
+  assert.ok(html.includes('Found by agent:</strong> 2026-12-27'));
+});

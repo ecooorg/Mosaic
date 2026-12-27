@@ -125,7 +125,7 @@ export function promoteCandidates(candidates: Card[], registry: Card[], ownerRem
     if (match.same) {
       const row = byId.get(match.same)!;
       // The card made from this candidate is dated by the day the advertisement was first found.
-      if (row.propertyId === String(card.id) && !row.discoveredAt && card.discoveredAt) { row.discoveredAt = card.discoveredAt; filled += 1; }
+      if (row.propertyId === String(card.id) && card.discoveredAt && (!row.discoveredAt || String(card.discoveredAt) < String(row.discoveredAt))) { row.discoveredAt = card.discoveredAt; filled += 1; }
       const have = new Set(urlsOf(row).map(listingKey));
       const links = ownUrls(card).filter((url) => !have.has(listingKey(url)));
       if (!record || !links.length) continue;

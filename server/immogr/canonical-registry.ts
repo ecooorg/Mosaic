@@ -2,7 +2,7 @@ import { readFile, mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { IMMOGR_LOCALITIES } from './localities.ts';
 import { createHash } from 'node:crypto';
-import { renderPropertyCardsHtml } from '../../src/immogr/property-display-model.ts';
+import { cardAddedAt, renderPropertyCardsHtml, type PropertyCardInput } from '../../src/immogr/property-display-model.ts';
 
 type Contact = Record<string, any> & { type?: string; value?: string; role?: string };
 type Evidence = Record<string, any> & { url?: string; sourceId?: string };
@@ -910,6 +910,11 @@ export async function buildCanonicalRegistryFromCheckout(root = process.cwd()) {
     }
   }
   await enrichArchivedPropertyContacts(properties, root);
+  // Every card keeps the date the agent found it, so later updates cannot move it (D-IMMOGR-085).
+  for (const property of properties as Array<CanonicalProperty & { discoveredAt?: string | null }>) {
+    const found = property.discoveredAt ? null : cardAddedAt(property as unknown as PropertyCardInput);
+    if (found != null) property.discoveredAt = new Date(found).toISOString();
+  }
   const canonicalPropertyFields = completeCanonicalPropertyShape(properties);
   await mkdir(directory, { recursive: true });
   const jsonl = properties.map(property => JSON.stringify(property)).join('\n') + (properties.length ? '\n' : '');

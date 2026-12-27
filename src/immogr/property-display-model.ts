@@ -546,11 +546,11 @@ export function renderPropertyCardsHtml(
     grouped.get(id)!.push(card);
   }
   const groups = sortedLocalities.map(locality => ({
-    ...locality, cards: (grouped.get(locality.id) || []).sort((a, b) => a.title.localeCompare(b.title, 'de-CH'))
+    ...locality, cards: (grouped.get(locality.id) || []).sort(byFoundDate)
   }));
   for (const [id, items] of grouped) {
     if (!sortedLocalities.some(item => item.id === id)) groups.push({
-      id, name: id, cards: items.sort((a, b) => a.title.localeCompare(b.title, 'de-CH'))
+      id, name: id, cards: items.sort(byFoundDate)
     });
   }
   const toc = '<a href="#property-cards">All-' + cards.length + '</a>' + groups.map(group =>
@@ -618,6 +618,7 @@ export function renderPropertyCardsHtml(
       characteristics + propertyPage +
       '<p><strong>Number of rooms:</strong> ' + (model.rooms == null ? missing('Not specified') : htmlEscape(model.rooms) + (model.roomsRequiresConfirmation ? ' (provisional)' : '')) + '</p>' +
       '<p><strong>Price:</strong> ' + (model.price ? htmlEscape(model.price) : missing('Not specified')) + '</p>' +
+      (foundDateText(card) ? '<p><strong>Found by agent:</strong> ' + foundDateText(card) + '</p>' : '') +
       '<p><strong>Google Maps:</strong> ' + htmlLink(mapUrl, 'Open map') + '</p>' +
       '<div class="contact-section"><strong>Contact information:</strong> ' + contacts + '</div>' +
       '<p><strong>Description:</strong> ' + (model.description ? htmlEscape(model.description) : missing('Description not provided')) + '</p>' +
@@ -712,14 +713,27 @@ function filterNumber(value: unknown): number | null {
 }
 
 /** Apply explicit, presentation-only filters without changing or merging canonical property records. */
-/** When a card first appeared: the candidate's discovery, or the earliest time one of its sources was read.
- * A page that only supplied a contact (identityEligible false) is not the advertisement and does not date it. */
+/** When the agent found the advertisement (D-IMMOGR-085). A source's own publication date never counts.
+ * Older records without the date use the earliest time the agent read the advertisement. */
 export function cardAddedAt(card: PropertyCardInput): number | null {
   const known = card as { discoveredAt?: unknown; evidence?: Array<{ retrievedAt?: unknown; identityEligible?: unknown }>; updatedAt?: unknown };
-  const times = [known.discoveredAt, ...(Array.isArray(known.evidence) ? known.evidence.filter(item => item?.identityEligible !== false).map(item => item?.retrievedAt) : [])]
+  const found = Date.parse(String(known.discoveredAt || ''));
+  if (Number.isFinite(found)) return found;
+  const times = (Array.isArray(known.evidence) ? known.evidence.filter(item => item?.identityEligible !== false).map(item => item?.retrievedAt) : [])
     .map(value => Date.parse(String(value || ''))).filter(Number.isFinite);
   const added = times.length ? Math.min(...times) : Date.parse(String(known.updatedAt || ''));
   return Number.isFinite(added) ? added : null;
+}
+
+/** Newest find first; the title settles cards found together. */
+export function byFoundDate(a: PropertyCardInput, b: PropertyCardInput): number {
+  return (cardAddedAt(b) ?? 0) - (cardAddedAt(a) ?? 0) || String(a.title || '').localeCompare(String(b.title || ''), 'de-CH');
+}
+
+/** The find date as written on a card, in Swiss time. */
+export function foundDateText(card: PropertyCardInput): string {
+  const found = cardAddedAt(card);
+  return found == null ? '' : new Date(found).toLocaleDateString('sv-SE', { timeZone: 'Europe/Zurich' });
 }
 
 /** When the served registry copy was last read from the private source, if that was more than a day ago. */

@@ -1345,9 +1345,11 @@ function isImmoListingResult(source,localityName) {
 const IMMOGR_REGISTRY_PAGE_BYTES=512*1024;
 // A page filtered by date reads more of the file and parses only the recent lines, so fewer requests cover it.
 const IMMOGR_RECENT_PAGE_BYTES=1024*1024;
-// The same date the screen filters by (cardAddedAt): the first time a source was read, else the last update.
+// The same date the screen filters by (cardAddedAt): when the agent found the advertisement.
 function immogrAddedAt(record) {
-  const times=[record.discoveredAt,...(Array.isArray(record.evidence)?record.evidence.filter(item=>item?.identityEligible!==false).map(item=>item?.retrievedAt):[])]
+  const found=Date.parse(String(record.discoveredAt||""));
+  if(Number.isFinite(found))return found;
+  const times=(Array.isArray(record.evidence)?record.evidence.filter(item=>item?.identityEligible!==false).map(item=>item?.retrievedAt):[])
     .map(value=>Date.parse(String(value||""))).filter(Number.isFinite);
   return times.length?Math.min(...times):Date.parse(String(record.updatedAt||""));
 }

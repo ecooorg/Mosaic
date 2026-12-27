@@ -6,7 +6,7 @@ import { readPlace, useKeepPlace } from './immogr/keepPlace';
 import { TEXT_SIZES, useTextSize } from './immogr/textSize';
 import { matchRegistry, registryIndex } from './immogr/promotion';
 import { collectCandidates, isBare } from './immogr/candidates';
-import { PROPERTY_CARD_DISPLAY_LIMITS, compactDisplayText, compactPropertyCharacteristics, describeFilters,filterPropertyCards, registryStaleSince, toPropertyDisplayModel, type PropertyCardFilters, type PropertyCardInput } from './immogr/property-display-model';
+import { PROPERTY_CARD_DISPLAY_LIMITS, compactDisplayText, compactPropertyCharacteristics, byFoundDate,describeFilters,filterPropertyCards,foundDateText, registryStaleSince, toPropertyDisplayModel, type PropertyCardFilters, type PropertyCardInput } from './immogr/property-display-model';
 type ArchiveCard = PropertyCardInput & {
   listedUrl?: string; listParsedAt?: string; foundSources?: string[]; foundAt?: string;
   supportingDocuments?: Array<{ id: string; title: string; url: string; excerpt?: string; sourceFamily?: string; pageCount?: number; sha256?: string }>;
@@ -119,6 +119,7 @@ function PropertyCard({card:stored}:{card:ArchiveCard}) {
   <p style={rowStyle}><strong>Property page:</strong> {stored.listedUrl?<a href={stored.listedUrl} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}>Open property page</a>:model.propertyUrl?<a href={model.propertyUrl} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}>{model.propertyUrlTitle||'Open property page'}</a>:<Missing>Direct link not found</Missing>}</p>
   <p style={rowStyle}><strong>Number of rooms:</strong> {model.rooms==null?<Missing>Not specified</Missing>:<>{model.rooms}{model.roomsRequiresConfirmation?' (provisional)':''}</>}</p>
   <p style={rowStyle}><strong>Price:</strong> {model.price||<Missing>Not specified</Missing>}</p>
+  {foundDateText(stored)&&<p style={rowStyle}><strong>Found by agent:</strong> {foundDateText(stored)}</p>}
   <p style={rowStyle}><strong>Google Maps:</strong> <a href={mapUrl} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}>Open map</a></p>
   <div style={rowStyle}><strong>Contact information:</strong> {contacts.length?<div style={{marginTop:4}}>{contacts.map(item=><div key={item.type+item.value+(item.name||'')} style={{margin:'5px 0',paddingLeft:8,borderLeft:'2px solid #e4e8ec'}}><div>{item.type==='party'?<strong>{item.name||item.value}</strong>:<>{item.name&&<strong>{item.name}: </strong>}{renderContact(item)}</>}{item.role!=='unspecified'?' — '+item.role:''}{item.confidence?' · Association confidence: '+item.confidence:''}{item.reviewStatus==='requires_confirmation'?' · confirmation required':''}</div>{item.note&&<div style={{fontSize:13,color:'#4d5660',marginTop:2}}>{compactDisplayText(item.note,420)}</div>}{item.sourceUrl&&<div style={{fontSize:13,marginTop:2}}><a href={item.sourceUrl} target="_blank" rel="noopener noreferrer" style={{color:'#0000ee'}}>{item.sourceTitle||'Source'}</a></div>}</div>)}</div>:<Missing>Not specified</Missing>}</div>
   <p style={{...rowStyle,marginBottom:8}}><strong>Description:</strong> {model.description||<Missing>Description not provided</Missing>}</p>
@@ -317,7 +318,7 @@ export default function ImmoGR() {
  const localityCounts=new Map<string,number>(SORTED_LOCALITIES.map(([id])=>[id,0]));
  for(const card of allFilteredCards){const id=card.localityId||String(card.id||'').split(':')[0];if(localityCounts.has(id))localityCounts.set(id,(localityCounts.get(id)||0)+1);}
  const sections=SORTED_LOCALITIES.filter(([id])=>selectedLocalities.includes(id)).map(([id,name])=>({
-  id,name,cards:filteredCards.filter(card=>(card.localityId||String(card.id||'').split(':')[0])===id).sort((a,b)=>a.title.localeCompare(b.title,'de-CH'))
+  id,name,cards:filteredCards.filter(card=>(card.localityId||String(card.id||'').split(':')[0])===id).sort(byFoundDate)
  }));
  const filtersActive=Object.values(activeFilters).some(value=>value!=null);
  useEffect(()=>{if(place.view==='candidates')void openCandidateCatalog();},[]);
@@ -341,7 +342,7 @@ export default function ImmoGR() {
   const id=card.localityId||'unknown';
   let group=groups.find(item=>item.id===id);
   if(!group){group={id,name:LOCALITIES.find(item=>item[0]===id)?.[1]||card.locality||id,cards:[]};groups.push(group);}
-  group.cards.push(card);return groups;
+  group.cards.push(card);group.cards.sort(byFoundDate);return groups;
  },[] as Array<{id:string;name:string;cards:ArchiveCard[]}>).sort((a,b)=>a.name.localeCompare(b.name,'de-CH'));
  const candidateCounts=new Map(candidateGroups.map(group=>[group.id,group.cards.length]));
  useKeepPlace({view:catalogView,localities:selectedLocalities,filters:chosenFilters as Record<string,any>,draft:filterDraft},
