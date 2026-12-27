@@ -100,17 +100,8 @@ async function main() {
       await startImmoGR.click();
       await page.locator('[data-testid="immogr-root"]').waitFor({ state: 'visible', timeout: 30000 });
       await page.waitForTimeout(1200);
-      await page.getByTestId('immogr-locality-select').click();
-      await page.getByTestId('immogr-locality-clear-all').click();
-      const localityLabel = page.locator('[data-testid="immogr-locality-picker"] label').filter({ hasText: new RegExp(`^${defaultLocalityName}$`) }).first();
-      await localityLabel.locator('input').check();
-      await page.getByTestId('immogr-locality-apply').click();
-      await page.getByTestId('immogr-source-first-search').click();
-      await page.locator('[data-testid="immogr-processing-result"]').waitFor({ state: 'visible', timeout: 90000 });
-      const localResult = await page.locator('[data-testid="immogr-processing-result"]').innerText();
-      const localCards = await page.locator('[data-testid="immogr-property-card"]').count().catch(() => 0);
-      report.immogr.local = { status: /Local archive refreshed/i.test(localResult) ? 'OBSERVED' : 'FAIL',
-        cardsVisible: localCards, result: localResult.slice(0, 1500) };
+      await page.getByTestId('immogr-filter-settings').click();
+      await page.getByTestId('immogr-external-locality').selectOption(defaultLocalityId);
       // External discovery is explicitly guest-enabled and rate-limited by the Worker.
       await page.getByTestId('immogr-external-search').click();
       await page.waitForFunction(() => {
@@ -125,7 +116,7 @@ async function main() {
         resultsCount: counts ? Number(counts[1]) : candidates, newLeads: counts ? Number(counts[2]) : null,
         updatedLeads: counts ? Number(counts[3]) : null, result: externalResult.slice(0, 2000),
         visibleCandidateCards: candidates, autoImportedIntoCanonicalRegistry: false };
-      report.immogr.status = report.immogr.local.status === 'OBSERVED' && report.immogr.external.status === 'OBSERVED'
+      report.immogr.status = report.immogr.external.status === 'OBSERVED'
         && report.immogr.external.sampleStatus === 'SCORED' ? 'PASS'
         : report.immogr.external.status === 'OBSERVED' ? 'PARTIAL' : 'FAIL';
     } catch (error) {

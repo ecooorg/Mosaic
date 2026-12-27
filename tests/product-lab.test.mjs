@@ -20,7 +20,7 @@ describe('Mosaic Product Lab scenario contract', () => {
     assert.deepEqual(lab.workspaces.expert.scenarios.find(x => x.id === 'expert-quantitative').checks.expectedNumbers, [11700, 3600, 12461.54]);
   });
 
-  it('runs both distinct ImmoGR search modes against one bounded test locality', () => {
+  it('runs the ImmoGR web search against one bounded test locality', () => {
     assert.equal(lab.workspaces.immogr.defaultLocalityId, 'chur');
     assert.equal(lab.workspaces.immogr.defaultLocalityName, 'Chur');
     assert.match(lab.workspaces.immogr.notes, /read-only canonical-archive query/i);
@@ -39,7 +39,6 @@ describe('Mosaic Product Lab scenario contract', () => {
     assert.match(browserRunner, /conversation-message\.assistant/);
     assert.match(browserRunner, /simpleFollowupAnswer/);
     assert.match(browserRunner, /immogr-external-search/);
-    assert.match(browserRunner, /immogr-source-first-search/);
     const workflow = fs.readFileSync(path.join(ROOT, '.github/workflows/product-lab-live.yml'), 'utf8');
     assert.match(workflow, /product-lab-user-browser/);
   });

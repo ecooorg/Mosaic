@@ -79,8 +79,7 @@ test('ImmoGR foreground button is bound only to the checked-in locality archive'
   const page = read('src/ImmoGR.tsx');
   assert.match(app, /data-testid="start-immogr"/);
   assert.match(main, /path === '\/immogr'/);
-  assert.match(page, /data-testid="immogr-source-first-search"/);
-  assert.match(page, /Local search/);
+  assert.match(page, /data-testid="immogr-external-locality"/);
   assert.match(page, /External search/);
   assert.match(page, /\/api\/immogr\/external-search/);
   assert.match(page, /fetch\('\/api\/immogr\/search-all\?offset='/);
@@ -140,10 +139,9 @@ test('ImmoGR shows locality selection, filter settings, search action and rental
   assert.match(immo, /data-testid="immogr-filter-settings"/);
   assert.match(immo, /data-testid="immogr-locality-picker"/);
   assert.match(immo, /data-testid="immogr-locality-checkbox"/);
-  assert.match(immo, /Choose any number of localities/);
+  assert.match(immo, />Localities\{/);
   assert.doesNotMatch(immo, /data-testid="immogr-locality-dropdown"/);
   assert.doesNotMatch(immo, /selectorOpen|setSelectorOpen/);
-  assert.match(immo, /Local search/);
   assert.match(immo, /External search/);
   assert.match(immo, /data-testid="immogr-candidate-cards"/);
   for (const label of ['Address:', 'Number of rooms:', 'Price:', 'Description:', 'Additional details', 'Sources:']) assert.ok(immo.includes(label), label);

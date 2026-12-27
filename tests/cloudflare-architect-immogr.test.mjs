@@ -434,14 +434,10 @@ test('ImmoGR discovery lists only listings the portal still reports as online',a
   assert.ok(retired.some(url=>url.includes('300001')));
 });
 
-test('ImmoGR local and external search actions remain isolated', () => {
+test('ImmoGR external search stays isolated from the registry read', () => {
   const workerSource = readFileSync(new URL('../cloudflare/worker/worker.js', import.meta.url), 'utf8');
   const uiSource = readFileSync(new URL('../src/ImmoGR.tsx', import.meta.url), 'utf8');
-  assert.match(uiSource, /data-testid="immogr-source-first-search"[^]*?runLocalSearch/);
-  assert.match(uiSource, /data-testid="immogr-external-search"[^]*?runExternalSearch/);
-  const localHandler = uiSource.slice(uiSource.indexOf('async function runLocalSearch'), uiSource.indexOf('async function runExternalSearch'));
-  assert.match(localHandler, /loadCanonicalArchive\(registryDays\)/);
-  assert.doesNotMatch(localHandler, /external-search|webSearch|immogr\/process/);
+  assert.match(uiSource, /data-testid="immogr-external-search"/);
   const externalHandler = uiSource.slice(uiSource.indexOf('async function runExternalSearch'), uiSource.indexOf('const allCards='));
   assert.match(externalHandler, /\/api\/immogr\/external-search/);
   const legacyRoute = workerSource.slice(workerSource.indexOf('path === "immogr/process"'), workerSource.indexOf('path === "immogr/external-search"'));

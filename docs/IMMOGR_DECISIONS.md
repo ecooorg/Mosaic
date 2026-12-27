@@ -371,3 +371,7 @@ Owner request (2026-12-27), replacing the week of D-IMMOGR-066. Four buttons und
 ## D-IMMOGR-088 — Registry cleanup rules and per-card corrections
 
 Owner approval (2026-12-27). Phone-book entries of residents, pages listing many offers and unrelated businesses do not supply a flat's contact; a property manager's or agency's number stays even when it is not for that flat. Repeated contacts and page debris are removed. Per-card corrections live in the private `data/immogr/registry/corrections.jsonl` and are applied on every rebuild; a merged duplicate is kept in the excluded file with the card it went into. A tariff per night or week does not take part in the monthly price filter. Removed adverts stay in the registry.
+
+## D-IMMOGR-089 — Localities are chosen in Settings; no “Show cards” button
+
+Owner approval (2026-12-27). The screen follows the saved HTML: the locality choice sits in Settings, lists localities that have cards in the open view, and nothing ticked means all. “Local search” is removed (the registry loads by itself). “External search” stays in Settings with its own locality field.

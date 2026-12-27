@@ -121,12 +121,10 @@ test('ImmoGR loads cards exclusively from the canonical registry before manual s
  assert.match(ui,/fetch\('\/api\/immogr\/search-all\?offset='/);
  assert.match(ui,/data-testid="immogr-locality-picker"/);
   assert.match(ui,/data-testid="immogr-locality-checkbox"/);
-  assert.match(ui,/data-testid="immogr-locality-select-all"/);
-  assert.match(ui,/data-testid="immogr-locality-clear-all"/);
   assert.match(ui,/selectedLocalities\.includes/);
   assert.doesNotMatch(ui,/data-testid="immogr-locality-dropdown"/);
  assert.doesNotMatch(ui,/selectorOpen|setSelectorOpen/);
- assert.match(ui,/Local search/);
+ assert.doesNotMatch(ui,/immogr-locality-select|Local search|runLocalSearch/);
  assert.match(ui,/External search/);
 });
 
@@ -139,15 +137,12 @@ test('manual archive processing targets exactly the selected locality without ad
  assert.deepEqual(selectPropertyProcessingLocalities(localities,'chur','unknown'),[]);
 });
 
-test('local and external search actions keep foreground archive reads separate from scheduled extraction',async()=>{
+test('external search stays separate from scheduled extraction',async()=>{
  const {readFile}=await import('node:fs/promises');
  const ui=await readFile(new URL('../src/ImmoGR.tsx',import.meta.url),'utf8');
  const worker=await readFile(new URL('../cloudflare/worker/worker.js',import.meta.url),'utf8');
  const processor=await readFile(new URL('../server/immogr/archive-collector.ts',import.meta.url),'utf8');
- const local=ui.slice(ui.indexOf('async function runLocalSearch'),ui.indexOf('async function runExternalSearch'));
  const external=ui.slice(ui.indexOf('async function runExternalSearch'),ui.indexOf('const allCards='));
- assert.match(local,/loadCanonicalArchive\(registryDays\)/);
- assert.doesNotMatch(local,/external-search|webSearch|immogr\/process/);
  assert.match(external,/\/api\/immogr\/external-search/);
  assert.match(worker,/LEGACY_IMMOGR_ROUTE_DISABLED/);
  assert.match(processor,/selectPropertyProcessingLocalities\(PROPERTY_LOCALITIES,savedPropertyCursor,requestedLocalityId\)/);
@@ -1250,7 +1245,7 @@ test('ImmoGR app groups locality links into one continuous wrapping index with l
  assert.ok(ui.includes("id={'candidate-locality-'+group.id}"));
  // P133.143: Settings filters apply to the list on screen: the Candidates list is filtered like the registry.
  assert.ok(ui.includes('filterPropertyCards(candidateCatalog||[],activeFilters)'));
- assert.ok(ui.includes("selectedLocalityId&&catalogView==='registry'"));
+ assert.ok(ui.includes("!localityChoice||selectedLocalities.includes(card.localityId||'')"));
  assert.ok(ui.includes('data-testid="immogr-candidate-filter-empty"'));
  assert.ok(ui.includes('flex-wrap:wrap'));
  assert.ok(ui.includes('SORTED_LOCALITIES'));
