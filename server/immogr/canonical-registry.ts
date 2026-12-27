@@ -717,11 +717,13 @@ async function enrichArchivedPropertyContacts(properties: CanonicalProperty[], r
   const scannerDirectness = new Set(['intermediary_contact','direct_host_contact','direct_owner_contact','public_contact_role_unverified']);
   for (const property of properties) {
     const docs = documentsByLocality.get(property.localityId) || [];
+    // A postcode and town name a whole place, not a flat: the commune's own phone must not become the flat's contact.
+    const placeOnly = (value: string) => /^(?:\d+(?:[.,]\d+)? Zimmer — )?7\d{3} [^\d,]+$/.test(value);
     const anchors = [...new Set([
       property.displayName, ...((property.aliases || []).length <= 3 ? (property.aliases || []) : []), property.address,
       String(property.address || '').split(',')[0]
-    ].map(value => String(value || '').trim()).filter(value => value.length >= 8))];
-    if (!anchors.length || !docs.length) continue;
+    ].map(value => String(value || '').trim()).filter(value => value.length >= 8 && !placeOnly(value)))];
+    if (!docs.length) continue;
     const contacts = property.contacts || (property.contacts = []);
     const evidence = property.evidence || (property.evidence = []);
     for (const doc of docs) {
@@ -810,6 +812,9 @@ async function enrichArchivedPropertyContacts(properties: CanonicalProperty[], r
         const type=String(contact.type || '').toLowerCase();
         const value=String(contact.value || '').replace(/\s+/g,' ').trim().replace(/[.,;:]+$/,'').toLowerCase();
         if (!validKeys.has([type,value].join('|'))) contacts.splice(i,1);
+      }
+      if (!matchedContexts && placeOnly(String(property.address || '').trim())) {
+        for (let i=evidence.length-1;i>=0;i--) if (evidence[i].documentId === doc.documentId && evidence[i].sourceType === 'archived_property_contact_context') evidence.splice(i,1);
       }
     }
   }

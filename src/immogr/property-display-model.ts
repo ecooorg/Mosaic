@@ -712,10 +712,11 @@ function filterNumber(value: unknown): number | null {
 }
 
 /** Apply explicit, presentation-only filters without changing or merging canonical property records. */
-/** When a card first appeared: the candidate's discovery, or the earliest time one of its sources was read. */
+/** When a card first appeared: the candidate's discovery, or the earliest time one of its sources was read.
+ * A page that only supplied a contact (identityEligible false) is not the advertisement and does not date it. */
 export function cardAddedAt(card: PropertyCardInput): number | null {
-  const known = card as { discoveredAt?: unknown; evidence?: Array<{ retrievedAt?: unknown }>; updatedAt?: unknown };
-  const times = [known.discoveredAt, ...(Array.isArray(known.evidence) ? known.evidence.map(item => item?.retrievedAt) : [])]
+  const known = card as { discoveredAt?: unknown; evidence?: Array<{ retrievedAt?: unknown; identityEligible?: unknown }>; updatedAt?: unknown };
+  const times = [known.discoveredAt, ...(Array.isArray(known.evidence) ? known.evidence.filter(item => item?.identityEligible !== false).map(item => item?.retrievedAt) : [])]
     .map(value => Date.parse(String(value || ''))).filter(Number.isFinite);
   const added = times.length ? Math.min(...times) : Date.parse(String(known.updatedAt || ''));
   return Number.isFinite(added) ? added : null;

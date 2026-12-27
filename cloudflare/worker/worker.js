@@ -1347,7 +1347,7 @@ const IMMOGR_REGISTRY_PAGE_BYTES=512*1024;
 const IMMOGR_RECENT_PAGE_BYTES=1024*1024;
 // The same date the screen filters by (cardAddedAt): the first time a source was read, else the last update.
 function immogrAddedAt(record) {
-  const times=[record.discoveredAt,...(Array.isArray(record.evidence)?record.evidence.map(item=>item?.retrievedAt):[])]
+  const times=[record.discoveredAt,...(Array.isArray(record.evidence)?record.evidence.filter(item=>item?.identityEligible!==false).map(item=>item?.retrievedAt):[])]
     .map(value=>Date.parse(String(value||""))).filter(Number.isFinite);
   return times.length?Math.min(...times):Date.parse(String(record.updatedAt||""));
 }

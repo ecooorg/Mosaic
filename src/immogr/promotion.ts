@@ -97,6 +97,7 @@ export function recordOf(card: Card, url: string, locality: string, rooms: numbe
   const place = card.address || IMMOGR_LOCALITIES.find((item) => item.id === locality)?.name || locality;
   return {
     propertyId: String(card.id), localityId: locality,
+    ...(card.discoveredAt ? { discoveredAt: card.discoveredAt } : {}),
     displayName: (rooms ? String(rooms) + ' Zimmer — ' : '') + (rooms || card.address ? String(place) : String(card.title || place).replace(/\s+/g, ' ').trim() + ' — ' + String(place)),
     unitType: /house/.test(String(card.unitType)) ? 'house' : 'apartment',
     address: card.address || null, rooms, areaSqm: card.areaSqm ?? null,
@@ -123,6 +124,8 @@ export function promoteCandidates(candidates: Card[], registry: Card[], ownerRem
     const match = matchRegistry(card, index);
     if (match.same) {
       const row = byId.get(match.same)!;
+      // The card made from this candidate is dated by the day the advertisement was first found.
+      if (row.propertyId === String(card.id) && !row.discoveredAt && card.discoveredAt) { row.discoveredAt = card.discoveredAt; filled += 1; }
       const have = new Set(urlsOf(row).map(listingKey));
       const links = ownUrls(card).filter((url) => !have.has(listingKey(url)));
       if (!record || !links.length) continue;

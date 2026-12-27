@@ -275,3 +275,10 @@ test('the exported HTML copy carries the app filters and the values they read', 
   for (const name of ['min-rooms', 'max-price', 'min-area', 'added', 'locality']) assert.ok(html.includes('name="' + name + '"'), name);
   new Function(html.split('<script>')[1].split('</script>')[0]);
 });
+
+test('a card is dated by its advertisement, not by a page that only supplied a contact', async () => {
+  const { cardAddedAt } = await import('../src/immogr/property-display-model.ts');
+  const card = { evidence: [{ retrievedAt: '2026-12-26T16:00:00Z' }, { retrievedAt: '2026-12-02T16:00:00Z', identityEligible: false }] };
+  assert.equal(cardAddedAt(card), Date.parse('2026-12-26T16:00:00Z'));
+  assert.equal(cardAddedAt({ ...card, discoveredAt: '2026-12-26T15:00:00Z' }), Date.parse('2026-12-26T15:00:00Z'));
+});

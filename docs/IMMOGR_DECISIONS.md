@@ -351,3 +351,7 @@ everyone.
 ## D-IMMOGR-083 — The HTML copy of the registry has the app's filters
 
 Owner request (2026-12-27). The exported page (registry and candidates) filters by rooms, price, area, date added and locality with the same rules as the application. "Needs updating" is not offered: a saved file cannot capture a page. The filters run inside the file and work offline.
+
+## D-IMMOGR-084 — A card is dated by its advertisement
+
+Owner approval (2026-12-27). The date a card was added is the day the agent first found the advertisement. A page that only supplied a contact does not date the card. A postcode and town alone never match an archived contact: it put a commune's phone on a flat.
