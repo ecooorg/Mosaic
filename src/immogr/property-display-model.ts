@@ -231,7 +231,7 @@ function directPropertyPage(card: PropertyCardInput): { url: string; title: stri
 
 /** How an unconfirmed value reads in the characteristics line. Register identifiers stay in Additional details only. */
 const DOUBTFUL_TEXT: Record<string, (value: string) => string> = {
-  'Apartment area': value => value + ' m²',
+  'Apartment area': value => 'Apartment area: ' + value + ' m²',
   'Building construction year': value => 'Building year: ' + value,
   'Building area (not apartment area)': value => 'Building area: ' + value + ' m² (not dwelling area)',
   'Building floors': value => 'Building floors: ' + value,
