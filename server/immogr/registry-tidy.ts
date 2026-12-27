@@ -51,13 +51,13 @@ const DESCRIPTION_LIMIT = 700;
 export function tidyDescription(value: unknown): string | null {
   let text = String(value || '').replace(
     /(?:Historical accommodation catalogue candidate|Additional rental catalogue candidate|2015\/16 directory rental candidate)[\s\S]*?(?:require[sd]? review\.|unverified\.|$)/gi, ' ').trim();
-  if (/\*\*|^#|\s#{1,4}\s|\]\(http|Get full property|GoldPartner|Condition: Used|\n- /.test(text)) {
+  if (/\*\*|^#|\s#{1,4}(?:\s|$)|\]\(http|Get full property|GoldPartner|Condition: Used|\n- /.test(text)) {
     text = text.replace(/!?\[([^\]]*)\]\([^)]*\)/g, '$1')
       .replace(/Get full property details[\s\S]*?(?:E-?mail|Email)\b/gi, ' ')
       .replace(/Hol dir alle Details zur Immobilie[\s\S]*?E-?Mail\b/gi, ' ')
       .replace(/(?:###? Travel time|### Wegzeit|#### Quelle)[\s\S]*?(?=\s##? |$)/gi, ' ')
       .replace(/Pricing & Reviews|Availability: In stock\.|Condition: Used\.|GoldPartner|PremiumPartner/gi, ' ')
-      .replace(/\*\*|\\(?=[-*])|(?:^|\s)#{1,4}(?=\s)/g, ' ');
+      .replace(/\*\*|\\(?=[-*])|(?:^|\s)#{1,4}(?=\s|$)/g, ' ');
   }
   text = text.replace(/\s+/g, ' ').trim();
   if (text.length > DESCRIPTION_LIMIT) {

@@ -347,3 +347,10 @@ test('floor is read only when the advertisement names exactly one, and a card wi
   const url = 'https://www.homegate.ch/mieten/4003708448';
   assert.equal(toPropertyDisplayModel({ address: null, evidence: [{ url, quote: 'Altstadtflair' }] }).propertyUrl, url);
 });
+
+test('import placeholders are not shown as quotes and trailing page marks leave the description', async () => {
+  const { quoteText } = await import('../src/immogr/property-display-model.ts');
+  const { tidyDescription } = await import('../server/immogr/registry-tidy.ts');
+  assert.equal(quoteText('3 Zimmer · 65 m² · Historical accommodation catalogue candidate; exact unit identity, address and rental period require review.'), '3 Zimmer · 65 m²');
+  assert.equal(tidyDescription('Adresse Heroldstrasse 25, 7000 Chur ###'), 'Adresse Heroldstrasse 25, 7000 Chur');
+});

@@ -628,7 +628,7 @@ export function renderPropertyCardsHtml(
     const evidence = card.evidence?.length ? '<div class="extra-block"><strong>Evidence excerpts:</strong><ul>' +
       card.evidence.map(item => '<li>' + (item.url ? htmlLink(item.url, item.title || item.entry || 'Source') : htmlEscape(item.title || 'Source')) +
       (item.page != null ? ' · p. ' + htmlEscape(item.page) : '') +
-      (item.quote ? '<blockquote>' + htmlEscape(item.quote) + '</blockquote>' : '') + '</li>').join('') + '</ul></div>' : '';
+      (quoteText(item.quote) ? '<blockquote>' + htmlEscape(quoteText(item.quote)) + '</blockquote>' : '') + '</li>').join('') + '</ul></div>' : '';
     // The values the app's own filters read, so the exported page filters exactly like the app.
     const data = ([['rooms', filterNumber(card.rooms)], ['price', monthlyRent(card)],
       ['area', filterNumber(card.areaSqm)], ['added', cardAddedAt(card)]] as Array<[string, number | null]>)
@@ -739,6 +739,12 @@ export function monthlyRent(card: PropertyCardInput): number | null {
   const text = String(card.priceText || '');
   const shortStay = /(?:\/|\bper|\bpro)\s*(?:day|night|week|Tag|Nacht|Woche)\b|nightly|weekly|daily|tariff/i.test(text) && !/month|Monat/i.test(text);
   return shortStay ? null : filterNumber(card.askingRentCHF) ?? filterNumber(card.priceText);
+}
+
+/** A source quote as shown: the import's own placeholder says nothing to the reader. */
+export function quoteText(value: unknown): string {
+  return String(value || '').replace(/(?:\s*·\s*)?(?:Historical accommodation|Additional rental) catalogue candidate;[^·]*?(?:review\.|unverified\.)/gi, '')
+    .replace(/(?:\s*·\s*)?2015\/16 directory rental candidate[^·]*?(?:review\.|unverified\.)/gi, '').trim().slice(0, 300);
 }
 
 /** When the agent found the advertisement (D-IMMOGR-085). A source's own publication date never counts.
