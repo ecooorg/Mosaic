@@ -312,3 +312,38 @@ test('period buttons sit under the index and the registry opens with the last 24
   assert.ok(html.indexOf('class="toc"') < html.indexOf('id="periods"'));
   new Function(html.split('<script>')[1].split('</script>')[0]);
 });
+
+test('registry tidy drops phone-book neighbours, repeats and debris, and applies corrections that stay', async () => {
+  const { tidyRegistry, tidyDescription, contactKey } = await import('../server/immogr/registry-tidy.ts');
+  const { monthlyRent } = await import('../src/immogr/property-display-model.ts');
+  const phone = (value, url, extra = {}) => ({ type: 'phone', value, source: { url }, ...extra });
+  const rows = [
+    { propertyId: 'a', address: 'Dorfstrasse 34, 7402 Bonaduz', aliases: ['4.5 Zimmer — Sculmserstrasse 14, 7402 Bonaduz'], evidence: [],
+      contacts: [phone('+41 81 250 70 30', 'https://www.local.ch/de/d/chur/7000/some-resident'), phone('081 533 05 05', 'https://cmimmo.ch/'), phone('+41 81 533 05 05', 'https://cmimmo.ch/impressum'),
+        phone('+41 81 111 11 11', 'https://pizzeria.example/'), phone('+41 44 000 00 00', 'https://search.ch/tel/x', { contactPerson: 'Muster Immobilien AG' })] },
+    { propertyId: 'b', address: 'Dorfstrasse 34, 7402 Bonaduz', rooms: 1.5, priceText: "1'140 CHF / месяц", evidence: [{ url: 'u', quote: 'q' }], contacts: [] }
+  ];
+  const fixes = [{ propertyId: 'a', reason: 'shop', removeContacts: ['+41 81 111 11 11'] }, { propertyId: 'b', reason: 'duplicate', mergeInto: 'a' }];
+  const { rows: out, merged } = tidyRegistry(rows, fixes);
+  assert.deepEqual(out.map(row => row.propertyId), ['a']);
+  assert.deepEqual(merged.map(item => item.card.propertyId), ['b']);
+  assert.deepEqual(out[0].contacts.map(item => contactKey('phone', item.value)), ['0815330505', '0440000000']);
+  assert.deepEqual(out[0].aliases, []);
+  assert.equal(out[0].rooms, 1.5);
+  assert.equal(out[0].priceText, "1'140 CHF / month");
+  assert.deepEqual(tidyRegistry(out, fixes).rows, out);
+  assert.equal(tidyDescription('Historical accommodation catalogue candidate; exact unit identity, address and rental period require review.'), null);
+  assert.equal(tidyDescription('## Flat\n**Bright** rooms'), 'Flat Bright rooms');
+  assert.equal(monthlyRent({ priceText: 'Summer: CHF 180/day or CHF 1,260/week' }), null);
+  assert.equal(monthlyRent({ priceText: 'CHF 1\'140 / month' }), 1140);
+});
+
+test('floor is read only when the advertisement names exactly one, and a card without a house keeps its only page', async () => {
+  const { floorFromText } = await import('../server/immogr/registry-tidy.ts');
+  const { toPropertyDisplayModel } = await import('../src/immogr/property-display-model.ts');
+  assert.equal(floorFromText('Wohnung im 2. OG mit Lift'), 'floor 2');
+  assert.equal(floorFromText('Maisonette im 4. und 5. Obergeschoss'), null);
+  assert.equal(floorFromText('on the 1st floor, storage on the ground floor'), null);
+  const url = 'https://www.homegate.ch/mieten/4003708448';
+  assert.equal(toPropertyDisplayModel({ address: null, evidence: [{ url, quote: 'Altstadtflair' }] }).propertyUrl, url);
+});

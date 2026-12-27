@@ -1,4 +1,5 @@
 import { readFile, mkdir, writeFile } from 'node:fs/promises';
+import { contactKey, isListPage, tidyRegistry, type Correction } from './registry-tidy.ts';
 import path from 'node:path';
 import { IMMOGR_LOCALITIES } from './localities.ts';
 import { createHash } from 'node:crypto';
@@ -732,6 +733,8 @@ async function enrichArchivedPropertyContacts(properties: CanonicalProperty[], r
         try { fullText = await readFile(path.join(root, String(doc.textPath)), 'utf8'); } catch {}
       }
       if (!fullText) continue;
+      // A page of many offers names nobody for this flat; numbers already on the card stay (D-IMMOGR-088).
+      const listPage = isListPage(doc.url);
       const validKeys = new Set<string>();
       let matchedContexts = 0;
       for (const anchor of anchors) {
@@ -754,7 +757,7 @@ async function enrichArchivedPropertyContacts(properties: CanonicalProperty[], r
               if (!isContactLine(line)) break;
               context += '\n' + line;
             }
-          } else if (isContactLine(nextLine)) {
+          } else if (isContactLine(nextLine) && !/^\s*(?:\d+\.|[-•])\s/.test(nextLine)) {
             context += '\n' + nextLine;
           }
           const phones = [...new Set(context.match(phonePattern) || [])];
@@ -772,7 +775,7 @@ async function enrichArchivedPropertyContacts(properties: CanonicalProperty[], r
               : 'public_contact_role_unverified';
             const source = { url: doc.url || null, title: doc.title || 'Archived locality document', documentId: doc.documentId };
             let added = false;
-            for (const value of phones) {
+            for (const value of listPage ? [] : phones) {
               const normalized = value.replace(/\s+/g, ' ').trim().replace(/[.,;:]+$/, '');
               const key = ['phone', normalized.toLowerCase()].join('|');
               validKeys.add(key);
@@ -780,7 +783,7 @@ async function enrichArchivedPropertyContacts(properties: CanonicalProperty[], r
               contacts.push({ type:'phone', value:normalized, role, directness, source, confidence:'medium', reviewStatus:'requires_confirmation' });
               added = true;
             }
-            for (const value of emails) {
+            for (const value of listPage ? [] : emails) {
               const normalized = value.toLowerCase();
               const key = ['email', normalized].join('|');
               validKeys.add(key);
@@ -915,6 +918,23 @@ export async function buildCanonicalRegistryFromCheckout(root = process.cwd()) {
     const found = property.discoveredAt ? null : cardAddedAt(property as unknown as PropertyCardInput);
     if (found != null) property.discoveredAt = new Date(found).toISOString();
   }
+  let correctionText = '';
+  try { correctionText = await readFile(path.join(directory, 'corrections.jsonl'), 'utf8'); } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+  const tidied = tidyRegistry(properties, correctionText.split(/\r?\n/).filter(Boolean).map(line => JSON.parse(line) as Correction));
+  properties.splice(0, properties.length, ...tidied.rows as CanonicalProperty[]);
+  // A duplicate merged into another card stays on file here and is never brought back.
+  for (const { card, into, reason } of tidied.merged) excludedById.set(String(card.propertyId), {
+    ...card, exclusion: { removedByOwner: true, mergedInto: into, reason, excludedAt: aggregateExcludedAt }
+  });
+  const archivePath = path.join(directory, 'removed-contacts.jsonl');
+  let archived = '';
+  try { archived = await readFile(archivePath, 'utf8'); } catch (error) { if ((error as NodeJS.ErrnoException).code !== 'ENOENT') throw error; }
+  const filed = new Set(archived.split(/\r?\n/).filter(Boolean).flatMap(line => {
+    const row = JSON.parse(line);
+    return (row.contacts || []).map((item: { type: string; value: string }) => row.propertyId + '|' + contactKey(item.type, item.value));
+  }));
+  const fresh = tidied.removed.map(row => ({ ...row, contacts: row.contacts.filter(item => !filed.has(row.propertyId + '|' + contactKey(item.type, item.value))) })).filter(row => row.contacts.length);
+  if (fresh.length) await writeFile(archivePath, archived + fresh.map(row => JSON.stringify({ ...row, removedAt: aggregateExcludedAt })).join('\n') + '\n', 'utf8');
   const canonicalPropertyFields = completeCanonicalPropertyShape(properties);
   await mkdir(directory, { recursive: true });
   const jsonl = properties.map(property => JSON.stringify(property)).join('\n') + (properties.length ? '\n' : '');

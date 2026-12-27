@@ -170,6 +170,12 @@ function isPropertyDetailUrl(value: unknown): boolean {
     if (host === 'outdooractive.com') return /^\/[^/]+\/accommodation\/.+\/\d{6,}$/i.test(path);
     if (host === 'flatfox.ch') return /^\/(?:[a-z]{2}\/)?(?:flat|wohnung)\/.+\/\d{6,}$/i.test(path);
     if (host === 'tutti.ch' || host === 'anibis.ch') return /^\/[a-z]{2}\/vi\/\d{6,}$/i.test(path);
+    if (host === 'lookmove.ch') return /^\/[a-z]{2}\/(?:angebot|annonce)\/.+,\d{6,}$/i.test(path);
+    if (host === 'dreamo.ch') return /^\/[a-z]{2}\/o\/.+-\d{6,}$/i.test(path);
+    if (host === 'properstar.at' || host === 'properstar.ch') return /^\/(?:objekt|listing|annonce)\/\d{6,}$/i.test(path);
+    if (host === 'immomax.ch') return /^\/[a-z]{2}\/listing\/.+-[a-f0-9]{8,}$/i.test(path);
+    if (host === 'airbnb.ch' || host === 'airbnb.com') return /^\/rooms\/\d{6,}$/i.test(path);
+    if (host === 'shop.flimslaax.com' || host === 'shop.heidiland.com' || host === 'shop.graubuenden.ch') return /\/ukv\/(?:house|apartment|holidayhome|ferienwohnung)\/tds[a-z0-9]+$/i.test(path);
     if (host === 'ortio.ch') return /^\/inserat\/[^/]+-[a-f0-9]{8,}$/i.test(path);
     if (host === 'bestzeitferienwohnungen.ch') return /^\/unterkuenfte\/\d+\/[a-z0-9_-]+$/i.test(path);
     return false;
@@ -184,8 +190,9 @@ function propertyDetailPriority(value: string): number {
 }
 
 function evidenceMatchesPropertyAddress(card: PropertyCardInput, item: NonNullable<PropertyCardInput['evidence']>[number]): boolean {
-  const evidenceTokens = normalizedUrlMatchText([item.title, item.entry, item.quote].join(' ')).split(/\s+/u);
-  const addressTokens = normalizedUrlMatchText(card.address).split(/\s+/u).filter(Boolean);
+  const evidenceTokens = normalizedUrlMatchText([item.title, item.entry, item.quote].map(value => String(value || '').replace(/str\.(?=\s|,|\d|$)/gi, 'strasse ')).join(' ')).split(/\s+/u);
+  const spelled = (value: unknown) => String(value || '').replace(/str\.(?=\s|,|\d|$)/gi, 'strasse ');
+  const addressTokens = normalizedUrlMatchText(spelled(card.address)).split(/\s+/u).filter(Boolean);
   const houseNumberIndex = addressTokens.findIndex(token => /^\d+[a-z]?$/i.test(token));
   if (houseNumberIndex >= 0) {
     const houseNumber = addressTokens[houseNumberIndex];
@@ -201,8 +208,10 @@ function evidenceMatchesPropertyAddress(card: PropertyCardInput, item: NonNullab
 
 /** Resolve one property-specific page only when its detail URL and address evidence agree. */
 function directPropertyPage(card: PropertyCardInput): { url: string; title: string } | null {
-  const candidates = (card.evidence || []).filter(item =>
-    Boolean(item.url) && isPropertyDetailUrl(item.url) && evidenceMatchesPropertyAddress(card, item)
+  const detail = (card.evidence || []).filter(item => Boolean(item.url) && isPropertyDetailUrl(item.url));
+  // A card without a house number came from its advertisement: when it cites only one, that is its page.
+  const only = !/\d+\s*[a-z]?\s*,/i.test(String(card.address || '')) && new Set(detail.map(item => String(item.url).replace(/\/$/, ''))).size === 1;
+  const candidates = detail.filter(item => only || evidenceMatchesPropertyAddress(card, item)
   ).map(item => {
     const url = String(item.url).replace(/\/$/, '');
     return {
@@ -215,7 +224,9 @@ function directPropertyPage(card: PropertyCardInput): { url: string; title: stri
   if (!unique.length) return null;
   const bestPriority = Math.min(...unique.map(item => item.priority));
   const best = unique.filter(item => item.priority === bestPriority);
-  return best.length === 1 ? { url: best[0].url, title: best[0].title } : null;
+  // One advertisement shown on two portals keeps its number: that is one page, not two rivals.
+  const oneListing = new Set(best.map(item => /\d{6,}/.exec(item.url)?.[0] || item.url)).size === 1;
+  return oneListing ? { url: best[0].url, title: best[0].title } : null;
 }
 
 /** Keep the visible type/characteristics line concise and avoid repeating the separate room-count field. */
@@ -619,7 +630,7 @@ export function renderPropertyCardsHtml(
       (item.page != null ? ' · p. ' + htmlEscape(item.page) : '') +
       (item.quote ? '<blockquote>' + htmlEscape(item.quote) + '</blockquote>' : '') + '</li>').join('') + '</ul></div>' : '';
     // The values the app's own filters read, so the exported page filters exactly like the app.
-    const data = ([['rooms', filterNumber(card.rooms)], ['price', filterNumber(card.askingRentCHF) ?? filterNumber(card.priceText)],
+    const data = ([['rooms', filterNumber(card.rooms)], ['price', monthlyRent(card)],
       ['area', filterNumber(card.areaSqm)], ['added', cardAddedAt(card)]] as Array<[string, number | null]>)
       .map(([name, value]) => value == null ? '' : ' data-' + name + '="' + value + '"').join('');
     return '<article class="card" id="property-' + htmlEscape(card.id) + '"' + data + ' data-search="' +
@@ -723,7 +734,13 @@ function filterNumber(value: unknown): number | null {
   return Number.isFinite(parsed) ? parsed : null;
 }
 
-/** Apply explicit, presentation-only filters without changing or merging canonical property records. */
+/** The monthly rent the price filter compares: a tariff per night or week is not one (D-IMMOGR-088). */
+export function monthlyRent(card: PropertyCardInput): number | null {
+  const text = String(card.priceText || '');
+  const shortStay = /(?:\/|\bper|\bpro)\s*(?:day|night|week|Tag|Nacht|Woche)\b|nightly|weekly|daily|tariff/i.test(text) && !/month|Monat/i.test(text);
+  return shortStay ? null : filterNumber(card.askingRentCHF) ?? filterNumber(card.priceText);
+}
+
 /** When the agent found the advertisement (D-IMMOGR-085). A source's own publication date never counts.
  * Older records without the date use the earliest time the agent read the advertisement. */
 export function cardAddedAt(card: PropertyCardInput): number | null {
@@ -753,6 +770,7 @@ export function registryStaleSince(syncedAt: unknown, now = Date.now()): string 
   return Number.isFinite(read) && now - read > 24 * 60 * 60 * 1000 ? new Date(read).toISOString() : null;
 }
 
+/** Apply explicit, presentation-only filters without changing or merging canonical property records. */
 export function filterPropertyCards<T extends PropertyCardInput>(
   cards: T[],
   filters: PropertyCardFilters
@@ -768,7 +786,7 @@ export function filterPropertyCards<T extends PropertyCardInput>(
         (has(filters.maxRooms) && rooms > filters.maxRooms)) return false;
     }
     if (has(filters.minPrice) || has(filters.maxPrice)) {
-      const price = filterNumber(card.askingRentCHF) ?? filterNumber(card.priceText);
+      const price = monthlyRent(card);
       if (price == null || (has(filters.minPrice) && price < filters.minPrice) ||
         (has(filters.maxPrice) && price > filters.maxPrice)) return false;
     }

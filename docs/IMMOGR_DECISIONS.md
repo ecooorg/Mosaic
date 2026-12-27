@@ -367,3 +367,7 @@ Owner request (2026-12-27). The registry and candidates screens list, in the ind
 ## D-IMMOGR-087 — Period buttons; the registry opens with the last 24 hours
 
 Owner request (2026-12-27), replacing the week of D-IMMOGR-066. Four buttons under the locality index (All, Month, Week, 24 hours) filter the registry and its HTML copy. The HTML copy still opens with all cards.
+
+## D-IMMOGR-088 — Registry cleanup rules and per-card corrections
+
+Owner approval (2026-12-27). Phone-book entries of residents, pages listing many offers and unrelated businesses do not supply a flat's contact; a property manager's or agency's number stays even when it is not for that flat. Repeated contacts and page debris are removed. Per-card corrections live in the private `data/immogr/registry/corrections.jsonl` and are applied on every rebuild; a merged duplicate is kept in the excluded file with the card it went into. A tariff per night or week does not take part in the monthly price filter. Removed adverts stay in the registry.

@@ -54,6 +54,10 @@ class GwrEnrichmentTests(unittest.TestCase):
         self.assertIn("placeName", xml)
 
 
+    def test_localities_filed_under_other_place_names_are_asked_for_too(self):
+        self.assertIn("Flims Dorf", module.place_names("flims", "Flims"))
+        self.assertEqual(module.place_names("chur", "Chur"), ["Chur"])
+
     def test_parse_exact_swiss_property_address(self):
         parsed = module.parse_property_address("Via Crusch 5, 7402 Bonaduz")
         self.assertEqual(parsed, {"street": "Via Crusch", "houseNumber": "5",

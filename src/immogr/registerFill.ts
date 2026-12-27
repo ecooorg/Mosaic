@@ -5,7 +5,8 @@ type Card = Record<string, any>;
 export type RegisterUnit = Record<string, any>;
 
 const SOURCE = 'https://www.housing-stat.ch/de/data/supply/public.html';
-const flat = (value: unknown) => String(value || '').toLowerCase().replace(/ß/g, 'ss').replace(/str\.(?=\s|\d|,|$)/g, 'strasse')
+const flat = (value: unknown) => String(value || '').toLowerCase().replace(/ß/g, 'ss').replace(/str\.(?=\s|\d|,|$)/g, 'strasse').replace(/\b(?:sankt|st\.)\s*/g, 'st').replace(/\bpl\./g, 'platz')
+  .replace(/fanzerwag/g, 'fenzerwag').replace(/fänzerwäg/g, 'fenzerwäg')
   .normalize('NFKD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, '');
 
 /** Locality, street and house number of an address; null when it names no house. */

@@ -71,6 +71,21 @@ def nested_value(node: ET.Element | None, path: tuple[str, ...]) -> str | None:
     return result or None
 
 
+# Where the register files an address under another place name than the locality list.
+PLACE_NAMES = {
+    "flims": ["Flims Dorf", "Flims Waldhaus", "Fidaz"],
+    "laax": ["Laax GR", "Laax GR 2"],
+    "lenzerheide": ["Lenzerheide/Lai"],
+    "malans": ["Malans GR"],
+    "domleschg": ["Paspels", "Tomils", "Almens"],
+    "reichenau": ["Reichenau GR"],
+}
+
+
+def place_names(locality_id: str, locality_name: str) -> list[str]:
+    return [locality_name, *PLACE_NAMES.get(locality_id, [])]
+
+
 def request_xml(locality: str) -> bytes:
     # eCH-0206 namespace and XPath follow the official MADD advanced-query example.
     escaped = (locality.replace("&", "&amp;").replace("<", "&lt;")
@@ -351,8 +366,11 @@ def main() -> int:
         if number > 1:
             time.sleep(3.2)  # 18.75 req/min, below the documented 20 req/min limit.
         try:
-            response = post_madd(locality_name)
-            rows = records_from_response(response, locality_id, locality_name, retrieved_at)
+            rows = []
+            for position, place in enumerate(place_names(locality_id, locality_name)):
+                if position:
+                    time.sleep(3.2)
+                rows += records_from_response(post_madd(place), locality_id, locality_name, retrieved_at)
             for row in rows:
                 ident = row["identity"]
                 key = (locality_id, ident.get("EGID"), ident.get("EGAID"), ident.get("EWID"))
