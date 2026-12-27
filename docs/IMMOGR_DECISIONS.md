@@ -347,3 +347,7 @@ Owner decision. The helper notice and “Next 20” are hidden from anyone who i
 by a direct link. They show with a session in the tab, after an earlier sign-in on the device, or where the helper is
 installed; signing out removes the device note. They stay hidden after the guest button. The data stays the same for
 everyone.
+
+## D-IMMOGR-083 — The HTML copy of the registry has the app's filters
+
+Owner request (2026-12-27). The exported page (registry and candidates) filters by rooms, price, area, date added and locality with the same rules as the application. "Needs updating" is not offered: a saved file cannot capture a page. The filters run inside the file and work offline.

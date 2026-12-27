@@ -486,6 +486,51 @@ function htmlContact(contact: DisplayContact): string {
   return htmlEscape(value);
 }
 
+const FILTER_PANEL_CSS = '.filters{background:#fff;border:1px solid #d9e0e7;border-radius:10px;padding:10px 12px;margin-bottom:12px}' +
+  '.filters summary{cursor:pointer;font-weight:700}.filters .row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.filters label{display:flex;flex-direction:column}' +
+  '.filters input[type=number],.filters select,.filters button{font:inherit;min-height:36px;padding:4px 8px}.filters input[type=number]{width:130px}' +
+  '.filters .localities label{flex-direction:row;gap:4px}[hidden]{display:none!important}';
+
+// Shown by the script, so a viewer without scripts sees the full list and no dead controls.
+function filterPanelHtml(groups: Array<{ id: string; name: string; cards: unknown[] }>): string {
+  const range = (name: string, label: string) => ['min', 'max'].map(side =>
+    '<label>' + label + (side === 'min' ? ' from' : ' to') + '<input type="number" min="0" step="any" inputmode="decimal" name="' + side + '-' + name + '"></label>').join('');
+  return '<details class="filters" id="filters" hidden><summary>Filters <span id="filter-count"></span></summary><form id="filter-form">' +
+    '<div class="row">' + range('rooms', 'Rooms') + '</div><div class="row">' + range('price', 'CHF') + '</div><div class="row">' + range('area', 'm²') + '</div>' +
+    '<div class="row"><label>Show cards added<select name="added"><option value="">All</option><option value="365">In the last year</option>' +
+    '<option value="31">In the last month</option><option value="7">In the last week</option><option value="1">In the last 24 hours</option></select></label></div>' +
+    '<details class="row localities"><summary>Localities</summary><div class="row">' + groups.filter(group => group.cards.length).map(group =>
+      '<label><input type="checkbox" name="locality" value="locality-' + htmlEscape(group.id) + '">' + htmlEscape(group.name) + '</label>').join('') + '</div></details>' +
+    '<div class="row"><button type="submit">Apply filters</button><button type="reset">Reset filters</button></div></form></details>';
+}
+
+// Same rules as filterPropertyCards: a card without the filtered value is hidden.
+const FILTER_PANEL_SCRIPT = `(function(){
+var panel=document.getElementById('filters'),form=document.getElementById('filter-form'),count=document.getElementById('filter-count');
+var cards=Array.prototype.slice.call(document.querySelectorAll('article.card')),sections=Array.prototype.slice.call(document.querySelectorAll('section.locality'));
+function number(name){var value=form.elements[name].value.trim();return value===''?null:Number(value);}
+function apply(){
+ var ranges=['rooms','price','area'].map(function(name){return {name:name,min:number('min-'+name),max:number('max-'+name)};});
+ var days=number('added'),since=days===null?null:Date.now()-days*86400000;
+ var places=Array.prototype.slice.call(form.querySelectorAll('input[name=locality]:checked')).map(function(box){return box.value;});
+ var shown=0;
+ cards.forEach(function(card){
+  var keep=(!places.length||places.indexOf(card.parentNode.id)>=0)&&(since===null||Number(card.getAttribute('data-added')||0)>=since)&&ranges.every(function(range){
+   if(range.min===null&&range.max===null)return true;
+   var value=card.getAttribute('data-'+range.name);
+   return value!==null&&(range.min===null||Number(value)>=range.min)&&(range.max===null||Number(value)<=range.max);
+  });
+  card.hidden=!keep;if(keep)shown++;
+ });
+ var filtered=shown!==cards.length;
+ sections.forEach(function(section){section.hidden=filtered&&!section.querySelector('article.card:not([hidden])');});
+ count.textContent='· '+shown+' of '+cards.length+' cards';
+}
+form.addEventListener('submit',function(event){event.preventDefault();apply();});
+form.addEventListener('reset',function(){setTimeout(apply,0);});
+panel.hidden=false;apply();
+})();`;
+
 /** Render one uniform compact HTML catalogue from the canonical property cards. */
 export function renderPropertyCardsHtml(
   cards: PropertyCardInput[],
@@ -562,7 +607,11 @@ export function renderPropertyCardsHtml(
       card.evidence.map(item => '<li>' + (item.url ? htmlLink(item.url, item.title || item.entry || 'Source') : htmlEscape(item.title || 'Source')) +
       (item.page != null ? ' · p. ' + htmlEscape(item.page) : '') +
       (item.quote ? '<blockquote>' + htmlEscape(item.quote) + '</blockquote>' : '') + '</li>').join('') + '</ul></div>' : '';
-    return '<article class="card" id="property-' + htmlEscape(card.id) + '" data-search="' +
+    // The values the app's own filters read, so the exported page filters exactly like the app.
+    const data = ([['rooms', filterNumber(card.rooms)], ['price', filterNumber(card.askingRentCHF) ?? filterNumber(card.priceText)],
+      ['area', filterNumber(card.areaSqm)], ['added', cardAddedAt(card)]] as Array<[string, number | null]>)
+      .map(([name, value]) => value == null ? '' : ' data-' + name + '="' + value + '"').join('');
+    return '<article class="card" id="property-' + htmlEscape(card.id) + '"' + data + ' data-search="' +
       htmlEscape([model.title, model.locality, model.address, model.description, ...model.contacts.map(item => item.value)].join(' ').toLocaleLowerCase('de-CH')) + '">' +
       title +
       '<p><strong>Address:</strong> ' + (model.address ? htmlEscape(model.address) : missing('Not specified')) + '</p>' +
@@ -596,9 +645,9 @@ export function renderPropertyCardsHtml(
     '.card h3{font-size:17px;margin:0 0 8px}.card p{margin:5px 0}.card details{margin-top:8px;border-top:1px solid #e4e8ec;padding-top:7px} .card summary{color:#0000ee;cursor:pointer;text-decoration:underline}.card{color:#000}' +
     '.extra{padding-top:8px}.extra-block{margin:8px 0}.extra ul{margin:4px 0;padding-left:20px}.extra li{margin:4px 0}.provisional{margin:7px 0;padding:8px 10px;border-left:3px solid #c58b25;background:#fff8e6;border-radius:4px}.provisional ul{margin:4px 0;padding-left:20px}.provisional li{margin:4px 0}.provisional small{color:#4d5660}blockquote{margin:4px 0;padding-left:9px;border-left:2px solid #d8e0e7;color:#000;font-size:12px}' +
     '.raw pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:520px;overflow:auto;background:#f6f7f8;padding:8px;border-radius:6px;font-size:11px} .empty{color:#000}' +
-    '@media(max-width:480px){.wrap{padding:10px}}' +
-    '</style></head><body><main class="wrap"><nav class="toc" aria-label="Locality index"><h1>Locality index</h1><div class="toc-list">' + toc + '</div></nav><div id="property-cards">' +
-    sections + '</div></main></body></html>');
+    FILTER_PANEL_CSS + '@media(max-width:480px){.wrap{padding:10px}}' +
+    '</style></head><body><main class="wrap"><nav class="toc" aria-label="Locality index"><h1>Locality index</h1><div class="toc-list">' + toc + '</div></nav>' + filterPanelHtml(groups) + '<div id="property-cards">' +
+    sections + '</div></main><script>' + FILTER_PANEL_SCRIPT + '</script></body></html>');
 }
 
 

@@ -267,3 +267,11 @@ test('D-IMMOGR-082: the Owner tools are shown only on the Owner screen', async (
   assert.ok(ui.includes('{owner&&<HelperSetup/>}'));
   assert.ok(ui.includes('dataset.immogrHelper'));
 });
+
+test('the exported HTML copy carries the app filters and the values they read', async () => {
+  const { renderPropertyCardsHtml } = await import('../src/immogr/property-display-model.ts');
+  const html = renderPropertyCardsHtml([{ id: 'a', title: 'Flat', locality: 'Chur', rooms: 3.5, askingRentCHF: 2100, areaSqm: 80, updatedAt: '2026-12-01' }], [{ id: 'chur', name: 'Chur' }]);
+  assert.match(html, /id="property-a" data-rooms="3.5" data-price="2100" data-area="80" data-added="\d+"/);
+  for (const name of ['min-rooms', 'max-price', 'min-area', 'added', 'locality']) assert.ok(html.includes('name="' + name + '"'), name);
+  new Function(html.split('<script>')[1].split('</script>')[0]);
+});
