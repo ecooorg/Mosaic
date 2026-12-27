@@ -12,6 +12,7 @@ on:
       - 'scripts/immogr-promote-candidates.mjs'
       - 'scripts/immogr-register-fill.mjs'
       - 'src/immogr/registerFill.ts'
+      - 'src/immogr/archiveFill.ts'
       - 'src/immogr/candidates.ts'
       - 'src/immogr/promotion.ts'
       - 'server/immogr/archive-collector.ts'

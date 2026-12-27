@@ -383,3 +383,7 @@ Owner instruction (2026-12-27). The yellow “Provisional characteristics” blo
 ## D-IMMOGR-091 — The guest screen is the registry only
 
 Owner instruction (2026-12-27). On a device where the Owner is not signed in (guest), ImmoGR shows no top menu (agent switcher, New, History, More) and no Candidates button. The registry and its information are unchanged. Its six controls (Settings, Save, All, Month, Week, 24 hours) stand in one sticky row.
+
+## D-IMMOGR-092 — Saved list pages fill empty card fields
+
+Owner request (2026-12-27). Every processing run searches the locality archives for offers at a card's exact street and house number and fills empty rooms, area and rent, marked “requires confirmation” with the source page. An offer that could belong to more than one card is not used; values a check has cleared stay cleared. This runs for all cards, not only the pages opened by “Next 20”: the browser has no access to the private archives.

@@ -354,3 +354,21 @@ test('import placeholders are not shown as quotes and trailing page marks leave 
   assert.equal(quoteText('3 Zimmer · 65 m² · Historical accommodation catalogue candidate; exact unit identity, address and rental period require review.'), '3 Zimmer · 65 m²');
   assert.equal(tidyDescription('Adresse Heroldstrasse 25, 7000 Chur ###'), 'Adresse Heroldstrasse 25, 7000 Chur');
 });
+
+test('saved list pages fill empty card fields only from an unambiguous entry at the same house (D-IMMOGR-092)', async () => {
+  const { fillRegistryFromArchive } = await import('../src/immogr/archiveFill.ts');
+  const doc = { localityId: 'demo', url: 'https://portal.example/list', publisher: 'portal.example', retrievedAt: '2026-12-03T00:00:00Z',
+    extractedText: ['1 Dez. 2026', 'Agency AG', '2.5 Zimmer \u2022 60 m\u00b2 \u2022 Wohnung', 'Teststrasse 14, 7000 Demo', 'Bright', 'CHF\u00a01&#x27;200', '-',
+      '3.5 Zimmer \u2022 Wohnung', 'Teststrasse 3, 7000 Demo', 'Quiet', 'CHF 1\u2019700'].join('\n') };
+  const card = (propertyId, address, rooms, areaSqm, extra = {}) => ({ propertyId, localityId: 'demo', address, rooms, areaSqm, priceText: 'Not recorded', ...extra });
+  const rows = [card('a', 'Teststrasse 14, 7000 Demo', 2.5, null), card('b', 'Teststrasse 14, 7000 Demo', 4.5, null),
+    card('c', 'Teststrasse 3, 7000 Demo', 3.5, 104), card('d', 'Teststrasse 3, 7000 Demo', 3.5, 198)];
+  const result = fillRegistryFromArchive(rows, [doc]);
+  assert.equal(result.changed, 1);
+  assert.equal(result.rows[0].priceText, "CHF 1'200 / month (requires confirmation)");
+  assert.equal(result.rows[0].areaSqm, 60);
+  assert.equal(result.rows[0].fieldEvidence.askingRentCHF.reviewStatus, 'requires_confirmation');
+  // Two flats that the offer cannot tell apart stay empty; so does a card a check has cleared on purpose.
+  assert.equal(result.rows[2].priceText, 'Not recorded');
+  assert.equal(fillRegistryFromArchive(rows, [doc], new Set(['a'])).changed, 0);
+});
