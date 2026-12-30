@@ -387,3 +387,19 @@ Owner instruction (2026-12-27). On a device where the Owner is not signed in (gu
 ## D-IMMOGR-092 — Saved list pages fill empty card fields
 
 Owner request (2026-12-27). Every processing run searches the locality archives for offers at a card's exact street and house number and fills empty rooms, area and rent, marked “requires confirmation” with the source page. An offer that could belong to more than one card is not used; values a check has cleared stay cleared. This runs for all cards, not only the pages opened by “Next 20”: the browser has no access to the private archives.
+
+## D-IMMOGR-093 — Candidates are only what the Owner still has to load (2026-12-30)
+
+Owner instruction, changing D-IMMOGR-063 and D-IMMOGR-078. After the Owner has loaded every red banner, Candidates is
+empty: a listing is a registry card, or it is left out as not a rental or an empty record, or it is a duplicate.
+
+1. A loaded page of a rental moves as it is; missing rooms or rent stay empty and keep their red banner in the registry.
+2. A Flatfox listing that Flatfox's own interface confirms as active, with rooms and rent, moves without a click.
+3. A withdrawn advertisement is kept as history when it names a house, or rooms and a rent. One with neither is an empty
+   record: it is shown nowhere and nothing about it is deleted.
+4. Candidates shows only listings with a red banner.
+5. What the rule cannot settle (a possible duplicate, an unclear kind, a place outside the list) is not shown to the
+   Owner. A scheduled session decides it every 12 hours: merge into a card, add as a new card, or leave out. It lists the
+   waiting records with `scripts/immogr-waiting.mjs` and appends one line each to
+   `data/immogr/registry/candidate-decisions.jsonl` (private); the processing run applies them. Merging keeps every link
+   and contact and fills only empty fields. Nothing is deleted.

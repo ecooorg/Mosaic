@@ -1,4 +1,4 @@
-// When a candidate becomes a registry card (D-IMMOGR-063). Used by scripts/immogr-promote-candidates.mjs, which writes
+// When a candidate becomes a registry card (D-IMMOGR-063, D-IMMOGR-093). Used by scripts/immogr-promote-candidates.mjs, which writes
 // the registry, and by the screen, which then no longer lists the candidate.
 import { isListPage, listingKey, listingType } from '../../cloudflare/worker/immogr-fields.js';
 import { IMMOGR_LOCALITIES } from './localities';
@@ -74,7 +74,13 @@ export function matchRegistry(card: Card, index: ReturnType<typeof registryIndex
   return { possible: linked.size > 1 || alike };
 }
 
-/** The registry record a candidate becomes, or null when it does not yet meet the rule. */
+/** Flatfox publishes its listings through its own interface: one confirmed there needs no saved page (D-IMMOGR-093). */
+export function isApiConfirmed(card: Card): boolean {
+  return card.sourceStatus === 'page_accessible' && !['owner-list', 'manual'].includes(card.sourceProvider)
+    && listingKey(card.url).startsWith('flatfox:');
+}
+
+/** The registry record a candidate becomes, or null when it does not meet the rule. */
 export function promotedRecord(card: Card): Card | null {
   const removed = card.listingType === 'inactive';
   const url = card.manualCapture?.url || card.url;
@@ -84,9 +90,13 @@ export function promotedRecord(card: Card): Card | null {
   const locality = localityOf(card), rooms = Number(card.rooms) > 0 ? Number(card.rooms) : null;
   if (!locality) return null;
   const price = Number(card.askingRentCHF) > 0 || /\d{3}/.test(String(card.priceText || ''));
-  // A running advertisement needs its page read, with rooms and rent unless it is a holiday let; the house number
-  // may be missing. A withdrawn one is kept as history only when its house and rooms are known.
-  if (removed ? !streetOf(card.address) || !rooms : !card.manualCapture || (!HOLIDAY.test(url) && (!rooms || !price))) return null;
+  if (removed) {
+    // A withdrawn advertisement is kept as history while it still leads somewhere: a house, or rooms with a rent.
+    if (!streetOf(card.address) && !(rooms && price)) return null;
+  } else if (card.manualCapture) {
+    // A read rental moves with what it says; missing values stay empty (D-IMMOGR-093).
+    if (card.listingType !== 'rent' && !rooms && !price && !HOLIDAY.test(url)) return null;
+  } else if (!(isApiConfirmed(card) && rooms && price)) return null;
   return recordOf(card, url, locality, rooms);
 }
 
@@ -111,16 +121,48 @@ export function recordOf(card: Card, url: string, locality: string, rooms: numbe
   };
 }
 
-/** One run over all candidates. Rows are only added to or filled in, never changed in what they already say. */
-export function promoteCandidates(candidates: Card[], registry: Card[], ownerRemoved: Card[] = []) {
+/** What a session decided about a candidate the rule cannot settle (data/immogr/registry/candidate-decisions.jsonl). */
+export type CandidateDecision = { candidateId: string; action: 'new' | 'merge' | 'discard'; into?: string; localityId?: string; reason?: string };
+
+const decisionFor = (card: Card, decisions: Map<string, CandidateDecision>) =>
+  [card.id, ...(card.records || []).map((item: Card) => item.id)].map((id) => decisions.get(String(id))).find(Boolean);
+
+/** Why a candidate waits for a session: it needs no loading, and the rule neither moves nor drops it. Empty otherwise. */
+export function waitingReason(card: Card, match: ReturnType<typeof matchRegistry>): string {
+  if (match.same || card.sourceStatus === 'owner_removed') return '';
+  if (promotedRecord(card)) return match.possible ? 'possible duplicate' : '';
+  if (!card.manualCapture || ['sale', 'not_listing', 'not_housing', 'inactive', 'removed'].includes(card.listingType)) return '';
+  return localityOf(card) ? 'unclear kind without rooms and rent' : 'place outside the list';
+}
+
+/** Joins a candidate to the card of the same flat: its links, contacts and whatever the card did not say. */
+function join(row: Card, card: Card): boolean {
+  const own = ownUrls(card);
+  const have = new Set(urlsOf(row).map(listingKey));
+  const links = own.filter((url) => !have.has(listingKey(url)));
+  const record = recordOf(card, own[0] || '', String(row.localityId), Number(card.rooms) > 0 ? Number(card.rooms) : null);
+  row.evidence = [...(row.evidence || []), ...record.evidence.filter((item: Card) => links.includes(item.url))];
+  for (const key of ['address', 'rooms', 'areaSqm', 'askingRentCHF', 'askingRentPeriod', 'priceText']) if (EMPTY(row[key]) && !EMPTY(record[key])) row[key] = record[key];
+  const known = new Set((row.contacts || []).map((item: Card) => item.type + ':' + flat(item.value)));
+  row.contacts = [...(row.contacts || []), ...record.contacts.filter((item: Card) => !known.has(item.type + ':' + flat(item.value)))];
+  // Only a link that names one advertisement may claim it: an agency page is shared by many flats.
+  const numbered = own.map((url) => listingKey(url)).filter((key) => key.includes(':') || /\d{5,}|[a-f0-9]{8}-[a-f0-9]{4}/.test(key));
+  const before = (row.mergedListings || []).length;
+  row.mergedListings = [...new Set([...(row.mergedListings || []), ...numbered])];
+  return links.length > 0 || row.mergedListings.length > before;
+}
+
+export function promoteCandidates(candidates: Card[], registry: Card[], ownerRemoved: Card[] = [], decisions: CandidateDecision[] = []) {
+  const decided = new Map(decisions.map((item) => [String(item.candidateId), item]));
   const rows = registry.map((row) => ({ ...row }));
   const index = registryIndex(rows), gone = registryIndex(ownerRemoved);
   const byId = new Map(rows.map((row) => [String(row.propertyId), row]));
   let added = 0, filled = 0, held = 0;
   // Running advertisements first, so a withdrawn twin does not take the place of a running one.
   for (const card of [...candidates].sort((a, b) => Number(a.listingType === 'inactive') - Number(b.listingType === 'inactive'))) {
-    if (matchRegistry(card, gone).same) continue;
-    const record = promotedRecord(card);
+    const decision = decisionFor(card, decided);
+    if (decision?.action === 'discard' || matchRegistry(card, gone).same) continue;
+    let record = promotedRecord(card);
     const match = matchRegistry(card, index);
     if (match.same) {
       const row = byId.get(match.same)!;
@@ -134,8 +176,16 @@ export function promoteCandidates(candidates: Card[], registry: Card[], ownerRem
       if (!row.contacts?.length) row.contacts = record.contacts;
       index.add(row);
       filled += 1;
-    } else if (record) {
-      if (match.possible) { held += 1; continue; }
+    } else if (decision?.action === 'merge') {
+      const row = byId.get(String(decision.into));
+      if (row && join(row, card)) { index.add(row); filled += 1; }
+    } else if (record || decision?.action === 'new') {
+      if (match.possible && decision?.action !== 'new') { held += 1; continue; }
+      if (!record) {
+        const url = card.manualCapture?.url || card.url, locality = decision?.localityId || localityOf(card) || String(card.localityId || '');
+        if (!url || !locality) continue;
+        record = recordOf(card, url, locality, Number(card.rooms) > 0 ? Number(card.rooms) : null);
+      }
       rows.push(record);
       byId.set(record.propertyId, record);
       index.add(record);

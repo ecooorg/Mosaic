@@ -4,7 +4,7 @@ import { CaptureBanner, HelperSetup, NextBatch, captureAddress, isListLink, useC
 import { toEnglishDeep, toEnglishNotes } from './immogr/english-notes';
 import { readPlace, useKeepPlace } from './immogr/keepPlace';
 import { TEXT_SIZES, useTextSize } from './immogr/textSize';
-import { matchRegistry, registryIndex } from './immogr/promotion';
+import { matchRegistry, promotedRecord, registryIndex } from './immogr/promotion';
 import { collectCandidates, isBare } from './immogr/candidates';
 import { PROPERTY_CARD_DISPLAY_LIMITS, compactDisplayText, compactPropertyCharacteristics, doubtMark, byFoundDate,describeFilters,filterPropertyCards,foundDateText, registryStaleSince, toPropertyDisplayModel, type PropertyCardFilters, type PropertyCardInput } from './immogr/property-display-model';
 type ArchiveCard = PropertyCardInput & {
@@ -74,8 +74,9 @@ function captureStateOf(stored:ArchiveCard,model:ReturnType<typeof toPropertyDis
  const captureUrl=stored.listedUrl||captureAddress([model.propertyUrl,stored.url,...sources.map(source=>source.url)]);
  // A list is parsed once; the card then keeps what the list said about it.
  const listDone=Boolean(stored.listParsedAt)&&isListLink(captureUrl);
- const needsCapture=Boolean(captureUrl)&&!stored.manualCapture&&!listDone&&!['sale','not_listing','not_housing','inactive','removed'].includes(stored.listingType)
-  &&(model.rooms==null||!model.price||!model.address||contacts.length===0);
+ // A candidate waits for its page whatever its title already says; a registry card only while values are missing.
+ const needsCapture=Boolean(captureUrl)&&!stored.manualCapture&&!listDone&&!HIDDEN_KINDS.includes(stored.listingType||'')
+  &&(Boolean(stored.discoveryRecord)||model.rooms==null||!model.price||!model.address||contacts.length===0);
  return {captureUrl,needsCapture};
 }
 // “Only cards that need updating” keeps the cards that show a red banner.
@@ -318,7 +319,9 @@ export default function ImmoGR() {
  useEffect(()=>{if(place.view==='candidates')void openCandidateCatalog();},[]);
  // A candidate that is now a registry card is no longer listed here.
  const inRegistry=registryIndex(allCards);
- const openCandidates=((wholeRegistry&&candidateCatalog)||[]).filter(card=>!HIDDEN_KINDS.includes(card.listingType)).map(card=>({id:card.id,...matchRegistry(card,inRegistry)})).filter(card=>!card.same);
+ const openCandidates=((wholeRegistry&&candidateCatalog)||[]).filter(card=>!HIDDEN_KINDS.includes(card.listingType)
+  // Candidates are the listings still to be loaded: the rest moves by rule or waits for a session (D-IMMOGR-093).
+  &&captureStateOf(card,toEnglishDeep(toPropertyDisplayModel(card))).needsCapture&&!promotedRecord(card)).map(card=>({id:card.id,...matchRegistry(card,inRegistry)})).filter(card=>!card.same);
  const openById=new Map(openCandidates.map(card=>[card.id,card]));
  const matchedCandidates=onlyToUpdate(filterPropertyCards(candidateCatalog||[],activeFilters),activeFilters).filter(card=>openById.has(card.id)&&(!localityChoice||selectedLocalities.includes(card.localityId||''))).map(card=>({...card,possible:openById.get(card.id)?.possible}) as ArchiveCard);
  // A page saved in another tab: read the open view again quietly, keeping the place on screen. The last answer wins.
@@ -450,7 +453,7 @@ export default function ImmoGR() {
   </section></>}
   {catalogView==='candidates'&&<section data-testid="immogr-candidate-catalog" aria-label="All discovery candidates">
    <h2 style={{fontSize:21,margin:'4px 0 8px'}}>Candidates <span style={{fontSize:14,fontWeight:400,color:'#65717d'}}>({filteredCandidates.length} of {openCandidates.length}{bareCandidates.length?', '+bareCandidates.length+' more to open by hand':''})</span></h2>
-   <p style={{margin:'0 0 10px',color:'#526273'}}>Rentals and records of unknown kind, not yet in the registry.</p>
+   <p style={{margin:'0 0 10px',color:'#526273'}}>Listings whose page you have not loaded yet.</p>
    {(candidateCatalogLoading||(!wholeRegistry&&!error))&&<p role="status">Loading all candidates…</p>}
    {!candidateCatalogLoading&&candidateCatalog&&candidateCatalog.length===0&&<p data-testid="immogr-candidate-catalog-empty">No discovery candidates have been recorded.</p>}
    {wholeRegistry&&candidateCatalog&&candidateCatalog.length>0&&matchedCandidates.length===0&&<p data-testid="immogr-candidate-filter-empty">No candidates match the selected filters. Open “Settings” to adjust them.</p>}

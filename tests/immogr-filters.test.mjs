@@ -212,8 +212,15 @@ test('D-IMMOGR-078: read rentals without a house number and holiday lets move, r
   const { listingType } = await import('../cloudflare/worker/immogr-fields.js');
   const card = { id: 'lead-1', localityId: 'chur', address: '7000 Chur', rooms: 2.5, askingRentCHF: 1500, listingType: 'rent', url: 'https://flatfox.ch/en/flat/7000-chur/86641604/', manualCapture: { capturedAt: '2026-12-26', url: 'https://flatfox.ch/en/flat/7000-chur/86641604/' } };
   assert.equal(promotedRecord(card).address, '7000 Chur');
-  assert.equal(promotedRecord({ ...card, rooms: null }), null);
+  // D-IMMOGR-093: a loaded rental moves with what it says; an unloaded one waits unless Flatfox itself confirms it.
+  assert.equal(promotedRecord({ ...card, rooms: null }).rooms, null);
+  assert.equal(promotedRecord({ ...card, rooms: null, askingRentCHF: null, listingType: 'unclear' }), null);
   assert.equal(promotedRecord({ ...card, manualCapture: undefined }), null);
+  const confirmed = { ...card, manualCapture: undefined, sourceStatus: 'page_accessible', sourceProvider: 'flatfox' };
+  assert.equal(promotedRecord(confirmed).address, '7000 Chur');
+  assert.equal(promotedRecord({ ...confirmed, rooms: null }), null);
+  assert.equal(promotedRecord({ ...confirmed, sourceProvider: 'owner-list' }), null);
+  assert.equal(promotedRecord({ ...confirmed, url: 'https://www.homegate.ch/mieten/4003624401' }), null);
   assert.equal(promotedRecord({ ...card, sourceStatus: 'owner_removed' }), null);
   const holiday = 'https://chalet.myswitzerland.com/ferienwohnung/laax/rancho-121-d7700c6fd1e34e938fbc231391234567';
   assert.equal(promotedRecord({ ...card, rooms: null, askingRentCHF: null, url: holiday, manualCapture: { capturedAt: '2026-12-26', url: holiday } }).rooms, null);
@@ -371,4 +378,20 @@ test('saved list pages fill empty card fields only from an unambiguous entry at 
   // Two flats that the offer cannot tell apart stay empty; so does a card a check has cleared on purpose.
   assert.equal(result.rows[2].priceText, 'Not recorded');
   assert.equal(fillRegistryFromArchive(rows, [doc], new Set(['a'])).changed, 0);
+});
+
+test('D-IMMOGR-093: a session decision merges, adds or drops a waiting candidate, and nothing waits twice', async () => {
+  const { promoteCandidates, matchRegistry, registryIndex, waitingReason } = await import('../src/immogr/promotion.ts');
+  const card = (id, extra) => ({ id, localityId: 'chur', address: 'Gartenstrasse 7, 7000 Chur', rooms: 2.5, askingRentCHF: 1500, listingType: 'rent', url: `https://flatfox.ch/en/flat/x/${id.slice(-6)}/`, manualCapture: { capturedAt: '2026-12-30' }, ...extra });
+  const row = { propertyId: 'r', localityId: 'chur', address: 'Gartenstrasse 7, 7000 Chur', rooms: 2.5, areaSqm: null, evidence: [] };
+  const same = card('lead-300001', { areaSqm: 50 });
+  assert.equal(waitingReason(same, matchRegistry(same, registryIndex([row]))), 'possible duplicate');
+  const merged = promoteCandidates([same], [structuredClone(row)], [], [{ candidateId: 'lead-300001', action: 'merge', into: 'r' }]);
+  assert.deepEqual([merged.rows.length, merged.rows[0].areaSqm, merged.filled], [1, 50, 1]);
+  assert.equal(matchRegistry(same, registryIndex(merged.rows)).same, 'r');
+  assert.equal(promoteCandidates([same], [structuredClone(row)], [], [{ candidateId: 'lead-300001', action: 'new' }]).added, 1);
+  assert.equal(promoteCandidates([card('lead-300002', { address: '7000 Chur' })], [], [], [{ candidateId: 'lead-300002', action: 'discard' }]).added, 0);
+  const outside = card('lead-300003', { address: 'Dorfstrasse 78, 7416 Almens', localityId: '' });
+  assert.equal(waitingReason(outside, {}), 'place outside the list');
+  assert.equal(promoteCandidates([outside], [], [], [{ candidateId: 'lead-300003', action: 'new', localityId: 'domleschg' }]).rows[0].localityId, 'domleschg');
 });

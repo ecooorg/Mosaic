@@ -30,8 +30,8 @@ const card = {
   // Found today: the registry opens with the last week (D-IMMOGR-066).
   evidence: [{ url: 'https://example.test/1', title: 'Test source', quote: 'Requires confirmation', retrievedAt: new Date().toISOString() }], rentalEpisodes: [], roles: [],
 };
-// A candidate is another advertisement than the registry card; the same one would not be listed (D-IMMOGR-063).
-const candidate = { ...card, id: 'chur:test-2', url: 'https://example.test/2', rooms: 2.5, evidence: [{ url: 'https://example.test/2', title: 'Test source', quote: 'Requires confirmation' }] };
+// A candidate is another advertisement than the registry card, still waiting for its page to be loaded (D-IMMOGR-063, D-IMMOGR-093).
+const candidate = { ...card, id: 'chur:test-2', url: 'https://example.test/2', rooms: 2.5, discoveryRecord: { id: 'chur:test-2' }, evidence: [{ url: 'https://example.test/2', title: 'Test source', quote: 'Requires confirmation' }] };
 const project = { id: 'p1', name: 'Synthetic project', status: 'active', state: { goal: 'Synthetic goal', passport: { status: 'confirmed', projectType: 'software project', goal: 'Synthetic goal', users: 'Owner', inputsOutputs: 'None', constraints: 'None', securityData: 'None', successCriteria: 'Reviewed', budget: { calls: 40, tokens: 200000, executorRuns: 8 }, executor: 'model_patch', humanLevel: 'supervised' } }, state_version: 1, updated_at: '2026-12-17T00:00:00Z' };
 function api(pathname) {
   if (pathname === '/api/session') return { success: true, authenticated: true, required: true, projectModeEnabled: true, capabilities: { analysis: true, plans: true, programZip: true, manualDelivery: { githubRead: true }, githubWrite: true } };
